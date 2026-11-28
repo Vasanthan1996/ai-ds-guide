@@ -1,0 +1,278 @@
+---
+title: "Cloud Deployment & Sizing LLM Infrastructure"
+sidebar_label: "12.6 · Cloud Deployment"
+hide_title: true
+part: 12
+module: "12.6"
+level: Advanced
+time: "100 min"
+sources: [pg, agentic, extra]
+description: "Where ML services run: managed ML platforms (SageMaker AI, Microsoft Foundry and Azure ML, Gemini Enterprise Agent Platform), serverless containers, VMs and Kubernetes; deploying the churn API to Cloud Run, Azure Container Apps or AWS ECS; autoscaling, cold starts and cost guards; a serverless-versus-always-on cost model; GPU memory sizing for LLMs — weights, KV cache and concurrency; API versus self-hosting break-even; regions and data residency for India; and infrastructure as code."
+goals:
+  - 'Choose between **managed ML platforms, serverless containers, VMs and Kubernetes**'
+  - 'Deploy a container to a **serverless platform** with sensible scaling limits'
+  - 'Model **cost**: serverless vs always-on, API vs self-hosted LLM'
+  - 'Size **GPU memory** for an LLM: weights + KV cache + concurrency'
+  - 'Account for **regions, data residency** and **infrastructure as code**'
+---
+
+## ☁️ Where can a model run?
+
+| Option | You manage | Good for | Examples |
+|---|---|---|---|
+| **Managed ML platform** | model + config | teams wanting training, registry, endpoints and monitoring in one place | Amazon SageMaker AI, Azure Machine Learning / Microsoft Foundry, Google's Gemini Enterprise Agent Platform |
+| **Serverless containers** | container image | APIs with variable traffic; scale to zero | Google Cloud Run, Azure Container Apps, AWS ECS Express Mode / Fargate |
+| **Serverless functions** | function code | small, fast, event-driven tasks | AWS Lambda, Azure Functions, Cloud Run functions |
+| **Virtual machines** | OS, runtime, scaling | steady load, special hardware, full control | EC2, Azure VMs, Compute Engine |
+| **Kubernetes** | cluster + workloads | many services, platform teams, GPU fleets | EKS, AKS, GKE |
+| **App platforms for demos** | app code | portfolios and prototypes | Hugging Face Spaces, Streamlit Community Cloud; Vercel for front ends (like this guide) |
+
+:::info[Names change — capabilities stay]
+Cloud AI services are renamed often, and tutorials go stale. In 2026 alone: Google's **Vertex AI** became the **Gemini Enterprise Agent Platform** (April), **Azure AI Foundry** became **Microsoft Foundry**, and **AWS App Runner** stopped accepting new customers on 30 April 2026, with AWS pointing new users to **Amazon ECS Express Mode**. Learn the *categories* above; check the provider's current docs for the product names.
+:::
+
+## 🚀 Deploying the churn API
+
+The same container image from 12.4 runs on any serverless container platform. Each needs the image (or source), a region, scaling limits and secrets:
+
+<Tabs>
+<TabItem value="gcp" label="Google Cloud Run">
+
+```bash
+# --source . builds the Dockerfile with Cloud Build; asia-south1 is Mumbai;
+# --no-allow-unauthenticated means callers need an identity token
+gcloud run deploy churn-api \
+  --source . \
+  --region asia-south1 \
+  --cpu 1 --memory 1Gi \
+  --min-instances 0 --max-instances 5 \
+  --concurrency 40 \
+  --no-allow-unauthenticated
+```
+
+</TabItem>
+<TabItem value="azure" label="Azure Container Apps">
+
+```bash
+az containerapp up \
+  --name churn-api --resource-group ml-prod \
+  --location centralindia \
+  --source . --ingress external --target-port 8000
+az containerapp update --name churn-api --resource-group ml-prod \
+  --min-replicas 0 --max-replicas 5
+```
+
+</TabItem>
+<TabItem value="aws" label="AWS (ECS)">
+
+```bash
+# push the image to ECR, then create an ECS service on Fargate (or use ECS Express Mode in the console)
+aws ecr create-repository --repository-name churn-api --region ap-south-1
+docker tag churn-service:1.0.0 <account>.dkr.ecr.ap-south-1.amazonaws.com/churn-api:1.0.0
+docker push <account>.dkr.ecr.ap-south-1.amazonaws.com/churn-api:1.0.0
+```
+
+</TabItem>
+</Tabs>
+
+| Setting | What it controls | Rule of thumb |
+|---|---|---|
+| **min instances** | instances kept warm | `0` saves money but adds **cold starts** (seconds to load Python and the model); `1` for user-facing APIs |
+| **max instances** | the ceiling | your **cost guard** against traffic spikes, bugs and abuse |
+| **concurrency** | requests per instance | lower for CPU-heavy models, higher for I/O-bound apps |
+| **CPU / memory** | instance size | model size + headroom; measure with a load test |
+| **authentication** | who can call it | private by default; public only behind an API gateway with rate limits |
+
+Also set a **budget alert** on the cloud account on day one — it's the cheapest insurance in cloud computing.
+
+## 💰 Serverless or always-on?
+
+Serverless bills for the time requests are actually being processed; a VM bills every hour whether busy or idle. Which is cheaper depends on traffic. A simple model, with **example rates** (replace them with your provider's current prices — they differ by provider, region and commitment):
+
+```python title="serverless_vs_vm.py" run
+import matplotlib.pyplot as plt
+import numpy as np
+
+# example rates — check the provider's pricing page before relying on these
+VCPU_SECOND, GIB_SECOND, PER_MILLION_REQ = 0.000024, 0.0000025, 0.40     # serverless (USD)
+VM_MONTHLY = 2 * 30 * 24 * 0.035                                         # two small always-on VMs for redundancy (USD)
+SECONDS_PER_REQUEST, VCPU, GIB = 0.05, 1, 1
+
+def serverless_monthly(requests):
+    compute = requests * SECONDS_PER_REQUEST * (VCPU * VCPU_SECOND + GIB * GIB_SECOND)
+    return compute + requests / 1e6 * PER_MILLION_REQ
+
+volumes = np.logspace(4, 9, 200)
+costs = serverless_monthly(volumes)
+break_even = volumes[np.argmax(costs > VM_MONTHLY)]
+for r in [1e5, 1e6, 1e7, 1e8]:
+    print(f"{r:>13,.0f} requests/month → serverless ${serverless_monthly(r):>8,.2f} · VMs ${VM_MONTHLY:,.2f}")
+print(f"break-even ≈ {break_even/1e6:,.0f} million requests/month (~{break_even/30/86400:,.0f} requests/second on average)")
+
+fig, ax = plt.subplots(figsize=(8, 4))
+ax.loglog(volumes, costs, label="serverless (pay per use)", color="#2563eb", lw=2.5)
+ax.axhline(VM_MONTHLY, label="2 always-on VMs", color="#f97316", lw=2.5)
+ax.axvline(break_even, color="#64748b", ls="--", lw=1)
+ax.set(xlabel="requests per month", ylabel="USD per month", title="Pay-per-use wins until traffic is high and steady")
+ax.legend(); ax.grid(alpha=0.3, which="both")
+plt.tight_layout(); plt.show()
+```
+{/* output:start */}
+```output
+      100,000 requests/month → serverless $    0.17 · VMs $50.40
+    1,000,000 requests/month → serverless $    1.73 · VMs $50.40
+   10,000,000 requests/month → serverless $   17.25 · VMs $50.40
+  100,000,000 requests/month → serverless $  172.50 · VMs $50.40
+break-even ≈ 29 million requests/month (~11 requests/second on average)
+```
+<Figure src="/img/generated/12-mlops-llmops-06-cloud-deployment/fig-01.png" />
+{/* output:end */}
+
+The conclusion generalises: **spiky or low traffic → serverless; high, steady traffic → reserved capacity** (VMs, committed-use discounts or provisioned concurrency).
+
+## 🎮 Sizing GPUs for LLMs
+
+Before renting a GPU, do the arithmetic. GPU memory must hold:
+
+1. **Weights**: parameters × bytes per parameter (FP16/BF16 = 2, FP8/INT8 = 1, INT4 ≈ 0.5).
+2. **KV cache**: for every token of every active request, each layer stores a key and a value vector per KV head:
+   `2 × layers × kv_heads × head_dim × bytes` per token.
+3. **Overhead**: activations, CUDA context, fragmentation — keep ~10% free.
+
+Using the published architectures of two common open models (both use grouped-query attention with 8 KV heads):
+
+```python title="gpu_sizing.py" run
+import pandas as pd
+
+MODELS = {  # layers, KV heads, head dim, parameters (billions)
+    "Llama 3.1 8B": dict(layers=32, kv_heads=8, head_dim=128, params_b=8.0),
+    "Llama 3.1 70B": dict(layers=80, kv_heads=8, head_dim=128, params_b=70.6),
+}
+GPUS = {"L4 24GB": 24, "A100 40GB": 40, "A100/H100 80GB": 80, "H200 141GB": 141}
+BYTES = {"FP16": 2.0, "FP8": 1.0, "INT4": 0.5}
+
+def kv_gb_per_token(m, kv_bytes=2.0):
+    return 2 * m["layers"] * m["kv_heads"] * m["head_dim"] * kv_bytes / 1e9
+
+rows = []
+for name, m in MODELS.items():
+    for precision, b in BYTES.items():
+        weights = m["params_b"] * b
+        for gpu, mem in GPUS.items():
+            free = mem * 0.9 - weights
+            ctx = 8_000                                                   # average tokens per active request
+            users = int(free / (kv_gb_per_token(m) * ctx)) if free > 0 else 0
+            rows.append({"model": name, "weights": precision, "weights GB": round(weights, 1), "GPU": gpu,
+                         "concurrent 8K-token requests": users if users > 0 else "doesn't fit"})
+for name, m in MODELS.items():
+    print(f"{name}: KV cache {kv_gb_per_token(m)*1e6:.0f} KB per token → {kv_gb_per_token(m)*128_000:.1f} GB for one 128K-token request")
+table = pd.DataFrame(rows)
+table.pivot_table(index=["model", "weights", "weights GB"], columns="GPU", values="concurrent 8K-token requests", aggfunc="first", sort=False)[list(GPUS)]
+```
+{/* output:start */}
+```output
+Llama 3.1 8B: KV cache 131 KB per token → 16.8 GB for one 128K-token request
+Llama 3.1 70B: KV cache 328 KB per token → 41.9 GB for one 128K-token request
+```
+<DataFrame data={{"kind": "DataFrame", "columns": ["L4 24GB", "A100 40GB", "A100/H100 80GB", "H200 141GB"], "index": ["Llama 3.1 8B / FP16 / 16.0", "Llama 3.1 8B / FP8 / 8.0", "Llama 3.1 8B / INT4 / 4.0", "Llama 3.1 70B / FP16 / 141.2", "Llama 3.1 70B / FP8 / 70.6", "Llama 3.1 70B / INT4 / 35.3"], "indexName": "model / weights / weights GB", "rows": [["5", "19", "53", "105"], ["12", "26", "61", "113"], ["16", "30", "64", "117"], ["doesn't fit", "doesn't fit", "doesn't fit", "doesn't fit"], ["doesn't fit", "doesn't fit", "doesn't fit", "21"], ["doesn't fit", "doesn't fit", "13", "34"]], "shape": [6, 4], "truncated": false}} />
+{/* output:end */}
+
+Read the table like an engineer:
+
+- **8B in FP16 fits on one 24 GB GPU**, but leaves room for only a few long requests — the KV cache, not the weights, limits concurrency.
+- **70B in FP16 (141 GB of weights) needs more than one 80 GB GPU** — tensor parallelism across two or more — or quantisation: in INT4 it fits on a single 80 GB GPU.
+- **Quantised weights** free memory for users — most dramatically on small GPUs (5 → 16 concurrent requests on the L4) — and they're what makes 70B fit at all. Quantising the KV cache itself (FP8 KV) halves the per-token cost again.
+- Long contexts are expensive: one 128K-token request needs ~16.8 GB of KV cache on the 8B model.
+
+These are first estimates. Confirm with the engine's own reporting (vLLM prints the KV-cache capacity at start-up) and a load test.
+
+## ⚖️ API or self-hosted?
+
+Calling a hosted model API costs per token; self-hosting costs per GPU-hour whether busy or idle. A break-even model with **illustrative numbers** — plug in your actual API price, GPU rate and measured throughput:
+
+```python title="api_vs_selfhost.py" run
+API_IN, API_OUT = 0.50, 2.00             # USD per million tokens (example small-model API price)
+GPU_HOURLY = 1.20                        # USD per hour for one 24 GB GPU (example on-demand rate)
+GPUS_NEEDED = 2                          # at least two for availability
+TOKENS_PER_SEC_PER_GPU = 1_500           # measured aggregate output throughput with batching (assumption)
+IN_PER_REQ, OUT_PER_REQ = 1_500, 300     # tokens per request (RAG prompt + answer)
+
+def monthly(requests_per_day):
+    req = requests_per_day * 30
+    api = req * (IN_PER_REQ * API_IN + OUT_PER_REQ * API_OUT) / 1e6
+    gpu_hours_busy = req * OUT_PER_REQ / TOKENS_PER_SEC_PER_GPU / 3600
+    gpus = max(GPUS_NEEDED, -(-gpu_hours_busy // (30 * 24 * 0.6)))        # keep GPUs ≤60% busy
+    selfhost = gpus * GPU_HOURLY * 24 * 30
+    return api, selfhost, int(gpus)
+
+print(f"{'requests/day':>14} {'API $/month':>12} {'self-host $/month':>18} {'GPUs':>5}")
+for rpd in [1_000, 10_000, 50_000, 200_000, 1_000_000]:
+    api, sh, g = monthly(rpd)
+    print(f"{rpd:>14,} {api:>12,.0f} {sh:>18,.0f} {g:>5}  {'← API cheaper' if api < sh else '← self-host cheaper'}")
+```
+{/* output:start */}
+```output
+  requests/day  API $/month  self-host $/month  GPUs
+         1,000           40              1,728     2  ← API cheaper
+        10,000          405              1,728     2  ← API cheaper
+        50,000        2,025              1,728     2  ← self-host cheaper
+       200,000        8,100              1,728     2  ← self-host cheaper
+     1,000,000       40,500              3,456     4  ← self-host cheaper
+```
+{/* output:end */}
+
+Cost isn't the only factor. **APIs** win on time-to-market, model quality, zero operations and elastic scale. **Self-hosting** wins when volume is very high and steady, when data must not leave your environment, when you need a fine-tuned open model, or when you need guaranteed latency. Many teams use both, routed by a gateway (12.3).
+
+## 🇮🇳 Regions and data residency
+
+Deploy close to users for latency, and where the law and contracts require the data to be. All three major clouds have Indian regions — AWS Mumbai (`ap-south-1`) and Hyderabad (`ap-south-2`); Azure Central India (Pune) and South India (Chennai); Google Cloud Mumbai (`asia-south1`) and Delhi (`asia-south2`). For LLM APIs, check where prompts are processed and stored, whether the provider trains on your data (enterprise terms usually exclude it), and log retention — all relevant under India's DPDP rules (12.9).
+
+## 🧾 Infrastructure as code
+
+Clicking through consoles doesn't scale and can't be reviewed. **Terraform** (or OpenTofu, Pulumi, Bicep, CloudFormation) describes infrastructure in versioned files that go through pull requests like code:
+
+```hcl title="main.tf (sketch)"
+resource "google_cloud_run_v2_service" "churn_api" {
+  name     = "churn-api"
+  location = "asia-south1"
+  template {
+    containers {
+      image = "asia-south1-docker.pkg.dev/my-project/ml/churn-service:${var.git_sha}"
+      resources { limits = { cpu = "1", memory = "1Gi" } }
+    }
+    scaling { min_instance_count = 1, max_instance_count = 5 }
+  }
+}
+```
+
+`terraform plan` shows exactly what will change; `terraform apply` makes it so. Combined with the CI pipeline (12.5), a merge can build the image *and* roll out the infrastructure change, with an approval in between.
+
+:::interview
+**"How would you estimate the GPU memory needed to serve a 70B model to 20 concurrent users with 8K-token contexts?"** Weights: 70B × 2 bytes ≈ 140 GB in FP16 (≈ 35 GB in INT4). KV cache per token = 2 × layers × KV heads × head dim × 2 bytes; for an 80-layer model with 8 KV heads of 128 dims that's ≈ 0.33 MB, so 20 × 8,000 tokens ≈ 52 GB. Add ~10% overhead: ≈ 210 GB in FP16 (three 80 GB GPUs) or ≈ 95 GB with INT4 weights (two GPUs, or one H200). Then validate with a load test.
+:::
+
+:::lab
+1. Change `SECONDS_PER_REQUEST` to 0.5 (a heavier model). How does the serverless break-even move?
+2. Add Qwen2.5-7B (28 layers, 4 KV heads, head dim 128, 7.6B parameters) to the sizing table. Why does it fit more users than Llama 3.1 8B?
+3. In the API-vs-self-host model, what monthly volume makes self-hosting cheaper if your GPUs can only be kept 30% busy?
+:::
+
+## ✅ Recap
+
+:::recap
+- Choose by control vs convenience: **managed ML platforms → serverless containers → VMs → Kubernetes**.
+- Serverless needs sensible **min/max instances, concurrency, auth** and a **budget alert**; cold starts are the price of scale-to-zero.
+- **Spiky traffic → pay-per-use; steady high traffic → reserved capacity.**
+- LLM GPU memory = **weights + KV cache (+ overhead)**; the KV cache limits concurrency, quantisation frees room.
+- APIs vs self-hosting is a **volume, privacy and operations** decision; pick **regions** for latency and data residency; manage infrastructure **as code**.
+:::
+
+<Quiz
+  questions={[
+    {q: 'An internal API gets 2,000 requests on weekdays and almost none at night. Best fit?', options: ['Two always-on VMs', 'Serverless containers with scale to zero', 'A Kubernetes cluster', 'A GPU server'], answer: 1, explain: 'Low, spiky traffic suits pay-per-use.'},
+    {q: 'What limits concurrent users on an LLM server once the weights fit?', options: ['Disk space', 'KV cache memory', 'Number of CPU cores', 'The API key'], answer: 1, explain: 'Each active token holds KV cache in GPU memory.'},
+    {q: 'Approximate FP16 weight memory for a 70B-parameter model?', options: ['14 GB', '35 GB', '140 GB', '700 GB'], answer: 2, explain: '70B × 2 bytes ≈ 140 GB.'},
+    {q: 'Why set max instances on a serverless service?', options: ['Faster cold starts', 'A cost guard against spikes, bugs and abuse', 'Required for HTTPS', 'Better accuracy'], answer: 1, explain: 'Caps runaway spend.'},
+    {q: 'Which is a good reason to self-host an open LLM instead of using an API?', options: ['Fewer operations to run', 'Data must stay in your environment and volume is high and steady', 'You want the newest frontier model', 'You have very spiky low traffic'], answer: 1, explain: 'Privacy plus steady high volume favour self-hosting.'},
+  ]}
+/>

@@ -1,0 +1,132 @@
+---
+title: "Algorithm Chooser"
+sidebar_label: "B · Algorithm Chooser"
+hide_title: true
+part: 15
+module: "B"
+level: Beginner
+time: "reference"
+sources: [notes, pg, extra]
+description: "From problem to shortlist: a decision flow from the question you're answering to the algorithms worth trying first; cheat tables for supervised, unsupervised, time-series, text, image and anomaly problems with strengths, weaknesses and preprocessing needs; a GenAI chooser (prompting, RAG, fine-tuning, agents); and a live cross-validated benchmark of seven classifiers on the churn data showing that the 'best' algorithm depends on the metric, the data and the time budget."
+goals:
+  - 'Go from **problem type** to a **shortlist** of algorithms'
+  - 'Know each algorithm''s **preprocessing needs** and failure modes'
+  - 'Choose between **prompting, RAG, fine-tuning and agents**'
+  - 'Compare candidates **fairly** with cross-validation'
+---
+
+## 🧭 From question to shortlist
+
+```mermaid
+flowchart TD
+  Q{"What do you want<br/>to know?"} -->|"a number"| R["📈 Regression<br/>linear/ridge → gradient boosting"]
+  Q -->|"a category"| C{"How much labelled data?"}
+  C -->|"small / need to explain"| C1["logistic regression,<br/>decision tree, naive Bayes"]
+  C -->|"tabular, medium+"| C2["random forest,<br/>gradient boosting"]
+  C -->|"images · text · audio"| C3["CNN / transformer<br/>(fine-tune or embeddings)"]
+  Q -->|"groups, no labels"| U["🧩 Clustering<br/>k-means, GMM, DBSCAN"]
+  Q -->|"what's unusual"| A["🚨 Anomaly detection<br/>isolation forest, z-scores"]
+  Q -->|"what comes next in time"| T["⏱️ Forecasting<br/>seasonal naive → ETS/SARIMA → boosting with lags"]
+  Q -->|"what goes together"| M["🛒 Association rules<br/>apriori (support, lift)"]
+  Q -->|"generate · answer · act"| G["✨ GenAI<br/>prompt → RAG → fine-tune → agent"]
+```
+
+**Always start with a baseline** — the mean, the majority class, the locality median, last week's value — and a simple model. Move to complex models only when they beat the simple one on a fair split (14.1).
+
+## 📋 Supervised learning cheat table
+
+| Algorithm | Good at | Watch out for | Scale features? | Handles missing? | Explain | Module |
+|---|---|---|---|---|---|---|
+| **Linear / logistic regression** | baselines, interpretable coefficients, small data | non-linear patterns, multicollinearity | yes | no (impute) | ⭐⭐⭐ | 5.2, 5.5 |
+| **Ridge / Lasso / ElasticNet** | many correlated features; Lasso selects features | still linear | yes | no | ⭐⭐⭐ | 5.4 |
+| **k-nearest neighbours** | simple non-linear boundaries, small data | slow predictions, curse of dimensionality | **yes** | no | ⭐⭐ | 5.5 |
+| **Naive Bayes** | text, very fast, tiny data | correlated features, poor probabilities | no | no | ⭐⭐ | 5.5 |
+| **Support vector machines** | medium data, clear margins, kernels | large data (slow), tuning C and gamma | **yes** | no | ⭐ | 5.5 |
+| **Decision tree** | explainable rules, mixed data | overfits alone, unstable | no | partly | ⭐⭐⭐ | 5.5 |
+| **Random forest** | strong default, robust, little tuning | big models, extrapolation | no | partly | ⭐⭐ | 5.7 |
+| **Gradient boosting** (XGBoost, LightGBM, CatBoost, HistGB) | best accuracy on tabular data | tuning, overfitting on small data | no | yes (HistGB, LightGBM, XGBoost) | ⭐⭐ (with SHAP) | 5.7 |
+| **Neural networks (MLP)** | very large data, mixed inputs | tabular data rarely beats boosting; needs scaling and tuning | **yes** | no | ⭐ | 6.1–6.6 |
+
+## 🧩 Unsupervised, time series and other problems
+
+| Problem | Start with | Then try | Module |
+|---|---|---|---|
+| Clustering | k-means (scaled features; choose *k* with silhouette + business sense) | Gaussian mixtures (soft, elliptical), DBSCAN/HDBSCAN (arbitrary shapes, noise), hierarchical | 5.9 |
+| Dimensionality reduction | PCA (linear, for modelling) | t-SNE / UMAP (for visualising only) | 4.9 |
+| Association rules | apriori with minimum support | FP-growth for speed | 5.10 |
+| Anomaly detection | z-scores / IQR rules per feature | isolation forest, local outlier factor, autoencoders | 5.11, 4.3, 6.10 |
+| Forecasting | seasonal naive baseline | ETS / SARIMA; gradient boosting with lag and calendar features; Prophet | 5.11 |
+| Text classification | TF-IDF + logistic regression | sentence embeddings + classifier; fine-tuned transformer; LLM zero/few-shot | 7.2, 7.4, 7.6 |
+| Images | transfer learning from a pretrained CNN | fine-tuning; vision transformers; multimodal LLMs | 6.7, 6.8, 9.6 |
+| Recommendations | popularity + association rules | matrix factorisation, two-tower embeddings | 5.10 |
+| Imbalanced classes | class weights + threshold tuning on validation | resampling (training split only), SMOTE | 4.6 |
+
+## ✨ GenAI: prompt, RAG, fine-tune or agent?
+
+| Need | Best first choice | Why | Module |
+|---|---|---|---|
+| general writing, summarising, classification | **prompting** (with examples and structured output) | fastest to build and change | 8.4–8.7 |
+| answers from **your** documents, with sources | **RAG** | knowledge stays fresh and citable; no training | 9.3–9.4 |
+| a consistent **style or format**, or a narrow task at low cost | **fine-tuning** (LoRA/QLoRA) a smaller model | behaviour baked in; cheaper per call | 9.10 |
+| multi-step work that **uses tools** and takes actions | **agent** (with approvals for actions) | plans, calls APIs, iterates | Part 10 |
+| a fixed sequence of steps with an AI step inside | **workflow** (code, n8n, LangGraph) | predictable and testable | Part 11, 10.3 |
+
+The usual order of attempts is **prompt → RAG → fine-tune**, and **workflow before agent** — each step adds cost and complexity, so take it only when evaluation shows the simpler option isn't enough.
+
+## 🏁 A fair comparison, live
+
+"Which algorithm is best?" depends on the data, the metric and the budget. Seven classifiers on the churn data, compared with the same 5-fold stratified cross-validation and the same preprocessing:
+
+```python title="benchmark.py" run
+import time
+import numpy as np
+import pandas as pd
+from sklearn.compose import ColumnTransformer
+from sklearn.ensemble import HistGradientBoostingClassifier, RandomForestClassifier
+from sklearn.impute import SimpleImputer
+from sklearn.linear_model import LogisticRegression
+from sklearn.model_selection import StratifiedKFold, cross_validate
+from sklearn.naive_bayes import GaussianNB
+from sklearn.neighbors import KNeighborsClassifier
+from sklearn.pipeline import Pipeline, make_pipeline
+from sklearn.preprocessing import OneHotEncoder, StandardScaler
+from sklearn.svm import SVC
+from sklearn.tree import DecisionTreeClassifier
+
+df = pd.read_csv("data/customers_churn_clean.csv")
+num = ["age", "tenure_months", "monthly_charges", "total_charges", "support_tickets", "last_login_days", "satisfaction"]
+cat = ["gender", "city", "plan", "contract", "payment_method"]
+prep = ColumnTransformer([("num", make_pipeline(SimpleImputer(strategy="median"), StandardScaler()), num),
+                          ("cat", OneHotEncoder(handle_unknown="ignore", sparse_output=False), cat)])
+models = {
+    "logistic regression": LogisticRegression(max_iter=2000),
+    "k-nearest neighbours": KNeighborsClassifier(n_neighbors=25),
+    "naive Bayes": GaussianNB(),
+    "SVM (RBF)": SVC(probability=True, random_state=0),
+    "decision tree": DecisionTreeClassifier(max_depth=5, random_state=0),
+    "random forest": RandomForestClassifier(n_estimators=300, min_samples_leaf=5, random_state=0, n_jobs=-1),
+    "gradient boosting": HistGradientBoostingClassifier(learning_rate=0.05, max_depth=3, random_state=0),
+}
+cv = StratifiedKFold(n_splits=5, shuffle=True, random_state=42)
+rows = []
+for name, model in models.items():
+    res = cross_validate(Pipeline([("prep", prep), ("model", model)]), df[num + cat], df.churned, cv=cv,
+                         scoring=["roc_auc", "average_precision", "f1"])
+    rows.append({"model": name, "ROC-AUC": res["test_roc_auc"].mean(), "± (sd)": res["test_roc_auc"].std(),
+                 "PR-AUC": res["test_average_precision"].mean(), "F1 @0.5": res["test_f1"].mean(),
+                 "fit time (s)": res["fit_time"].mean()})
+pd.DataFrame(rows).sort_values("ROC-AUC", ascending=False).round(3).reset_index(drop=True)
+```
+{/* output:start */}
+<DataFrame data={{"kind": "DataFrame", "columns": ["model", "ROC-AUC", "± (sd)", "PR-AUC", "F1 @0.5", "fit time (s)"], "index": ["0", "1", "2", "3", "4", "5", "6"], "indexName": "", "rows": [["logistic regression", "0.845", "0.043", "0.659", "0.543", "0.030"], ["gradient boosting", "0.838", "0.042", "0.651", "0.497", "0.091"], ["random forest", "0.832", "0.046", "0.640", "0.447", "0.629"], ["naive Bayes", "0.819", "0.048", "0.600", "0.575", "0.014"], ["SVM (RBF)", "0.813", "0.042", "0.640", "0.482", "0.272"], ["k-nearest neighbours", "0.806", "0.049", "0.589", "0.372", "0.015"], ["decision tree", "0.775", "0.052", "0.520", "0.462", "0.017"]], "shape": [7, 6], "truncated": false}} />
+{/* output:end */}
+
+Here plain logistic regression ranks first on ROC-AUC and PR-AUC, naive Bayes has the best F1 at the default threshold, and the top four ROC-AUC scores sit within about one standard deviation of each other. What the table teaches:
+
+- On this small, mostly linear dataset, **simple models are competitive** — the gap between the top few is often within one standard deviation, i.e. not a real difference.
+- **Metrics disagree**: ranking by ROC-AUC, PR-AUC and F1 at a fixed 0.5 threshold can give different winners. Choose the metric that matches the decision (5.6) before comparing.
+- **Cost matters**: fit time differs by orders of magnitude; at equal quality, prefer the simpler, faster, more explainable model.
+
+:::fromnotes[From your notes]
+Your notes cover nearly every algorithm in the supervised table (pages 10–40) one at a time. The skill interviewers and projects test is the step after: choosing among them **fairly** — same split, same preprocessing, cross-validation, the right metric — as in the benchmark above.
+:::

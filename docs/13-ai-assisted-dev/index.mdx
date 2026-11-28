@@ -1,0 +1,47 @@
+---
+title: "AI-Assisted Development"
+sidebar_label: "📍 Part 13 Overview"
+hide_title: true
+part: 13
+description: "Working with AI coding assistants as a professional: GitHub Copilot from completions to the cloud agent, Cursor's agent, rules and MCP, Google Antigravity's agent-first workflow and artifacts, Amazon Q Developer and its successor Kiro with spec-driven development — and the practices that make any of them safe and productive: context files, verification, security, and measuring real impact."
+---
+
+<PartOverview part={13} />
+
+## 🧑‍💻 From autocomplete to agents
+
+AI coding tools have moved in three steps: **completions** (suggest the next lines), **chat** (explain, edit a selection), and **agents** (plan a change, edit many files, run commands and tests, open a pull request). Every tool in this part now offers all three; they differ in where the agent runs, how you give it context, and how you review its work.
+
+```mermaid
+flowchart LR
+  C["⌨️ completions<br/>next lines"] --> CH["💬 chat & edits<br/>explain · refactor"] --> A["🤖 local agent<br/>multi-file · terminal"] --> CL["☁️ cloud agents<br/>issue → pull request"]
+  R["📜 AGENTS.md · rules · specs"] -.->|"context"| A & CL
+  V["✅ tests · CI · review"] -.->|"verification"| A & CL
+```
+
+<Flow
+  title="🗺️ The path through this part"
+  steps={[
+    {icon: '🐙', title: 'Copilot', text: '13.1', detail: 'Completions, chat, agent mode, cloud agent, code review; instructions and setup steps.'},
+    {icon: '🖱️', title: 'Cursor', text: '13.2', detail: 'Agent, rules (.mdc), AGENTS.md, MCP servers, cloud agents and Bugbot.'},
+    {icon: '🪐', title: 'Antigravity', text: '13.3', detail: "Google's agent-first workflow: Agent Manager, artifacts, verifying an agent's claims."},
+    {icon: '🟧', title: 'Amazon Q → Kiro', text: '13.4', detail: 'Q Developer today and its successor Kiro: specs in EARS notation, steering, hooks.'},
+    {icon: '🛡️', title: 'Best practices', text: '13.5', detail: 'Workflow, one source of truth for rules, security checks, measuring impact.'},
+  ]}
+/>
+
+## 🧰 The running example
+
+All modules work on `examples/churn-service` from Part 12. It now carries a complete set of assistant configuration, generated from **one file**, `agent-rules.yaml`:
+
+| File | Read by |
+|---|---|
+| `AGENTS.md` | GitHub Copilot, Cursor, Google Antigravity, Kiro (and other agents such as Claude Code and Codex) |
+| `.github/copilot-instructions.md`, `.github/instructions/*.instructions.md` | GitHub Copilot |
+| `.github/workflows/copilot-setup-steps.yml` | GitHub Copilot cloud agent |
+| `.cursor/rules/*.mdc` | Cursor |
+| `.kiro/steering/*.md` | Kiro |
+
+:::info[About screenshots and prices]
+These products change monthly — features are renamed, plans re-priced, companies acquired. This part teaches the durable skills (context, verification, security) with real files and real checks you can run, and states product facts as of **November 2026**. Check each vendor's documentation and pricing page before relying on a specific feature or price.
+:::

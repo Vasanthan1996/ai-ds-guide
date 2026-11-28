@@ -1,0 +1,393 @@
+---
+title: "Model Serving: APIs, Batch, ONNX & LLM Serving"
+sidebar_label: "12.3 · Model Serving"
+hide_title: true
+part: 12
+module: "12.3"
+level: Intermediate
+time: "110 min"
+sources: [pg, agentic, extra]
+description: "Serving patterns (online, batch, streaming, edge); the churn FastAPI service — schema validation, health, single and batch prediction, Prometheus metrics — tested in-process and as a real uvicorn server; latency percentiles and batching; nightly batch scoring; ONNX export for portable, fast inference; and LLM serving — inference engines (vLLM, SGLang, llama.cpp, Ollama), KV cache and continuous batching, token streaming with server-sent events, and an LLM gateway with retries, fallback and caching."
+goals:
+  - 'Choose between **online, batch, streaming and edge** serving'
+  - 'Build and test a **FastAPI prediction service** with input validation'
+  - 'Measure **latency percentiles** and use **batching** for throughput'
+  - 'Export a pipeline to **ONNX** and verify identical predictions'
+  - 'Explain **LLM serving**: engines, KV cache, continuous batching, streaming, gateways'
+---
+
+## 🌐 How do predictions reach users?
+
+| Pattern | How it works | Latency need | Example |
+|---|---|---|---|
+| **Online (real-time)** | an API answers each request immediately | milliseconds | churn score when an agent opens a customer record |
+| **Batch** | a scheduled job scores many rows and writes results to a table | hours | nightly churn list for the retention team |
+| **Streaming** | a consumer scores events from a queue (Kafka, Kinesis) as they arrive | seconds | fraud check on each card transaction |
+| **Edge / on-device** | the model runs inside an app, browser or device | milliseconds, offline | defect detection on a factory camera |
+
+Start with **batch** when the business can wait — it's simpler, cheaper and easier to monitor. Use **online** serving only when a decision needs a fresh prediction at request time.
+
+## 🧰 The churn prediction API
+
+`examples/churn-service/churn_service/app.py` is a production-style service in about 80 lines. Its key ideas:
+
+```python title="examples/churn-service/churn_service/app.py (key parts)"
+MODEL_DIR = Path(os.environ.get("MODEL_DIR", "artifacts"))       # config from the environment
+model = joblib.load(MODEL_DIR / "model.joblib")                  # load ONCE at startup, not per request
+META = json.loads((MODEL_DIR / "metadata.json").read_text())
+
+class Customer(BaseModel):                                       # the input contract
+    age: float | None = Field(None, ge=18, le=100)
+    plan: Literal["Basic", "Standard", "Premium"]
+    contract: Literal["Monthly", "Quarterly", "Yearly"]
+    tenure_months: int = Field(ge=0, le=600)
+    monthly_charges: float = Field(gt=0)
+    ...
+
+@app.get("/health")                                              # for load balancers and container health checks
+def health(): ...
+
+@app.post("/predict", response_model=Prediction)                 # one customer
+@app.post("/predict/batch", response_model=list[Prediction])     # many customers in one call
+@app.get("/metrics")                                             # Prometheus metrics (12.7)
+```
+
+The **Pydantic schema** is the first line of defence against training–serving skew (12.1): a plan called "Platinum" or a negative tenure is rejected with a clear error before it ever reaches the model. Train the model, then call the API in-process with FastAPI's `TestClient`:
+
+```python title="serve_inprocess.py" run
+import json, os, sys
+from pathlib import Path
+
+sys.path.insert(0, "examples/churn-service")
+from churn_service.train import train
+
+train(Path("examples/churn-service/data/customers_churn_clean.csv"), Path("artifacts"))
+os.environ["MODEL_DIR"] = "artifacts"
+from churn_service.app import app
+from fastapi.testclient import TestClient
+
+client = TestClient(app)
+customer = {"age": 34, "gender": "Female", "city": "Chennai", "plan": "Basic", "contract": "Monthly",
+            "tenure_months": 3, "monthly_charges": 499, "total_charges": 1497, "support_tickets": 4,
+            "last_login_days": 21, "payment_method": "UPI", "satisfaction": 2}
+
+print("GET  /health  →", client.get("/health").json())
+print("POST /predict →", client.post("/predict", json=customer).json())
+
+bad = client.post("/predict", json={**customer, "plan": "Platinum", "tenure_months": -5})
+print("invalid input →", bad.status_code)
+for err in bad.json()["detail"]:
+    print("   ", err["loc"][-1], "|", err["msg"])
+```
+{/* output:start */}
+```output
+GET  /health  → {'status': 'ok', 'model_version': '1.0.0', 'roc_auc': 0.8573}
+POST /predict → {'churn_probability': 0.9526, 'will_churn': True, 'model_version': '1.0.0'}
+invalid input → 422
+    plan | Input should be 'Basic', 'Standard' or 'Premium'
+    tenure_months | Input should be greater than or equal to 0
+```
+{/* output:end */}
+
+## 🚀 Running it as a real server
+
+In production the same app runs under **uvicorn**, an ASGI server, usually with several worker processes. Start it, call it with `curl` like any client would, then stop it:
+
+```bash title="Terminal — uvicorn + curl" run
+export MODEL_DIR=artifacts PYTHONPATH=examples/churn-service
+python -m uvicorn churn_service.app:app --port 8000 --workers 2 --log-level warning &
+sleep 6
+curl -s localhost:8000/health; echo
+curl -s -X POST localhost:8000/predict -H "Content-Type: application/json" \
+  -d '{"gender":"Male","city":"Pune","plan":"Premium","contract":"Yearly","tenure_months":40,
+       "monthly_charges":1299,"total_charges":51960,"support_tickets":0,"last_login_days":2,
+       "payment_method":"Credit Card","satisfaction":5}'; echo
+curl -s localhost:8000/metrics | grep "^churn_predictions_total"
+kill %1
+```
+{/* output:start */}
+```output
+{"status":"ok","model_version":"1.0.0","roc_auc":0.8573}
+{"churn_probability":0.0239,"will_churn":false,"model_version":"1.0.0"}
+```
+{/* output:end */}
+
+FastAPI also generates interactive documentation at http://localhost:8000/docs from the schema — the quickest way for another team to try the API.
+
+## ⏱️ Latency and batching
+
+Users feel the **slow** requests, so report **percentiles** (p50, p95, p99), not averages. And when many predictions are needed at once, one batch call beats many single calls because the per-request overhead is paid once:
+
+```python title="latency.py" run
+import time
+import numpy as np
+
+times = []
+for _ in range(300):
+    t = time.perf_counter()
+    client.post("/predict", json=customer)
+    times.append((time.perf_counter() - t) * 1000)
+p50, p95, p99 = np.percentile(times, [50, 95, 99])
+print(f"single requests: p50 {p50:.1f} ms · p95 {p95:.1f} ms · p99 {p99:.1f} ms")
+
+t = time.perf_counter()
+for _ in range(100):
+    client.post("/predict", json=customer)
+single = time.perf_counter() - t
+t = time.perf_counter()
+client.post("/predict/batch", json=[customer] * 100)
+batch = time.perf_counter() - t
+print(f"100 predictions: 100 calls {single*1000:.0f} ms vs one batch call {batch*1000:.0f} ms → {single/batch:.0f}× faster")
+```
+{/* output:start */}
+```output
+single requests: p50 10.0 ms · p95 13.1 ms · p99 13.6 ms
+100 predictions: 100 calls 1115 ms vs one batch call 12 ms → 91× faster
+```
+{/* output:end */}
+
+:::tip[Where latency goes]
+For classic ML models, inference is usually the smallest part: request parsing, validation, DataFrame construction and network time dominate. Profile before optimising, keep the model in memory, and batch where you can.
+:::
+
+## 🌙 Batch scoring
+
+The retention team doesn't need an API — they need a list every morning. A batch job reads all customers, scores them in chunks (so memory stays flat for millions of rows), and writes a ranked output with the model version for traceability:
+
+```python title="batch_score.py" run
+import joblib
+import pandas as pd
+
+model = joblib.load("artifacts/model.joblib")
+version = json.loads(Path("artifacts/metadata.json").read_text())["model_version"]
+
+scored = []
+for chunk in pd.read_csv("examples/churn-service/data/customers_churn_clean.csv", chunksize=500):
+    chunk["churn_probability"] = model.predict_proba(chunk)[:, 1].round(3)
+    scored.append(chunk[["customer_id", "plan", "contract", "monthly_charges", "churn_probability"]])
+result = pd.concat(scored).sort_values("churn_probability", ascending=False)
+result["model_version"] = version
+result.to_csv("churn_scores_2026-11-28.csv", index=False)
+print(f"scored {len(result):,} customers in {len(scored)} chunks; {(result.churn_probability >= 0.5).sum()} above 0.5")
+result.head(6)
+```
+{/* output:start */}
+```output
+scored 2,000 customers in 4 chunks; 737 above 0.5
+```
+<DataFrame data={{"kind": "DataFrame", "columns": ["customer_id", "plan", "contract", "monthly_charges", "churn_probability", "model_version"], "index": ["894", "1065", "266", "1825", "1403", "688"], "indexName": "", "rows": [["C10143", "Standard", "Monthly", "729", "0.998", "1.0.0"], ["C11086", "Basic", "Monthly", "387", "0.997", "1.0.0"], ["C11491", "Standard", "Monthly", "735", "0.996", "1.0.0"], ["C11029", "Standard", "Quarterly", "789", "0.996", "1.0.0"], ["C11767", "Standard", "Monthly", "700", "0.996", "1.0.0"], ["C10991", "Standard", "Monthly", "736", "0.996", "1.0.0"]], "shape": [6, 6], "truncated": false}} />
+{/* output:end */}
+
+In production this runs on a scheduler (cron, Airflow, Prefect, a cloud scheduler) or as a Spark job for very large tables, and writes to a database table the CRM reads.
+
+## ⚡ ONNX: portable, fast inference
+
+**ONNX** (Open Neural Network Exchange) is a standard format for models. Convert once and run anywhere — **ONNX Runtime** in Python, C#, Java or JavaScript, on servers, phones and browsers — without scikit-learn or PyTorch installed. The whole pipeline (imputation, scaling, one-hot encoding, logistic regression) converts to one graph:
+
+```python title="to_onnx.py" run
+import numpy as np
+import onnxruntime as ort
+from skl2onnx import to_onnx
+from skl2onnx.common.data_types import FloatTensorType, StringTensorType
+from churn_service.features import CATEGORICAL, NUMERIC
+
+pipe = joblib.load("artifacts/model.joblib")
+inputs = [(c, FloatTensorType([None, 1])) for c in NUMERIC] + [(c, StringTensorType([None, 1])) for c in CATEGORICAL]
+onx = to_onnx(pipe, initial_types=inputs, target_opset=18, options={id(pipe[-1]): {"zipmap": False}})
+Path("artifacts/model.onnx").write_bytes(onx.SerializeToString())
+
+session = ort.InferenceSession("artifacts/model.onnx", providers=["CPUExecutionProvider"])
+df = pd.read_csv("examples/churn-service/data/customers_churn_clean.csv")
+X = df[NUMERIC + CATEGORICAL]
+feeds = {c: X[[c]].to_numpy(np.float32) for c in NUMERIC} | {c: X[[c]].astype(str).to_numpy() for c in CATEGORICAL}
+
+_, onnx_proba = session.run(None, feeds)
+diff = np.abs(onnx_proba[:, 1] - pipe.predict_proba(X)[:, 1]).max()
+print(f"outputs: {[o.name for o in session.get_outputs()]} · max difference vs scikit-learn: {diff:.1e}")
+
+one_sk, one_onnx = X.head(1), {k: v[:1] for k, v in feeds.items()}
+t = time.perf_counter(); [pipe.predict_proba(one_sk) for _ in range(300)]; sk_ms = (time.perf_counter() - t) / 300 * 1000
+t = time.perf_counter(); [session.run(None, one_onnx) for _ in range(300)]; ox_ms = (time.perf_counter() - t) / 300 * 1000
+print(f"one prediction: scikit-learn {sk_ms:.2f} ms · ONNX Runtime {ox_ms:.3f} ms · file {Path('artifacts/model.onnx').stat().st_size:,} bytes")
+```
+{/* output:start */}
+```output
+outputs: ['label', 'probabilities'] · max difference vs scikit-learn: 1.1e-07
+one prediction: scikit-learn 4.82 ms · ONNX Runtime 0.029 ms · file 2,368 bytes
+```
+{/* output:end */}
+
+Same predictions (differences around 1e-7 come from 32-bit floats), a tiny file, and much lower per-call overhead because ONNX Runtime skips pandas and Python-level checks. Deep-learning models export the same way (`torch.onnx.export`, `tf2onnx`) and can also use GPU execution providers.
+
+## 🧱 Serving options
+
+| Option | Best for |
+|---|---|
+| **FastAPI + uvicorn** (this module) | full control; small and medium services; custom logic around the model |
+| **MLflow serving** (`mlflow models serve -m models:/churn-classifier@champion`) | instant REST API for any registered model |
+| **BentoML**, **Ray Serve** | packaging many models, adaptive batching, multi-model pipelines |
+| **NVIDIA Triton**, **KServe** | GPU inference at scale, multiple frameworks, Kubernetes |
+| **SageMaker**, **Vertex AI**, **Azure ML** endpoints | managed hosting with autoscaling, monitoring and A/B traffic splits (12.6) |
+
+## 🤖 Serving LLMs
+
+LLM inference has two phases with very different costs. **Prefill** processes the whole prompt in parallel (compute-bound); **decode** generates one token at a time, re-reading the model weights for each token (memory-bandwidth-bound). The engine keeps each request's attention keys and values in a **KV cache** so earlier tokens aren't recomputed — and that cache, not the model weights, is often what limits how many users fit on a GPU (12.6 sizes it).
+
+| Technique | What it does |
+|---|---|
+| **Continuous batching** | adds and removes requests from the running batch every step, instead of waiting for a whole batch to finish — the biggest throughput win |
+| **PagedAttention** | stores the KV cache in fixed-size blocks like virtual-memory pages, so memory isn't wasted on padding |
+| **Prefix caching** | reuses the KV cache of a shared prompt prefix (system prompt, documents) across requests |
+| **Quantisation** | 8-bit or 4-bit weights (FP8, INT4/AWQ/GPTQ, GGUF) cut memory and raise speed with small quality loss |
+| **Speculative decoding** | a small draft model proposes several tokens that the big model verifies in one pass |
+| **Tensor parallelism** | splits one model across several GPUs when it doesn't fit on one |
+
+| Engine | Use it for |
+|---|---|
+| **vLLM** | the most widely used open-source server; OpenAI-compatible API (`vllm serve <model>`) |
+| **SGLang** | high-throughput serving with fast structured output and prefix caching |
+| **llama.cpp**, **Ollama** | CPUs, laptops and small GPUs with quantised GGUF models |
+| **TensorRT-LLM**, **Triton** | maximum performance on NVIDIA hardware |
+
+:::info[TGI is in maintenance mode]
+Hugging Face's **Text Generation Inference** was a popular choice in earlier tutorials. Since 11 December 2025 it accepts only minor fixes, and Hugging Face recommends vLLM or SGLang for new deployments.
+:::
+
+Most engines expose the **OpenAI-compatible** API, so the same client code (8.3) works against a self-hosted model by changing the base URL.
+
+### Streaming tokens
+
+Users judge LLM apps by **time to first token** (TTFT), not total time. Streaming sends tokens as they're generated, usually as **server-sent events** (SSE). A minimal streaming endpoint, with a stand-in generator in place of the model:
+
+```python title="streaming.py" run
+import asyncio
+from fastapi import FastAPI
+from fastapi.responses import StreamingResponse
+
+llm_app = FastAPI()
+ANSWER = "Casual leave is 12 days per calendar year, credited on 1 January; unused CL lapses on 31 December (Leave policy)."
+
+async def generate_tokens(question: str):
+    await asyncio.sleep(0.30)                         # prefill: the prompt is processed first
+    for word in ANSWER.split():
+        await asyncio.sleep(0.04)                     # decode: one token at a time
+        yield f"data: {json.dumps({'token': word + ' '})}\n\n"
+    yield "data: [DONE]\n\n"
+
+@llm_app.post("/chat")
+async def chat(body: dict):
+    return StreamingResponse(generate_tokens(body["question"]), media_type="text/event-stream")
+
+# run the app in a real server (TestClient would buffer the whole stream)
+import threading, httpx, uvicorn
+server = uvicorn.Server(uvicorn.Config(llm_app, port=8001, log_level="warning"))
+threading.Thread(target=server.run, daemon=True).start()
+while not server.started:
+    time.sleep(0.05)
+
+start, first, text = time.perf_counter(), None, ""
+with httpx.stream("POST", "http://127.0.0.1:8001/chat", json={"question": "How many CL days?"}) as response:
+    for line in response.iter_lines():
+        if not line.startswith("data: ") or line == "data: [DONE]":
+            continue
+        first = first or time.perf_counter() - start
+        text += json.loads(line[6:])["token"]
+total = time.perf_counter() - start
+print(text.strip())
+server.should_exit = True
+print(f"time to first token {first*1000:.0f} ms · total {total*1000:.0f} ms — the user starts reading {total/first:.1f}× sooner")
+```
+{/* output:start */}
+```output
+Casual leave is 12 days per calendar year, credited on 1 January; unused CL lapses on 31 December (Leave policy).
+time to first token 397 ms · total 1166 ms — the user starts reading 2.9× sooner
+```
+{/* output:end */}
+
+### An LLM gateway: retries, fallback, caching
+
+Production LLM apps rarely call one provider directly. A **gateway** sits in between and handles rate limits, outages, cost and logging in one place. Here is the core of one, with stand-in providers — the primary returns "429 rate limited" twice, then works:
+
+```python title="gateway.py" run
+import hashlib
+
+class RetryableError(Exception):
+    pass
+
+class Provider:
+    def __init__(self, name, price_per_1k_tokens, failures=0):
+        self.name, self.price, self.failures = name, price_per_1k_tokens, failures
+    def complete(self, prompt):
+        if self.failures > 0:
+            self.failures -= 1
+            raise RetryableError("429 rate limited")
+        return f"[{self.name}] answer to: {prompt[:30]}", len(prompt.split()) + 40     # text, tokens
+
+class LLMGateway:
+    def __init__(self, providers, max_retries=1):
+        self.providers, self.max_retries, self.cache, self.log = providers, max_retries, {}, []
+
+    def complete(self, prompt):
+        key = hashlib.sha256(" ".join(prompt.lower().split()).encode()).hexdigest()
+        if key in self.cache:
+            self.log.append({"provider": "cache", "attempts": 0, "cost_usd": 0.0})
+            return self.cache[key]
+        attempts = 0
+        for provider in self.providers:                          # fallback order
+            for retry in range(self.max_retries + 1):
+                attempts += 1
+                try:
+                    text, tokens = provider.complete(prompt)
+                    self.cache[key] = text
+                    self.log.append({"provider": provider.name, "attempts": attempts,
+                                     "cost_usd": round(tokens / 1000 * provider.price, 5)})
+                    return text
+                except RetryableError as err:
+                    time.sleep(0.01 * 2 ** retry)                # exponential backoff (shortened here)
+        raise RuntimeError("all providers failed")
+
+gateway = LLMGateway([Provider("primary-large", 0.010, failures=2), Provider("backup-small", 0.002)])
+for q in ["How many casual leave days?", "How many  CASUAL leave days?", "What is the per diem in Mumbai?"]:
+    print(gateway.complete(q))
+pd.DataFrame(gateway.log, index=[1, 2, 3])
+```
+{/* output:start */}
+```output
+[backup-small] answer to: How many casual leave days?
+[backup-small] answer to: How many casual leave days?
+[primary-large] answer to: What is the per diem in Mumbai
+```
+<DataFrame data={{"kind": "DataFrame", "columns": ["provider", "attempts", "cost_usd"], "index": ["1", "2", "3"], "indexName": "", "rows": [["backup-small", "3", "0.0001"], ["cache", "0", "0.0000"], ["primary-large", "1", "0.0005"]], "shape": [3, 3], "truncated": false}} />
+{/* output:end */}
+
+The first question exhausted the primary's retry and fell back to the cheaper model; the second was the same question with different spacing and case, served from cache for free; by the third, the primary had recovered. Real gateways add timeouts, per-team budgets and rate limits, PII redaction, semantic caching (by embedding similarity, with care) and tracing — **LiteLLM**, **Portkey**, the **MLflow AI Gateway** and cloud gateways provide these off the shelf.
+
+:::interview
+**"How would you reduce latency for an LLM chat feature?"** Stream tokens to cut perceived latency (time to first token); keep prompts short and put stable content first so prefix caching applies; cache repeated answers; route simple requests to a smaller model; cap output length; and when self-hosting, use an engine with continuous batching and a quantised model sized to the GPU.
+:::
+
+:::lab
+1. Add a `/predict/explain` endpoint that returns the top three features pushing a customer's score up (use the logistic-regression coefficients on the transformed features).
+2. Serve `model.onnx` instead of `model.joblib` in a copy of `app.py` and compare p95 latency.
+3. Add a per-provider **circuit breaker** to the gateway: after three consecutive failures, skip that provider for 30 seconds.
+:::
+
+## ✅ Recap
+
+:::recap
+- Pick the simplest pattern that meets the need: **batch** before **online**; streaming and edge for special cases.
+- A good prediction API loads the model once, validates inputs with a **schema**, exposes **health** and **metrics**, and supports **batch** requests.
+- Measure **p95/p99** latency; batching raises throughput.
+- **ONNX** gives portable, dependency-light, fast inference with identical predictions.
+- LLM serving is about the **KV cache**, **continuous batching** and **quantisation** (vLLM, SGLang, llama.cpp); stream tokens for low TTFT; put a **gateway** in front for retries, fallback, caching and cost control.
+:::
+
+<Quiz
+  questions={[
+    {q: 'The retention team reviews churn risk once a day. Best serving pattern?', options: ['Online API', 'Nightly batch scoring', 'Edge deployment', 'Streaming'], answer: 1, explain: 'No request-time freshness needed — batch is simpler and cheaper.'},
+    {q: 'Why validate requests with a Pydantic schema?', options: ['Faster JSON', 'To reject invalid inputs before they silently corrupt predictions', 'It is required by uvicorn', 'To train the model'], answer: 1, explain: 'Schemas catch skew and bad data at the door.'},
+    {q: 'Which latency number best reflects bad user experiences?', options: ['Mean', 'p95/p99', 'Minimum', 'Median only'], answer: 1, explain: 'Tail latency is what users notice.'},
+    {q: 'What limits how many concurrent users an LLM server can handle, beyond the weights?', options: ['The tokenizer', 'The KV cache memory', 'The API key', 'The prompt template'], answer: 1, explain: 'Each active sequence holds KV cache in GPU memory.'},
+    {q: 'A gateway receives a 429 from the primary provider. Reasonable behaviour?', options: ['Fail immediately', 'Retry with backoff, then fall back to another provider', 'Retry forever', 'Return an empty answer'], answer: 1, explain: 'Bounded retries with backoff, then fallback.'},
+  ]}
+/>

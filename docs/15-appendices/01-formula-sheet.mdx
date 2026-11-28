@@ -1,0 +1,162 @@
+---
+title: "Formula Sheet"
+sidebar_label: "A · Formula Sheet"
+hide_title: true
+part: 15
+module: "A"
+level: Beginner
+time: "reference"
+sources: [notes, pg, extra]
+description: "The formulas used across the guide on one page: descriptive statistics, probability and distributions, inference and A/B testing, correlation, regression and regularisation, classification and regression metrics, trees, distances, clustering and PCA, gradient descent and optimisers, activations and losses, convolution sizes, attention and transformers, embeddings and retrieval metrics, LLM sizing, and monitoring — each with the module that explains it."
+goals:
+  - 'Find any formula used in the guide **in seconds**'
+  - 'Check **notation**: population vs sample, natural log vs log₂'
+  - 'Jump to the **module** that explains each formula'
+---
+
+Notation: $n$ observations, $x_i$ values, $\bar{x}$ sample mean, $\mu$ population mean, $y$ true values, $\hat{y}$ predictions, $p$ probabilities. Module numbers are in the last column.
+
+## 📊 Descriptive statistics
+
+| Quantity | Formula | Module |
+|---|---|---|
+| Mean | $\bar{x} = \frac{1}{n}\sum_{i=1}^{n} x_i$ | 3.1 |
+| Variance (population) | $\sigma^2 = \frac{1}{N}\sum (x_i-\mu)^2$ | 3.1 |
+| Variance (sample) | $s^2 = \frac{1}{n-1}\sum (x_i-\bar{x})^2$ | 3.1 |
+| Standard deviation | $s = \sqrt{s^2}$ | 3.1 |
+| z-score | $z = \frac{x-\mu}{\sigma}$ | 3.1, 4.5 |
+| IQR outlier fences | $Q_1 - 1.5\,\mathrm{IQR}$ and $Q_3 + 1.5\,\mathrm{IQR}$, with $\mathrm{IQR} = Q_3 - Q_1$ | 3.1, 4.3 |
+| Coefficient of variation | $\mathrm{CV} = s / \bar{x}$ | 3.1 |
+| Skewness (sample, moment form) | $\frac{1}{n}\sum \left(\frac{x_i-\bar{x}}{s}\right)^3$ | 3.1 |
+
+## 🎲 Probability and distributions
+
+| Rule / distribution | Formula | Module |
+|---|---|---|
+| Addition | $P(A \cup B) = P(A) + P(B) - P(A \cap B)$ | 3.2 |
+| Conditional | $P(A \mid B) = \frac{P(A \cap B)}{P(B)}$ | 3.2 |
+| Bayes' theorem | $P(A \mid B) = \frac{P(B \mid A)\,P(A)}{P(B)}$ | 3.2, 5.5 |
+| Binomial | $P(X=k) = \binom{n}{k} p^k (1-p)^{n-k}$, mean $np$, variance $np(1-p)$ | 3.2 |
+| Poisson | $P(X=k) = \frac{\lambda^k e^{-\lambda}}{k!}$, mean = variance $= \lambda$ | 3.2 |
+| Normal density | $f(x) = \frac{1}{\sigma\sqrt{2\pi}}\, e^{-\frac{(x-\mu)^2}{2\sigma^2}}$ | 3.2 |
+| Empirical rule | ≈ 68% / 95% / 99.7% within 1 / 2 / 3 $\sigma$ | 3.2 |
+| Expected value | $E[X] = \sum x\,P(x)$ | 3.2 |
+
+## 🔬 Inference and A/B testing
+
+| Quantity | Formula | Module |
+|---|---|---|
+| Standard error of the mean | $\mathrm{SE} = s / \sqrt{n}$ | 3.3 |
+| 95% confidence interval | $\bar{x} \pm 1.96\,\mathrm{SE}$ (large $n$; use $t$ for small $n$) | 3.3 |
+| One-sample t statistic | $t = \frac{\bar{x}-\mu_0}{s/\sqrt{n}}$ | 3.3 |
+| Two-proportion z test | $z = \frac{\hat{p}_1-\hat{p}_2}{\sqrt{\hat{p}(1-\hat{p})\left(\frac{1}{n_1}+\frac{1}{n_2}\right)}}$ | 3.3 |
+| Sample size per group (proportions) | $n \approx \frac{(z_{1-\alpha/2}+z_{1-\beta})^2\,[p_1(1-p_1)+p_2(1-p_2)]}{(p_1-p_2)^2}$ | 3.3 |
+| Chi-square statistic | $\chi^2 = \sum \frac{(O-E)^2}{E}$ | 3.3 |
+
+## 🔗 Correlation and regression
+
+| Quantity | Formula | Module |
+|---|---|---|
+| Covariance (sample) | $\mathrm{cov}(x,y) = \frac{1}{n-1}\sum (x_i-\bar{x})(y_i-\bar{y})$ | 3.3 |
+| Pearson correlation | $r = \frac{\mathrm{cov}(x,y)}{s_x s_y}$, $-1 \le r \le 1$ | 3.3 |
+| Simple linear regression | $\hat{y} = \beta_0 + \beta_1 x$, $\beta_1 = \frac{\mathrm{cov}(x,y)}{s_x^2}$, $\beta_0 = \bar{y} - \beta_1\bar{x}$ | 5.2 |
+| OLS (matrix form) | $\hat{\boldsymbol\beta} = (X^\top X)^{-1} X^\top y$ | 5.2 |
+| Variance inflation factor | $\mathrm{VIF}_j = \frac{1}{1-R_j^2}$ | 4.7 |
+| Ridge objective | $\sum (y_i-\hat{y}_i)^2 + \lambda \sum \beta_j^2$ | 5.4 |
+| Lasso objective | $\sum (y_i-\hat{y}_i)^2 + \lambda \sum \lvert\beta_j\rvert$ | 5.4 |
+| Elastic net | $\sum (y_i-\hat{y}_i)^2 + \lambda_1 \sum \lvert\beta_j\rvert + \lambda_2 \sum \beta_j^2$ | 5.4 |
+| Logistic regression | $P(y=1 \mid x) = \sigma(\beta_0 + \boldsymbol\beta^\top x)$, $\sigma(z) = \frac{1}{1+e^{-z}}$ | 5.5 |
+
+## 📏 Model evaluation metrics
+
+**Regression** (5.3)
+
+| Metric | Formula |
+|---|---|
+| MAE | $\frac{1}{n}\sum \lvert y_i - \hat{y}_i \rvert$ |
+| MSE / RMSE | $\frac{1}{n}\sum (y_i - \hat{y}_i)^2$ / its square root |
+| MAPE | $\frac{100\%}{n}\sum \left\lvert \frac{y_i - \hat{y}_i}{y_i} \right\rvert$ |
+| $R^2$ | $1 - \frac{\sum (y_i-\hat{y}_i)^2}{\sum (y_i-\bar{y})^2}$ (can be negative on test data) |
+| Adjusted $R^2$ | $1 - (1-R^2)\frac{n-1}{n-p-1}$ |
+
+**Classification** (5.6) — from the confusion matrix (TP, FP, TN, FN)
+
+| Metric | Formula |
+|---|---|
+| Accuracy | $\frac{TP+TN}{TP+TN+FP+FN}$ |
+| Precision | $\frac{TP}{TP+FP}$ |
+| Recall (sensitivity, TPR) | $\frac{TP}{TP+FN}$ |
+| Specificity (TNR) | $\frac{TN}{TN+FP}$; false-positive rate $= 1 - $ specificity |
+| F1 | $2\cdot\frac{\text{precision}\cdot\text{recall}}{\text{precision}+\text{recall}}$ |
+| $F_\beta$ | $(1+\beta^2)\frac{PR}{\beta^2 P + R}$ ($\beta > 1$ favours recall) |
+| Log loss | $-\frac{1}{n}\sum \left[y_i\log p_i + (1-y_i)\log(1-p_i)\right]$ |
+| ROC-AUC | probability that a random positive is scored above a random negative |
+
+## 🌳 Trees, distances, clustering and PCA
+
+| Quantity | Formula | Module |
+|---|---|---|
+| Gini impurity | $G = 1 - \sum_k p_k^2$ | 5.5 |
+| Entropy | $H = -\sum_k p_k \log_2 p_k$ | 5.5 |
+| Information gain | $H(\text{parent}) - \sum_j \frac{n_j}{n} H(\text{child}_j)$ | 5.5 |
+| Euclidean distance | $\sqrt{\sum (x_i - y_i)^2}$ | 5.5, 3.4 |
+| Manhattan distance | $\sum \lvert x_i - y_i \rvert$ | 5.5 |
+| Minkowski distance | $\left(\sum \lvert x_i - y_i\rvert^p\right)^{1/p}$ ($p=1$ Manhattan, $p=2$ Euclidean) | 5.5 |
+| Cosine similarity | $\frac{x \cdot y}{\lVert x\rVert\,\lVert y\rVert}$ | 3.4, 9.1 |
+| k-means objective (inertia) | $\sum_{k}\sum_{x \in C_k} \lVert x - \mu_k\rVert^2$ | 5.9 |
+| Silhouette (one point) | $s = \frac{b-a}{\max(a,b)}$ | 5.9 |
+| PCA explained variance | $\frac{\lambda_j}{\sum_k \lambda_k}$ (eigenvalues of the covariance matrix) | 4.9, 3.4 |
+
+## 🧠 Optimisation and deep learning
+
+| Quantity | Formula | Module |
+|---|---|---|
+| Gradient descent | $w \leftarrow w - \eta\,\frac{\partial L}{\partial w}$ | 3.4, 5.2, 6.3 |
+| Momentum | $v \leftarrow \beta v + (1-\beta)\nabla L$; $w \leftarrow w - \eta v$ | 6.3 |
+| Adam | $m \leftarrow \beta_1 m + (1-\beta_1) g$; $v \leftarrow \beta_2 v + (1-\beta_2) g^2$; $w \leftarrow w - \eta\,\frac{\hat{m}}{\sqrt{\hat{v}}+\epsilon}$ (bias-corrected $\hat m, \hat v$) | 6.3 |
+| Neuron | $a = f(\mathbf{w}^\top \mathbf{x} + b)$ | 6.1 |
+| ReLU / sigmoid / tanh | $\max(0,z)$ / $\frac{1}{1+e^{-z}}$ / $\frac{e^z-e^{-z}}{e^z+e^{-z}}$ | 6.1 |
+| Softmax | $\mathrm{softmax}(z)_k = \frac{e^{z_k}}{\sum_j e^{z_j}}$ | 6.1 |
+| Cross-entropy (multi-class) | $L = -\sum_k y_k \log \hat{y}_k$ | 6.2 |
+| Chain rule (backprop) | $\frac{\partial L}{\partial w} = \frac{\partial L}{\partial a}\cdot\frac{\partial a}{\partial z}\cdot\frac{\partial z}{\partial w}$ | 6.2 |
+| L2 penalty | $L + \lambda\sum w^2$ | 6.6 |
+| Conv output size | $\left\lfloor \frac{n + 2p - k}{s} \right\rfloor + 1$ (input $n$, kernel $k$, padding $p$, stride $s$) | 6.7 |
+| Conv layer parameters | $(k_h \cdot k_w \cdot C_{in} + 1)\cdot C_{out}$ | 6.7 |
+| GRU update | $h_t = (1-z_t)\odot h_{t-1} + z_t \odot \tilde{h}_t$ | 6.9 |
+
+## ✨ Transformers and LLMs
+
+| Quantity | Formula | Module |
+|---|---|---|
+| Scaled dot-product attention | $\mathrm{Attention}(Q,K,V) = \mathrm{softmax}\!\left(\frac{QK^\top}{\sqrt{d_k}}\right)V$ | 7.5, 7.6, 8.2 |
+| Perplexity | $\mathrm{PPL} = \exp\!\left(-\frac{1}{N}\sum_{t}\log p(w_t \mid w_{\lt t})\right)$ | 8.2 |
+| Temperature sampling | $p_k \propto \exp(z_k / T)$ | 8.2, 8.3 |
+| TF-IDF | $\mathrm{tf}(t,d)\cdot\log\frac{N}{\mathrm{df}(t)}$ (scikit-learn adds smoothing) | 7.2 |
+| LoRA parameters per matrix | $r\,(d_{in} + d_{out})$ instead of $d_{in}\, d_{out}$ | 9.10 |
+| Model weights memory | parameters × bytes per parameter (FP16 = 2, FP8 = 1, INT4 ≈ 0.5) | 12.6 |
+| KV cache per token | $2 \times \text{layers} \times \text{KV heads} \times \text{head dim} \times \text{bytes}$ | 12.6 |
+| Token cost | $\frac{\text{input tokens}}{10^6}\cdot p_{in} + \frac{\text{output tokens}}{10^6}\cdot p_{out}$ | 8.3, 12.6 |
+
+## 🔎 Retrieval and evaluation
+
+| Metric | Formula | Module |
+|---|---|---|
+| Hit rate @k (recall@k) | share of queries with a relevant item in the top $k$ | 9.9, 14.2 |
+| Precision @k | $\frac{\text{relevant in top } k}{k}$ | 9.9 |
+| MRR | $\frac{1}{\lvert Q\rvert}\sum_q \frac{1}{\mathrm{rank}_q}$ | 9.9 |
+| nDCG @k | $\frac{\mathrm{DCG}@k}{\mathrm{IDCG}@k}$, $\mathrm{DCG}@k = \sum_{i=1}^{k} \frac{\mathrm{rel}_i}{\log_2(i+1)}$ | 9.9 |
+| BM25 (term weight) | $\mathrm{IDF}(t)\cdot\frac{f(t,d)\,(k_1+1)}{f(t,d) + k_1\left(1-b+b\frac{\lvert d\rvert}{\mathrm{avgdl}}\right)}$ | 7.2, 9.4 |
+
+## 📈 Monitoring and operations
+
+| Quantity | Formula | Module |
+|---|---|---|
+| Population Stability Index | $\mathrm{PSI} = \sum_{\text{bins}} (c - r)\,\ln\frac{c}{r}$ (< 0.1 stable, 0.1–0.25 moderate, > 0.25 significant) | 12.8 |
+| Error budget | $(1 - \mathrm{SLO}) \times \text{requests}$ | 12.7 |
+| Percentile latency | p95 = value below which 95% of requests fall | 12.3, 12.7 |
+| Demographic parity difference | $\max_g P(\hat{y}=1 \mid g) - \min_g P(\hat{y}=1 \mid g)$ | 12.9 |
+| Equal opportunity gap | $\max_g \mathrm{TPR}_g - \min_g \mathrm{TPR}_g$ | 12.9 |
+
+:::fromnotes[From your notes]
+Several formulas in the handwritten notes needed a fix — the variance without the sum (p3), the R² definition (p14), the swapped Lasso name (p16) and the GRU equations written under LSTM (p73). The versions on this page are the corrected ones; Appendix E lists every correction.
+:::

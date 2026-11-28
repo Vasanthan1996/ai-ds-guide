@@ -1,0 +1,230 @@
+---
+title: "Cursor"
+sidebar_label: "13.2 · Cursor"
+hide_title: true
+part: 13
+module: "13.2"
+level: Intermediate
+time: "75 min"
+sources: [pg, agentic, extra]
+description: "Cursor, the AI-first code editor: Tab, the Agent and planning, checkpoints, parallel and cloud agents, Bugbot pull-request reviews and the CLI; project rules in .cursor/rules with their four application modes, AGENTS.md, user and team rules; @-context and ignore files; connecting MCP servers with .cursor/mcp.json and smoke-testing the configuration by launching the server exactly as the editor would; and safe auto-run settings."
+goals:
+  - 'Use Cursor''s **Tab, Agent, planning and checkpoints** effectively'
+  - 'Write **project rules** and choose the right application mode'
+  - 'Connect **MCP servers** and test the configuration before sharing it'
+  - 'Choose safe **run and approval** settings for agents'
+  - 'Know where **cloud agents** and **Bugbot** fit'
+---
+
+## 🖱️ What Cursor is
+
+**Cursor** is a code editor built on VS Code — your extensions, themes and keybindings carry over — with AI designed into every part. Its company, Anysphere, became one of the fastest-growing developer-tool businesses and was acquired by **SpaceX** in a deal that closed on **14 August 2026**; Cursor continues as a subsidiary under its own name.
+
+| Feature | What it does |
+|---|---|
+| **Tab** | multi-line completions and next-edit predictions; jumps to the next place you'll need to change |
+| **Agent** | the main chat: searches the codebase, edits many files, runs terminal commands, fixes its own errors |
+| **Planning** | have the agent research and write a plan you approve before it edits anything |
+| **Checkpoints** | restore the code to the state before any agent step |
+| **Parallel agents** | several agents at once on separate git worktrees or machines (since Cursor 2.0, October 2025) |
+| **Cloud agents** | agents on Cursor's machines that clone your repo, work on a branch and hand back a pull request — start them from the editor, web, Slack or GitHub |
+| **Bugbot** | automated pull-request review on GitHub that can also propose fixes |
+| **CLI** | the agent in your terminal and in CI scripts |
+| **Models** | frontier models from several providers plus Cursor's own Composer models |
+
+There's a free tier with limited agent use and paid individual and team plans with usage allowances; check cursor.com/pricing, as plans change frequently.
+
+## 🧭 A productive Agent loop
+
+1. **Point at the context**: `@`-mention the files, folders, docs or past chats that matter. Cursor also indexes the codebase for semantic search.
+2. **Plan first** for anything bigger than a small fix: ask for a plan, correct it, then let the agent implement it.
+3. **Keep tasks small**: one behaviour per conversation. Start a new chat when the topic changes — long chats drag stale context along.
+4. **Review the diff**, not the chat message. The agent's summary is a claim; the diff and the test run are the evidence.
+5. **Use checkpoints** to undo a bad step instead of asking the agent to "put it back".
+6. **Run the tests** — better, put the test command in your rules so the agent runs them itself.
+
+Keep secrets and bulky generated files out of the AI's view with a `.cursorignore` file (gitignore syntax), and turn on **Privacy Mode** for work code if your plan doesn't enforce it.
+
+## 📜 Project rules
+
+Rules are persistent instructions added to the agent's context. **Project rules** live in `.cursor/rules/` as `.mdc` files — Markdown with a small frontmatter block (a plain `.md` file there is ignored). How a rule gets applied depends on three fields:
+
+| Mode | Frontmatter | Applied |
+|---|---|---|
+| **Always Apply** | `alwaysApply: true` | in every chat |
+| **Apply to Specific Files** | `globs:` set, `alwaysApply: false` | when a matching file is in context |
+| **Apply Intelligently** | `description:` only | when the agent judges the description relevant |
+| **Apply Manually** | none of the above | only when you `@`-mention the rule |
+
+The churn service's three rules, generated from `agent-rules.yaml`:
+
+```markdown title="examples/churn-service/.cursor/rules/api.mdc"
+---
+description: API code
+globs: churn_service/app.py
+alwaysApply: false
+---
+<!-- Generated from agent-rules.yaml by tools/sync_agent_rules.py. Do not edit by hand. -->
+# API code
+
+- Endpoints take and return Pydantic models; invalid input must produce HTTP 422, never 500.
+- New request fields need validation constraints (ranges, allowed values) in the schema.
+- Never log names, phone numbers or raw customer IDs; use the pseudonymised reference from the monitoring guide (12.7).
+```
+
+A rule that never triggers is worse than none — you think it's working. This check reads each rule the way Cursor's documentation describes and reports the mode it will actually get:
+
+```python title="check_cursor_rules.py" run
+from pathlib import Path
+import yaml
+
+def rule_mode(front: dict) -> str:
+    if front.get("alwaysApply"):
+        return "Always Apply"
+    if front.get("globs"):
+        return f"Apply to Specific Files ({front['globs']})"
+    if front.get("description"):
+        return "Apply Intelligently (agent decides from the description)"
+    return "Apply Manually (only when @-mentioned)"
+
+def inspect(path: Path) -> str:
+    text = path.read_text()
+    if path.suffix != ".mdc" or not text.startswith("---"):
+        return "IGNORED — project rules must be .mdc files starting with frontmatter"
+    return rule_mode(yaml.safe_load(text.split("---")[1]) or {})
+
+rules_dir = Path("examples/churn-service/.cursor/rules")
+for path in sorted(rules_dir.iterdir()):
+    print(f"{path.name:12} → {inspect(path)}")
+
+# three common mistakes, checked the same way
+scratch = Path("scratch-rules"); scratch.mkdir(exist_ok=True)
+(scratch / "style.md").write_text("# Style\n- use black\n")
+(scratch / "review.mdc").write_text("---\ndescription: Code review checklist\nalwaysApply: false\n---\n- check tests\n")
+(scratch / "notes.mdc").write_text("---\nalwaysApply: false\n---\n- misc\n")
+print()
+for path in sorted(scratch.iterdir()):
+    print(f"{path.name:12} → {inspect(path)}")
+```
+{/* output:start */}
+```output
+api.mdc      → Apply to Specific Files (churn_service/app.py)
+general.mdc  → Always Apply
+tests.mdc    → Apply to Specific Files (tests/**/*.py)
+
+notes.mdc    → Apply Manually (only when @-mentioned)
+review.mdc   → Apply Intelligently (agent decides from the description)
+style.md     → IGNORED — project rules must be .mdc files starting with frontmatter
+```
+{/* output:end */}
+
+Beyond project rules:
+
+- **`AGENTS.md`** in the root (and subfolders) — plain Markdown, no frontmatter; nested files add to their parents. It's read by Copilot, Antigravity, Kiro and others too, so it's the best home for shared instructions (13.5).
+- **User rules** (Settings → Rules) — your personal preferences in every project.
+- **Team rules** — set by admins on team plans, and enforceable. When guidance conflicts: **team → project → user**.
+
+## 🔌 MCP servers in Cursor
+
+Cursor connects to MCP servers (10.9) listed in `.cursor/mcp.json` (project, shareable) or `~/.cursor/mcp.json` (all projects). Variables such as `${workspaceFolder}` and `${env:NAME}` keep paths portable and secrets out of the file. Connecting the HR server from Part 10:
+
+```json title=".cursor/mcp.json" file=.cursor/mcp.json
+{
+  "mcpServers": {
+    "kaveri-hr": {
+      "type": "stdio",
+      "command": "python",
+      "args": ["${workspaceFolder}/examples/mcp-hr-server/server.py"],
+      "env": {"HR_API_TOKEN": "${env:HR_API_TOKEN}"}
+    }
+  }
+}
+```
+
+Before committing a config your whole team will use, **smoke-test** it: resolve the variables and launch each server exactly as the editor would, then list what the agent will see — including each tool's annotations, which tell you which tools change data:
+
+```python title="smoke_test_mcp.py" run
+import asyncio, json, logging, os, re, shutil, sys
+from pathlib import Path
+from mcp import Client, StdioServerParameters
+
+logging.disable(logging.INFO)
+workspace = Path.cwd()
+
+def resolve(value: str) -> str:
+    value = value.replace("${workspaceFolder}", str(workspace)).replace("${userHome}", str(Path.home()))
+    return re.sub(r"\$\{env:([A-Za-z_]+)\}", lambda m: os.environ.get(m.group(1), ""), value)
+
+async def smoke_test(config_path: str):
+    servers = json.loads(Path(config_path).read_text())["mcpServers"]
+    for name, cfg in servers.items():
+        command = shutil.which(resolve(cfg["command"])) or sys.executable
+        params = StdioServerParameters(command=command, args=[resolve(a) for a in cfg.get("args", [])],
+                                       env={**os.environ, **{k: resolve(v) for k, v in cfg.get("env", {}).items()}})
+        async with Client(params) as client:
+            tools = (await client.list_tools()).tools
+            print(f"✅ {name}: {len(tools)} tools")
+            for t in tools:
+                a = t.annotations
+                kind = "read-only" if a and a.read_only_hint else "CHANGES DATA"   # SDK 2.x: snake_case names
+                print(f"   {t.name:18} {kind:13} {t.description.splitlines()[0][:60]}")
+
+asyncio.run(smoke_test(".cursor/mcp.json"))
+```
+{/* output:start */}
+```output
+✅ kaveri-hr: 3 tools
+   search_handbook    read-only     Search the Kaveri Analytics employee handbook. Returns the b
+   get_leave_balance  read-only     Return an employee's remaining casual (CL), sick (SL) and ea
+   apply_leave        CHANGES DATA  Submit a leave request (start_date YYYY-MM-DD). The user is
+```
+{/* output:end */}
+
+By default Cursor asks you to approve **every** MCP tool call, showing its arguments. The annotations above are what a sensible allowlist is built from: let `search_handbook` and `get_leave_balance` run automatically if you like, but keep `apply_leave` behind an approval.
+
+:::danger[MCP servers run with your permissions]
+A local MCP server is a program on your machine with your access; a remote one sees whatever the agent sends it. Install servers only from sources you trust, pin their versions, review what tools they expose, and remember that tool **outputs** can contain prompt injections (10.13) — text that tries to make the agent do something else.
+:::
+
+## ⚙️ Run modes: how much autonomy?
+
+Cursor lets you choose whether the agent must ask before running terminal commands and MCP tools — always ask, an allowlist of safe commands, or an automatic mode where a classifier reviews risky calls. Practical defaults:
+
+- **Allowlist** read-only and test commands (`pytest`, `ruff check`, `git status`, `git diff`).
+- **Always ask** for anything that deletes, deploys, pushes, installs packages or touches credentials.
+- Never use fully automatic modes on a repository or branch you haven't reviewed — instructions hidden in a README, an issue or a dependency can steer an over-trusted agent.
+- For long unattended tasks, prefer **cloud agents** or a container: the agent works on its own machine and branch, and you review a pull request.
+
+## ☁️ Cloud agents and Bugbot
+
+Cloud agents suit well-defined tasks you'd otherwise queue: "add a regression test for issue 42", "upgrade FastAPI and fix deprecations". Give them the same things a new teammate needs — `AGENTS.md`, test commands, and access only to what the task requires. **Bugbot** reviews pull requests on GitHub (yours and the agents') and can propose fixes; like Copilot code review, it's a strong first pass, not the required human approval.
+
+:::interview
+**"What's the difference between a Cursor rule and AGENTS.md?"** Both add persistent instructions to the agent's context. Project rules (`.cursor/rules/*.mdc`) are Cursor-specific and can apply always, by file glob, by agent judgement or on @-mention. `AGENTS.md` is plain Markdown read by many tools (Copilot, Antigravity, Kiro and others), applies by directory, and is the better home for instructions every tool should follow.
+:::
+
+:::lab
+1. Add an "Apply Intelligently" rule `data-science.mdc` with a description that makes the agent use it only for notebook or pandas work. Test it with two prompts — one that should trigger it and one that shouldn't.
+2. Extend the MCP smoke test so it fails if any server exposes a tool without annotations.
+3. Write a `.cursorignore` for the churn service that hides `data/`, `artifacts/` and `.env`, and explain what the agent can no longer do.
+:::
+
+## ✅ Recap
+
+:::recap
+- Cursor combines **Tab, Agent, planning, checkpoints, parallel and cloud agents, Bugbot and a CLI**; it's now owned by SpaceX but runs as Cursor.
+- Work in small, planned steps; review **diffs and test runs**, not summaries.
+- Project rules are **`.mdc` files with frontmatter** in `.cursor/rules/` — four modes; check that each rule actually triggers. Use **`AGENTS.md`** for cross-tool instructions.
+- MCP servers go in **`.cursor/mcp.json`**; smoke-test configs, read tool annotations, and keep data-changing tools behind approval.
+- Choose run modes deliberately: **allowlist safe commands, ask for risky ones**, isolate unattended agents.
+:::
+
+<Quiz
+  questions={[
+    {q: 'A file .cursor/rules/style.md (no frontmatter) contains your style guide. What does Cursor do with it?', options: ['Applies it always', 'Ignores it — project rules must be .mdc files with frontmatter', 'Applies it to Python files', 'Converts it automatically'], answer: 1, explain: 'Plain .md files in .cursor/rules are ignored.'},
+    {q: 'A rule has only a description. When is it applied?', options: ['Always', 'When the agent judges it relevant', 'Never', 'Only on Fridays'], answer: 1, explain: 'That is "Apply Intelligently".'},
+    {q: 'Which MCP tool from the HR server should stay behind an approval?', options: ['search_handbook', 'get_leave_balance', 'apply_leave', 'None'], answer: 2, explain: 'It changes data; the others are read-only.'},
+    {q: 'Where do shared, cross-tool agent instructions belong?', options: ['User rules', 'AGENTS.md', 'A comment in main.py', 'Team chat'], answer: 1, explain: 'AGENTS.md is read by Cursor, Copilot, Antigravity, Kiro and others.'},
+    {q: 'An agent summary says "all tests pass". What do you check?', options: ['Nothing', 'The diff and the actual test output', 'The model name', 'The token count'], answer: 1, explain: 'Summaries are claims; evidence is in the diff and test run.'},
+  ]}
+/>

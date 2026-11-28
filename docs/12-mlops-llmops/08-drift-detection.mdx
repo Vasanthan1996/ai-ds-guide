@@ -1,0 +1,316 @@
+---
+title: "Data Drift, Concept Drift & Retraining"
+sidebar_label: "12.8 · Drift Detection"
+hide_title: true
+part: 12
+module: "12.8"
+level: Advanced
+time: "100 min"
+sources: [pg, agentic, extra]
+description: "Why models decay: covariate, prior, concept and prediction drift, and upstream data bugs that look like drift; the Population Stability Index built from scratch; KS and chi-square tests and why p-values mislead at scale; a per-feature drift report for the churn model after a price rise, a marketing campaign and a new city; an Evidently drift report; a concept-drift case that input monitoring cannot see; retraining policies; and drift in LLM apps — query-topic shift, coverage gaps and provider model changes."
+goals:
+  - 'Name the **types of drift** and what each one breaks'
+  - 'Compute **PSI** by hand and interpret it; use **KS / chi-square** tests with care'
+  - 'Produce a **per-feature drift report** and an **Evidently** report'
+  - 'Recognise **concept drift** that only labels reveal'
+  - 'Design a **retraining policy** and monitor **LLM query drift**'
+---
+
+## 🌊 Why models decay
+
+A model is a snapshot of the relationship between inputs and outcomes *at training time*. The world keeps moving:
+
+| Type | What changes | Example (churn) | Detect with |
+|---|---|---|---|
+| **Covariate (data) drift** | the inputs P(X) | a campaign brings younger, monthly-plan customers | input distributions vs training |
+| **Prior (label) drift** | the outcome rate P(y) | churn rises across the market in a recession | label rate, once known |
+| **Concept drift** | the relationship P(y given X) | a competitor's cheap premium plan makes *Premium* customers leave | performance on fresh labels |
+| **Prediction drift** | the model's outputs | share predicted to churn jumps from 37% to 50% (12.7) | score distribution |
+| **Data bugs** (not real drift) | a pipeline change | charges suddenly arrive in paise instead of rupees | schema/range checks, drift alerts |
+
+Covariate drift doesn't always hurt — the model may still be right for the new customers — but it's the earliest warning you get. Concept drift always hurts, and inputs alone can't show it.
+
+## 📏 Population Stability Index (PSI)
+
+PSI compares how a feature is distributed across bins in a **reference** window (training data) and a **current** window (recent production). For each bin, with shares *r* and *c*:
+
+$$\text{PSI} = \sum_{\text{bins}} (c - r)\,\ln\frac{c}{r}$$
+
+Common rule of thumb: **< 0.1** stable · **0.1–0.25** moderate shift, investigate · **> 0.25** significant shift. Built from scratch, with bins taken from reference quantiles:
+
+```python title="psi.py" run
+import numpy as np
+import pandas as pd
+
+def psi(reference, current, bins=10, eps=1e-4):
+    """Population Stability Index. Numeric: quantile bins of the reference. Categorical: one bin per value."""
+    reference, current = pd.Series(reference).dropna(), pd.Series(current).dropna()
+    if pd.api.types.is_numeric_dtype(reference):
+        edges = np.unique(np.quantile(reference, np.linspace(0, 1, bins + 1)))
+        edges[0], edges[-1] = -np.inf, np.inf
+        r = pd.cut(reference, edges).value_counts(normalize=True, sort=False)
+        c = pd.cut(current, edges).value_counts(normalize=True, sort=False)
+    else:
+        cats = sorted(set(reference) | set(current))
+        r = reference.value_counts(normalize=True).reindex(cats, fill_value=0)
+        c = current.value_counts(normalize=True).reindex(cats, fill_value=0)
+    r, c = r.to_numpy() + eps, c.to_numpy() + eps
+    return float(np.sum((c - r) * np.log(c / r)))
+
+rng = np.random.default_rng(0)
+base = rng.normal(800, 200, 5000)
+for label, cur in [("same distribution", rng.normal(800, 200, 5000)),
+                   ("mean +5%", rng.normal(840, 200, 5000)),
+                   ("mean +15%", rng.normal(920, 200, 5000)),
+                   ("mean +30%", rng.normal(1040, 200, 5000))]:
+    print(f"{label:18} PSI = {psi(base, cur):.3f}")
+```
+{/* output:start */}
+```output
+same distribution  PSI = 0.005
+mean +5%           PSI = 0.046
+mean +15%          PSI = 0.351
+mean +30%          PSI = 1.339
+```
+{/* output:end */}
+
+## 🔬 A drift report for the churn model
+
+The reference is the training data. The current window is a simulated production month in which three things happened: a **12% tariff increase** (`monthly_charges`), a **marketing campaign** that brought in more short-tenure, monthly-contract customers, and expansion to a **new city, Coimbatore**, which the model has never seen.
+
+```python title="drift_report.py" run rows=12
+import sys
+from pathlib import Path
+from scipy import stats
+
+sys.path.insert(0, "examples/churn-service")
+from churn_service.features import CATEGORICAL, NUMERIC
+
+reference = pd.read_csv("examples/churn-service/data/customers_churn_clean.csv")
+risky = (reference.contract == "Monthly") & (reference.tenure_months < 12)
+current = reference.sample(3000, replace=True, weights=np.where(risky, 5.0, 1.0), random_state=7).reset_index(drop=True)
+current["monthly_charges"] = (current.monthly_charges * 1.12).round(0)                   # tariff increase
+current["total_charges"] = current.monthly_charges * current.tenure_months
+new_city = rng.random(len(current)) < 0.10
+current.loc[new_city, "city"] = "Coimbatore"                                             # new market
+
+rows = []
+for col in NUMERIC + CATEGORICAL:
+    if col in NUMERIC:
+        test, p = "KS", stats.ks_2samp(reference[col].dropna(), current[col].dropna()).pvalue
+    else:
+        cats = sorted(set(reference[col]) | set(current[col]))
+        table = [[(reference[col] == k).sum() for k in cats], [(current[col] == k).sum() for k in cats]]
+        test, p = "chi²", stats.chi2_contingency(np.array(table) + 1)[1]
+    value = psi(reference[col], current[col])
+    rows.append({"feature": col, "PSI": round(value, 3), "test": test, "p-value": f"{p:.1e}",
+                 "status": "🔴 significant" if value > 0.25 else "🟠 moderate" if value > 0.1 else "🟢 stable"})
+report = pd.DataFrame(rows).sort_values("PSI", ascending=False).reset_index(drop=True)
+unseen = sorted(set(current.city) - set(reference.city))
+print(f"categories never seen in training: city → {unseen} ({new_city.mean():.0%} of current rows)")
+report
+```
+{/* output:start */}
+```output
+categories never seen in training: city → ['Coimbatore'] (11% of current rows)
+```
+<DataFrame data={{"kind": "DataFrame", "columns": ["feature", "PSI", "test", "p-value", "status"], "index": ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11"], "indexName": "", "rows": [["city", "0.749", "chi²", "1.2e-45", "🔴 significant"], ["monthly_charges", "0.493", "KS", "1.2e-37", "🔴 significant"], ["tenure_months", "0.280", "KS", "3.0e-65", "🔴 significant"], ["total_charges", "0.196", "KS", "1.0e-42", "🟠 moderate"], ["contract", "0.075", "chi²", "1.9e-20", "🟢 stable"], ["support_tickets", "0.008", "KS", "4.4e-01", "🟢 stable"], ["age", "0.005", "KS", "9.1e-01", "🟢 stable"], ["last_login_days", "0.005", "KS", "9.0e-01", "🟢 stable"], ["payment_method", "0.005", "chi²", "2.2e-01", "🟢 stable"], ["satisfaction", "0.001", "KS", "9.8e-01", "🟢 stable"], ["gender", "0.001", "chi²", "2.7e-01", "🟢 stable"], ["plan", "0.001", "chi²", "7.1e-01", "🟢 stable"]], "shape": [12, 5], "truncated": false}} />
+{/* output:end */}
+
+How to read it:
+
+- `monthly_charges` drifted because of the tariff change — a **known, explainable** shift. Decide whether the model should be retrained on new prices. `total_charges` moved less, because higher prices and shorter tenures partly cancel out — read drift per feature *and* in context.
+- `tenure_months` shifted because of the campaign — a real **population change** (`contract` moved too, though below the 0.1 line).
+- `city` drifted because of **Coimbatore**: with `handle_unknown="ignore"`, the model silently treats these customers as "no city", which may or may not be reasonable. Unseen categories deserve their own alert.
+- Look at the **p-values**: almost everything is "significant" even where PSI says the change is tiny. With thousands of rows, statistical tests detect differences too small to matter. Use an **effect size** (PSI, Wasserstein distance) to decide, and tests only as a second signal.
+
+### Prediction drift
+
+The model's output is the single most useful drift signal, because it summarises every input change *weighted by what the model cares about*:
+
+```python title="prediction_drift.py" run
+import joblib
+from churn_service.train import train
+
+train(Path("examples/churn-service/data/customers_churn_clean.csv"), Path("artifacts"))
+model = joblib.load("artifacts/model.joblib")
+p_ref, p_cur = model.predict_proba(reference)[:, 1], model.predict_proba(current)[:, 1]
+print(f"mean churn score: reference {p_ref.mean():.3f} → current {p_cur.mean():.3f}")
+print(f"share above 0.5:  reference {(p_ref >= 0.5).mean():.1%} → current {(p_cur >= 0.5).mean():.1%}")
+print(f"PSI of the score distribution: {psi(p_ref, p_cur):.3f}")
+```
+{/* output:start */}
+```output
+mean churn score: reference 0.405 → current 0.501
+share above 0.5:  reference 36.8% → current 50.3%
+PSI of the score distribution: 0.118
+```
+{/* output:end */}
+
+The score PSI is moderate (about 0.12), but the share of customers above the **decision threshold** jumped by 13 points — that's what changes how many retention offers go out. For decisions, watch the positive rate as well as the score distribution.
+
+## 📋 The same check with Evidently
+
+**Evidently** is an open-source library that runs dozens of drift tests and produces shareable HTML reports (and JSON for pipelines). It picks a suitable test per column type and size:
+
+```python title="evidently_report.py" run
+from evidently import Report
+from evidently.presets import DataDriftPreset
+
+cols = NUMERIC + CATEGORICAL
+result = Report([DataDriftPreset()]).run(current[cols], reference[cols])
+result.save_html("churn_drift_report.html")
+
+summary = result.dict()["metrics"]
+count = summary[0]["value"]
+print(f"Evidently: {count['count']:.0f} of {len(cols)} columns drifted ({count['share']:.0%})")
+for m in summary[1:]:
+    col, method = m["config"]["column"], m["config"]["method"]
+    print(f"   {col:16} {method:32} {m['value']:.3g}")
+```
+{/* output:start */}
+```output
+Evidently: 4 of 12 columns drifted (33%)
+   age              Wasserstein distance (normed)    0.025
+   tenure_months    Wasserstein distance (normed)    0.416
+   monthly_charges  Wasserstein distance (normed)    0.272
+   total_charges    Wasserstein distance (normed)    0.212
+   last_login_days  Wasserstein distance (normed)    0.028
+   satisfaction     Jensen-Shannon distance          0.0159
+   support_tickets  Jensen-Shannon distance          0.0385
+   gender           Jensen-Shannon distance          0.0116
+   city             Jensen-Shannon distance          0.196
+   plan             Jensen-Shannon distance          0.00848
+   contract         Jensen-Shannon distance          0.0966
+   payment_method   Jensen-Shannon distance          0.0242
+```
+{/* output:end */}
+
+<Figure src="/img/screenshots/evidently-drift-report.png" caption="The Evidently HTML report: dataset-level summary, then one row per column with reference and current distributions, the test used and the drift score." />
+
+<Figure src="/img/screenshots/evidently-drift-city.png" caption="Expanding the city row: Coimbatore appears only in the current data." />
+
+Note the headline "Dataset Drift is NOT detected": Evidently's default flags the *dataset* only when at least half the columns drift. Four drifted columns — including prices and a new market — is plenty to act on, so set the dataset threshold to suit your model, or alert on the columns that matter most.
+
+## 🫥 Concept drift: invisible to input monitoring
+
+Now the dangerous case. A competitor launches an aggressive switching offer aimed at **long-standing customers on quarterly and yearly contracts** — exactly the customers the model learned are safe. Customer *inputs* look exactly as before, but the relationship between inputs and churn has changed:
+
+```python title="concept_drift.py" run
+from sklearn.metrics import roc_auc_score
+
+after = reference.copy()                                     # identical inputs …
+loyal = (after.tenure_months >= 24) & (after.contract != "Monthly")
+switch = loyal & (after.churned == 0) & (rng.random(len(after)) < 0.4)
+after.loc[switch, "churned"] = 1                             # … but 40% of loyal customers who stayed now leave
+
+scores = model.predict_proba(after)[:, 1]
+input_psi = max(psi(reference[c], after[c]) for c in NUMERIC + CATEGORICAL)
+print(f"largest input PSI: {input_psi:.3f}  → input monitoring says everything is stable")
+print(f"ROC-AUC before: {roc_auc_score(reference.churned, model.predict_proba(reference)[:, 1]):.3f} · "
+      f"after: {roc_auc_score(after.churned, scores):.3f}")
+print(f"churn rate {reference.churned.mean():.1%} → {after.churned.mean():.1%}; "
+      f"the model flags {(scores[switch] >= 0.5).mean():.0%} of the {switch.sum()} new churners")
+```
+{/* output:start */}
+```output
+largest input PSI: 0.000  → input monitoring says everything is stable
+ROC-AUC before: 0.856 · after: 0.636
+churn rate 23.8% → 35.8%; the model flags 4% of the 239 new churners
+```
+{/* output:end */}
+
+Only **labels** reveal this — which is why the delayed-label performance tracking in 12.7 is not optional, and why business teams should be able to report "we're losing customers the model said were safe".
+
+## 🔄 When to retrain
+
+| Policy | How it works | Trade-off |
+|---|---|---|
+| **Scheduled** | retrain weekly/monthly on a rolling window | simple and predictable; may retrain for nothing or too late |
+| **Triggered by drift** | retrain when PSI or prediction drift crosses a threshold | reacts to change; needs thresholds that don't cause alert fatigue |
+| **Triggered by performance** | retrain when labelled performance drops | most meaningful; slow because of label delay |
+| **Online / continual** | update the model continuously | for fast-moving domains (ads, recommendations); harder to validate |
+
+Whatever the trigger, the retrained model goes through the **same quality gate** (12.5) and the **registry** (12.2) — retraining on drifted or buggy data can make things worse, so a newly trained model is a candidate, not an automatic replacement. Investigate before retraining when drift looks like a **data bug** (a unit change, a broken join): fix the pipeline instead.
+
+:::fromnotes[From your notes]
+Your notes (p6) say imbalance causes "biased predictions" and recommend resampling. Drift adds a twist: the class balance in production can move away from training (**prior drift** — here the campaign raised the share of likely churners). Resampling on training data can't anticipate that, so watch the predicted and actual positive rates over time, and recalibrate or retrain when they move.
+:::
+
+## 🤖 Drift in LLM applications
+
+LLM apps drift too, in their own ways:
+
+- **Query drift**: users ask about new topics — a new policy, a new product — that the retrieval index doesn't cover.
+- **Corpus drift**: documents in the index go stale or get replaced.
+- **Provider model drift**: a hosted model version is updated or retired, changing behaviour without any change on your side. Pin model versions where the API allows it, and run your eval set on a schedule.
+
+Query drift is easy to monitor by tagging each query with a topic (a cheap classifier, or embedding clusters) and comparing topic shares month to month — with the same PSI:
+
+```python title="llm_query_drift.py" run
+TOPICS = {"leave": ["leave", "holiday", "vacation"], "travel": ["per diem", "travel", "flight", "hotel"],
+          "it": ["laptop", "vpn", "password", "it ticket"], "payroll": ["salary", "payslip", "tax"],
+          "wfh": ["work from home", "wfh", "hybrid", "remote"]}
+def topic(q):
+    return next((t for t, words in TOPICS.items() if any(w in q.lower() for w in words)), "other")
+
+def month_of_queries(n, wfh_share, seed):
+    r = np.random.default_rng(seed)
+    pool = {"leave": "How many casual leave days?", "travel": "What is the per diem in Pune?",
+            "it": "My VPN password expired", "payroll": "When is the payslip released?",
+            "wfh": "Can I work from home three days a week under the hybrid policy?"}
+    shares = np.array([0.38, 0.22, 0.2, 0.2 - wfh_share, wfh_share])
+    return [pool[t] for t in r.choice(list(pool), size=n, p=shares / shares.sum())]
+
+october, november = month_of_queries(4000, 0.01, 1), month_of_queries(4000, 0.14, 2)   # new hybrid policy announced
+t_oct, t_nov = pd.Series([topic(q) for q in october]), pd.Series([topic(q) for q in november])
+print(pd.DataFrame({"October": t_oct.value_counts(normalize=True), "November": t_nov.value_counts(normalize=True)}).round(3).to_string())
+print(f"\ntopic PSI = {psi(t_oct, t_nov):.3f}")
+indexed_topics = {"leave", "travel", "it", "payroll"}                     # the hybrid policy isn't in the index yet
+print(f"queries outside index coverage: October {(~t_oct.isin(indexed_topics)).mean():.1%} → November {(~t_nov.isin(indexed_topics)).mean():.1%}")
+```
+{/* output:start */}
+```output
+         October  November
+it         0.192     0.196
+leave      0.386     0.384
+payroll    0.193     0.059
+travel     0.220     0.212
+wfh        0.009     0.149
+
+topic PSI = 0.545
+queries outside index coverage: October 0.9% → November 14.9%
+```
+{/* output:end */}
+
+The action here isn't retraining anything: it's **adding the new hybrid-work policy to the index** and a few cases to the eval set (12.5).
+
+:::interview
+**"What's the difference between data drift and concept drift, and how do you detect each?"** Data (covariate) drift is a change in the input distribution; detect it by comparing production inputs with the training data using PSI, KS or Wasserstein distance, plus prediction-distribution drift. Concept drift is a change in the relationship between inputs and the target, so inputs can look unchanged; detect it with performance on fresh labels, segment-level error analysis and business feedback. Data drift is an early warning; concept drift is what actually breaks the model.
+:::
+
+:::lab
+1. Compute the **Wasserstein distance** (`scipy.stats.wasserstein_distance`) for each numeric feature and compare its ranking with PSI.
+2. Simulate a **data bug** — `monthly_charges` arriving in paise (×100) for 5% of rows. Which checks catch it first: PSI, a range check, or prediction drift?
+3. Write a function that decides `retrain / investigate / ok` from feature PSIs, prediction PSI and the share of unseen categories, and test it on the three scenarios in this module.
+:::
+
+## ✅ Recap
+
+:::recap
+- Drift types: **covariate, prior, concept, prediction** — and data bugs that masquerade as drift.
+- **PSI** (< 0.1 stable, 0.1–0.25 moderate, > 0.25 significant) measures *how much*; KS/chi-square p-values flag almost everything at scale.
+- **Prediction drift** is the most useful single signal; track **unseen categories** separately; **Evidently** automates reports.
+- **Concept drift** is invisible to input monitoring — only labels reveal it.
+- Retrain on a schedule, on drift or on performance — always through the **quality gate**. For LLM apps, watch **query topics, index coverage and provider model changes**.
+:::
+
+<Quiz
+  questions={[
+    {q: 'Inputs look identical to training, but AUC on fresh labels fell from 0.86 to 0.78. What happened?', options: ['Covariate drift', 'Concept drift', 'A data bug in inputs', 'Nothing'], answer: 1, explain: 'The input–outcome relationship changed.'},
+    {q: 'A feature has PSI 0.32. Interpretation?', options: ['Stable', 'Moderate shift', 'Significant shift — investigate', 'Invalid'], answer: 2, explain: 'Above 0.25 is a significant shift by the usual rule of thumb.'},
+    {q: 'With 100,000 rows, a KS test gives p < 0.001 for a tiny change. Why?', options: ['The test is broken', 'Large samples make tiny, unimportant differences statistically significant', 'The data is wrong', 'PSI is better at small samples'], answer: 1, explain: 'Use effect sizes to judge importance.'},
+    {q: 'The model meets a city it has never seen. With OneHotEncoder(handle_unknown="ignore") it…', options: ['Crashes', 'Treats the row as having no city — silently', 'Retrains', 'Maps it to the most common city'], answer: 1, explain: 'All city columns are zero; alert on unseen categories.'},
+    {q: 'HR users start asking about a new hybrid-work policy the RAG index lacks. Best response?', options: ['Fine-tune the LLM', 'Add the policy to the index and eval set', 'Ignore it', 'Retrain the churn model'], answer: 1, explain: 'It is a coverage gap, not a model problem.'},
+  ]}
+/>

@@ -1,0 +1,219 @@
+---
+title: "Glossary"
+sidebar_label: "D · Glossary"
+hide_title: true
+part: 15
+module: "D"
+level: Beginner
+time: "reference"
+sources: [notes, pg, agentic, extra]
+description: "Short definitions of the terms used across the guide — statistics, machine learning, deep learning, NLP, generative AI, RAG, agents, MLOps, governance and AI-assisted development — with the module where each is explained in depth."
+goals:
+  - 'Look up any term in **one or two sentences**'
+  - 'Find the **module** that explains it properly'
+---
+
+Terms are alphabetical; the last column points to the module with the full explanation.
+
+## A – C
+
+| Term | Meaning | See |
+|---|---|---|
+| **A/B test** | a randomised experiment comparing two versions on a business metric | 3.3 |
+| **A2A (Agent2Agent)** | open protocol for agents to discover each other and delegate tasks | 10.11 |
+| **Accuracy** | share of correct predictions; misleading for imbalanced classes | 5.6 |
+| **Activation function** | non-linear function applied to a neuron's output (ReLU, sigmoid, softmax) | 6.1 |
+| **Adam** | optimiser combining momentum with per-parameter adaptive step sizes | 6.3 |
+| **Agent** | a model that chooses tool calls in a loop to reach a goal | 10.1 |
+| **AGENTS.md** | Markdown instruction file read by many coding agents | 13.5 |
+| **Alias (model registry)** | movable label such as `@champion` pointing to a model version | 12.2 |
+| **Anomaly detection** | finding rare, unusual observations | 5.11 |
+| **Apriori** | algorithm for frequent itemsets and association rules | 5.10 |
+| **Artifact (agent)** | reviewable output of an agent: plan, task list, walkthrough, screenshot | 13.3 |
+| **Attention** | mechanism that lets each position weigh information from all others | 7.5, 7.6 |
+| **AUC (ROC-AUC)** | probability a random positive is ranked above a random negative | 5.6 |
+| **Autoencoder** | network trained to reconstruct its input through a bottleneck | 6.10 |
+| **Backpropagation** | computing gradients of the loss for every weight via the chain rule | 6.2 |
+| **Bagging** | training models on bootstrap samples and averaging them | 5.7 |
+| **Baseline** | the simple reference result a model must beat | 14.1 |
+| **Batch inference** | scoring many records on a schedule rather than per request | 12.3 |
+| **Batch normalisation** | normalising layer inputs per mini-batch to stabilise training | 6.6 |
+| **Bayes' theorem** | rule for updating probabilities with evidence | 3.2 |
+| **Bias (fairness)** | systematically different errors or outcomes for groups of people | 12.9 |
+| **Bias–variance trade-off** | balance between underfitting (bias) and overfitting (variance) | 5.1 |
+| **BM25** | keyword ranking function used in sparse retrieval | 7.2, 9.4 |
+| **Boosting** | training models sequentially, each correcting the previous errors | 5.7 |
+| **Bugbot** | Cursor's automated pull-request reviewer | 13.2 |
+| **Canary release** | sending a small share of traffic to a new version first | 12.5 |
+| **Chain-of-thought** | prompting a model to reason step by step before answering | 8.5 |
+| **Chunking** | splitting documents into retrievable passages | 9.3 |
+| **CI/CD** | continuous integration and delivery: automated tests, builds and deployments | 12.5 |
+| **Class weight** | loss weighting that makes errors on rare classes cost more | 4.6 |
+| **Cloud agent** | coding agent running on remote infrastructure that returns a pull request | 13.1, 13.2 |
+| **Clustered index** | SQL Server index that defines the physical row order | 2.11 |
+| **Clustering** | grouping unlabelled data by similarity | 5.9 |
+| **CNN** | convolutional neural network, built from learned filters over grids | 6.7 |
+| **Concept drift** | change in the relationship between inputs and target | 12.8 |
+| **Confidence interval** | range expressing uncertainty in an estimate | 3.3 |
+| **Confusion matrix** | table of true/false positives and negatives | 5.6 |
+| **Context engineering** | designing what goes into a model's context window and how | 8.6 |
+| **Context window** | maximum tokens a model can consider at once | 8.2 |
+| **Continuous batching** | adding and removing requests from a running LLM batch every step | 12.3 |
+| **Cosine similarity** | similarity of two vectors by the angle between them | 9.1 |
+| **Covariate shift** | change in the input distribution (data drift) | 12.8 |
+| **Cross-validation** | rotating train/validation folds for reliable estimates | 5.8 |
+| **CTE** | common table expression: a named subquery used by the next statement | 2.8 |
+
+## D – H
+
+| Term | Meaning | See |
+|---|---|---|
+| **Data leakage** | information from test data or the future leaking into training | 4.10 |
+| **Data drift** | change in the distribution of model inputs | 12.8 |
+| **DBSCAN** | density-based clustering that finds arbitrary shapes and noise | 5.9 |
+| **Decision tree** | model of if/else splits learned from data | 5.5 |
+| **Deep agent** | agent with planning, sub-agents and a file system for long tasks | 10.8 |
+| **Diffusion model** | generative model that learns to reverse gradual noising | 6.10 |
+| **Dimensionality reduction** | representing data with fewer features (PCA, UMAP) | 4.9 |
+| **Docker image** | packaged application with its runtime and dependencies | 12.4 |
+| **DPDP Act** | India's Digital Personal Data Protection Act and Rules | 12.9 |
+| **Dropout** | randomly zeroing activations during training to reduce overfitting | 6.6 |
+| **DVC** | Data Version Control: versions data and pipelines alongside Git | 12.2 |
+| **EARS** | Easy Approach to Requirements Syntax: WHEN/WHILE/IF…THEN templates | 13.4 |
+| **Early stopping** | stopping training when validation loss stops improving | 6.6 |
+| **Elicitation (MCP)** | a server asking the user for input through the client | 10.9 |
+| **Embedding** | dense vector representing the meaning of text, images or items | 7.3, 9.1 |
+| **Ensemble** | combining several models for better predictions | 5.7 |
+| **Entropy** | measure of impurity or uncertainty: −Σ p log₂ p | 5.5 |
+| **Epoch** | one full pass over the training data | 6.4 |
+| **Error budget** | the share of requests allowed to fail under an SLO | 12.7 |
+| **EU AI Act** | EU regulation of AI systems by risk tier | 12.9 |
+| **Evaluation set (eval set)** | fixed test cases used to measure an LLM application | 9.9 |
+| **Evidently** | open-source library for drift and data-quality reports | 12.8 |
+| **Experiment tracking** | recording runs' parameters, metrics and artifacts | 12.2 |
+| **F1 score** | harmonic mean of precision and recall | 5.6 |
+| **Fairlearn** | library for fairness metrics and mitigation | 12.9 |
+| **Feature engineering** | creating informative inputs from raw data | 4.8 |
+| **Feature store** | shared system serving the same features for training and serving | 12.1 |
+| **Few-shot prompting** | including examples of inputs and outputs in the prompt | 8.4 |
+| **Fine-tuning** | further training a pretrained model on task data | 9.10 |
+| **Function calling / tool use** | model outputs a structured call to a defined tool | 8.7 |
+| **GAN** | generative adversarial network: generator vs discriminator | 6.10 |
+| **Gini impurity** | impurity measure for tree splits: 1 − Σ p² | 5.5 |
+| **Gradient boosting** | boosting with trees fitted to the loss gradient (XGBoost, LightGBM) | 5.7 |
+| **Gradient descent** | iterative optimisation by stepping against the gradient | 5.2, 6.3 |
+| **GraphRAG** | retrieval over a knowledge graph of entities and relations | 10.7 |
+| **Groundedness** | whether an answer is supported by the provided sources | 9.9 |
+| **GRU** | gated recurrent unit with reset and update gates | 6.9 |
+| **Guardrails** | input/output checks and policies that constrain an AI system | 9.8, 10.13 |
+| **Hallucination** | fluent but unsupported or false model output | 8.4 |
+| **HITL (human-in-the-loop)** | a person approves or corrects steps of an automated system | 10.4 |
+| **HNSW** | graph-based index for approximate nearest-neighbour search | 9.2 |
+| **Hook** | code or agent action triggered automatically on an event | 13.4 |
+| **Hybrid search** | combining keyword (BM25) and vector retrieval | 9.4 |
+| **Hyperparameter** | setting chosen before training (depth, learning rate) | 5.8 |
+
+## I – O
+
+| Term | Meaning | See |
+|---|---|---|
+| **Imputation** | filling missing values | 4.2 |
+| **Index (SQL)** | structure that speeds up lookups at a write-time cost | 2.11 |
+| **Isolation forest** | anomaly detector isolating points with random splits | 5.11 |
+| **k-means** | clustering by assigning points to the nearest of k centroids | 5.9 |
+| **k-nearest neighbours** | prediction from the labels of the closest training points | 5.5 |
+| **KV cache** | stored attention keys and values of past tokens during generation | 12.3, 12.6 |
+| **Label encoding** | mapping categories to integers (for targets or ordinal data) | 4.4 |
+| **LangGraph** | library for stateful, graph-structured agents | 10.3 |
+| **LangSmith** | tracing and evaluation platform for LLM applications | 10.12 |
+| **Lasso** | linear regression with an L1 penalty; can zero coefficients | 5.4 |
+| **Latency percentile (p95)** | latency below which 95% of requests complete | 12.3 |
+| **Learning rate** | step size of gradient-based optimisation | 6.3 |
+| **Lift** | how much more often items co-occur than by chance | 5.10 |
+| **LLM** | large language model trained to predict the next token | 8.1 |
+| **LLM-as-a-judge** | using a model to grade outputs with a rubric | 9.9 |
+| **LLMOps** | MLOps practices applied to LLM applications | 12.1 |
+| **Logistic regression** | linear model producing class probabilities via the sigmoid | 5.5 |
+| **LoRA / QLoRA** | parameter-efficient fine-tuning with low-rank adapters (QLoRA: on a quantised model) | 9.10 |
+| **LSTM** | recurrent unit with forget, input and output gates and a cell state | 6.9 |
+| **MAE / RMSE** | mean absolute error / root mean squared error | 5.3 |
+| **MCP** | Model Context Protocol: standard for connecting AI apps to tools and data | 10.9 |
+| **Mixed precision** | training with 16-bit floats where safe for speed and memory | 9.10 |
+| **MLflow** | platform for tracking, registry, prompts and traces | 12.2 |
+| **MLOps** | practices for deploying and operating ML reliably | 12.1 |
+| **Model card** | documentation of a model's use, data, performance and limits | 12.9 |
+| **Model registry** | versioned store of models with stages or aliases | 12.2 |
+| **Multicollinearity** | strong correlation among predictors | 4.7 |
+| **n8n** | open-source workflow automation platform with AI nodes | 11.1 |
+| **Naive Bayes** | probabilistic classifier assuming conditionally independent features | 5.5 |
+| **Normalisation (min-max)** | scaling features to a 0–1 range | 4.5 |
+| **One-hot encoding** | one binary column per category | 4.4 |
+| **ONNX** | open format for portable model inference | 12.3 |
+| **Overfitting** | learning noise in training data; poor generalisation | 5.1 |
+
+## P – S
+
+| Term | Meaning | See |
+|---|---|---|
+| **p-value** | probability of data this extreme if the null hypothesis is true | 3.3 |
+| **PCA** | linear projection onto directions of maximum variance | 4.9 |
+| **Perplexity** | exponential of average negative log-likelihood per token | 8.2 |
+| **Pipeline (scikit-learn)** | chained preprocessing and model fitted as one object | 4.10 |
+| **Pooling** | downsampling feature maps (max or average) | 6.7 |
+| **Precision** | share of predicted positives that are correct | 5.6 |
+| **Prediction drift** | change in the distribution of model outputs | 12.8 |
+| **Prometheus** | metrics collection system queried with PromQL | 12.7 |
+| **Prompt caching** | reusing processed prompt prefixes to cut cost and latency | 8.6, 8.9 |
+| **Prompt injection** | malicious instructions in input or retrieved content | 9.8 |
+| **Prompt registry** | versioned store of prompts with aliases | 12.2 |
+| **PSI** | Population Stability Index: distribution shift between two windows | 12.8 |
+| **Quantisation** | storing weights in fewer bits (FP8, INT4) to save memory | 9.10, 12.6 |
+| **R²** | share of variance in the target explained by the model | 5.3 |
+| **RAG** | retrieval-augmented generation: answering from retrieved passages | 9.3 |
+| **Random forest** | bagged decision trees with random feature subsets | 5.7 |
+| **Recall** | share of actual positives found | 5.6 |
+| **Regularisation** | penalties or techniques that discourage overfitting | 5.4, 6.6 |
+| **Reranker** | model that re-scores retrieved candidates for relevance | 9.4 |
+| **ReLU** | activation max(0, x) | 6.1 |
+| **Ridge** | linear regression with an L2 penalty | 5.4 |
+| **RNN** | recurrent neural network for sequences | 6.9 |
+| **Rules (coding agents)** | persistent project instructions (`.cursor/rules`, `.agents/rules`) | 13.2, 13.3 |
+| **Seasonal naive** | forecast equal to the value one season ago | 5.11 |
+| **Self-attention** | attention of a sequence over itself | 7.6 |
+| **SHAP** | additive feature attributions for individual predictions | 5.12, 12.9 |
+| **Sigmoid** | function mapping any number to 0–1 | 5.5, 6.1 |
+| **Silhouette score** | clustering quality from cohesion vs separation (−1 to 1) | 5.9 |
+| **SLO** | service level objective, e.g. 99.5% of requests under 250 ms | 12.7 |
+| **SMOTE** | synthetic oversampling of the minority class | 4.6 |
+| **Softmax** | turns scores into probabilities that sum to 1 | 6.1 |
+| **Spec-driven development** | requirements → design → tasks before code | 13.4 |
+| **Standardisation** | scaling to mean 0, standard deviation 1 | 4.5 |
+| **Steering files** | Kiro's persistent project-context files | 13.4 |
+| **Stratified split** | split that preserves class proportions | 5.8 |
+| **Structured output** | model output constrained to a schema (JSON) | 8.7 |
+| **Support (association)** | share of transactions containing an itemset | 5.10 |
+| **SVM** | classifier maximising the margin between classes | 5.5 |
+
+## T – Z
+
+| Term | Meaning | See |
+|---|---|---|
+| **t-SNE / UMAP** | non-linear projections for visualising high-dimensional data | 4.9 |
+| **Temperature** | sampling setting controlling randomness of generation | 8.2 |
+| **TF-IDF** | term weighting by frequency in a document and rarity in the corpus | 7.2 |
+| **Threshold** | probability cut-off turning scores into decisions | 5.6, 14.1 |
+| **Token** | unit of text processed by a language model | 7.3, 8.2 |
+| **Tool annotations (MCP)** | hints such as read-only or destructive on MCP tools | 10.9 |
+| **Training–serving skew** | features computed differently in training and production | 12.1 |
+| **Transfer learning** | reusing a pretrained model for a new task | 6.8 |
+| **Transformer** | attention-based architecture behind modern LLMs | 7.6 |
+| **Underfitting** | model too simple to capture the pattern | 5.1 |
+| **Vanishing gradient** | gradients shrinking through many layers or time steps | 6.2, 6.9 |
+| **Variance** | average squared deviation from the mean | 3.1 |
+| **Vector database** | store with similarity search over embeddings | 9.2 |
+| **VIF** | variance inflation factor, a multicollinearity measure | 4.7 |
+| **Walking skeleton** | thinnest end-to-end version of a system | 14.4 |
+| **Window function** | SQL calculation over related rows (`OVER (PARTITION BY …)`) | 2.9 |
+| **Workflow (vs agent)** | predefined sequence of steps, possibly with AI steps | 10.1, Part 11 |
+| **z-score** | number of standard deviations from the mean | 3.1 |
+| **Zero-shot** | asking a model to do a task without examples | 8.4 |

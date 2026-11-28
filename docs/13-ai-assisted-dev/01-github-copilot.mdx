@@ -1,0 +1,288 @@
+---
+title: "GitHub Copilot"
+sidebar_label: "13.1 · GitHub Copilot"
+hide_title: true
+part: 13
+module: "13.1"
+level: Beginner
+time: "75 min"
+sources: [pg, agentic, extra]
+description: "GitHub Copilot end to end: inline completions and next-edit suggestions, chat, agent mode in the IDE, the Copilot CLI, the cloud agent that turns issues into pull requests, and Copilot code review; plans and the 2026 move to usage-based AI Credits; giving Copilot project context with repository and path-specific instructions and AGENTS.md; preparing the cloud agent's environment with copilot-setup-steps.yml; and the habit that matters most — verifying a suggestion with tests before accepting it."
+goals:
+  - 'Use Copilot''s **surfaces**: completions, chat, agent mode, CLI, cloud agent, code review'
+  - 'Give Copilot **project context** with instruction files and AGENTS.md'
+  - 'Prepare the **cloud agent** environment with `copilot-setup-steps.yml`'
+  - '**Verify** a suggestion with tests before accepting it'
+  - 'Know the **privacy and IP** settings an organisation should turn on'
+---
+
+## 🐙 What Copilot is now
+
+GitHub Copilot started in 2021 as autocomplete. In 2026 it's a family of assistants that share your GitHub context:
+
+| Surface | What it does | Where |
+|---|---|---|
+| **Completions & next-edit suggestions** | grey "ghost text" for the next lines; predicts your next edit elsewhere in the file | VS Code, Visual Studio, JetBrains IDEs, Xcode, Eclipse and others |
+| **Chat** | explain code, answer questions, edit a selection | IDEs, github.com, mobile |
+| **Agent mode** | plans a change, edits several files, runs terminal commands and tests, iterates on errors — you approve as it goes | IDEs |
+| **Copilot CLI** | the agent in your terminal (`copilot`) | macOS, Linux, Windows |
+| **Cloud agent** | assign it an issue; it works in a GitHub Actions environment and opens a draft pull request | github.com, IDEs, CLI |
+| **Code review** | reviews a pull request and leaves comments, optionally suggested fixes | github.com |
+
+You can usually choose the underlying model (from OpenAI, Anthropic, Google and others) per conversation; an "auto" option picks for you.
+
+:::info[Plans and billing in 2026]
+Copilot has a **Free** plan (limited chat and agent use, a monthly completions allowance), paid individual plans (**Pro**, **Pro+**, **Max**) and organisation plans (**Business**, **Enterprise**); verified students get it free. On **1 June 2026** GitHub replaced "premium requests" with usage-based **GitHub AI Credits**: chat, agent mode, the CLI and code review draw on a monthly credit allowance, while inline completions don't use credits on paid plans. Prices change — check github.com/features/copilot/plans.
+:::
+
+## ⌨️ Getting good completions
+
+Completions are predictions from **what's on screen and in open tabs**. You steer them by writing what a good engineer would write first:
+
+```python title="churn_service/billing.py — what you type"
+from datetime import date
+
+def prorated_refund(monthly_charge: float, days_used: int, days_in_month: int = 30) -> float:
+    """Refund for the unused part of the month, rounded to 2 decimals.
+
+    Never negative and never more than the monthly charge. Raises ValueError if days_used < 0.
+    """
+```
+
+- **Descriptive names, type hints and a docstring** carry more signal than any prompt.
+- **Open the related files** (the schema, a similar function, the tests) — they're part of the context.
+- Accept **small pieces** (`Tab` for all, or word by word) so you read what you accept.
+- If the suggestion is wrong, add a constraint to the docstring or an example and let it regenerate.
+
+## ✅ Never accept without verifying
+
+Here is a typical first suggestion for that function — plausible, tidy, and wrong in two edge cases the docstring explicitly mentions:
+
+```python title="billing.py — a typical suggestion" file=billing.py
+def prorated_refund(monthly_charge: float, days_used: int, days_in_month: int = 30) -> float:
+    """Refund for the unused part of the month, rounded to 2 decimals.
+
+    Never negative and never more than the monthly charge. Raises ValueError if days_used < 0.
+    """
+    return round(monthly_charge * (days_in_month - days_used) / days_in_month, 2)
+```
+
+Turn the docstring's promises into tests — you can ask Copilot to draft them, then check that each test encodes a requirement, not the current behaviour:
+
+```python title="test_billing.py" file=test_billing.py
+import pytest
+from billing import prorated_refund
+
+def test_unused_half_month_is_refunded():
+    assert prorated_refund(600, days_used=15) == 300.0
+
+def test_full_month_used_means_no_refund():
+    assert prorated_refund(600, days_used=30) == 0.0
+
+def test_never_negative_when_days_exceed_the_month():
+    assert prorated_refund(600, days_used=31) == 0.0
+
+def test_negative_days_are_rejected():
+    with pytest.raises(ValueError):
+        prorated_refund(600, days_used=-2)
+```
+
+```bash title="Terminal" run error
+python -m pytest -q -p no:cacheprovider test_billing.py 2>&1 | grep -E "^(FAILED|[0-9]+ (passed|failed))"
+```
+{/* output:start */}
+```output
+FAILED test_billing.py::test_never_negative_when_days_exceed_the_month - assert -20.0 == 0.0
+FAILED test_billing.py::test_negative_days_are_rejected - Failed: DID NOT RAISE ValueError
+2 failed, 2 passed in 0.06s
+```
+{/* output:end */}
+
+Two requirements fail. The corrected version — whether you write it or ask the assistant again with the failing tests as context:
+
+```python title="billing.py — after review" file=billing.py
+def prorated_refund(monthly_charge: float, days_used: int, days_in_month: int = 30) -> float:
+    """Refund for the unused part of the month, rounded to 2 decimals.
+
+    Never negative and never more than the monthly charge. Raises ValueError if days_used < 0.
+    """
+    if days_used < 0:
+        raise ValueError("days_used must be >= 0")
+    unused = max(days_in_month - days_used, 0)
+    return round(monthly_charge * unused / days_in_month, 2)
+```
+
+```bash title="Terminal" run
+python -m pytest -q -p no:cacheprovider test_billing.py 2>&1 | tail -1
+```
+{/* output:start */}
+```output
+4 passed in 0.03s
+```
+{/* output:end */}
+
+This loop — **suggestion → tests from the requirements → fix → green** — is the core skill of AI-assisted development. Agent mode does it for you if you tell it how to run the tests, which is exactly what instruction files are for.
+
+## 📜 Giving Copilot project context
+
+Copilot reads instruction files from your repository and adds them to every relevant request:
+
+| File | Scope | Used by |
+|---|---|---|
+| `.github/copilot-instructions.md` | the whole repository | chat, agent mode, cloud agent, code review |
+| `.github/instructions/NAME.instructions.md` with `applyTo:` globs | matching files only; `excludeAgent:` can hide a file from `code-review` or `cloud-agent` | cloud agent and code review on github.com, and IDEs |
+| `AGENTS.md` (anywhere; the nearest one wins) — or a single root `CLAUDE.md` / `GEMINI.md` | agent instructions shared with other tools | agents |
+| personal and organisation instructions | you / your org | combined with the above; personal wins on conflict |
+
+The churn service has all three repository-level kinds, generated from `agent-rules.yaml` (13.5). The path-specific file for tests:
+
+```markdown title="examples/churn-service/.github/instructions/tests.instructions.md"
+---
+applyTo: "tests/**/*.py"
+---
+<!-- Generated from agent-rules.yaml by tools/sync_agent_rules.py. Do not edit by hand. -->
+# Writing tests
+
+- Use pytest. No network calls. Train models into `tmp_path`, never into `artifacts/`.
+- Every bug fix gets a regression test that fails before the fix.
+- Behavioural expectations (directional and invariance tests) belong in `tests/test_behaviour.py`.
+```
+
+Good instructions are **short, specific and checkable**: how to build and test, conventions that aren't obvious from the code, and things never to do. Don't paste style guides the linter already enforces, and never put secrets in them.
+
+## ☁️ The cloud agent: issue → pull request
+
+```mermaid
+sequenceDiagram
+  participant Dev as 👩‍💻 You
+  participant GH as 🐙 GitHub
+  participant Agent as 🤖 Copilot cloud agent
+  participant CI as ⚙️ CI
+  Dev->>GH: assign an issue to Copilot (or ask from chat/CLI)
+  GH->>Agent: start a session in a GitHub Actions environment
+  Agent->>Agent: copilot-setup-steps → read instructions → plan → edit → run tests
+  Agent->>GH: push to its own branch, open a draft pull request
+  GH->>CI: run the normal checks
+  Dev->>GH: review, comment "@copilot please …" for changes
+  Agent->>GH: push follow-up commits
+  Dev->>GH: approve and merge (branch protection still applies)
+```
+
+The agent starts from a fresh machine, so tell it how to get a working environment. GitHub runs `.github/workflows/copilot-setup-steps.yml` first — the job **must** be called `copilot-setup-steps`, the file must be on the default branch, and only a few job keys are honoured:
+
+```yaml title="examples/churn-service/.github/workflows/copilot-setup-steps.yml"
+name: Copilot Setup Steps
+
+on:
+  workflow_dispatch:
+  push:
+    paths: [.github/workflows/copilot-setup-steps.yml]
+  pull_request:
+    paths: [.github/workflows/copilot-setup-steps.yml]
+
+jobs:
+  copilot-setup-steps:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install dependencies so the agent can run tests
+        run: pip install -r requirements-dev.txt
+      - name: Train a model so the API tests and the app can start
+        run: python -m churn_service.train --data data/customers_churn_clean.csv --out artifacts
+```
+
+The `push`/`pull_request` triggers let you test the setup like any workflow before the agent depends on it. A quick check of the repository's Copilot configuration — worth running in CI, since a misnamed job fails silently:
+
+```python title="check_copilot_config.py" run
+from pathlib import Path
+import yaml
+
+repo = Path("examples/churn-service")
+ALLOWED_JOB_KEYS = {"steps", "permissions", "runs-on", "services", "snapshot", "timeout-minutes"}
+
+def check_setup_steps(workflow: dict) -> list[str]:
+    jobs = workflow.get("jobs", {})
+    if "copilot-setup-steps" not in jobs:
+        return [f"no job named 'copilot-setup-steps' (found: {', '.join(jobs) or 'none'}) — Copilot will ignore the file"]
+    job, problems = jobs["copilot-setup-steps"], []
+    if ignored := set(job) - ALLOWED_JOB_KEYS:
+        problems.append(f"keys Copilot ignores: {sorted(ignored)}")
+    if job.get("timeout-minutes", 0) > 59:
+        problems.append("timeout-minutes above the maximum of 59")
+    return problems
+
+print("repository instructions:", (repo / ".github/copilot-instructions.md").exists())
+for f in sorted((repo / ".github/instructions").glob("*.instructions.md")):
+    front = yaml.safe_load(f.read_text().split("---")[1])
+    print(f"path-specific: {f.name:28} applyTo {front['applyTo']}")
+print("AGENTS.md:", (repo / "AGENTS.md").exists())
+
+good = yaml.safe_load((repo / ".github/workflows/copilot-setup-steps.yml").read_text())
+print("\nsetup steps:", check_setup_steps(good) or "✅ valid")
+broken = {"jobs": {"setup": {"runs-on": "ubuntu-latest", "env": {"X": "1"}, "steps": []}}}
+print("a common mistake:", check_setup_steps(broken))
+```
+{/* output:start */}
+```output
+repository instructions: True
+path-specific: api.instructions.md          applyTo churn_service/app.py
+path-specific: tests.instructions.md        applyTo tests/**/*.py
+AGENTS.md: True
+
+setup steps: ✅ valid
+a common mistake: ["no job named 'copilot-setup-steps' (found: setup) — Copilot will ignore the file"]
+```
+{/* output:end */}
+
+## 🔍 Copilot code review
+
+Request **Copilot** as a reviewer on a pull request (or have a ruleset do it automatically). It comments like a reviewer and can suggest fixes; it reads your instruction files from the pull request's **head** branch, so put review guidance there ("flag any change to `features.py` that isn't covered by a behavioural test"). Treat it as a first pass that catches the obvious — not as the required human review.
+
+## 🔐 Settings an organisation should turn on
+
+- **Code not used for training**: on Business and Enterprise plans, prompts and code aren't used to train models — confirm the policy for your plan.
+- **Content exclusion**: keep sensitive paths (secrets, customer data, licensed code) out of Copilot's context.
+- **Public code matching**: block suggestions that match public code, or show references so licences can be checked.
+- **Policies**: which models, features (CLI, cloud agent, MCP servers) and data sources are allowed.
+- **Audit logs and usage metrics** for governance (12.9) and for measuring impact (13.5).
+
+:::fromnotes[From your notes]
+Your notes are full of short code snippets written to learn a concept — exactly what completion tools produce in seconds. That makes the opposite skill more valuable: reading generated code critically and writing the **tests** that pin down what it must do, as in the refund example above.
+:::
+
+:::interview
+**"How do you use Copilot without lowering code quality?"** Give it context (descriptive names, types, docstrings, instruction files with build and test commands), accept small pieces you've read, turn requirements into tests before trusting a suggestion, keep CI, linters and human review mandatory for agent pull requests, and enable organisation settings for data use, content exclusion and public-code matching.
+:::
+
+:::lab
+1. Write `months_until_contract_end(signup_date, contract, today)` by typing only the signature and docstring in your IDE. Before accepting the suggestion, write four tests from the docstring. How many did the first suggestion pass?
+2. Add an `excludeAgent: "code-review"` instruction file containing build tips that reviewers don't need. Why might you hide some instructions from code review?
+3. Break `copilot-setup-steps.yml` on purpose (rename the job) and confirm the checker catches it.
+:::
+
+## ✅ Recap
+
+:::recap
+- Copilot spans **completions, chat, agent mode, CLI, cloud agent and code review**; since June 2026 chat and agents bill through **AI Credits**.
+- Steer completions with **names, types, docstrings and open files**; accept small pieces.
+- **Verify** every suggestion against tests written from the requirements.
+- Context lives in **`.github/copilot-instructions.md`**, **path-specific `.instructions.md`** files and **`AGENTS.md`**; the cloud agent's environment in **`copilot-setup-steps.yml`** (job name must match).
+- Organisations should configure **data use, content exclusion, public-code matching and policies**.
+:::
+
+<Quiz
+  questions={[
+    {q: 'Which file gives Copilot repository-wide instructions?', options: ['.copilot.json', '.github/copilot-instructions.md', 'README.md only', '.vscode/settings.json'], answer: 1, explain: 'Path-specific rules go in .github/instructions/*.instructions.md.'},
+    {q: 'Your copilot-setup-steps workflow has a job named "setup". What happens?', options: ['It runs normally', 'Copilot ignores it — the job must be called copilot-setup-steps', 'GitHub renames it', 'The agent fails to start'], answer: 1, explain: 'The job name must match exactly.'},
+    {q: 'A suggestion looks right. What should happen before you accept it?', options: ['Nothing', 'Check it against tests derived from the requirements', 'Ask for a longer version', 'Switch models'], answer: 1, explain: 'Tests turn requirements into checks.'},
+    {q: 'Since June 2026, what do Copilot chat and agent requests consume?', options: ['Premium requests', 'GitHub AI Credits', 'Actions minutes only', 'Nothing'], answer: 1, explain: 'Usage-based AI Credits replaced premium requests.'},
+    {q: 'Who should merge a pull request opened by the cloud agent?', options: ['The agent itself', 'A human reviewer, after CI passes', 'Nobody — it auto-merges', 'GitHub support'], answer: 1, explain: 'Human review and branch protection still apply.'},
+  ]}
+/>

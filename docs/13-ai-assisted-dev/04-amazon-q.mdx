@@ -1,0 +1,226 @@
+---
+title: "Amazon Q Developer and Kiro"
+sidebar_label: "13.4 · Amazon Q Developer → Kiro"
+hide_title: true
+part: 13
+module: "13.4"
+level: Intermediate
+time: "70 min"
+sources: [pg, agentic, extra]
+description: "AWS's AI coding assistants: what Amazon Q Developer does — inline suggestions, chat, agentic coding, tests, reviews, security scans and code transformation — and its 2026 end-of-support timeline; its successor Kiro and spec-driven development: requirements in EARS notation, design and task files, steering files with inclusion modes, hooks and MCP; plus a hands-on EARS linter that catches vague and compound acceptance criteria and turns good ones into traceable test stubs."
+goals:
+  - 'Describe Amazon Q Developer''s capabilities and its **end-of-support timeline**'
+  - 'Explain **spec-driven development** in Kiro: requirements, design, tasks'
+  - 'Write testable requirements in **EARS notation**'
+  - 'Configure **steering** files and know what **hooks** are for'
+  - '**Lint** a spec and generate **traceable test stubs** from it'
+---
+
+## 🟧 Amazon Q Developer
+
+**Amazon Q Developer** is AWS's generative-AI assistant for software development. It offered the familiar set — inline code suggestions, chat, agentic multi-file changes in the IDE and the terminal, unit-test generation, code reviews with security scanning, documentation — plus two AWS specialities:
+
+- **Code transformation**: upgrading Java applications between versions and porting .NET Framework code to cross-platform .NET, with the agent planning and applying the changes across a codebase.
+- **AWS expertise**: answering questions about your AWS resources, costs and errors in the AWS Management Console, documentation site and chat apps.
+
+:::warning[Status in 2026: moving to Kiro]
+On **30 April 2026** AWS announced that the Amazon Q Developer **IDE plugins and paid subscriptions** reach **end of support on 30 April 2027**, with **new sign-ups closed from 15 May 2026** and critical fixes continuing until then. AWS's replacement for IDE and CLI work is **Kiro**. Amazon Q Developer **inside the AWS Console** and other first-party AWS experiences isn't affected. If your team uses Q Developer in an IDE, plan the migration now; new projects should start with Kiro or another assistant.
+:::
+
+## 👻 Kiro and spec-driven development
+
+**Kiro** is AWS's agentic development environment — an IDE built on Code OSS (the open-source base of VS Code) and a CLI. It does everything an agentic IDE does, but its signature idea is **spec-driven development**: before writing code, the agent and you agree on a **spec** made of three Markdown files in `.kiro/specs/<feature>/`:
+
+```mermaid
+flowchart LR
+  I["💡 feature idea"] --> R["📋 requirements.md<br/>user stories +<br/>EARS acceptance criteria"]
+  R -->|"you review"| D["🏗️ design.md<br/>architecture · interfaces ·<br/>error handling · testing"]
+  D -->|"you review"| T["✅ tasks.md<br/>numbered checklist<br/>linked to requirements"]
+  T --> C["💻 code + tests<br/>task by task"]
+  R -.->|"traceability"| C
+```
+
+| File | Contents | Why it helps |
+|---|---|---|
+| `requirements.md` | user stories with acceptance criteria in **EARS** notation | unambiguous, testable requirements you can review before any code exists |
+| `design.md` | components, data flow, interfaces, error handling, test approach | catches architectural mistakes while they're cheap |
+| `tasks.md` | a numbered checklist (up to two levels), each task referencing requirements | the agent works through it; you track progress and review per task |
+
+Variants exist for different starting points: **requirements-first** (product-led), **design-first** (when the architecture or non-functional constraints come first) and **bugfix specs** (`bugfix.md`: current, expected and unchanged behaviour). Kiro can also derive **property-based tests** from requirements to check that the code matches the spec.
+
+Spec-driven development isn't Kiro-only: the same three files work as a planning discipline with Copilot, Cursor or Antigravity — put them in the repo and ask the agent to follow `tasks.md`.
+
+## 📐 Writing requirements in EARS
+
+**EARS** (Easy Approach to Requirements Syntax), developed at Rolls-Royce, constrains each requirement to one of a few sentence patterns, which makes requirements precise and directly testable:
+
+| Pattern | Template | Example (churn service) |
+|---|---|---|
+| **Ubiquitous** | THE SYSTEM SHALL … | THE SYSTEM SHALL accept files of up to 10,000 rows. |
+| **Event-driven** | WHEN trigger THE SYSTEM SHALL … | WHEN scoring succeeds THE SYSTEM SHALL include the model version in the response. |
+| **State-driven** | WHILE state THE SYSTEM SHALL … | WHILE an upload is being scored THE SYSTEM SHALL record each prediction in the prediction log. |
+| **Unwanted behaviour** | IF condition THEN THE SYSTEM SHALL … | IF the file has more than 10,000 rows THEN THE SYSTEM SHALL respond with HTTP 413. |
+| **Optional feature** | WHERE feature is included THE SYSTEM SHALL … | WHERE explanations are enabled THE SYSTEM SHALL return the top three reasons. |
+
+The churn service now has a spec for a **CSV batch-scoring upload** in `examples/churn-service/.kiro/specs/csv-batch-scoring/`. Its first draft of `requirements.md` — note criteria 2.4 and 3.2:
+
+```markdown title=".kiro/specs/csv-batch-scoring/requirements.md (excerpt)"
+### Acceptance criteria
+2.1 IF the file is missing a required column THEN THE SYSTEM SHALL respond with HTTP 422 and list the missing columns.
+2.2 IF a row fails validation THEN THE SYSTEM SHALL report the row number and the field that failed.
+2.3 IF the file has more than 10,000 rows THEN THE SYSTEM SHALL respond with HTTP 413.
+2.4 The system should handle bad files gracefully and be user-friendly.
+
+3.1 WHILE an upload is being scored THE SYSTEM SHALL record each prediction in the prediction log.
+3.2 WHEN an upload completes THE SYSTEM SHALL increment the predictions counter by the number of rows and record the latency, and send an email to the analyst.
+```
+
+## 🔎 Hands-on: linting a spec
+
+Bad requirements produce bad code, whoever writes it — and an agent will happily implement "gracefully". A small linter catches the usual problems: no EARS pattern, weak words (*should*, *gracefully*, *user-friendly*, *fast*), and compound requirements that hide several behaviours in one sentence:
+
+```python title="ears_lint.py" run
+import re
+from pathlib import Path
+
+spec = Path("examples/churn-service/.kiro/specs/csv-batch-scoring")
+PATTERNS = [("state-driven", r"^WHILE .+ THE SYSTEM SHALL "), ("unwanted", r"^IF .+ THEN THE SYSTEM SHALL "),
+            ("event-driven", r"^WHEN .+ THE SYSTEM SHALL "), ("optional", r"^WHERE .+ THE SYSTEM SHALL "),
+            ("ubiquitous", r"^THE SYSTEM SHALL ")]
+VAGUE = ["should", "gracefully", "user-friendly", "appropriate", "fast", "easy", "etc", "as needed", "and/or"]
+
+def lint(text: str) -> tuple[str, list[str]]:
+    kind = next((name for name, rx in PATTERNS if re.match(rx, text)), None)
+    problems = [] if kind else ["no EARS pattern"]
+    if vague := [w for w in VAGUE if re.search(rf"\b{re.escape(w)}\b", text, re.I)]:
+        problems.append(f"vague: {', '.join(vague)}")
+    response = text.split("SHALL", 1)[-1]
+    if len(re.findall(r"\band\b", response)) >= 2 or ", and " in response:
+        problems.append("compound: split into separate requirements")
+    return kind or "—", problems
+
+criteria = re.findall(r"^(\d+\.\d+) (.+)$", (spec / "requirements.md").read_text(), re.M)
+for cid, text in criteria:
+    kind, problems = lint(text)
+    print(f"{cid}  {kind:13} {'✅' if not problems else '❌ ' + '; '.join(problems)}")
+```
+{/* output:start */}
+```output
+1.1  event-driven  ✅
+1.2  event-driven  ✅
+1.3  ubiquitous    ✅
+2.1  unwanted      ✅
+2.2  unwanted      ✅
+2.3  unwanted      ✅
+2.4  —             ❌ no EARS pattern; vague: should, gracefully, user-friendly
+3.1  state-driven  ✅
+3.2  event-driven  ❌ compound: split into separate requirements
+```
+{/* output:end */}
+
+Two criteria fail. 2.4 isn't testable — what would a test check? 3.2 bundles three behaviours (counter, latency, an email nobody designed). Rewritten:
+
+```markdown title="requirements.md — fixed"
+2.4 IF the uploaded file is not valid UTF-8 CSV THEN THE SYSTEM SHALL respond with HTTP 400 and the message "file must be a UTF-8 CSV".
+3.2 WHEN an upload completes THE SYSTEM SHALL increment the predictions counter by the number of rows.
+3.3 WHEN an upload completes THE SYSTEM SHALL record the upload latency in the latency histogram.
+```
+
+(The email was scope creep — it goes to the product owner as a new story, not silently into the spec.)
+
+### From requirements to test stubs
+
+Because each EARS criterion is one testable behaviour, you can generate a **test stub per criterion** with the requirement as its docstring. The agent (or you) then fills them in — and every test traces back to a requirement ID:
+
+```python title="spec_to_tests.py" run
+def stub(cid: str, text: str) -> str:
+    name = "_".join(re.findall(r"[a-z0-9]+", text.split("SHALL", 1)[1].lower())[:6])     # first words of the response
+    return (f'def test_req_{cid.replace(".", "_")}_{name}(client):\n'
+            f'    """{cid}: {text}"""\n'
+            f'    pytest.skip("not implemented yet")\n')
+
+good = [(cid, text) for cid, text in criteria if not lint(text)[1]]
+print("import pytest\n")
+print("\n\n".join(stub(cid, text) for cid, text in good[:3]))
+print(f"\n# … {len(good)} stubs in total, one per valid acceptance criterion")
+```
+{/* output:start */}
+```output
+import pytest
+
+def test_req_1_1_return_one_churn_probability_per_input(client):
+    """1.1: WHEN a valid CSV file is uploaded to `POST /predict/upload` THE SYSTEM SHALL return one churn probability per input row, in the input order."""
+    pytest.skip("not implemented yet")
+
+
+def test_req_1_2_include_the_model_version_in_the(client):
+    """1.2: WHEN scoring succeeds THE SYSTEM SHALL include the model version in the response."""
+    pytest.skip("not implemented yet")
+
+
+def test_req_1_3_accept_files_of_up_to_10(client):
+    """1.3: THE SYSTEM SHALL accept files of up to 10,000 rows."""
+    pytest.skip("not implemented yet")
+
+
+# … 7 stubs in total, one per valid acceptance criterion
+```
+{/* output:end */}
+
+## 🧭 Steering, hooks and MCP
+
+**Steering** files give the agent standing knowledge of your project, in `.kiro/steering/` (and globally in `~/.kiro/steering/`). Kiro can generate three foundation files — `product.md`, `tech.md`, `structure.md` — and you add more. Frontmatter controls when each is included:
+
+| Inclusion | Frontmatter | Loaded |
+|---|---|---|
+| always (default) | `inclusion: always` | in every interaction |
+| fileMatch | `inclusion: fileMatch` + `fileMatchPattern: "tests/**/*.py"` | when matching files are involved |
+| manual | `inclusion: manual` | when referenced with `#name` in chat |
+| auto | `inclusion: auto` + `name` + `description` | when the request matches the description |
+
+The churn service's generated steering file for tests:
+
+```markdown title="examples/churn-service/.kiro/steering/tests.md"
+---
+inclusion: fileMatch
+fileMatchPattern: "tests/**/*.py"
+---
+<!-- Generated from agent-rules.yaml by tools/sync_agent_rules.py. Do not edit by hand. -->
+# Writing tests
+
+- Use pytest. No network calls. Train models into `tmp_path`, never into `artifacts/`.
+- Every bug fix gets a regression test that fails before the fix.
+- Behavioural expectations (directional and invariance tests) belong in `tests/test_behaviour.py`.
+```
+
+Steering files can pull in other files with `#[[file:path]]`, and Kiro also reads **`AGENTS.md`** (always included). **Hooks** run an agent action automatically on an event — saving or creating a file, before or after a tool runs, or on demand — for example "when a file in `churn_service/` is saved, update or add the matching tests". **MCP** servers connect Kiro to external tools, as in every other assistant.
+
+:::interview
+**"What is spec-driven development and when is it worth it?"** Writing a short, reviewed specification — requirements (ideally in EARS), a design and a task list — before an AI agent writes code, then implementing task by task with tests traced to requirements. It's worth it for features with several components, unclear edge cases or several people involved; for a one-line fix it's overhead. Its main benefit is catching misunderstandings while they're cheap, and giving reviewers something to check the code against.
+:::
+
+:::lab
+1. Apply the fixes above to `requirements.md` and re-run the linter until every criterion passes.
+2. Add Requirement 4: CSV uploads must reject files containing a `customer_name` or `phone` column (personal data). Write it in EARS and update `tasks.md` with a task that references it.
+3. Implement task 1.1 (`parse_upload`) with your assistant of choice, using the generated stubs for criteria 1.3, 2.1 and 2.3 as the tests.
+:::
+
+## ✅ Recap
+
+:::recap
+- **Amazon Q Developer** covered completions, chat, agents, tests, reviews, transformation and AWS expertise; its **IDE plugins and paid subscriptions end on 30 April 2027** (new sign-ups closed 15 May 2026), with **Kiro** as the successor; Q in the AWS Console continues.
+- **Spec-driven development**: `requirements.md` (EARS) → `design.md` → `tasks.md`, reviewed before code.
+- **EARS** patterns — ubiquitous, WHEN, WHILE, IF…THEN, WHERE — make requirements testable; lint out vague and compound ones.
+- Generate **test stubs per requirement** for traceability.
+- **Steering** files (with inclusion modes), **AGENTS.md**, **hooks** and **MCP** give Kiro its context and automation.
+:::
+
+<Quiz
+  questions={[
+    {q: 'When do Amazon Q Developer IDE plugins and paid subscriptions reach end of support?', options: ['31 December 2026', '30 April 2027', '15 May 2026', 'They are not ending'], answer: 1, explain: 'Announced 30 April 2026; new sign-ups closed 15 May 2026.'},
+    {q: 'Which is a well-formed EARS requirement?', options: ['The API should be fast.', 'IF the file has more than 10,000 rows THEN THE SYSTEM SHALL respond with HTTP 413.', 'Handle errors gracefully.', 'Upload works and/or retries.'], answer: 1, explain: 'Unwanted-behaviour pattern, one testable response.'},
+    {q: 'What are the three files of a Kiro feature spec?', options: ['README, LICENSE, CHANGELOG', 'requirements.md, design.md, tasks.md', 'plan.md, code.md, test.md', 'spec.json, mcp.json, hooks.json'], answer: 1, explain: 'In .kiro/specs/<feature>/.'},
+    {q: 'A steering file should load only when test files are involved. Which frontmatter?', options: ['inclusion: always', 'inclusion: fileMatch with fileMatchPattern: "tests/**/*.py"', 'inclusion: manual', 'alwaysApply: false'], answer: 1, explain: 'fileMatch with a glob.'},
+    {q: 'Why split a compound requirement?', options: ['It is shorter', 'Each behaviour needs its own test and can fail independently', 'EARS forbids the word "the"', 'Kiro cannot read long lines'], answer: 1, explain: 'One requirement, one testable behaviour.'},
+  ]}
+/>

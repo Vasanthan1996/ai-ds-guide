@@ -1,0 +1,398 @@
+---
+title: "Experiment Tracking, Registry & Data Versioning"
+sidebar_label: "12.2 · Tracking & Versioning"
+hide_title: true
+part: 12
+module: "12.2"
+level: Intermediate
+time: "100 min"
+sources: [pg, agentic, extra]
+description: "MLflow from the ground up: experiments, runs, parameters, metrics, models with signatures, comparing runs, the model registry with champion/challenger aliases and instant rollback; MLflow for LLMOps — the prompt registry and tracing; and DVC for versioning datasets and pipelines alongside Git, with params and metrics diffs."
+goals:
+  - 'Log **runs** with parameters, metrics, tags and models in MLflow'
+  - '**Compare runs** in code and in the MLflow UI'
+  - 'Use the **model registry**: versions, aliases, promotion and rollback'
+  - 'Version **prompts** and **trace** LLM pipelines with MLflow'
+  - 'Version **data and pipelines** with DVC and diff params and metrics'
+---
+
+## 🧪 Why track experiments?
+
+After a week of tuning, a typical notebook folder holds `model_final.pkl`, `model_final_v2.pkl`, `model_REAL_final.pkl` and a spreadsheet of scores that nobody can tie back to the code or data that produced them. **Experiment tracking** records every training run automatically — the parameters, metrics, code version, data version and the model file itself — so you can compare runs, reproduce any of them, and hand the winner to deployment with its full history.
+
+| MLflow concept | Meaning |
+|---|---|
+| **Experiment** | a named group of runs for one problem (`churn-model`) |
+| **Run** | one training execution: params, metrics, tags, artifacts |
+| **Logged model** | a saved model with its **signature** (input/output schema) and dependencies |
+| **Registered model** | a named model in the **registry** with numbered **versions** |
+| **Alias** | a movable pointer to a version (`champion`, `challenger`) — what deployment loads |
+| **Tracking server** | where all of this is stored: a local SQLite file, or a shared server for the team |
+
+## 📝 Logging runs
+
+We train six candidate models — logistic regression with four regularisation strengths and gradient boosting with two learning rates — using the churn service's feature pipeline. Each run logs its parameters, metrics, a tag for the data version, and the fitted pipeline:
+
+```python title="track_runs.py" run
+import logging, sys
+import mlflow
+import pandas as pd
+from sklearn.metrics import average_precision_score, roc_auc_score
+from sklearn.model_selection import train_test_split
+
+sys.path.insert(0, "examples/churn-service")
+from churn_service.features import CATEGORICAL, NUMERIC, TARGET, build_pipeline
+
+logging.getLogger("mlflow").setLevel(logging.WARNING)
+mlflow.set_tracking_uri("sqlite:///mlflow.db")          # local file; a team uses a shared server URL
+mlflow.set_experiment("churn-model")
+
+df = pd.read_csv("examples/churn-service/data/customers_churn_clean.csv")
+X = df[NUMERIC + CATEGORICAL].astype({c: "float64" for c in NUMERIC})   # floats can hold missing values
+y = df[TARGET]
+X_tr, X_te, y_tr, y_te = train_test_split(X, y, test_size=0.25, stratify=y, random_state=42)
+
+# types skops may load for each model family (we built these models ourselves, so we trust them)
+TRUSTED = {"logreg": ["numpy.dtype"],
+           "hgb": ["numpy.dtype", "sklearn.ensemble._hist_gradient_boosting.predictor.TreePredictor"]}
+
+model_uris = {}
+def run_experiment(model, **params):
+    with mlflow.start_run(run_name=f"{model} " + " ".join(f"{k}={v}" for k, v in params.items())) as run:
+        mlflow.log_params({"model": model, **params})
+        mlflow.set_tags({"data_version": "v1", "owner": "trainer"})
+        pipe = build_pipeline(model, **params).fit(X_tr, y_tr)
+        proba = pipe.predict_proba(X_te)[:, 1]
+        mlflow.log_metrics({"roc_auc": roc_auc_score(y_te, proba), "pr_auc": average_precision_score(y_te, proba)})
+        info = mlflow.sklearn.log_model(pipe, name="model", input_example=X_te.head(3),
+                                        skops_trusted_types=TRUSTED[model])
+        model_uris[run.info.run_id] = info.model_uri
+
+for C in [0.01, 0.1, 1.0, 10.0]:
+    run_experiment("logreg", C=C)
+for lr in [0.03, 0.1]:
+    run_experiment("hgb", learning_rate=lr, max_depth=3)
+print(f"{len(model_uris)} runs logged to experiment 'churn-model'")
+```
+{/* output:start */}
+```output
+6 runs logged to experiment 'churn-model'
+```
+{/* output:end */}
+
+:::warning[Why `skops_trusted_types`?]
+MLflow 3 saves scikit-learn models with **skops** by default instead of pickle, because loading a pickle file can execute arbitrary code — a real supply-chain risk when models are shared. skops only loads types you trust, so models that store other types must list them — here the one-hot encoder's `numpy.dtype`, and the tree objects inside gradient boosting (skops warns that a tampered tree file could crash the process). List only the specific types you've reviewed, and never load pickle or joblib files from sources you don't control.
+:::
+
+:::tip[Autologging]
+`mlflow.sklearn.autolog()` (also for XGBoost, LightGBM, PyTorch, Keras…) logs parameters, training metrics and the model with no extra code. Explicit logging, as above, is clearer when you also want your own test-set metrics and tags.
+:::
+
+## 🔍 Comparing runs
+
+Runs are queryable like a table. Sort by the metric that matters and the winner is obvious:
+
+```python title="compare_runs.py" run
+runs = mlflow.search_runs(experiment_names=["churn-model"], order_by=["metrics.roc_auc DESC"])
+runs[["tags.mlflow.runName", "params.model", "params.C", "params.learning_rate", "metrics.roc_auc", "metrics.pr_auc"]].round(4)
+```
+{/* output:start */}
+<DataFrame data={{"kind": "DataFrame", "columns": ["tags.mlflow.runName", "params.model", "params.C", "params.learning_rate", "metrics.roc_auc", "metrics.pr_auc"], "index": ["0", "1", "2", "3", "4", "5"], "indexName": "", "rows": [["logreg C=0.01", "logreg", "0.01", "NaN", "0.8683", "0.6752"], ["logreg C=0.1", "logreg", "0.1", "NaN", "0.8626", "0.6570"], ["logreg C=1.0", "logreg", "1.0", "NaN", "0.8573", "0.6441"], ["logreg C=10.0", "logreg", "10.0", "NaN", "0.8559", "0.6395"], ["hgb learning_rate=0.03 max_depth=3", "hgb", "NaN", "0.03", "0.8415", "0.6403"], ["hgb learning_rate=0.1 max_depth=3", "hgb", "NaN", "0.1", "0.8056", "0.5818"]], "shape": [6, 6], "truncated": false}} />
+{/* output:end */}
+
+The same data in the MLflow UI (`mlflow ui --backend-store-uri sqlite:///mlflow.db`, then open http://localhost:5000) — every run with its parameters and metrics, sortable and chartable:
+
+<Figure src="/img/screenshots/mlflow-runs-table.png" caption="The churn-model experiment in the MLflow UI: six runs, each with its logged model — the two registered ones show their registry version." />
+
+<Figure src="/img/screenshots/mlflow-runs-chart.png" caption="Chart view: PR-AUC and ROC-AUC for every run, one colour per run." />
+
+<Figure src="/img/screenshots/mlflow-compare-runs.png" caption="Compare runs: a parallel-coordinates plot links each run's parameters to its ROC-AUC." />
+
+## 🏷️ The model registry: champion and challenger
+
+The registry turns "the best run" into a **named, versioned model** that deployment can load without knowing run IDs. **Aliases** are movable labels: the serving code always loads `models:/churn-classifier@champion`, and promoting or rolling back is just moving the alias.
+
+```python title="registry.py" run
+from mlflow import MlflowClient
+
+client = MlflowClient()
+NAME = "churn-classifier"
+best, runner_up = runs.iloc[0], runs.iloc[1]
+
+v1 = mlflow.register_model(model_uris[best.run_id], NAME)
+client.set_registered_model_alias(NAME, "champion", v1.version)
+client.set_model_version_tag(NAME, v1.version, "validation_status", "approved")
+
+v2 = mlflow.register_model(model_uris[runner_up.run_id], NAME)
+client.set_registered_model_alias(NAME, "challenger", v2.version)
+
+for alias in ("champion", "challenger"):
+    mv = client.get_model_version_by_alias(NAME, alias)
+    print(f"{alias:10} → version {mv.version} ({runs.set_index('run_id').loc[mv.run_id, 'tags.mlflow.runName']})")
+```
+{/* output:start */}
+```output
+Successfully registered model 'churn-classifier'.
+Created version '1' of model 'churn-classifier'.
+Registered model 'churn-classifier' already exists. Creating a new version of this model...
+Created version '2' of model 'churn-classifier'.
+champion   → version 1 (logreg C=0.01)
+challenger → version 2 (logreg C=0.1)
+```
+{/* output:end */}
+
+Deployment code loads by alias, so it never changes when a new version is promoted:
+
+```python title="load_champion.py" run
+champion = mlflow.sklearn.load_model(f"models:/{NAME}@champion")
+customer = X_te.head(3)
+print("churn probabilities:", champion.predict_proba(customer)[:, 1].round(3))
+```
+{/* output:start */}
+```output
+churn probabilities: [0.135 0.704 0.285]
+```
+{/* output:end */}
+
+Promotion and rollback are single alias moves — no redeploy, no file copying:
+
+```python title="promote_rollback.py" run
+client.set_registered_model_alias(NAME, "champion", v2.version)          # promote the challenger
+print("after promotion → champion is version", client.get_model_version_by_alias(NAME, "champion").version)
+
+client.set_registered_model_alias(NAME, "champion", v1.version)          # problem in production? roll back
+print("after rollback  → champion is version", client.get_model_version_by_alias(NAME, "champion").version)
+```
+{/* output:start */}
+```output
+after promotion → champion is version 2
+after rollback  → champion is version 1
+```
+{/* output:end */}
+
+<Figure src="/img/screenshots/mlflow-registered-model.png" caption="The registered model with both versions and their aliases." />
+
+:::fromnotes[From your notes]
+Your notes (p61) use `ModelCheckpoint('best_model.keras', save_best_only=True)` to keep the best epoch of **one** training run. A registry solves the bigger version of the same problem: it keeps every candidate model from **every** run, records which data and parameters produced each, and marks which one is in production.
+:::
+
+:::interview
+**"How do you roll back a bad model in production?"** Keep every model as a version in a registry and have serving load an alias (for example `@champion`) rather than a file path. Rolling back means pointing the alias at the previous version — instant, auditable, and no code change. Pair it with monitoring (12.7) that tells you when to do it.
+:::
+
+## 🤖 MLflow for LLMOps: prompts and traces
+
+For LLM apps the "model" is often a prompt plus a provider model. MLflow's **prompt registry** versions prompts with commit messages and aliases, exactly like models:
+
+```python title="prompt_registry.py" run
+mlflow.genai.register_prompt(
+    name="hr-answer",
+    template="Answer using only the handbook.\nQuestion: {{question}}",
+    commit_message="first version")
+mlflow.genai.register_prompt(
+    name="hr-answer",
+    template="You are Kaveri Analytics' HR assistant. Answer ONLY from the handbook and cite the section.\n"
+             "If the handbook doesn't cover it, say so.\nQuestion: {{question}}",
+    commit_message="cite sections, admit gaps")
+mlflow.genai.set_prompt_alias("hr-answer", alias="production", version=2)
+
+prompt = mlflow.genai.load_prompt("prompts:/hr-answer@production")
+print(f"version {prompt.version}:\n{prompt.format(question='How many casual leave days do I get?')}")
+```
+{/* output:start */}
+```output
+version 2:
+You are Kaveri Analytics' HR assistant. Answer ONLY from the handbook and cite the section.
+If the handbook doesn't cover it, say so.
+Question: How many casual leave days do I get?
+```
+{/* output:end */}
+
+**Tracing** records each step of an LLM pipeline — retrieval, model call, tool calls — with inputs, outputs and timings, the same idea as the tracer in 10.12. Decorate the functions and every call becomes a trace:
+
+```python title="tracing.py" run
+@mlflow.trace(span_type="RETRIEVER")
+def retrieve(question):
+    return ["Leave policy — Casual leave (CL): 12 days per calendar year, credited on 1 January."]
+
+@mlflow.trace(span_type="LLM")
+def generate(prompt_text, docs):
+    return "You get 12 casual leave days per calendar year, credited on 1 January (Leave policy)."   # stand-in for an LLM call
+
+@mlflow.trace(span_type="CHAIN")
+def answer(question):
+    docs = retrieve(question)
+    return generate(prompt.format(question=question), docs)
+
+exp = mlflow.set_experiment("hr-assistant")
+print(answer("How many casual leave days do I get?"))
+trace = mlflow.search_traces(locations=[exp.experiment_id], max_results=1, return_type="list", flush=True)[0]
+print("trace status:", trace.info.state)
+for span in trace.data.spans:
+    print(f"  {span.span_type:10} {span.name}")
+```
+{/* output:start */}
+```output
+You get 12 casual leave days per calendar year, credited on 1 January (Leave policy).
+trace status: OK
+  CHAIN      answer
+  RETRIEVER  retrieve
+  LLM        generate
+```
+{/* output:end */}
+
+<Figure src="/img/screenshots/mlflow-trace.png" caption="The trace in the MLflow UI: the span tree on the left, and the LLM step's inputs (the versioned prompt and retrieved document) and output on the right." />
+
+With a real LLM, `mlflow.anthropic.autolog()` or `mlflow.openai.autolog()` traces every call automatically, including token counts. The traces and prompt versions then feed the evaluation workflow from 9.9.
+
+## 📦 Versioning data and pipelines with DVC
+
+Git is perfect for code but bad at large files. **DVC** (Data Version Control) stores a small pointer file in Git and the data itself in a cache or remote storage (S3, Azure Blob, Google Cloud Storage, a shared drive). It also defines **pipelines** whose stages re-run only when their inputs change. Start a repository and track the dataset:
+
+```bash title="Terminal — track data" run
+rm -rf churn-repo && git init -q churn-repo && cd churn-repo
+git config user.email trainer@example.com && git config user.name Trainer
+dvc init -q && git commit -qm "Initialise DVC"
+mkdir -p data && cp ../examples/churn-service/data/customers_churn_clean.csv data/
+dvc add data/customers_churn_clean.csv > /dev/null
+echo "--- data/customers_churn_clean.csv.dvc (committed to Git instead of the data) ---"
+cat data/customers_churn_clean.csv.dvc
+git add data/ && git commit -qm "Track churn data v1" && git log --oneline
+```
+{/* output:start */}
+```output
+--- data/customers_churn_clean.csv.dvc (committed to Git instead of the data) ---
+outs:
+- md5: 9fb8afd74754cc28977b5eb2b84dc288
+  size: 180309
+  hash: md5
+  path: customers_churn_clean.csv
+053d662 Track churn data v1
+5a2fdf9 Initialise DVC
+```
+{/* output:end */}
+
+Now a pipeline stage. Parameters live in `params.yaml`, and the stage declares its dependencies, outputs and metrics:
+
+```yaml title="churn-repo/params.yaml"
+train:
+  model: logreg
+  C: 1.0
+```
+
+```python title="churn-repo/train_stage.py" file=churn-repo/train_stage.py
+import json, sys
+from pathlib import Path
+
+import yaml
+
+sys.path.insert(0, "../examples/churn-service")
+from churn_service.train import train
+
+p = yaml.safe_load(open("params.yaml"))["train"]
+extra = {"C": p["C"]} if p["model"] == "logreg" else {}
+meta = train(Path("data/customers_churn_clean.csv"), Path("model"), p["model"], **extra)
+Path("metrics.json").write_text(json.dumps(meta["metrics"], indent=2))
+```
+
+```bash title="Terminal — define and run the pipeline" run
+cd churn-repo
+printf "train:\n  model: logreg\n  C: 1.0\n" > params.yaml
+dvc stage add -q -n train -p train.model,train.C -d train_stage.py -d data/customers_churn_clean.csv \
+    -o model -M metrics.json python train_stage.py
+cat dvc.yaml
+dvc repro -q && dvc metrics show
+git add . && git commit -qm "Baseline: logistic regression"
+echo "--- run again without changes ---"
+dvc repro
+```
+{/* output:start */}
+```output
+stages:
+  train:
+    cmd: python train_stage.py
+    deps:
+    - data/customers_churn_clean.csv
+    - train_stage.py
+    params:
+    - train.C
+    - train.model
+    outs:
+    - model
+    metrics:
+    - metrics.json:
+        cache: false
+Path          churn_rate_test    pr_auc    roc_auc
+metrics.json  0.238              0.6441    0.8573
+--- run again without changes ---
+'data/customers_churn_clean.csv.dvc' didn't change, skipping
+Stage 'train' didn't change, skipping
+Data and pipelines are up to date.
+```
+{/* output:end */}
+
+DVC skipped the second run because nothing changed. Change a parameter and DVC re-runs the stage, then shows exactly what changed against the last commit:
+
+```bash title="Terminal — experiment and diff" run
+cd churn-repo
+sed -i 's/model: logreg/model: hgb/' params.yaml
+dvc repro -q
+dvc params diff
+dvc metrics diff
+```
+{/* output:start */}
+```output
+Path         Param        HEAD    workspace
+params.yaml  train.model  logreg  hgb
+Path          Metric    HEAD    workspace    Change
+metrics.json  pr_auc    0.6441  0.6027       -0.0414
+metrics.json  roc_auc   0.8573  0.8173       -0.04
+```
+{/* output:end */}
+
+Gradient boosting is worse on this data, so we discard the experiment — `git checkout` restores the committed `params.yaml`, `dvc.lock` and metrics, and `dvc checkout` brings back the matching model from the cache. Finally, push the data and model to remote storage so teammates and CI can `dvc pull` them (here a local folder stands in for S3):
+
+```bash title="Terminal — remote storage" run
+cd churn-repo
+git checkout -q -- . && dvc checkout -q && dvc metrics show && dvc status
+dvc remote add -q -d storage ../dvc-storage      # in real projects: s3://bucket/churn, azure://..., gs://...
+dvc push -q && echo "pushed $(find ../dvc-storage -type f | wc -l) files to remote storage"
+```
+{/* output:start */}
+```output
+Path          churn_rate_test    pr_auc    roc_auc
+metrics.json  0.238              0.6441    0.8573
+Data and pipelines are up to date.
+pushed 4 files to remote storage
+```
+{/* output:end */}
+
+:::info[MLflow or DVC?]
+They complement each other. **DVC** versions *data and pipelines* next to your code in Git; **MLflow** records *runs, metrics and models* and manages the registry. Many teams use DVC to reproduce the training data and pipeline, and MLflow to track the runs and promote models. Alternatives: Weights & Biases or Neptune for tracking; lakeFS or Delta Lake time travel for data.
+:::
+
+:::lab
+1. Log a confusion matrix image and the classification report as artifacts (`mlflow.log_figure`, `mlflow.log_text`) in `run_experiment`.
+2. Add a third alias `shadow` and write a function that scores the same customers with champion and shadow and reports how many decisions differ.
+3. Add a `prepare` stage to the DVC pipeline that drops customers with missing age, make `train` depend on its output, and run `dvc dag`.
+:::
+
+## ✅ Recap
+
+:::recap
+- MLflow records **runs** (params, metrics, tags, models) so experiments are comparable and reproducible.
+- `search_runs` and the UI compare runs; log models with **signatures** so their inputs are documented.
+- The **registry** gives models names and versions; **aliases** like `@champion` make promotion and rollback one call.
+- For LLMOps, MLflow versions **prompts** and **traces** pipeline steps.
+- **DVC** versions data and pipelines with Git; `dvc repro` re-runs only what changed; `params diff` and `metrics diff` compare experiments.
+:::
+
+<Quiz
+  questions={[
+    {q: 'What should serving code load?', options: ['The newest model file', 'A registry alias such as models:/churn-classifier@champion', 'A run ID hard-coded in the app', 'Whatever is in the notebook'], answer: 1, explain: 'Aliases decouple deployment from versions.'},
+    {q: 'How do you roll back to the previous model with a registry?', options: ['Retrain it', 'Point the champion alias at the previous version', 'Delete the new model', 'Restart the server'], answer: 1, explain: 'One alias move.'},
+    {q: 'What does DVC store in Git for a large dataset?', options: ['The dataset', 'A small .dvc pointer file with the hash', 'Nothing', 'A zip of the data'], answer: 1, explain: 'Data goes to the cache/remote; Git holds the pointer.'},
+    {q: 'dvc repro with no changes to inputs or params…', options: ['Retrains anyway', 'Skips the stage', 'Fails', 'Deletes outputs'], answer: 1, explain: 'Stages re-run only when dependencies change.'},
+    {q: 'In LLMOps, what does the MLflow prompt registry give you?', options: ['Free LLM calls', 'Versioned prompts with commit messages and aliases', 'GPU hosting', 'Fine-tuning'], answer: 1, explain: 'Prompts are versioned and promoted like models.'},
+  ]}
+/>

@@ -1,0 +1,204 @@
+---
+title: "GenAI Projects"
+sidebar_label: "14.2 · GenAI Projects"
+hide_title: true
+part: 14
+module: "14.2"
+level: Advanced
+time: "2–3 weeks per project"
+sources: [pg, agentic, extra]
+description: "Four GenAI portfolio projects with evaluation built in from day one: a policy Q&A RAG assistant over the Kaveri handbook (with a real retrieval baseline to beat), a document-to-JSON extraction pipeline with schema validation and field-level accuracy, a text-to-SQL analytics assistant for the RetailDB SQL Server database with a working read-only guardrail, and a ticket summariser and router judged with rubrics — each with brief, architecture, deliverables, pitfalls and stretch goals."
+goals:
+  - 'Scope a GenAI project around an **evaluation set** before any prompting'
+  - 'Measure and improve **retrieval** separately from generation'
+  - 'Validate LLM output with **schemas** and score it **per field**'
+  - 'Put **guardrails** around generated SQL'
+  - 'Present cost, latency and quality **together**'
+---
+
+## 🔎 The projects at a glance
+
+| # | Project | Data | Core skills | Builds on |
+|---|---|---|---|---|
+| 1 | **Policy Q&A assistant (RAG)** | `static/data/handbook/` (10 policies) + `handbook_eval.csv` (34 questions) | chunking, hybrid retrieval, citations, abstaining, evaluation | 9.1–9.4, 9.9 |
+| 2 | **Document → JSON extraction** | 30–50 invoices or CVs you collect or generate (anonymised) | structured outputs, schema validation, field-level accuracy, human review | 8.7, 9.6 |
+| 3 | **Text-to-SQL analytics assistant** | RetailDB (Part 2, SQL Server) | schema context, few-shot SQL, read-only guardrails, result checking | Part 2, 8.4, 9.8 |
+| 4 | **Ticket summariser and router** | 200+ support tickets (synthetic or public) | summarisation, classification, LLM-as-judge rubrics, cost per ticket | 8.4–8.6, 9.9 |
+
+**The rule for all four:** write the evaluation set and the metric **first**, record a baseline, then iterate on prompts, retrieval and models — changing one thing at a time and keeping a results log (12.2 for runs, 12.5 for gates).
+
+## 1️⃣ Policy Q&A assistant (RAG)
+
+**Brief.** Employees ask HR policy questions; the assistant must answer from the handbook **with citations**, say "I don't know" when the handbook doesn't cover it, and never invent numbers.
+
+```mermaid
+flowchart LR
+  Q["❓ question"] --> R["🔎 retrieve<br/>BM25 + embeddings<br/>→ rerank"]
+  R --> G["✍️ generate<br/>answer only from<br/>retrieved chunks"]
+  G --> C["📎 cite sections<br/>or abstain"]
+  E["🧪 eval set: 30 answerable<br/>+ 4 unanswerable"] -.-> R & G & C
+```
+
+Measure **retrieval on its own** first — if the right passage isn't retrieved, no prompt can fix the answer. The baseline: BM25 over the handbook sections (the agent kit's `search_handbook`), scored by whether the correct **policy** and the correct **section** appear in the top *k*:
+
+```python title="retrieval_baseline.py" run
+import sys
+import pandas as pd
+
+sys.path.insert(0, "examples/agent-kit")
+import kaveri_tools as kt
+
+ev = pd.read_csv("data/handbook_eval.csv")
+answerable = ev[ev.answerable]
+
+def section(hit):                       # "Leave Policy › Leave types and entitlement" → section title
+    return hit["source"].split(" › ")[-1]
+
+rows = []
+for k in (1, 3, 5):
+    results = [kt.search_handbook(c.question, k) for c in answerable.itertuples()]
+    doc_hits = [any(h["doc"] == c.doc_id for h in r) for c, r in zip(answerable.itertuples(), results)]
+    sec_hits = [any(section(h) == c.section for h in r) for c, r in zip(answerable.itertuples(), results)]
+    rows.append({"k": k, "right policy": round(sum(doc_hits) / len(doc_hits), 3),
+                 "right section": round(sum(sec_hits) / len(sec_hits), 3)})
+print(pd.DataFrame(rows).to_string(index=False))
+
+misses = [(c.question, c.section, section(kt.search_handbook(c.question, 1)[0])) for c in answerable.itertuples()
+          if section(kt.search_handbook(c.question, 1)[0]) != c.section]
+print(f"\ntop hit is the wrong section ({len(misses)} questions), e.g.:")
+for q, want, got in misses[:4]:
+    print(f"  {q[:48]:48} wanted '{want}', top hit '{got}'")
+```
+{/* output:start */}
+```output
+ k  right policy  right section
+ 1         0.967            0.8
+ 3         1.000            1.0
+ 5         1.000            1.0
+
+top hit is the wrong section (6 questions), e.g.:
+  How many casual leaves do I get in a year?       wanted 'Leave types and entitlement', top hit 'Leave encashment'
+  Can I carry forward my unused earned leave?      wanted 'Leave types and entitlement', top hit 'Learning budget'
+  What per diem do I get for a trip to Coimbatore? wanted 'Hotels and per diem', top hit 'Claims'
+  Can I paste client data into a free AI chatbot?  wanted 'Use of AI tools', top hit 'Data classification'
+```
+{/* output:end */}
+
+Retrieval is already strong here — the right section is always in the top 3. Yet the end-to-end baseline on the same eval set (the capstone skeleton, 14.4) gets the key facts right on only about **29%** of answerable questions and cites a section on **43%**. So the bottleneck is **generation**: the offline extractive answerer often returns the wrong sentence from the right section. That's the diagnosis splitting the evaluation gives you — spend your effort on the answer step (an LLM that reads the top 3 sections), not on retrieval. A good project reports both numbers moving.
+
+| | |
+|---|---|
+| **Deliverables** | retrieval hit-rate table (baseline → yours); answer metrics (key facts, citations, abstention on unanswerable questions, groundedness by an LLM judge); cost and latency per question; Streamlit chat app with sources |
+| **Pitfalls** | only evaluating answers (retrieval problems hide); judging with the same model that answers, without spot-checking; chunks that cut tables in half |
+| **Stretch** | hybrid search + reranker (9.4); query rewriting; contextual chunk headers; prompt caching for the system prompt; a feedback button that writes to the eval set |
+
+## 2️⃣ Document → JSON extraction
+
+**Brief.** Finance receives invoices as PDFs and photos. Extract supplier, GSTIN, invoice number, date, line items, taxes and total into JSON that an ERP can import — or flag the document for a human.
+
+| | |
+|---|---|
+| **Architecture** | PDF/image → text and layout (OCR if needed) → LLM with **structured output** into a Pydantic schema → **validation** (GSTIN format, totals add up, date sane) → auto-accept, or route to review with the failing fields highlighted |
+| **Evaluation** | a labelled set of 30–50 documents; **accuracy per field** (exact for IDs, tolerance for amounts), document-level "fully correct" rate, and the share auto-accepted vs sent to review |
+| **Pitfalls** | trusting the model's arithmetic (recompute totals in code); real customer documents in a public repo (anonymise or generate); one metric for all fields |
+| **Stretch** | vision-model extraction straight from images vs OCR + text model; confidence scores per field; a review UI that saves corrections as new labelled examples |
+
+## 3️⃣ Text-to-SQL analytics assistant
+
+**Brief.** Managers ask questions like "top 5 products by revenue in Chennai last quarter"; the assistant writes T-SQL for the RetailDB database (Part 2), runs it **read-only**, and answers with the table and the query.
+
+Generated SQL must never be executed blindly. Besides a **read-only database login** (the real protection), validate every query before running it — one statement, `SELECT` only, known tables only, a row limit. A guardrail with `sqlglot`, which parses T-SQL:
+
+```python title="sql_guardrail.py" run
+import sqlglot
+from sqlglot import exp
+
+ALLOWED_TABLES = {"customers", "orders", "orderitems", "products", "employees", "departments"}
+MAX_ROWS = 1000
+
+def check_sql(sql: str) -> tuple[bool, str]:
+    try:
+        statements = sqlglot.parse(sql, read="tsql")
+    except sqlglot.errors.ParseError as err:
+        return False, f"does not parse: {str(err).splitlines()[0][:60]}"
+    if len(statements) != 1:
+        return False, "exactly one statement allowed"
+    tree = statements[0]
+    if not isinstance(tree, exp.Select):
+        return False, f"only SELECT is allowed (got {tree.key.upper()})"
+    tables = {t.name.lower() for t in tree.find_all(exp.Table)}
+    if unknown := tables - ALLOWED_TABLES:
+        return False, f"unknown tables: {sorted(unknown)}"
+    limit = tree.args.get("limit")
+    top = limit.expression.this if isinstance(limit, (exp.Limit, exp.Fetch)) and limit.expression else None
+    if top is None or int(top) > MAX_ROWS:
+        return False, f"add TOP (n) with n ≤ {MAX_ROWS}"
+    return True, "ok"
+
+candidates = [
+    "SELECT TOP 5 p.ProductName, SUM(oi.Quantity * oi.UnitPrice) AS Revenue FROM dbo.OrderItems oi "
+    "JOIN dbo.Products p ON p.ProductID = oi.ProductID GROUP BY p.ProductName ORDER BY Revenue DESC",
+    "SELECT * FROM dbo.Customers",
+    "DELETE FROM dbo.Orders WHERE OrderDate < '2024-01-01'",
+    "SELECT TOP 10 * FROM dbo.Customers; DROP TABLE dbo.Orders",
+    "SELECT TOP 10 name FROM sys.sql_logins",
+    "EXEC xp_cmdshell 'dir'",
+]
+for sql in candidates:
+    ok, reason = check_sql(sql)
+    print(f"{'✅' if ok else '❌'} {reason:38} {sql[:62]}")
+```
+{/* output:start */}
+```output
+✅ ok                                     SELECT TOP 5 p.ProductName, SUM(oi.Quantity * oi.UnitPrice) AS
+❌ add TOP (n) with n ≤ 1000              SELECT * FROM dbo.Customers
+❌ only SELECT is allowed (got DELETE)    DELETE FROM dbo.Orders WHERE OrderDate < '2024-01-01'
+❌ exactly one statement allowed          SELECT TOP 10 * FROM dbo.Customers; DROP TABLE dbo.Orders
+❌ unknown tables: ['sql_logins']         SELECT TOP 10 name FROM sys.sql_logins
+❌ only SELECT is allowed (got EXECUTE)   EXEC xp_cmdshell 'dir'
+```
+{/* output:end */}
+
+| | |
+|---|---|
+| **Deliverables** | an eval set of 30 questions with reference SQL; **execution accuracy** (do the results match the reference query's results?) baseline → yours; the guardrail with tests; a chat UI that shows the query and the table |
+| **Pitfalls** | comparing SQL text instead of results; sending the whole schema with sample customer data to the model; no row limit; a login with write access |
+| **Stretch** | schema retrieval for large databases (only relevant tables in the prompt); self-correction loop on SQL errors; charts for numeric answers; refusing questions the data can't answer |
+
+## 4️⃣ Ticket summariser and router
+
+**Brief.** IT receives free-text tickets. Produce a two-line summary, a category (network, access, hardware, software), a priority (P1–P3) and a suggested first response — fast and cheap enough to run on every ticket.
+
+| | |
+|---|---|
+| **Evaluation** | category and priority: accuracy and confusion matrix against labels; summaries: an LLM judge with a **rubric** (faithful, complete, concise, 1–5 each) validated against 30 human ratings; cost and latency per ticket |
+| **Pitfalls** | a judge that's never compared with humans; using a large model where a small one or a classic classifier (7.x) works; summaries that invent details |
+| **Stretch** | compare a small LLM, a large LLM and a fine-tuned classifier (9.10) on accuracy **and** cost; batch processing with the Batch API; a weekly drift report on categories (12.8) |
+
+:::tip[Present quality, cost and latency together]
+A GenAI project's results table should have three kinds of columns: **quality** (your eval metrics), **cost** (₹ or $ per 1,000 requests) and **latency** (p50/p95). A model that's 2% better and 10× more expensive is a decision, not an obvious win — show it.
+:::
+
+:::interview
+**"How do you know your RAG system works?"** I evaluate it in two stages on a fixed eval set that includes unanswerable questions: retrieval (does the right document appear in the top k?) and generation (key facts correct, cited, grounded, abstains when it should), plus cost and latency. I change one thing at a time — chunking, retrieval, prompt, model — and keep a results log, and in production I monitor groundedness, feedback and query drift (12.7–12.8).
+:::
+
+## ✅ Recap
+
+:::recap
+- Write the **eval set and metric first**; record a baseline; change one thing at a time.
+- In RAG, measure **retrieval separately** — the baseline here is a real hit rate to beat.
+- Extraction needs **schemas, code-side validation and per-field accuracy**; route uncertain documents to humans.
+- Text-to-SQL needs a **read-only login plus a query guardrail**, and evaluation by **execution results**.
+- Report **quality, cost and latency together**.
+:::
+
+<Quiz
+  questions={[
+    {q: 'Your RAG answers are wrong. What do you check first?', options: ['The temperature', 'Whether the right document is retrieved', 'The font in the UI', 'The model name'], answer: 1, explain: 'If retrieval misses, generation cannot recover.'},
+    {q: 'How should text-to-SQL be evaluated?', options: ['Exact SQL text match', 'Execution accuracy — do the results match the reference query?', 'Query length', 'By the model itself'], answer: 1, explain: 'Many different queries are equally correct.'},
+    {q: 'The guardrail receives "SELECT TOP 10 * FROM dbo.Customers; DROP TABLE dbo.Orders". Result?', options: ['Allowed', 'Rejected — more than one statement', 'Allowed with a warning', 'Rewritten'], answer: 1, explain: 'One statement only.'},
+    {q: 'An invoice extractor returns a total that does not equal the sum of line items. Best practice?', options: ['Trust the model', 'Recompute in code and route mismatches to human review', 'Average both', 'Drop the invoice'], answer: 1, explain: 'Validate arithmetic in code.'},
+    {q: 'Why validate an LLM judge against human ratings?', options: ['It is required by law', 'To know whether the judge\'s scores mean what you think', 'To save tokens', 'Judges are always right'], answer: 1, explain: 'An unvalidated judge can mislead.'},
+  ]}
+/>

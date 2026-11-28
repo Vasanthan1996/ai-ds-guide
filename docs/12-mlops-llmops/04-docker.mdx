@@ -1,0 +1,362 @@
+---
+title: "Docker & Containers for ML"
+sidebar_label: "12.4 · Docker"
+hide_title: true
+part: 12
+module: "12.4"
+level: Intermediate
+time: "90 min"
+sources: [pg, agentic, extra]
+description: "Containers for ML services: images, containers and registries; the churn service's multi-stage Dockerfile line by line; how layer caching works (with a simulation that shows why instruction order matters); keeping images small with slim bases, multi-stage builds and .dockerignore; container security — non-root users, no secrets in images, pinned versions, scanning; a Dockerfile checker in Python; Docker Compose for the API plus Prometheus and Grafana; GPU containers for LLMs; and when Kubernetes is worth it."
+goals:
+  - 'Explain **images, containers, layers and registries**'
+  - 'Read and write a **multi-stage Dockerfile** for an ML API'
+  - 'Order instructions for **layer caching** and keep images **small**'
+  - 'Apply container **security** basics and check a Dockerfile automatically'
+  - 'Run a multi-service stack with **Docker Compose**; know the GPU and Kubernetes options'
+---
+
+## 🐳 Why containers?
+
+"It works on my machine" usually means a different Python version, a missing system library, or a newer scikit-learn. A **container** packages the app *with* its runtime, libraries and configuration, so the same artifact runs on a laptop, in CI and in the cloud.
+
+| Term | Meaning |
+|---|---|
+| **Image** | a read-only template: OS files + Python + libraries + your code, built from a `Dockerfile` |
+| **Layer** | each instruction in the Dockerfile adds a cached layer; unchanged layers are reused |
+| **Container** | a running instance of an image, isolated from other processes |
+| **Registry** | where images are stored and shared: Docker Hub, GitHub Container Registry (ghcr.io), AWS ECR, Azure ACR, Google Artifact Registry |
+| **Tag** | a name for an image version: `churn-service:1.0.0`, `churn-service:<git-sha>` |
+
+Containers share the host's kernel, so unlike virtual machines they start in seconds and add little overhead.
+
+:::info[Running the examples]
+This environment can't run Docker, so the code here checks and simulates Dockerfiles in Python; the Docker commands are listed for you to run with **Docker Desktop** (Windows/macOS) or Docker Engine (Linux).
+:::
+
+## 📄 The churn service Dockerfile, line by line
+
+```dockerfile title="examples/churn-service/Dockerfile"
+# ---- build stage: install dependencies into a virtual environment --------------------------
+FROM python:3.12-slim AS build
+WORKDIR /app
+RUN python -m venv /venv
+ENV PATH="/venv/bin:$PATH"
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+# ---- runtime stage: only what the service needs, as a non-root user -------------------------
+FROM python:3.12-slim
+WORKDIR /app
+COPY --from=build /venv /venv
+ENV PATH="/venv/bin:$PATH" PYTHONUNBUFFERED=1 MODEL_DIR=/app/artifacts
+RUN useradd --create-home --uid 10001 appuser
+COPY churn_service/ churn_service/
+COPY artifacts/ artifacts/
+USER appuser
+EXPOSE 8000
+HEALTHCHECK --interval=30s --timeout=3s --retries=3 \
+  CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')" || exit 1
+CMD ["uvicorn", "churn_service.app:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "2"]
+```
+
+| Instruction | Why |
+|---|---|
+| `FROM python:3.12-slim AS build` | small official base with a fixed Python minor version; named stage for multi-stage builds |
+| `COPY requirements.txt` then `RUN pip install` | dependencies change rarely, so this slow layer stays cached when only code changes |
+| `--no-cache-dir` | don't keep pip's download cache inside the image |
+| second `FROM` + `COPY --from=build /venv` | the runtime image gets the installed packages but none of the build tools or caches |
+| `PYTHONUNBUFFERED=1` | logs appear immediately in `docker logs` |
+| `useradd` + `USER appuser` | the process doesn't run as root, limiting damage if it's compromised |
+| `COPY artifacts/` | bakes the model into the image, so image tag = code + model version (alternative: download from the registry at startup) |
+| `HEALTHCHECK` | Docker (and orchestrators) can detect and restart an unhealthy container |
+| `CMD [...]` (exec form) | runs uvicorn as the main process so it receives stop signals correctly |
+
+Build, run and publish it:
+
+```bash title="Terminal — on your machine"
+cd examples/churn-service
+python -m churn_service.train --data data/customers_churn_clean.csv --out artifacts
+docker build -t churn-service:1.0.0 .
+docker run -d --name churn -p 8000:8000 churn-service:1.0.0
+docker ps                                   # STATUS shows "healthy" after the first health check
+curl localhost:8000/health
+docker logs churn                           # uvicorn's output
+docker exec -it churn bash                  # a shell inside the running container (as appuser)
+docker stop churn && docker rm churn
+docker tag churn-service:1.0.0 ghcr.io/<you>/churn-service:1.0.0
+docker push ghcr.io/<you>/churn-service:1.0.0
+```
+
+## 🧱 Layer caching: order matters
+
+Docker caches each layer and reuses it if the instruction **and every file it copies** are unchanged — but once one layer changes, every layer after it is rebuilt. A small simulation of that rule shows why `requirements.txt` is copied before the code:
+
+```python title="layer_cache.py" run
+import hashlib
+
+def build(dockerfile, files, cache):
+    """Simulate Docker's layer cache: a layer is reused only if it and every layer before it are unchanged."""
+    parent, report = "", []
+    for line in dockerfile:
+        copied = "".join(files.get(f, "") for f in line.split()[1:-1]) if line.startswith("COPY") else ""
+        key = hashlib.sha256((parent + line + copied).encode()).hexdigest()
+        cost = 45 if "pip install" in line else 1                 # seconds: installing packages is slow
+        hit = key in cache
+        cache.add(key)
+        report.append((line, "cached" if hit else f"BUILD ({cost}s)", 0 if hit else cost))
+        parent = key
+    return report
+
+files = {"requirements.txt": "fastapi\nscikit-learn\npandas", "churn_service/": "app v1"}
+good = ["FROM python:3.12-slim", "COPY requirements.txt .", "RUN pip install -r requirements.txt",
+        "COPY churn_service/ .", 'CMD ["uvicorn", "..."]']
+bad = ["FROM python:3.12-slim", "COPY requirements.txt churn_service/ .", "RUN pip install -r requirements.txt",
+       'CMD ["uvicorn", "..."]']
+
+for name, dockerfile in [("requirements first", good), ("code copied with requirements", bad)]:
+    cache = set()
+    build(dockerfile, files, cache)                               # first build fills the cache
+    files["churn_service/"] = "app v2"                            # a one-line code change
+    report = build(dockerfile, files, cache)
+    files["churn_service/"] = "app v1"
+    print(f"--- {name}: rebuild after a code change takes {sum(r[2] for r in report)}s")
+    for line, status, _ in report:
+        print(f"   {status:12} {line}")
+```
+{/* output:start */}
+```output
+--- requirements first: rebuild after a code change takes 2s
+   cached       FROM python:3.12-slim
+   cached       COPY requirements.txt .
+   cached       RUN pip install -r requirements.txt
+   BUILD (1s)   COPY churn_service/ .
+   BUILD (1s)   CMD ["uvicorn", "..."]
+--- code copied with requirements: rebuild after a code change takes 47s
+   cached       FROM python:3.12-slim
+   BUILD (1s)   COPY requirements.txt churn_service/ .
+   BUILD (45s)  RUN pip install -r requirements.txt
+   BUILD (1s)   CMD ["uvicorn", "..."]
+```
+{/* output:end */}
+
+With the good ordering, a code change rebuilds in a couple of seconds; with the bad one, every code change reinstalls all packages.
+
+## 🪶 Keeping images small
+
+Smaller images download faster, start faster and have fewer packages that can contain vulnerabilities. The main levers:
+
+| Lever | Effect |
+|---|---|
+| `python:3.12-slim` instead of `python:3.12` | drops compilers and docs; the full image is several times larger |
+| multi-stage builds | build tools stay in the build stage |
+| `--no-cache-dir`, cleaning apt lists | no download caches in layers |
+| **`.dockerignore`** | keeps notebooks, data, `.git` and test files out of the build **context** |
+| CPU-only wheels for PyTorch (`--index-url https://download.pytorch.org/whl/cpu`) | avoids gigabytes of CUDA libraries when you don't need a GPU |
+
+The build context is everything Docker sends to the builder before building. Here's what `.dockerignore` saves for a typical project folder — a notebook, an MLflow folder and a `.git` history next to the service:
+
+```python title="build_context.py" run
+import fnmatch, os, shutil
+from pathlib import Path
+
+project = Path("churn-project")
+shutil.copytree("examples/churn-service", project, ignore=shutil.ignore_patterns("__pycache__", "artifacts"))
+(project / "mlruns").mkdir()
+(project / "mlruns" / "runs.bin").write_bytes(os.urandom(3_000_000))           # experiment tracking files
+(project / "exploration.ipynb").write_bytes(os.urandom(1_500_000))              # a notebook with plots
+(project / ".git").mkdir()
+(project / ".git" / "pack.bin").write_bytes(os.urandom(4_000_000))              # repository history
+
+patterns = [p.strip() for p in (project / ".dockerignore").read_text().splitlines() if p.strip()]
+def ignored(rel: str) -> bool:
+    return any(fnmatch.fnmatch(rel, p.rstrip("/")) or rel.startswith(p.rstrip("/") + "/") for p in patterns)
+
+files = [p for p in project.rglob("*") if p.is_file()]
+total = sum(p.stat().st_size for p in files)
+kept = sum(p.stat().st_size for p in files if not ignored(str(p.relative_to(project))))
+print(".dockerignore:", ", ".join(patterns))
+print(f"context without .dockerignore: {total/1e6:.1f} MB · with it: {kept/1e6:.2f} MB")
+```
+{/* output:start */}
+```output
+.dockerignore: .git, .github, __pycache__/, *.pyc, .pytest_cache/, mlruns/, tests/, *.ipynb, .env
+context without .dockerignore: 8.7 MB · with it: 0.19 MB
+```
+{/* output:end */}
+
+Note that `data/` is *not* ignored here because this service is small; for large datasets, ignore `data/` and let the image contain only the trained model.
+
+## 🔒 Container security basics
+
+- **Don't run as root** (`USER appuser`).
+- **No secrets in images.** Anything in a layer — including an `ENV API_KEY=...` or a copied `.env` — can be read by anyone who pulls the image, even if a later layer deletes it. Pass secrets at runtime (`docker run -e`, Compose `.env` files kept out of Git, cloud secret managers) and use BuildKit `--secret` for build-time credentials.
+- **Pin versions**: base image tags (better: digests) and package versions, so rebuilds are reproducible.
+- **Scan images** for known vulnerabilities with Trivy, Grype or Docker Scout, and rebuild regularly to pick up patched base images.
+- **Minimal attack surface**: slim or distroless bases, only the ports you need.
+
+These rules are easy to check automatically. A small checker — the same idea as Hadolint, the standard Dockerfile linter — run on our Dockerfile and on a careless one:
+
+```python title="dockerfile_check.py" run
+import re
+
+RULES = [
+    (lambda df: re.search(r"^FROM \S+:latest|^FROM [^:\s]+(\s|$)", df, re.M), "base image not pinned (avoid :latest or no tag)"),
+    (lambda df: not re.search(r"^USER (?!root)\S+", df, re.M), "runs as root — add a non-root USER"),
+    (lambda df: re.search(r"^(ENV|ARG) .*(KEY|TOKEN|SECRET|PASSWORD)\s*=", df, re.M | re.I), "secret baked into the image via ENV/ARG"),
+    (lambda df: re.search(r"COPY \.env|COPY .*\.pem", df), "secret file copied into the image"),
+    (lambda df: re.search(r"pip install(?!.*--no-cache-dir)", df), "pip install without --no-cache-dir"),
+    (lambda df: (m := re.search(r"^COPY \. ", df, re.M)) and df.find("pip install") > m.start(), "all code copied before installing dependencies (breaks caching)"),
+    (lambda df: "HEALTHCHECK" not in df, "no HEALTHCHECK"),
+    (lambda df: re.search(r'^CMD [^\[]', df, re.M), "shell-form CMD — use the exec form [\"...\"]"),
+]
+
+def check(dockerfile: str) -> list[str]:
+    return [msg for test, msg in RULES if test(dockerfile)]
+
+careless = """FROM python:latest
+ENV OPENAI_API_KEY=sk-live-1234
+COPY . /app
+COPY .env /app/.env
+RUN pip install -r /app/requirements.txt
+CMD uvicorn churn_service.app:app --host 0.0.0.0
+"""
+for name, text in [("examples/churn-service/Dockerfile", Path("examples/churn-service/Dockerfile").read_text()),
+                   ("careless Dockerfile", careless)]:
+    problems = check(text)
+    print(f"{name}: {'✅ no problems found' if not problems else f'{len(problems)} problems'}")
+    for p in problems:
+        print("   ⚠️ ", p)
+```
+{/* output:start */}
+```output
+examples/churn-service/Dockerfile: ✅ no problems found
+careless Dockerfile: 8 problems
+   ⚠️  base image not pinned (avoid :latest or no tag)
+   ⚠️  runs as root — add a non-root USER
+   ⚠️  secret baked into the image via ENV/ARG
+   ⚠️  secret file copied into the image
+   ⚠️  pip install without --no-cache-dir
+   ⚠️  all code copied before installing dependencies (breaks caching)
+   ⚠️  no HEALTHCHECK
+   ⚠️  shell-form CMD — use the exec form ["..."]
+```
+{/* output:end */}
+
+:::danger[A leaked key stays leaked]
+If a secret ever reached an image or a Git commit, deleting it isn't enough — **rotate the key** immediately. Image layers and Git history keep the old value.
+:::
+
+## 🧩 Docker Compose: the API with monitoring
+
+Real services rarely run alone. **Compose** describes several containers, their networks and volumes in one file and starts them together. The churn service's `docker-compose.yml` runs the API with Prometheus (collects metrics, 12.7) and Grafana (dashboards):
+
+```yaml title="examples/churn-service/docker-compose.yml"
+services:
+  api:
+    build: .
+    image: ghcr.io/your-org/churn-service:latest
+    ports: ["8000:8000"]
+    environment:
+      CHURN_THRESHOLD: "0.5"
+    restart: unless-stopped
+
+  prometheus:
+    image: prom/prometheus:latest
+    volumes: ["./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro"]
+    ports: ["9090:9090"]
+    depends_on: [api]
+
+  grafana:
+    image: grafana/grafana:latest
+    ports: ["3000:3000"]
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:?set GRAFANA_PASSWORD in .env}
+    volumes: ["grafana-data:/var/lib/grafana"]
+    depends_on: [prometheus]
+
+volumes:
+  grafana-data:
+```
+
+Inside the Compose network, services reach each other by **service name** — Prometheus scrapes `api:8000`, not `localhost:8000`. The Grafana password comes from a `.env` file (never committed); `${VAR:?message}` makes Compose refuse to start if it's missing. The monitoring images use `latest` for brevity — pin them in production, as the checker above would tell you.
+
+```bash title="Terminal — on your machine"
+echo "GRAFANA_PASSWORD=change-me" > .env
+docker compose up -d --build        # build the API image and start all three services
+docker compose ps                   # status of each service
+docker compose logs -f api          # follow the API's logs
+docker compose down                 # stop and remove the containers (volumes are kept)
+```
+
+## 🎮 GPUs and LLM containers
+
+With the **NVIDIA Container Toolkit** installed on the host, containers can use GPUs with `--gpus all`. LLM engines ship ready-made images, so serving an open model is one command:
+
+```bash title="Terminal — on a machine with an NVIDIA GPU"
+# vLLM: an OpenAI-compatible server on port 8000 (the Hugging Face token is passed at runtime, not baked in)
+docker run --gpus all -p 8000:8000 -e HF_TOKEN=$HF_TOKEN \
+  -v ~/.cache/huggingface:/root/.cache/huggingface \
+  vllm/vllm-openai:latest --model Qwen/Qwen2.5-7B-Instruct --max-model-len 8192
+
+# Ollama: small quantised models on a laptop or a modest GPU
+docker run -d -p 11434:11434 -v ollama:/root/.ollama --name ollama ollama/ollama
+docker exec -it ollama ollama run llama3.2
+```
+
+Mount the model cache as a **volume** so multi-gigabyte weights are downloaded once, not on every container start.
+
+## ☸️ Do you need Kubernetes?
+
+**Kubernetes** runs containers across many machines with self-healing, rolling updates and autoscaling. It's the standard for large platforms (and KServe, Ray and vLLM's production stack build on it), but it's a lot to operate. For one or a few services, managed container platforms — Cloud Run, Azure Container Apps, AWS App Runner or ECS (12.6) — give you autoscaling and HTTPS without running a cluster. The core Kubernetes objects, for recognition:
+
+```yaml title="k8s/deployment.yaml (sketch)"
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: churn-api}
+spec:
+  replicas: 3                                   # three identical pods
+  selector: {matchLabels: {app: churn-api}}
+  template:
+    metadata: {labels: {app: churn-api}}
+    spec:
+      containers:
+        - name: api
+          image: ghcr.io/your-org/churn-service:1.0.0
+          ports: [{containerPort: 8000}]
+          resources: {requests: {cpu: "250m", memory: "512Mi"}, limits: {memory: "1Gi"}}
+          readinessProbe: {httpGet: {path: /health, port: 8000}}     # only send traffic when ready
+          livenessProbe: {httpGet: {path: /health, port: 8000}}      # restart if it stops responding
+```
+
+A **Service** gives the pods one stable address, and a **HorizontalPodAutoscaler** adds pods when CPU or request rates rise.
+
+:::interview
+**"Why copy requirements.txt before the source code in a Dockerfile?"** Because Docker caches layers and rebuilds everything after the first changed layer. Dependencies change rarely and are slow to install, so installing them before copying the code means a code change reuses the cached dependency layer and rebuilds in seconds.
+:::
+
+:::lab
+1. Add a rule to the checker that flags `apt-get install` without `--no-install-recommends` and without removing `/var/lib/apt/lists`.
+2. Extend the layer-cache simulation with a `RUN python -m churn_service.train` step. Where should it go, and what does that imply about baking models into images?
+3. On your machine: build the image, run `docker history churn-service:1.0.0`, and find the largest layer.
+:::
+
+## ✅ Recap
+
+:::recap
+- An **image** is a layered, versioned package of OS + runtime + code + model; a **container** runs it anywhere.
+- Order instructions from least to most frequently changing (**requirements before code**) so layers stay cached.
+- Keep images small: **slim bases, multi-stage builds, `--no-cache-dir`, `.dockerignore`**.
+- Security: **non-root user, no secrets in layers, pinned versions, image scanning**.
+- **Compose** runs multi-container stacks; services find each other by name. GPUs need the NVIDIA Container Toolkit; Kubernetes is for platforms, managed container services for most single services.
+:::
+
+<Quiz
+  questions={[
+    {q: 'You change one line of app code. With a well-ordered Dockerfile, what rebuilds?', options: ['Everything', 'Only the layers from the code COPY onward', 'Only the base image', 'Nothing'], answer: 1, explain: 'Earlier layers, including pip install, are reused from cache.'},
+    {q: 'An API key was set with ENV in a Dockerfile and removed in a later layer. Is it safe?', options: ['Yes', 'No — earlier layers still contain it; rotate the key', 'Only if the image is private', 'Yes if you use slim'], answer: 1, explain: 'Layers are immutable; anyone with the image can read them.'},
+    {q: 'What does a multi-stage build give you?', options: ['Faster CPUs', 'A runtime image without build tools and caches', 'Automatic scaling', 'GPU support'], answer: 1, explain: 'Only the needed artifacts are copied to the final stage.'},
+    {q: 'In Docker Compose, how does Prometheus reach the API service?', options: ['localhost:8000', 'api:8000 (the service name)', 'The host IP only', 'It cannot'], answer: 1, explain: 'Compose provides DNS by service name.'},
+    {q: 'Why mount ~/.cache/huggingface as a volume for an LLM container?', options: ['Security', 'So model weights are downloaded once and reused', 'Required by Docker', 'To speed up the CPU'], answer: 1, explain: 'Avoids re-downloading gigabytes on every start.'},
+  ]}
+/>

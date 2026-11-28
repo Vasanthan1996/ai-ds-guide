@@ -1,0 +1,53 @@
+---
+title: "Projects & Capstone"
+sidebar_label: "📍 Part 14 Overview"
+hide_title: true
+part: 14
+description: "Portfolio projects that prove you can do the job: four ML projects with real baselines to beat, four GenAI projects with evaluation built in, four agent projects with safety and trajectory evaluation, and a capstone — the Kaveri People-Ops Copilot, an end-to-end agentic system with RAG, tools, approvals, guardrails, observability, an evaluation gate, CI and deployment — with briefs, milestones and grading rubrics."
+---
+
+<PartOverview part={14} />
+
+## 🏆 Build things that prove you can do the job
+
+Employers and clients judge a data scientist or AI engineer by what they've **shipped**, not by certificates. Each project in this part is scoped to be finished in one to three weeks and to show a skill a hiring manager looks for: framing a business problem, beating a baseline, evaluating honestly, deploying, and explaining trade-offs.
+
+```mermaid
+flowchart LR
+  ML["📊 14.1 ML projects<br/>fraud · prices · segments · demand"] --> G["🔎 14.2 GenAI projects<br/>RAG · extraction · text-to-SQL · summaries"]
+  G --> A["🤖 14.3 Agent projects<br/>HR agent · analyst agent · crews · automation"]
+  A --> C["🏆 14.4 Capstone<br/>People-Ops Copilot, deployed"]
+```
+
+<CardGrid
+  cards={[
+    {icon: '🎯', title: 'Start from a baseline', text: 'Every project gives you a real baseline score, computed in the module. Your work is measured against it.', color: '#ca8a04'},
+    {icon: '🧪', title: 'Evaluate honestly', text: 'Held-out data, time-based splits, eval sets and costs — not just the metric that looks best.', color: '#16a34a'},
+    {icon: '🚀', title: 'Ship it', text: 'A README, tests, a demo (Streamlit, API or video) and, for the capstone, a deployed URL.', color: '#2563eb'},
+    {icon: '🗣️', title: 'Explain it', text: 'A one-page write-up: problem, approach, results, limitations, next steps — the interview conversation.', color: '#a855f7'},
+  ]}
+/>
+
+## 📦 What every project should contain
+
+| Item | Why it matters |
+|---|---|
+| `README.md` with problem, data, how to run, results table | the first (often only) thing a reviewer reads |
+| a **baseline** and your best model, on the same split | shows you know what "better" means |
+| tests (data checks, a few unit tests) and a `requirements.txt` | shows engineering habits (Parts 1 and 12) |
+| a model card or a limitations section | shows judgement (12.9) |
+| a demo: Streamlit app, API with `/docs`, or a 2-minute video | lets non-technical reviewers see it |
+| clean Git history and an `AGENTS.md` if you used AI assistants | shows you can work in a team (Part 13) |
+
+## 📊 Grading rubric (used in every module)
+
+| Criterion | Weight | Excellent looks like |
+|---|---|---|
+| Problem framing | 15% | business goal, success metric and constraints stated up front |
+| Data work | 15% | quality checks, leakage avoided, sensible features |
+| Modelling / system design | 20% | baseline beaten for clear reasons; alternatives compared |
+| Evaluation | 20% | right metric, honest split, error analysis, uncertainty |
+| Engineering | 15% | reproducible, tested, readable, deployable |
+| Communication | 15% | README, visuals and a write-up a manager can follow |
+
+Trainers can use the rubric as-is; learners can use it to review their own work before sharing it.

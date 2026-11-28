@@ -1,0 +1,233 @@
+---
+title: "ML Projects"
+sidebar_label: "14.1 · ML Projects"
+hide_title: true
+part: 14
+module: "14.1"
+level: Intermediate
+time: "2–3 weeks per project"
+sources: [pg, notes, extra]
+description: "Four portfolio-grade machine-learning projects on the guide's datasets — card-fraud detection, Chennai house-price prediction, mall customer segmentation and daily demand forecasting, plus a market-basket mini-project — each with a brief, deliverables, pitfalls, stretch goals and a real baseline computed here; and a worked reference for the fraud project that turns PR-AUC into a business decision with a cost-based threshold."
+goals:
+  - 'Frame an ML project around a **business decision** and a success metric'
+  - 'Beat a **real baseline** on the same split, for reasons you can explain'
+  - 'Avoid the classic traps: **leakage, wrong split, wrong metric**'
+  - 'Turn model scores into decisions with **cost-based thresholds**'
+  - 'Package the result as a **portfolio project**'
+---
+
+## 🎯 The projects at a glance
+
+| # | Project | Dataset (in `static/data/`) | Type | Decision it supports |
+|---|---|---|---|---|
+| 1 | **Card-fraud detection** | `card_transactions.csv` (20,000 transactions) | imbalanced classification | which transactions to hold for review |
+| 2 | **House-price estimator** | `house_prices.csv` (1,200 Chennai listings) | regression | fair asking price; spotting over-priced listings |
+| 3 | **Customer segmentation** | `mall_customers.csv` (600 customers) | clustering | which marketing message each group gets |
+| 4 | **Demand forecasting** | `daily_sales.csv` (3 years, with promos and holidays) | time series | how much stock and staff to plan for |
+| 5 | **Market-basket mini-project** | `grocery_baskets.csv` (14,000 items) | association rules | which products to place or promote together |
+
+## 📏 Baselines to beat
+
+A result means nothing without a baseline. These are computed here, on fixed splits, so your project can report "baseline → mine":
+
+```python title="baselines.py" run
+import numpy as np
+import pandas as pd
+from sklearn.cluster import KMeans
+from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import average_precision_score, mean_absolute_error, silhouette_score
+from sklearn.model_selection import train_test_split
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
+
+rows = []
+
+# 1. fraud: logistic regression on the numeric columns, stratified 25% test split
+tx = pd.read_csv("data/card_transactions.csv")
+num = ["amount", "hour", "distance_from_home_km", "is_international", "tx_last_24h", "card_age_months", "avg_amount_30d"]
+Xtr, Xte, ytr, yte = train_test_split(tx[num].fillna(tx[num].median()), tx.is_fraud, test_size=0.25,
+                                      stratify=tx.is_fraud, random_state=42)
+lr = make_pipeline(StandardScaler(), LogisticRegression(max_iter=1000)).fit(Xtr, ytr)
+rows.append(["1 fraud", f"{len(tx):,}", "PR-AUC", f"{average_precision_score(yte, lr.predict_proba(Xte)[:, 1]):.3f}",
+             f"logistic regression, numeric features (random guessing = fraud rate {tx.is_fraud.mean():.1%})"])
+
+# 2. house prices: predict the median price of the locality
+hp = pd.read_csv("data/house_prices.csv")
+tr, te = train_test_split(hp, test_size=0.25, random_state=42)
+pred = te.locality.map(tr.groupby("locality").price_lakh.median()).fillna(tr.price_lakh.median())
+mape = (abs(pred - te.price_lakh) / te.price_lakh).mean()
+rows.append(["2 house prices", f"{len(hp):,}", "MAE (₹ lakh)", f"{mean_absolute_error(te.price_lakh, pred):.1f}",
+             f"median price of the locality (MAPE {mape:.0%})"])
+
+# 3. segmentation: k-means with k=4 on scaled features
+mc = pd.read_csv("data/mall_customers.csv").dropna()
+feats = ["age", "annual_income_lakh", "spending_score", "visits_per_month", "online_share"]
+Z = StandardScaler().fit_transform(mc[feats])
+labels = KMeans(n_clusters=4, n_init=10, random_state=42).fit_predict(Z)
+rows.append(["3 segmentation", f"{len(mc):,}", "silhouette", f"{silhouette_score(Z, labels):.3f}", "k-means, k=4, all features scaled"])
+
+# 4. demand: seasonal naive (same weekday last week), last 8 weeks held out
+ds = pd.read_csv("data/daily_sales.csv", parse_dates=["date"]).set_index("date")
+naive = ds.sales.shift(7)
+test = ds.index[-56:]
+mae = mean_absolute_error(ds.sales[test], naive[test])
+rows.append(["4 demand", f"{len(ds):,}", "MAE (units/day)", f"{mae:.1f}",
+             f"seasonal naive: same weekday last week (MAPE {(abs(ds.sales[test] - naive[test]) / ds.sales[test]).mean():.0%})"])
+
+# 5. basket: strongest pair by lift among pairs in at least 2% of baskets
+gb = pd.read_csv("data/grocery_baskets.csv")
+basket = pd.crosstab(gb.transaction_id, gb.item).clip(upper=1)
+support = basket.mean()
+co = (basket.T @ basket) / len(basket)
+pairs = [(a, b, co.loc[a, b], co.loc[a, b] / (support[a] * support[b]))
+         for i, a in enumerate(co.index) for b in co.index[i + 1:] if co.loc[a, b] >= 0.02]
+a, b, s, lift = max(pairs, key=lambda p: p[3])
+rows.append(["5 basket", f"{len(basket):,} baskets", "best lift", f"{lift:.2f}", f"{a} + {b} (support {s:.1%})"])
+
+pd.DataFrame(rows, columns=["project", "rows", "metric", "baseline", "how the baseline works"])
+```
+{/* output:start */}
+<DataFrame data={{"kind": "DataFrame", "columns": ["project", "rows", "metric", "baseline", "how the baseline works"], "index": ["0", "1", "2", "3", "4"], "indexName": "", "rows": [["1 fraud", "20,000", "PR-AUC", "0.385", "logistic regression, numeric features (random guessing = fraud rate 1.4%)"], ["2 house prices", "1,200", "MAE (₹ lakh)", "33.2", "median price of the locality (MAPE 32%)"], ["3 segmentation", "600", "silhouette", "0.347", "k-means, k=4, all features scaled"], ["4 demand", "1,096", "MAE (units/day)", "94.3", "seasonal naive: same weekday last week (MAPE 15%)"], ["5 basket", "3,000 baskets", "best lift", "20.13", "cheese + pasta sauce (support 3.2%)"]], "shape": [5, 5], "truncated": false}} />
+{/* output:end */}
+
+## 1️⃣ Card-fraud detection
+
+**Brief.** The card team can manually review a limited number of transactions per day. Build a model that ranks transactions by fraud risk and recommend a review threshold that minimises the total cost of fraud plus reviews.
+
+| | |
+|---|---|
+| **Deliverables** | notebook or scripts; model with PR-AUC on a held-out set; cost-based threshold; model card; a small API or Streamlit app that scores a transaction |
+| **Pitfalls** | using accuracy (99%+ by predicting "not fraud"); oversampling **before** the split (4.10); tuning the threshold on the test set |
+| **Stretch** | features from history (merchant risk, amount vs card average); calibration; SHAP reasons for each alert (12.9); drift monitoring plan (12.8) |
+
+### Worked reference: from PR-AUC to a decision
+
+A model score isn't a decision. Here, a missed fraud costs the transaction amount, and every reviewed transaction costs **₹75** of analyst time. The threshold is chosen on a **validation** split, then confirmed once on the test split:
+
+```python title="fraud_reference.py" run
+import matplotlib.pyplot as plt
+from sklearn.ensemble import HistGradientBoostingClassifier
+
+X = tx[num + ["merchant_category"]].copy()
+X["merchant_category"] = X.merchant_category.astype("category")
+X["amount_vs_avg"] = X.amount / X.avg_amount_30d.replace(0, np.nan)          # spending spike
+X_trval, X_test, y_trval, y_test = train_test_split(X, tx.is_fraud, test_size=0.25, stratify=tx.is_fraud, random_state=42)
+X_tr, X_val, y_tr, y_val = train_test_split(X_trval, y_trval, test_size=0.25, stratify=y_trval, random_state=42)
+
+hgb = HistGradientBoostingClassifier(categorical_features="from_dtype", learning_rate=0.05, max_iter=400,
+                                     random_state=42).fit(X_tr, y_tr)
+REVIEW_COST = 75
+
+def total_cost(y, p, amount, threshold):
+    flagged = p >= threshold
+    missed_fraud = amount[(y == 1) & ~flagged].sum()
+    return missed_fraud + REVIEW_COST * flagged.sum(), flagged.mean()
+
+p_val = hgb.predict_proba(X_val)[:, 1]
+grid = np.linspace(0.01, 0.9, 90)
+costs = [total_cost(y_val.to_numpy(), p_val, X_val.amount.to_numpy(), t)[0] for t in grid]
+best_t = grid[int(np.argmin(costs))]
+
+p_test = hgb.predict_proba(X_test)[:, 1]
+y, amt = y_test.to_numpy(), X_test.amount.to_numpy()
+cost_model, review_rate = total_cost(y, p_test, amt, best_t)
+print(f"PR-AUC: logistic baseline {average_precision_score(y_test, lr.predict_proba(X_test[num].fillna(X_test[num].median()))[:, 1]):.3f}"
+      f" → gradient boosting {average_precision_score(y_test, p_test):.3f}")
+print(f"threshold chosen on validation: {best_t:.2f} (reviews {review_rate:.1%} of transactions)")
+print(f"test-set cost: review nothing ₹{amt[y == 1].sum():,.0f} · review everything ₹{REVIEW_COST * len(y):,.0f}"
+      f" · model ₹{cost_model:,.0f}")
+caught = ((p_test >= best_t) & (y == 1)).sum()
+print(f"fraud caught: {caught} of {(y == 1).sum()} ({caught / (y == 1).sum():.0%}), worth ₹{amt[(p_test >= best_t) & (y == 1)].sum():,.0f}")
+
+fig, ax = plt.subplots(figsize=(8, 3.6))
+ax.plot(grid, np.array(costs) / 1e5, color="#ca8a04", lw=2.5)
+ax.axvline(best_t, color="#dc2626", ls="--", label=f"best threshold {best_t:.2f}")
+ax.set(xlabel="review threshold", ylabel="total cost (₹ lakh)", title="Validation cost: missed fraud + ₹75 per review")
+ax.legend(); ax.grid(alpha=0.3); plt.tight_layout(); plt.show()
+```
+{/* output:start */}
+```output
+PR-AUC: logistic baseline 0.385 → gradient boosting 0.559
+threshold chosen on validation: 0.14 (reviews 0.9% of transactions)
+test-set cost: review nothing ₹175,826 · review everything ₹375,000 · model ₹52,237
+fraud caught: 37 of 70 (53%), worth ₹126,814
+```
+<Figure src="/img/generated/14-projects-capstone-01-ml-projects/fig-01.png" />
+{/* output:end */}
+
+The cost curve is flat across a wide range of thresholds — reassuring, because the decision doesn't hinge on the exact value — and climbs steeply once the threshold gets too strict and fraud slips through. That's the story a portfolio should tell: a better ranking model (PR-AUC up) **and** a threshold justified in money, compared with the two obvious policies.
+
+## 2️⃣ House-price estimator (Chennai)
+
+**Brief.** A property portal wants a fair-price estimate for new listings and a flag for listings priced far above it.
+
+| | |
+|---|---|
+| **Deliverables** | model with MAE and MAPE vs the locality-median baseline; error by locality and price band; a "fair price ± range" app |
+| **Pitfalls** | random splits that put near-duplicate listings in train and test; predicting price per sq ft and forgetting to convert; ignoring skew (try a log target) |
+| **Stretch** | prediction intervals (quantile regression); explain each estimate with SHAP; a flag rule like "asking price above the 90th-percentile prediction" |
+
+## 3️⃣ Customer segmentation
+
+**Brief.** Marketing wants 3–6 customer groups they can name, understand and target differently.
+
+| | |
+|---|---|
+| **Deliverables** | chosen *k* with justification (silhouette, elbow, and business sense); a profile table and a named persona per segment; a one-page "what to do for each segment" |
+| **Pitfalls** | not scaling features; choosing *k* by one metric only; segments nobody can act on |
+| **Stretch** | compare k-means, Gaussian mixtures and hierarchical clustering; stability check on bootstrap samples; assign new customers with a classifier |
+
+## 4️⃣ Demand forecasting
+
+**Brief.** A store wants daily sales forecasts for the next four weeks to plan stock and staff, including promotion days and holidays.
+
+| | |
+|---|---|
+| **Deliverables** | rolling-origin backtest against the seasonal-naive baseline; forecasts with intervals; error by weekday and on promo/holiday days |
+| **Pitfalls** | random train/test splits (always split by time); features that use the future (e.g. a rolling mean that includes today); judging on one lucky week |
+| **Stretch** | gradient boosting with lag and calendar features vs a statistical model (SARIMA/ETS); promotion uplift estimate; a dashboard |
+
+## 5️⃣ Market-basket mini-project
+
+**Brief.** Find product pairs bought together more often than chance and propose two shelf or bundle changes. Report **support, confidence and lift**; explain why high-support pairs (staples) aren't automatically interesting; use `mlxtend`'s apriori for larger itemsets.
+
+## 🗓️ A two-week plan that works
+
+<Timeline
+  items={[
+    {year: 'Days 1–2', icon: '🧭', title: 'Frame', text: 'Decision, metric, baseline, constraints. Write them in the README first.'},
+    {year: 'Days 3–4', icon: '🔎', title: 'Explore & clean', text: 'Data checks, leakage hunt, first plots. Fix the split.'},
+    {year: 'Days 5–8', icon: '🧪', title: 'Model', text: 'Baseline → 2–3 candidates → tune the best. Track runs (12.2).'},
+    {year: 'Days 9–10', icon: '📏', title: 'Evaluate', text: 'Test once. Error analysis by segment. Costs and thresholds.'},
+    {year: 'Days 11–12', icon: '🚀', title: 'Package', text: 'Tests, model card, Streamlit or API demo.'},
+    {year: 'Days 13–14', icon: '🗣️', title: 'Communicate', text: 'Write-up, results table, 2-minute video or slides.'},
+  ]}
+/>
+
+:::fromnotes[From your notes]
+Your notes' imbalance page (p6) suggests resampling to fix "biased predictions". In the fraud project, try it — but resample **only the training split**, and compare against simply choosing the threshold by cost as above. With a good ranking model, the threshold usually matters more than resampling.
+:::
+
+:::interview
+**"Walk me through a project you're proud of."** Use the structure of these briefs: the decision and who makes it; the data and its traps (leakage, split); the baseline and the metric that matches the decision; what you tried and why the winner won; how you turned scores into actions (thresholds, costs); limitations and what you'd monitor in production. Numbers beat adjectives: "PR-AUC from 0.39 to 0.56; total cost down 70% versus reviewing nothing" — the fraud reference above.
+:::
+
+## ✅ Recap
+
+:::recap
+- Every project starts from a **decision, a metric and a baseline** — and reports "baseline → mine" on the same split.
+- Use the metric that matches the decision: **PR-AUC** for rare events, **MAE/MAPE** for prices and demand, **silhouette plus business sense** for segments, **lift** for baskets.
+- Split by **time** for forecasts, keep resampling **inside the training split**, and tune thresholds on **validation**, not test.
+- Translate scores into **money or actions** — that's what makes a project memorable.
+- Package with a README, tests, a model card and a demo.
+:::
+
+<Quiz
+  questions={[
+    {q: 'Why report a baseline?', options: ['It is required by scikit-learn', 'It shows whether your model adds value over a simple rule', 'It makes the README longer', 'It improves accuracy'], answer: 1, explain: '"Better" only means something relative to a baseline.'},
+    {q: 'Fraud is 1% of transactions. Which metric?', options: ['Accuracy', 'PR-AUC plus a cost-based threshold', 'R²', 'Silhouette'], answer: 1, explain: 'Accuracy is ~99% for a useless model.'},
+    {q: 'How should a demand forecast be evaluated?', options: ['Random 80/20 split', 'Rolling-origin backtest split by time', 'On the training data', 'By eye'], answer: 1, explain: 'The future must never leak into training.'},
+    {q: 'Where do you choose the decision threshold?', options: ['On the test set', 'On a validation set, then confirm once on test', 'On the training set', 'Always 0.5'], answer: 1, explain: 'Tuning on test makes the test result optimistic.'},
+    {q: 'A pair of staples has high support but lift ≈ 1. Interpretation?', options: ['Strong association', 'They co-occur about as often as chance predicts', 'Data error', 'Negative association'], answer: 1, explain: 'Lift measures association beyond chance.'},
+  ]}
+/>

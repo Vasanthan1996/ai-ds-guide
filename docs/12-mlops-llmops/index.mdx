@@ -1,0 +1,45 @@
+---
+title: "MLOps & LLMOps"
+sidebar_label: "📍 Part 12 Overview"
+hide_title: true
+part: 12
+description: "Taking models from notebooks to dependable products: the MLOps and LLMOps lifecycle, experiment tracking and versioning with MLflow and DVC, serving models behind APIs, Docker and Compose, CI/CD with GitHub Actions and quality gates, cloud deployment and LLM infrastructure sizing, monitoring with Prometheus, drift detection, and governance and responsible AI — all on one running example, a churn-prediction service."
+---
+
+<PartOverview part={12} />
+
+## 🚀 From notebook to product
+
+Parts 4–11 built models and AI apps. In real organisations, most of the work — and most failures — come **after** the model works in a notebook: reproducing it, serving it reliably, updating it safely, noticing when it degrades, and proving it's fair and compliant. **MLOps** is the set of practices and tools for that; **LLMOps** extends them to LLM applications, where prompts, retrieval indexes and evaluations are the moving parts.
+
+```mermaid
+flowchart LR
+  D["📦 data<br/>versioned"] --> T["🧪 train & track<br/>MLflow"] --> R["🏷️ registry<br/>model + metadata"]
+  R --> CI["✅ CI/CD<br/>tests · quality gate"] --> S["🌐 serve<br/>FastAPI · Docker · cloud"]
+  S --> M["📈 monitor<br/>latency · drift · quality"]
+  M -- "retrain / roll back" --> T
+  G["🏛️ governance: fairness · documentation · regulation"] -.- R & S & M
+```
+
+<Flow
+  title="🗺️ The path through this part"
+  steps={[
+    {icon: '🧭', title: 'Foundations', text: '12.1', detail: 'Lifecycle, maturity levels, ML vs LLM ops, reproducible artifacts.'},
+    {icon: '🧪', title: 'Tracking', text: '12.2', detail: 'MLflow runs, comparison and the model registry; DVC for data.'},
+    {icon: '🌐', title: 'Serving', text: '12.3', detail: 'APIs, batch vs online, ONNX, LLM serving.'},
+    {icon: '🐳', title: 'Docker', text: '12.4', detail: 'Images, multi-stage builds, Compose.'},
+    {icon: '⚙️', title: 'CI/CD', text: '12.5', detail: 'GitHub Actions, tests and model-quality gates.'},
+    {icon: '☁️', title: 'Cloud', text: '12.6', detail: 'Managed ML platforms, serverless, GPU sizing for LLMs.'},
+    {icon: '📈', title: 'Monitoring', text: '12.7', detail: 'Metrics, Prometheus, model performance with delayed labels.'},
+    {icon: '🌊', title: 'Drift', text: '12.8', detail: 'PSI, KS, prediction drift, Evidently; LLM input drift.'},
+    {icon: '🏛️', title: 'Governance', text: '12.9', detail: 'Fairness, explainability, model cards, EU AI Act, India DPDP.'},
+  ]}
+/>
+
+## 🧰 The running example: `examples/churn-service`
+
+A small but complete service for the churn dataset used since Part 4: a training script that saves a model with metadata, a FastAPI API with validation and Prometheus metrics, tests including a **model-quality gate**, a Dockerfile, Docker Compose with Prometheus and Grafana, and a GitHub Actions pipeline. Every module uses and extends it, and you can copy the folder into its own GitHub repository.
+
+:::info[Running the code]
+Training, tracking (MLflow, DVC), serving, tests, monitoring and drift checks run here with real outputs. Docker images and cloud deployments can't be built in this environment, so Dockerfiles, Compose files and pipelines are shown in full and explained line by line — run them on your machine with Docker Desktop and a GitHub account.
+:::

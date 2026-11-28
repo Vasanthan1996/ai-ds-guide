@@ -1,0 +1,302 @@
+---
+title: "Monitoring & Observability"
+sidebar_label: "12.7 · Monitoring"
+hide_title: true
+part: 12
+module: "12.7"
+level: Advanced
+time: "100 min"
+sources: [pg, agentic, extra]
+description: "What to watch once a model is live — infrastructure, service, data and model-quality signals — and why model quality needs delayed labels; a month of simulated production traffic for the churn API turned into a monitoring dashboard; Prometheus metrics from the real service and the PromQL behind dashboards and alerts; structured prediction logs without leaking personal data; SLOs and error budgets; and LLM observability — tokens, cost, latency, groundedness and feedback per request, with a prompt-version regression caught in the data."
+goals:
+  - 'Monitor the four layers: **infrastructure, service, data, model**'
+  - 'Explain why model quality needs **delayed labels** and what to watch meanwhile'
+  - 'Expose and query **Prometheus metrics**; write alert rules'
+  - 'Write **structured prediction logs** safely and define **SLOs** with error budgets'
+  - 'Build **LLM observability**: cost, latency, quality and feedback per request'
+---
+
+## 📈 What can go wrong after launch?
+
+Software fails loudly — exceptions, 500 errors. Models fail **quietly**: the API returns 200 OK with a confident, wrong prediction. So ML monitoring watches four layers:
+
+| Layer | Signals | Typical tools |
+|---|---|---|
+| **Infrastructure** | CPU, memory, GPU utilisation, restarts | cloud monitoring, Prometheus node exporter |
+| **Service** | request rate, error rate, latency (p50/p95/p99) | Prometheus + Grafana, OpenTelemetry, APM tools |
+| **Data** | missing values, out-of-range inputs, distribution drift (12.8) | Evidently, WhyLabs, custom checks |
+| **Model** | prediction distribution, accuracy/AUC once labels arrive, business KPIs | your prediction logs + label pipeline |
+
+The hard part is the last row. Whether a customer *actually* churned is known weeks later, so **true performance arrives with a delay**. Until then you watch **proxies**: input drift, prediction drift, and business signals.
+
+## 🗓️ A month in production
+
+Let's simulate November 2026 for the churn API: real model, real customers, with two incidents planted — a deployment on 18 November that slows responses for a day, and a marketing campaign from 22 November that brings in more short-tenure, monthly-contract customers. Churn labels arrive 10 days after each prediction.
+
+```python title="simulate_month.py" run
+import sys
+from pathlib import Path
+
+import joblib
+import numpy as np
+import pandas as pd
+
+sys.path.insert(0, "examples/churn-service")
+from churn_service.train import train
+
+train(Path("examples/churn-service/data/customers_churn_clean.csv"), Path("artifacts"))
+model = joblib.load("artifacts/model.joblib")
+customers = pd.read_csv("examples/churn-service/data/customers_churn_clean.csv")
+rng = np.random.default_rng(42)
+
+days, logs = pd.date_range("2026-11-01", "2026-11-30"), []
+risky = ((customers.contract == "Monthly") & (customers.tenure_months < 12)).to_numpy()
+for day in days:
+    n = int(rng.normal(1500 if day.dayofweek < 5 else 600, 80))                  # weekday vs weekend traffic
+    weights = np.where(risky, 4.0, 1.0) if day >= pd.Timestamp("2026-11-22") else np.ones(len(customers))
+    batch = customers.sample(n, replace=True, weights=weights, random_state=int(rng.integers(1e9)))
+    proba = model.predict_proba(batch)[:, 1]
+    slow = day == pd.Timestamp("2026-11-18")
+    logs.append(pd.DataFrame({
+        "ts": day, "churn_probability": proba, "actual": batch.churned.to_numpy(),
+        "latency_ms": rng.gamma(4, 45 if slow else 6, n), "error": rng.random(n) < (0.012 if slow else 0.001),
+        "contract": batch.contract.to_numpy(), "tenure_months": batch.tenure_months.to_numpy()}))
+log = pd.concat(logs, ignore_index=True)
+log["label_available_on"] = log.ts + pd.Timedelta(days=10)
+print(f"{len(log):,} predictions logged over {log.ts.nunique()} days")
+log.head(3)
+```
+{/* output:start */}
+```output
+36,332 predictions logged over 30 days
+```
+<DataFrame data={{"kind": "DataFrame", "columns": ["ts", "churn_probability", "actual", "latency_ms", "error", "contract", "tenure_months", "label_available_on"], "index": ["0", "1", "2"], "indexName": "", "rows": [["2026-11-01", "0.7121", "1", "31.7974", "False", "Monthly", "6", "2026-11-11"], ["2026-11-01", "0.4635", "1", "23.5017", "False", "Monthly", "47", "2026-11-11"], ["2026-11-01", "0.4458", "1", "21.8075", "False", "Monthly", "52", "2026-11-11"]], "shape": [3, 8], "truncated": false}} />
+{/* output:end */}
+
+Now aggregate the log into the daily numbers a dashboard shows. Note the last panel: on 30 November, labels exist only for predictions made up to 20 November.
+
+```python title="dashboard.py" run
+import matplotlib.pyplot as plt
+from sklearn.metrics import roc_auc_score
+
+TODAY = pd.Timestamp("2026-11-30")
+daily = log.groupby("ts").agg(requests=("error", "size"), error_rate=("error", "mean"),
+                              p95_ms=("latency_ms", lambda s: s.quantile(0.95)),
+                              predicted_churn=("churn_probability", lambda p: (p >= 0.5).mean()))
+labelled = log[log.label_available_on <= TODAY]
+weekly_auc = labelled.groupby(pd.Grouper(key="ts", freq="W-SUN")).apply(
+    lambda g: roc_auc_score(g.actual, g.churn_probability), include_groups=False)
+
+fig, axes = plt.subplots(2, 2, figsize=(11, 6.5), sharex=True)
+(ax1, ax2), (ax3, ax4) = axes
+ax1.bar(daily.index, daily.requests, color="#93c5fd"); ax1.set_title("Requests per day")
+ax1b = ax1.twinx(); ax1b.plot(daily.index, daily.error_rate * 100, color="#dc2626", marker="o", ms=3); ax1b.set_ylabel("error %", color="#dc2626")
+ax2.plot(daily.index, daily.p95_ms, color="#7c3aed", marker="o", ms=3); ax2.axhline(250, ls="--", color="#64748b")
+ax2.set_title("p95 latency (ms) — SLO 250 ms")
+ax3.plot(daily.index, daily.predicted_churn * 100, color="#ea580c", marker="o", ms=3)
+ax3.axvline(pd.Timestamp("2026-11-22"), ls=":", color="#64748b"); ax3.set_title("Share predicted to churn (%)")
+ax4.plot(weekly_auc.index, weekly_auc.values, color="#059669", marker="s", ms=6); ax4.set_ylim(0.75, 0.95)
+ax4.axvspan(TODAY - pd.Timedelta(days=10), TODAY, color="#e2e8f0"); ax4.set_title("ROC-AUC by week (labels arrive after 10 days)")
+ax4.text(TODAY - pd.Timedelta(days=9.5), 0.77, "no labels yet", color="#475569")
+import matplotlib.dates as mdates
+for ax in axes.flat:
+    ax.grid(alpha=0.3)
+    ax.xaxis.set_major_locator(mdates.DayLocator(bymonthday=[1, 8, 15, 22, 29]))
+    ax.xaxis.set_major_formatter(mdates.DateFormatter("%d %b"))
+plt.tight_layout(); plt.show()
+print(daily.loc["2026-11-17":"2026-11-19", ["requests", "error_rate", "p95_ms"]].round(3).to_string())
+print("\nROC-AUC for weeks ending:", {d.strftime("%d %b"): round(v, 3) for d, v in weekly_auc.items()})
+```
+{/* output:start */}
+```output
+            requests  error_rate   p95_ms
+ts                                       
+2026-11-17      1537       0.003   46.087
+2026-11-18      1469       0.011  340.244
+2026-11-19      1433       0.001   48.621
+
+ROC-AUC for weeks ending: {'01 Nov': 0.847, '08 Nov': 0.855, '15 Nov': 0.857, '22 Nov': 0.852}
+```
+<Figure src="/img/generated/12-mlops-llmops-07-monitoring-observability/fig-01.png" />
+{/* output:end */}
+
+Reading the dashboard: the **18 November** deployment is obvious in latency and errors — a service incident, caught in minutes by standard alerts. The **22 November** campaign is subtler: nothing is broken, but the share predicted to churn jumps. Is the model wrong, or are these customers really riskier? You can't tell from predictions alone; the AUC panel won't cover those weeks until labels arrive in December. That gap is exactly why drift monitoring (12.8) exists.
+
+## 📊 Prometheus metrics from the real service
+
+The churn API (12.3) exposes metrics at `/metrics` in Prometheus' text format. Send it some traffic and look at what Prometheus scrapes every 15 seconds:
+
+```python title="prometheus_metrics.py" run
+import os
+os.environ["MODEL_DIR"] = "artifacts"
+from churn_service.app import app
+from fastapi.testclient import TestClient
+
+client = TestClient(app)
+fields = ["age", "gender", "city", "plan", "contract", "tenure_months", "monthly_charges", "total_charges",
+          "support_tickets", "last_login_days", "payment_method", "satisfaction"]
+sample = customers.sample(200, random_state=3)[fields].astype(object).where(lambda d: d.notna(), None)
+for record in sample.to_dict("records"):
+    client.post("/predict", json=record)
+
+for line in client.get("/metrics").text.splitlines():
+    if line.startswith(("churn_predictions_total", "churn_predict_latency_seconds_bucket", "churn_predict_latency_seconds_count")):
+        print(line)
+```
+{/* output:start */}
+```output
+churn_predictions_total{outcome="churn"} 83.0
+churn_predictions_total{outcome="stay"} 117.0
+churn_predict_latency_seconds_bucket{le="0.005"} 0.0
+churn_predict_latency_seconds_bucket{le="0.01"} 200.0
+churn_predict_latency_seconds_bucket{le="0.025"} 200.0
+churn_predict_latency_seconds_bucket{le="0.05"} 200.0
+churn_predict_latency_seconds_bucket{le="0.1"} 200.0
+churn_predict_latency_seconds_bucket{le="0.25"} 200.0
+churn_predict_latency_seconds_bucket{le="1.0"} 200.0
+churn_predict_latency_seconds_bucket{le="+Inf"} 200.0
+churn_predict_latency_seconds_count 200.0
+```
+{/* output:end */}
+
+**Counters** only go up (total predictions by outcome); **histograms** count observations into buckets (here, latency). Grafana panels and alerts are **PromQL** queries over these series:
+
+| Question | PromQL |
+|---|---|
+| Requests per second | `sum(rate(churn_predictions_total[5m]))` |
+| Share predicted to churn | `sum(rate(churn_predictions_total{outcome="churn"}[1h])) / sum(rate(churn_predictions_total[1h]))` |
+| p95 latency | `histogram_quantile(0.95, sum by (le) (rate(churn_predict_latency_seconds_bucket[5m])))` |
+
+The alert rules in `examples/churn-service/monitoring/alerts.yml` use exactly these: page when p95 latency stays above 250 ms for 10 minutes, warn when the predicted churn share stays above 45% for an hour.
+
+:::warning[Several workers, several counters]
+With `uvicorn --workers 2` each worker process keeps its own counters, so a scrape sees only one worker's numbers (you saw `1.0` in 12.3 after one request). Use `prometheus_client`'s **multiprocess mode** (a shared directory set by `PROMETHEUS_MULTIPROC_DIR`), or run one worker per container and let the platform scale containers.
+:::
+
+## 🧾 Prediction logs — useful and safe
+
+Metrics answer "how many, how fast". To debug a specific prediction, or to compute drift and performance later, you need a **prediction log**: one structured (JSON) record per prediction with a request ID, model version, inputs, output and latency. Two rules: log **features, not identities**, and **pseudonymise** IDs you need to join labels later:
+
+```python title="prediction_log.py" run
+import hashlib, json, logging, uuid
+
+SALT = "load-me-from-a-secret-manager"           # never hard-code in real code
+class JsonFormatter(logging.Formatter):
+    def format(self, record):
+        return json.dumps(record.msg, ensure_ascii=False)
+
+logger = logging.getLogger("predictions")
+handler = logging.StreamHandler(sys.stdout); handler.setFormatter(JsonFormatter())
+logger.handlers[:] = [handler]; logger.setLevel(logging.INFO); logger.propagate = False
+
+def log_prediction(customer_id, features, probability, latency_ms):
+    logger.info({
+        "event": "prediction", "request_id": str(uuid.uuid4())[:8], "model_version": "1.0.0",
+        "customer_ref": hashlib.sha256((SALT + customer_id).encode()).hexdigest()[:12],   # joinable, not reversible
+        "features": {k: features[k] for k in ("plan", "contract", "tenure_months", "monthly_charges", "satisfaction")},
+        "churn_probability": round(probability, 4), "latency_ms": round(latency_ms, 1)})
+
+row = customers.iloc[0]
+log_prediction(row.customer_id, row.to_dict(), float(model.predict_proba(customers.iloc[[0]])[0, 1]), 7.9)
+```
+{/* output:start */}
+```output
+{"event": "prediction", "request_id": "0197c7c0", "model_version": "1.0.0", "customer_ref": "4620597db1d7", "features": {"plan": "Premium", "contract": "Monthly", "tenure_months": 77, "monthly_charges": 1214.0, "satisfaction": 5.0}, "churn_probability": 0.0633, "latency_ms": 7.9}
+```
+{/* output:end */}
+
+Ship these logs to a store you can query (a warehouse table, BigQuery, Elasticsearch, a lakehouse) with a **retention period** that matches your privacy policy.
+
+## 🎯 SLOs and error budgets
+
+A **service level objective** turns "fast and reliable" into a number the team agrees on, for example *99.5% of requests succeed within 250 ms, measured monthly*. The remaining 0.5% is the **error budget**: while it lasts, ship features; when it's spent, prioritise reliability.
+
+```python title="error_budget.py" run
+SLO = 0.995
+good = (~log.error) & (log.latency_ms <= 250)
+budget = (1 - SLO) * len(log)
+spent = (~good).sum()
+print(f"November: {good.mean():.3%} of {len(log):,} requests were good (SLO {SLO:.1%})")
+print(f"error budget: {budget:,.0f} bad requests allowed · {spent:,} used ({spent / budget:.0%})")
+by_day = (~good).groupby(log.ts).sum()
+print(f"the 18 November incident alone used {by_day['2026-11-18'] / budget:.0%} of the month's budget")
+```
+{/* output:start */}
+```output
+November: 99.064% of 36,332 requests were good (SLO 99.5%)
+error budget: 182 bad requests allowed · 340 used (187%)
+the 18 November incident alone used 167% of the month's budget
+```
+{/* output:end */}
+
+The incident blew the whole month's budget in one day. Mature teams alert on the **burn rate** — how fast the budget is being consumed — which catches both sudden outages and slow degradations without paging on every blip.
+
+## 🤖 LLM observability
+
+For LLM applications, every request carries more to watch: tokens (= cost), time to first token, which prompt and model version answered, what was retrieved, whether the answer was grounded, and how the user reacted. A week of simulated HR-assistant traffic, where prompt **v2** was deployed on Thursday:
+
+```python title="llm_observability.py" run
+rng = np.random.default_rng(11)
+rows = []
+for day in pd.date_range("2026-11-23", "2026-11-29"):
+    version = "v2" if day >= pd.Timestamp("2026-11-26") else "v1"
+    for _ in range(int(rng.normal(320, 25))):
+        tokens_in = int(rng.normal(1800 if version == "v2" else 1400, 150))   # v2 adds more retrieved context
+        tokens_out = int(rng.normal(260, 60))
+        grounded = rng.random() < (0.82 if version == "v2" else 0.93)        # judge: answer supported by sources?
+        thumbs_down = rng.random() < (0.25 if not grounded else 0.02)
+        rows.append({"day": day.date(), "prompt": version, "tokens_in": tokens_in, "tokens_out": tokens_out,
+                     "cost_usd": tokens_in / 1e6 * 2 + tokens_out / 1e6 * 10,                     # example $/MTok
+                     "ttft_ms": rng.gamma(3, 120), "grounded": grounded, "thumbs_down": thumbs_down})
+llm = pd.DataFrame(rows)
+report = llm.groupby(["day", "prompt"]).agg(
+    requests=("cost_usd", "size"), cost_usd=("cost_usd", "sum"), avg_tokens_in=("tokens_in", "mean"),
+    p95_ttft_ms=("ttft_ms", lambda s: s.quantile(0.95)), grounded=("grounded", "mean"), thumbs_down=("thumbs_down", "mean"))
+report.round({"cost_usd": 2, "avg_tokens_in": 0, "p95_ttft_ms": 0, "grounded": 3, "thumbs_down": 3})
+```
+{/* output:start */}
+<DataFrame data={{"kind": "DataFrame", "columns": ["requests", "cost_usd", "avg_tokens_in", "p95_ttft_ms", "grounded", "thumbs_down"], "index": ["2026-11-23 / v1", "2026-11-24 / v1", "2026-11-25 / v1", "2026-11-26 / v2", "2026-11-27 / v2", "2026-11-28 / v2", "2026-11-29 / v2"], "indexName": "day / prompt", "rows": [["320", "1.73", "1407", "741", "0.944", "0.041"], ["346", "1.86", "1410", "758", "0.954", "0.020"], ["328", "1.78", "1400", "774", "0.924", "0.030"], ["326", "2.04", "1805", "728", "0.837", "0.040"], ["348", "2.16", "1800", "751", "0.805", "0.089"], ["354", "2.18", "1792", "767", "0.825", "0.037"], ["352", "2.18", "1795", "747", "0.827", "0.054"]], "shape": [7, 6], "truncated": false}} />
+{/* output:end */}
+
+The table makes the regression obvious: from **26 November**, prompt v2 costs about 15% more per request (≈400 extra context tokens), groundedness fell from ~94% to ~82%, and thumbs-down rose from about 3% to about 5.5% of answers. Without per-request logging tied to the **prompt version**, this would surface weeks later as vague complaints. The fix is a rollback (one alias move in the prompt registry, 12.2) — and adding these cases to the CI eval set (12.5).
+
+| What to log per LLM request | Why |
+|---|---|
+| model, prompt version, parameters | attribute changes in quality or cost |
+| tokens in/out, cost, TTFT, total latency | budgets, SLOs, capacity |
+| retrieved document IDs and scores | debug bad answers; spot index gaps |
+| evaluator scores (groundedness, relevance, safety) | quality without waiting for complaints |
+| user feedback, escalations | ground truth from users |
+| guardrail triggers, refusals, tool errors | safety and reliability |
+
+Tools: **Langfuse**, **LangSmith** (10.12), **Arize Phoenix**, **MLflow tracing** (12.2) and **OpenTelemetry**, whose generative-AI semantic conventions standardise attribute names like model and token counts so traces work across vendors.
+
+:::interview
+**"Your model's accuracy can only be measured a month after prediction. How do you monitor it in the meantime?"** Monitor what's available now: service health (latency, errors), input data quality and drift against the training distribution, prediction drift (score distribution, share of positive decisions), and business proxies. Join labels to the prediction log as they arrive and track performance by cohort. Set alerts on drift and proxies so you investigate early, and confirm with true performance when labels land.
+:::
+
+:::lab
+1. Add a dashboard panel for the **share of missing `satisfaction` values** per day, and plant a day where an upstream bug makes it 60%.
+2. Compute a **burn-rate alert**: flag any hour in which the error budget is being spent more than 14× faster than the even monthly rate.
+3. In the LLM table, add **cost per thumbs-up** and decide which prompt version is more cost-effective.
+:::
+
+## ✅ Recap
+
+:::recap
+- Watch **infrastructure, service, data and model**; models fail silently, so service metrics aren't enough.
+- True performance arrives **late** (delayed labels): monitor **drift and prediction distribution** meanwhile, and evaluate by cohort when labels land.
+- **Prometheus** counters and histograms + **PromQL** power dashboards and alerts; mind multi-worker metrics.
+- Keep **structured, pseudonymised** prediction logs with retention limits; define **SLOs** and track the **error budget**.
+- For LLMs, log **version, tokens, cost, latency, retrieval, evaluator scores and feedback** per request — regressions then show up in a table, not in complaints.
+:::
+
+<Quiz
+  questions={[
+    {q: 'The churn API returns 200 OK for every request. Can the model still be failing?', options: ['No', 'Yes — models fail silently with wrong predictions', 'Only if CPU is high', 'Only on weekends'], answer: 1, explain: 'Service health ≠ prediction quality.'},
+    {q: 'Labels arrive 30 days late. What can you monitor today?', options: ['Nothing', 'Input drift, prediction drift and business proxies', 'Only accuracy', 'Only disk space'], answer: 1, explain: 'Proxies give early warning.'},
+    {q: 'Which Prometheus metric type fits request latency?', options: ['Counter', 'Histogram', 'String', 'Enum'], answer: 1, explain: 'Histograms bucket observations so quantiles can be computed.'},
+    {q: 'What should a prediction log contain instead of the customer name?', options: ['Their phone number', 'A salted hash (pseudonymous reference)', 'Nothing at all', 'Their email'], answer: 1, explain: 'Joinable for labels, not directly identifying.'},
+    {q: 'After a prompt change, groundedness drops and thumbs-down rises. What makes this diagnosable?', options: ['Bigger GPUs', 'Logging the prompt version with each request', 'More epochs', 'Docker'], answer: 1, explain: 'Version attribution ties the regression to the change.'},
+  ]}
+/>

@@ -1,0 +1,177 @@
+---
+title: "MLOps & LLMOps Foundations"
+sidebar_label: "12.1 · Foundations"
+hide_title: true
+part: 12
+module: "12.1"
+level: Intermediate
+time: "80 min"
+sources: [pg, agentic, extra]
+description: "Why ML systems fail after the notebook: the MLOps lifecycle and its components, maturity levels from manual to automated retraining, roles, and how LLMOps differs (prompts, retrieval indexes, evaluations, cost and safety); then hands-on: training the churn model into a versioned artifact with metadata, checking reproducibility, and catching training–serving skew."
+goals:
+  - 'Describe the **MLOps lifecycle** and its components'
+  - 'Place a team on the **maturity levels** and know the next step'
+  - 'Explain what **LLMOps** adds: prompts, indexes, evals, cost, safety'
+  - 'Produce a **reproducible model artifact** with metadata'
+  - 'Recognise **training–serving skew** and how to prevent it'
+---
+
+## 🧭 Why MLOps?
+
+A model that scores well in a notebook is perhaps 10% of a working ML system. The rest — data pipelines, configuration, serving, monitoring, retraining, access control — is where most failures happen: a column renamed upstream, a different preprocessing step at serving time, a model nobody can reproduce, a silent drop in accuracy after customer behaviour changes. **MLOps** applies DevOps ideas (version control, automation, testing, monitoring) to the extra moving parts of ML: **data** and **models**.
+
+| Component | Question it answers | Tools (examples) |
+|---|---|---|
+| Data versioning & validation | Which data trained this model? Is today's data sane? | DVC, lakeFS, Delta Lake; Pandera, Great Expectations |
+| Experiment tracking | Which settings produced which results? | MLflow, Weights & Biases |
+| Model registry | Which model is in production, and which is next? | MLflow Model Registry, cloud registries |
+| Serving | How do apps get predictions? | FastAPI, BentoML, KServe, SageMaker, Vertex AI |
+| CI/CD/CT | How do changes reach production safely? | GitHub Actions, GitLab CI; continuous training pipelines |
+| Monitoring | Is it fast, correct and stable — still? | Prometheus/Grafana, Evidently, cloud monitors |
+| Governance | Is it fair, explainable, documented, compliant? | Fairlearn, SHAP, model cards, audit logs |
+
+## 📶 Maturity levels
+
+| Level | What it looks like | Typical next step |
+|---|---|---|
+| **0 — manual** | notebooks, models copied by hand, retraining when someone remembers | put training in a script, version code and data, track experiments |
+| **1 — automated training pipeline** | a pipeline retrains on new data; a registry holds versions; monitoring triggers retraining | add CI tests, quality gates and automated deployment |
+| **2 — CI/CD for pipelines** | changes to code, data or configuration are tested and deployed automatically; rollbacks are routine | scale across teams: shared feature store, platform, governance |
+
+Most teams don't need level 2 everywhere. The right level depends on how often data changes, how costly errors are, and how many models you run.
+
+## 🤖 What LLMOps adds
+
+LLM applications have a different set of moving parts. You often don't train the model at all — you *configure* it:
+
+| Concern | Classic MLOps | LLMOps |
+|---|---|---|
+| What you version | data, features, model weights | **prompts**, model name/version, tools, **retrieval index** and chunking, fine-tuned adapters |
+| How you evaluate | held-out metrics (AUC, RMSE) | **eval sets** with key facts, judges, trajectories (9.9, 10.12) |
+| What changes under you | input data distribution | the **provider's model** (deprecations), documents in the index, user questions |
+| What you monitor | latency, drift, accuracy | latency, **cost per request**, groundedness, refusals, safety, feedback |
+| Main risks | silent accuracy loss, skew | hallucination, prompt injection, data leakage, runaway cost (9.8, 10.13) |
+
+The principles are the same — version everything, test before release, monitor after — applied to different artefacts.
+
+## 📦 Hands-on: a reproducible model artifact
+
+The churn service's training script (`examples/churn-service/churn_service/train.py`) does what a notebook usually doesn't: it saves the model **together with metadata** — version, parameters, metrics, a hash of the training data, the feature schema and the allowed categories:
+
+```python title="train_artifact.py" run
+import json, sys, tempfile
+from pathlib import Path
+
+SERVICE = Path("examples/churn-service")          # run from the repository root
+sys.path.insert(0, str(SERVICE))
+from churn_service.train import train
+
+art = Path(tempfile.mkdtemp()) / "artifacts"
+meta = train(SERVICE / "data" / "customers_churn_clean.csv", art)
+print(sorted(p.name for p in art.iterdir()))
+print(json.dumps({k: meta[k] for k in ("model_version", "model_type", "metrics", "data_file", "data_sha256", "n_train", "n_test")}, indent=1))
+```
+{/* output:start */}
+```output
+['metadata.json', 'model.joblib']
+{
+ "model_version": "1.0.0",
+ "model_type": "logreg",
+ "metrics": {
+  "roc_auc": 0.8573,
+  "pr_auc": 0.6441,
+  "churn_rate_test": 0.238
+ },
+ "data_file": "customers_churn_clean.csv",
+ "data_sha256": "9ac3b7bd37a8c828",
+ "n_train": 1500,
+ "n_test": 500
+}
+```
+{/* output:end */}
+
+With this, anyone can answer "which data and settings produced the model in production?" — the first question in every incident. Training again on the same data with the same seed reproduces the same metrics, while a change to the data changes the hash:
+
+```python title="reproducibility.py" run
+import pandas as pd
+
+again = train(SERVICE / "data" / "customers_churn_clean.csv", Path(tempfile.mkdtemp()))
+print("same data → same metrics:", again["metrics"] == meta["metrics"], "| same hash:", again["data_sha256"] == meta["data_sha256"])
+
+df = pd.read_csv(SERVICE / "data" / "customers_churn_clean.csv")
+changed = Path(tempfile.mkdtemp()) / "customers_churn_v2.csv"
+df.drop(index=range(50)).to_csv(changed, index=False)              # someone "cleaned" 50 rows
+v2 = train(changed, Path(tempfile.mkdtemp()))
+print("changed data → hash", v2["data_sha256"], "vs", meta["data_sha256"], "| ROC-AUC", v2["metrics"]["roc_auc"], "vs", meta["metrics"]["roc_auc"])
+```
+{/* output:start */}
+```output
+same data → same metrics: True | same hash: True
+changed data → hash 3857772a015e13aa vs 9ac3b7bd37a8c828 | ROC-AUC 0.8796 vs 0.8573
+```
+{/* output:end */}
+
+Notice that ROC-AUC jumped by two points just because 50 rows disappeared — the random test split changed too. That's why model comparisons must use a **fixed, versioned test set**, not whatever split a run happened to draw.
+
+## ⚠️ Training–serving skew
+
+The most common silent bug in ML systems: the model sees features computed **one way in training and another way in production**. Here, the serving team re-implements preprocessing and sends `monthly_charges` in rupees-per-day instead of per-month, and skips imputation by sending `0` for missing satisfaction scores:
+
+```python title="skew.py" run
+import joblib
+import numpy as np
+
+model = joblib.load(art / "model.joblib")
+sample = df.sample(400, random_state=1)
+X = sample.drop(columns=["churned", "customer_id", "signup_date"])
+
+skewed = X.copy()
+skewed["monthly_charges"] = skewed["monthly_charges"] / 30           # different unit
+skewed["satisfaction"] = skewed["satisfaction"].fillna(0)             # different missing-value handling
+
+p_train, p_serve = model.predict_proba(X)[:, 1], model.predict_proba(skewed)[:, 1]
+print(f"mean predicted churn — consistent features: {p_train.mean():.1%} · skewed features: {p_serve.mean():.1%}")
+print(f"customers whose decision flips at 0.5: {np.mean((p_train >= 0.5) != (p_serve >= 0.5)):.0%}")
+```
+{/* output:start */}
+```output
+mean predicted churn — consistent features: 41.2% · skewed features: 50.8%
+customers whose decision flips at 0.5: 11%
+```
+{/* output:end */}
+
+No error, no crash — just wrong decisions for many customers. (Both means sit above the real churn rate of 24% because the model uses `class_weight="balanced"`, which pushes probabilities up; calibrate the model if the business needs true probabilities.) The cures are structural: **ship the preprocessing inside the model** (our sklearn `Pipeline` does), validate inputs with a **schema** at the API (12.3), and **compare serving inputs with training data** in monitoring (12.8).
+
+:::fromnotes[From your notes]
+Your notes cover encoding (p4) and scaling (p5) as separate steps applied to the data before the model. That's the right way to learn them, but in production keep every step and the model in **one `Pipeline`** saved as a single artifact — otherwise the serving code has to re-implement each step exactly, and any difference becomes skew.
+:::
+
+:::interview
+**"What is training–serving skew and how do you prevent it?"** A mismatch between how features are computed during training and at prediction time — different code, units, defaults or data sources — which silently degrades predictions. Prevent it by packaging preprocessing with the model (pipelines), sharing feature code or a feature store between training and serving, validating inputs with a schema, and monitoring serving inputs against the training distribution.
+:::
+
+:::lab
+1. Add `git_commit` (from `git rev-parse HEAD`, or "unknown") and the Python and scikit-learn versions to `metadata.json`.
+2. Write a function that refuses to load a model whose `data_sha256` isn't in an approved list.
+3. Introduce a third skew (city names in lower case at serving time) and measure how many decisions flip. Why does `handle_unknown="ignore"` hide it?
+:::
+
+## ✅ Recap
+
+:::recap
+- MLOps adds **data and model** management to DevOps: versioning, tracking, registry, serving, CI/CD, monitoring, governance.
+- Maturity: **manual → automated training → CI/CD for pipelines**; choose the level the risk justifies.
+- **LLMOps** versions prompts, model versions, tools and indexes; evaluates with eval sets and judges; monitors cost, quality and safety.
+- Save models **with metadata** (data hash, params, metrics, schema) so they're reproducible and traceable.
+- Prevent **training–serving skew** with pipelines, schemas and input monitoring.
+:::
+
+<Quiz
+  questions={[
+    {q: 'Which artifact must be versioned in LLMOps but has no equivalent in classic MLOps?', options: ['Training data', 'Prompts and the retrieval index', 'Model metrics', 'Docker images'], answer: 1, explain: 'Prompt or index changes change behaviour as much as a new model.'},
+    {q: 'Why store a hash of the training data with the model?', options: ['To compress it', 'To prove exactly which data produced the model and detect changes', 'To speed up training', 'It is required by sklearn'], answer: 1, explain: 'Reproducibility and traceability.'},
+    {q: 'Serving sends monthly charges per day while training used per month. This is…', options: ['Data drift', 'Training–serving skew', 'Overfitting', 'Label leakage'], answer: 1, explain: 'Different feature computation between training and serving.'},
+    {q: 'Level 1 MLOps maturity typically means…', options: ['Notebooks only', 'An automated training pipeline with a registry and monitoring', 'Fully automated CI/CD for pipelines', 'No models'], answer: 1, explain: 'Level 2 adds CI/CD for the pipelines themselves.'},
+    {q: 'Best way to avoid re-implementing preprocessing at serving time?', options: ['Document it well', 'Package preprocessing with the model in one Pipeline artifact', 'Use a bigger model', 'Skip preprocessing'], answer: 1, explain: 'One artifact, one implementation.'},
+  ]}
+/>

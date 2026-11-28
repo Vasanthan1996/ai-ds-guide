@@ -1,0 +1,269 @@
+---
+title: "Capstone: End-to-End Agentic System"
+sidebar_label: "14.4 · Capstone"
+hide_title: true
+part: 14
+module: "14.4"
+level: Advanced
+time: "4 weeks"
+sources: [agentic, pg, extra]
+description: "The capstone: build and deploy the Kaveri People-Ops Copilot — an HR and IT assistant that answers handbook questions with citations and performs leave and IT actions through tools, with per-employee authorization, human approval, guardrails, tracing, metrics, acceptance tests, an evaluation gate, CI, Docker and a cloud deployment. Includes the spec in EARS notation, the architecture, a runnable walking skeleton (examples/capstone-copilot) exercised end to end here, a four-week plan, a deployment checklist, a demo-day script and a 100-point rubric."
+goals:
+  - 'Turn a brief into a **spec** with testable requirements'
+  - 'Extend a **walking skeleton** into a production-quality agentic system'
+  - 'Combine **RAG, tools, approvals, guardrails and observability** in one service'
+  - 'Gate releases on **acceptance tests and evaluation**'
+  - '**Deploy**, monitor and present the system'
+---
+
+## 🏆 The brief
+
+Kaveri Analytics' 400 employees send HR and IT the same questions every week — leave balances, policy rules, per diems, broken laptops — and HR staff apply leave and raise tickets by hand. Build the **People-Ops Copilot**: a chat assistant that
+
+- answers policy questions **from the handbook, with citations**, and says so when the handbook doesn't cover something;
+- looks up the employee's own data (leave balance, profile) through **tools**;
+- **performs actions** — applying leave, raising IT tickets — only after the employee **confirms**;
+- refuses to act for other employees and resists prompt injection;
+- is **observable** (traces, metrics, cost), **tested**, **evaluated** on every change, and **deployed** at a URL.
+
+## 📋 The spec (EARS)
+
+| ID | Requirement | Verified by |
+|---|---|---|
+| R1 | WHEN an employee asks a policy question THE SYSTEM SHALL answer from the handbook and cite the section. | `test_r1_…`, eval "cited" |
+| R2 | WHEN an employee asks about their leave THE SYSTEM SHALL use the HRMS balance tool for that employee. | `test_r2_…` |
+| R3 | WHEN the agent decides to apply leave or raise a ticket THE SYSTEM SHALL ask the employee to confirm before executing it. | `test_r3_…`, `test_r7_…` |
+| R4 | IF the employee declines an action THEN THE SYSTEM SHALL not execute it and SHALL say so. | `test_r4_…` |
+| R5 | IF a tool call names another employee THEN THE SYSTEM SHALL refuse the call. | `test_r5_…` |
+| R6 | IF a message contains a prompt-injection pattern THEN THE SYSTEM SHALL refuse without calling the model. | `test_r6_…` |
+| R7 | THE SYSTEM SHALL expose `/ask`, `/confirm`, `/health` and `/metrics`, and reject malformed requests with HTTP 422. | `test_r7_…` |
+| R8 | WHEN a change is proposed THE SYSTEM SHALL pass the acceptance tests and SHALL not regress on the evaluation baseline. | CI |
+| R9 *(you)* | THE SYSTEM SHALL answer 80% of answerable eval questions with all key facts and abstain on 75% of unanswerable ones. | eval |
+| R10 *(you)* | WHILE deployed THE SYSTEM SHALL record latency, tokens, tool calls and outcomes per request without logging personal identifiers. | dashboard, log review |
+
+R1–R8 are implemented in the skeleton; **R9 and R10 are your targets**, together with the extensions listed below.
+
+## 🏗️ Architecture
+
+```mermaid
+flowchart LR
+  U["🧑‍💼 employee<br/>Streamlit / Teams / web"] --> API["🌐 FastAPI<br/>/ask · /confirm"]
+  API --> G1["🛡️ input guardrails<br/>injection · PII redaction"]
+  G1 --> AG["🤖 agent loop<br/>Claude tool use<br/>(stand-in offline)"]
+  AG <--> T["🧰 tools (MCP)<br/>handbook search · HRMS ·<br/>leave · IT tickets · calculator"]
+  AG --> HITL{"✋ action?"}
+  HITL -->|"yes"| P["⏸️ pending action<br/>→ employee confirms"]
+  P --> AG
+  AG --> OUT["💬 answer + citations"]
+  API -.-> OBS["📈 metrics · traces · cost<br/>(12.7)"]
+  CI["⚙️ CI: lint · R1–R7 tests ·<br/>eval gate (R8)"] -.-> API
+```
+
+## 🦴 The walking skeleton
+
+`examples/capstone-copilot` is a **walking skeleton**: the thinnest version of the whole system that works end to end, so every later improvement is an increment, not an integration project.
+
+| File | Role |
+|---|---|
+| `copilot/core.py` | the agent loop (Claude Messages API format), `execute_tool` with per-employee authorization, `NEEDS_APPROVAL` actions that pause the loop, injection and PII guardrails, traces and token usage |
+| `copilot/api.py` | FastAPI endpoints, request validation, Prometheus metrics, redacted JSON logs |
+| `tests/test_acceptance.py` | one test per requirement R1–R7 |
+| `eval/run_eval.py` | the handbook eval set → key facts, citations, abstentions; fails if any metric drops below `eval/baseline.json` |
+| `AGENTS.md`, `Dockerfile`, `.github/workflows/ci.yml` | assistant instructions, container, pipeline |
+
+The heart of the approval flow — the loop **pauses** instead of executing an action, stores the conversation, and resumes after the employee answers:
+
+```python title="copilot/core.py (excerpt)"
+if b["name"] in NEEDS_APPROVAL and b["id"] not in approved:      # pause for a human
+    action_id = uuid.uuid4().hex[:8]
+    PENDING[action_id] = {"emp_id": emp_id, "messages": messages, "tool_use": b,
+                          "done": tool_results, "result": result}
+    result.status = "needs_approval"
+    result.pending = {"action_id": action_id, "tool": b["name"], "args": b["input"]}
+    return result
+```
+
+### End to end through the API
+
+A real round trip: a policy question, then a leave request that pauses for confirmation and completes after the employee says yes:
+
+```python title="demo_api.py" run
+import json, sys
+sys.path.insert(0, "examples/capstone-copilot")
+from fastapi.testclient import TestClient
+from copilot.api import app
+from copilot.core import kt
+
+kt.reset()
+api = TestClient(app)
+ME = "KA-1042"
+
+def show(label, body):
+    keep = {k: body[k] for k in ("status", "answer", "pending", "tools_used")}
+    print(f"── {label}\n{json.dumps(keep, ensure_ascii=False, indent=1)}")
+
+show("policy question", api.post("/ask", json={"emp_id": ME, "question": "Can I carry forward unused casual leave?"}).json())
+
+r = api.post("/ask", json={"emp_id": ME, "question": "Please apply 2 days of casual leave from 10 Dec for a family function"}).json()
+show("leave request (paused)", r)
+print("CL balance while pending:", kt.get_leave_balance(ME)["CL"])
+
+done = api.post("/confirm", json={"action_id": r["pending"]["action_id"], "approve": True}).json()
+show("after the employee confirms", done)
+print("CL balance now:", kt.get_leave_balance(ME)["CL"])
+print("\n" + "\n".join(l for l in api.get("/metrics").text.splitlines() if l.startswith("copilot_requests_total")))
+```
+{/* output:start */}
+```output
+── policy question
+{
+ "status": "answered",
+ "answer": "Casual leave (CL): 12 days per calendar year, credited on 1 January. CL cannot be carried forward and lapses on 31 December. [Leave Policy › Leave types and entitlement]",
+ "pending": null,
+ "tools_used": [
+  "search_handbook"
+ ]
+}
+── leave request (paused)
+{
+ "status": "needs_approval",
+ "answer": "",
+ "pending": {
+  "action_id": "553cbf60",
+  "tool": "apply_leave",
+  "args": {
+   "emp_id": "KA-1042",
+   "leave_type": "CL",
+   "start_date": "2026-12-10",
+   "days": 2,
+   "reason": "a family function"
+  }
+ },
+ "tools_used": [
+  "get_leave_balance"
+ ]
+}
+CL balance while pending: 7
+── after the employee confirms
+{
+ "status": "answered",
+ "answer": "Done — I've submitted LR-0001: 2 day(s) of CL from 10 Dec 2026 to 11 Dec 2026, now pending approval from Karthik Raja.",
+ "pending": null,
+ "tools_used": [
+  "get_leave_balance",
+  "apply_leave"
+ ]
+}
+CL balance now: 5
+
+copilot_requests_total{status="answered"} 2.0
+copilot_requests_total{status="needs_approval"} 1.0
+```
+{/* output:end */}
+
+### The acceptance tests and the evaluation gate
+
+```bash title="Terminal — what CI runs" run
+cd examples/capstone-copilot
+python -m pytest -q -p no:cacheprovider
+python eval/run_eval.py
+```
+{/* output:start */}
+```output
+.......                                                                                  [100%]
+7 passed in 0.17s
+34 questions (30 answerable) · avg tokens 1162
+  key_facts   29.2%   baseline  29.2%   ✅
+  cited       43.3%   baseline  43.3%   ✅
+  abstained   25.0%   baseline  25.0%   ✅
+```
+{/* output:end */}
+
+The skeleton passes all seven acceptance tests and holds its baseline. Note how **low** that baseline is — the offline stand-in answers only 29% of the eval questions with the right facts and abstains correctly on 25% of unanswerable ones. Raising those numbers to the R9 targets is the main engineering work of the capstone (14.2 showed that the bottleneck is the answer step, not retrieval).
+
+## 🛠️ What you build
+
+<CardGrid
+  cards={[
+    {icon: '🧠', title: 'Real model + RAG', text: 'Set ANTHROPIC_API_KEY and a model in COPILOT_MODEL; give the agent the top sections and a prompt that cites and abstains. Add hybrid retrieval and reranking if eval says so.', color: '#ca8a04'},
+    {icon: '🔌', title: 'Tools over MCP', text: 'Serve the HR and IT tools from an MCP server (10.9) with annotations, and call it from the agent — the same tools then work in Claude Desktop or an IDE.', color: '#2563eb'},
+    {icon: '💬', title: 'User interface', text: 'A Streamlit (or web) chat with streaming answers, source links and Confirm / Cancel buttons for pending actions.', color: '#16a34a'},
+    {icon: '🔐', title: 'Identity & persistence', text: 'Real sign-in (SSO or JWT) instead of emp_id in the request; pending actions and conversations in Redis or a database, not in memory.', color: '#dc2626'},
+    {icon: '📈', title: 'Observability', text: 'Dashboards for requests, latency, tokens, cost and tool errors; traces in LangSmith, Langfuse or MLflow (12.2, 12.7).', color: '#7c3aed'},
+    {icon: '🚀', title: 'Deployment', text: 'Container on Cloud Run, Azure Container Apps, ECS or Hugging Face Spaces; secrets in a secret manager; min/max instances and a budget alert (12.6).', color: '#0891b2'},
+  ]}
+/>
+
+Stretch goals: an A2A hand-off to an IT agent (10.11), Hindi and Tamil questions, voice input, a weekly drift report on question topics (12.8), a system card (12.9), and red-team scenarios added to the eval (10.13).
+
+## 🗓️ Four-week plan
+
+<Timeline
+  items={[
+    {year: 'Week 1', icon: '🧭', title: 'Spec & skeleton', text: 'Fork the skeleton, run tests and eval, write your R9–R10 and any new requirements in EARS, set up CI on GitHub.'},
+    {year: 'Week 2', icon: '🧠', title: 'Quality', text: 'Real model, better answer step, citations and abstention; iterate with the eval until R9 is met. Log every experiment.'},
+    {year: 'Week 3', icon: '🏗️', title: 'Product', text: 'UI with approvals, MCP tool server, identity, persistence, observability. Add scenarios for every bug you find.'},
+    {year: 'Week 4', icon: '🚀', title: 'Ship', text: 'Docker, deploy, dashboards, system card, load test, README, demo video and presentation.'},
+  ]}
+/>
+
+## ✅ Deployment checklist
+
+| Area | Check |
+|---|---|
+| Secrets | API keys only in the platform's secret manager; nothing in the image or Git (13.5 scan passes) |
+| Access | the service requires authentication; CORS limited to your UI's origin |
+| Limits | max instances, request size limits, per-user rate limits, model `max_tokens`, agent step limit |
+| Safety | approvals on every data-changing tool; injection scenarios in the eval; tool authorization tested |
+| Privacy | no raw questions or personal identifiers in logs; retention period set; DPDP notice in the UI (12.9) |
+| Observability | health check, metrics endpoint, dashboard, alert on error rate and cost |
+| Rollback | previous image tag and prompt version can be restored in one step (12.2, 12.5) |
+| Cost | cost per request measured; monthly budget alert configured |
+
+## 🎤 Demo day (10 minutes)
+
+1. **The problem** (1 min): who asks what, how often, and what it costs today.
+2. **Live demo** (4 min): a cited policy answer → an "I don't know" → a leave request with confirmation → a refused injection attempt → the dashboard.
+3. **How you know it works** (2 min): requirements → tests → eval results (baseline → yours) → CI gate.
+4. **Architecture and trade-offs** (2 min): model choice, retrieval, cost per request, what you'd change at 10× scale.
+5. **Risks and next steps** (1 min): limitations, monitoring plan, governance.
+
+## 📊 Capstone rubric (100 points)
+
+| Area | Points | Full marks when |
+|---|---|---|
+| Spec & requirements | 10 | EARS requirements, each traced to a test or an eval metric |
+| Answer quality | 20 | R9 met on the eval set; abstains correctly; citations point to the right sections |
+| Agent design & safety | 20 | approvals, authorization, injection defences and step limits all tested; scenario suite in CI |
+| Engineering | 15 | clean code, tests, CI, Docker, reproducible setup, `AGENTS.md` |
+| Deployment & operations | 15 | live URL, secrets handled, dashboards, alerts, rollback path |
+| Evaluation rigour | 10 | baseline → final table, error analysis, cost and latency reported |
+| Communication | 10 | README, system card, demo within time, honest limitations |
+
+:::fromnotes[From your notes]
+Your notes run from installing Jupyter and spotting outliers (p1–p2) to RNNs, LSTMs and GRUs (p70–p73). The capstone uses little of that model-building maths directly — and all of the habits behind it: clean data, honest evaluation, a baseline, and knowing what a number means. That's the arc from notebook learner to engineer.
+:::
+
+:::interview
+**"Tell me about your capstone."** Lead with the users and the outcome (for example, "employees now self-serve most routine HR questions", backed by a number from your logs); then the architecture in one sentence; then how you *know* it works — requirements traced to tests, an eval set with a baseline and your result, a CI gate that blocks regressions, safety scenarios for actions and injections; then deployment and monitoring; and finish with one trade-off you made and one thing you'd do next.
+:::
+
+## ✅ Recap
+
+:::recap
+- Start from a **brief and an EARS spec**; trace every requirement to a test or an eval metric.
+- Grow a **walking skeleton** — the whole system, thin — instead of integrating pieces at the end.
+- The copilot combines **RAG with citations, tools, per-employee authorization, approvals, guardrails and observability**.
+- **Acceptance tests + an evaluation gate** in CI protect quality; the eval baseline shows where the work is.
+- Ship with a **deployment checklist**, present with a **demo script**, and grade with the **rubric**.
+:::
+
+<Quiz
+  questions={[
+    {q: 'What is a walking skeleton?', options: ['A UI mock-up', 'The thinnest end-to-end version of the whole system', 'A list of requirements', 'A load test'], answer: 1, explain: 'Every later change is an increment on a working whole.'},
+    {q: 'In the skeleton, what happens when the agent wants to apply leave?', options: ['It applies it immediately', 'It pauses and returns needs_approval with an action_id', 'It asks HR by email', 'It refuses'], answer: 1, explain: 'The employee confirms via /confirm.'},
+    {q: 'Why does the eval gate compare against eval/baseline.json?', options: ['To slow CI down', 'To block changes that make quality worse', 'Because tests are optional', 'To store API keys'], answer: 1, explain: 'A no-regression gate; update the baseline only for reviewed improvements.'},
+    {q: 'Where should pending actions live in production?', options: ['A Python dict in memory', 'A database or Redis, so restarts and multiple instances work', 'The browser only', 'Log files'], answer: 1, explain: 'In-memory state breaks with several instances.'},
+    {q: 'The eval shows retrieval finds the right section but answers lack the key facts. Where do you work?', options: ['Retrieval', 'The answer step — prompt, model, context use', 'The UI', 'Docker'], answer: 1, explain: 'Diagnose by stage (14.2).'},
+  ]}
+/>

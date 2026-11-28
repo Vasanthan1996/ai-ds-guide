@@ -1,0 +1,263 @@
+---
+title: "Interview Question Bank"
+sidebar_label: "C · Interview Questions"
+hide_title: true
+part: 15
+module: "C"
+level: Intermediate
+time: "reference"
+sources: [notes, pg, agentic, extra]
+description: "About 110 interview questions with concise model answers, organised by topic — Python, SQL Server, statistics, preprocessing, machine learning, deep learning, NLP, generative AI and prompting, RAG, agents and MCP, MLOps and LLMOps, AI-assisted development, and project and behavioural questions — each pointing to the module that covers it in depth."
+goals:
+  - 'Practise answering **out loud** before reading the model answer'
+  - 'Cover **every topic** an AI/data-science interview touches'
+  - 'Jump to the **module** behind each answer for depth'
+---
+
+**How to practise:** cover the answer, say yours aloud in under a minute, then compare. Good answers define the term, give an example, and mention a trade-off. Numbers in brackets point to the module that covers the topic. Each module's own `interview` box has one more in-depth question.
+
+## 🐍 Python
+
+**1. List vs tuple vs set vs dict?** A list is ordered and mutable; a tuple is ordered and immutable (hashable, usable as a dict key); a set is unordered with unique elements and fast membership tests; a dict maps unique keys to values with average O(1) lookup. (1.2)
+
+**2. What is a list comprehension, and when shouldn't you use one?** A compact expression that builds a list from an iterable, optionally filtered: `[x*x for x in nums if x > 0]`. Avoid it when the logic needs several steps or side effects — a loop is clearer. (1.2)
+
+**3. Shallow vs deep copy?** A shallow copy creates a new container holding references to the same inner objects; a deep copy (`copy.deepcopy`) recursively copies the inner objects too. Mutating a nested list in a shallow copy changes the original. (1.2)
+
+**4. What does `*args, **kwargs` do?** Collects extra positional arguments into a tuple and extra keyword arguments into a dict, so a function can accept a flexible number of arguments or pass them on. (1.2, 1.4)
+
+**5. Explain inheritance and composition.** Inheritance models an "is-a" relationship (a `SavingsAccount` is an `Account`) and reuses behaviour through subclassing; composition models "has-a" (a `Model` has a `Preprocessor`) and is usually more flexible. (1.3)
+
+**6. What is a generator?** A function using `yield` that produces values lazily, one at a time, keeping its state between calls — useful for large files and streams because it doesn't hold everything in memory. (1.4)
+
+**7. Why is a pandas loop slow, and what do you use instead?** Python-level loops over rows add interpreter overhead for every row. Use vectorised column operations, `groupby`/`merge`, or NumPy; `apply` is a convenience, not a speed-up. (1.6, 1.7)
+
+**8. How do you make a Python project production-ready?** Virtual environment and pinned dependencies, a package structure, type hints, logging instead of prints, tests with pytest, a linter and formatter (ruff), configuration from environment variables, and no secrets in code. (1.5)
+
+## 🗄️ SQL (Microsoft SQL Server)
+
+**9. WHERE vs HAVING?** `WHERE` filters rows before grouping; `HAVING` filters groups after aggregation, so it can use aggregates like `SUM(Amount) > 10000`. (2.6)
+
+**10. INNER vs LEFT vs FULL OUTER JOIN?** INNER keeps matching rows only; LEFT keeps all rows from the left table with NULLs where the right has no match; FULL OUTER keeps all rows from both sides. (2.7)
+
+**11. Find the second-highest salary.** `SELECT MAX(Salary) FROM dbo.Employees WHERE Salary < (SELECT MAX(Salary) FROM dbo.Employees);` — or, more generally, `DENSE_RANK() OVER (ORDER BY Salary DESC)` and filter rank = 2, which handles ties and the Nth-highest case. (2.9)
+
+**12. Remove duplicate rows but keep one.** Use a CTE with `ROW_NUMBER() OVER (PARTITION BY <duplicate columns> ORDER BY <tie-breaker>) AS rn` and delete where `rn > 1`. (2.9)
+
+**13. ROW_NUMBER vs RANK vs DENSE_RANK?** For ties, ROW_NUMBER gives unique numbers (1, 2, 3), RANK gives equal ranks and skips (1, 1, 3), DENSE_RANK gives equal ranks without gaps (1, 1, 2). (2.9)
+
+**14. A running total per customer?** `SUM(Amount) OVER (PARTITION BY CustomerID ORDER BY OrderDate ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW)`. (2.9)
+
+**15. Why does `WHERE Col = NULL` return nothing?** Comparisons with NULL are unknown, not true. Use `IS NULL` / `IS NOT NULL`, and `COALESCE` or `ISNULL` to substitute values. (2.4, 2.5)
+
+**16. Clustered vs non-clustered index?** A clustered index defines the physical order of the table's rows (one per table, often the primary key); non-clustered indexes are separate structures pointing to rows (many allowed). Indexes speed up reads and slow down writes. (2.11)
+
+**17. CTE vs temporary table?** A CTE is a named query used in the next statement (readable, recursive queries possible); a temp table (`#t`) stores rows for the session, can be indexed and reused across statements. (2.8)
+
+**18. How do you use SQL in data science work?** Aggregate and join close to the data, build features with window functions (lags, rolling sums), sample and split reproducibly, and pull only what the model needs into pandas. (2.12)
+
+## 📐 Statistics and probability
+
+**19. Mean vs median — when do you prefer the median?** The median for skewed data or outliers (incomes, house prices), because the mean is pulled by extreme values. (3.1)
+
+**20. Why divide by n − 1 for a sample variance?** Because deviations are measured from the sample mean, which is itself estimated from the data; dividing by n − 1 corrects the downward bias (Bessel's correction). (3.1)
+
+**21. What does a p-value mean?** The probability of observing data at least as extreme as yours if the null hypothesis were true. It is not the probability that the null is true, and a small p-value says nothing about the size of the effect. (3.3)
+
+**22. Type I vs Type II error?** Type I: rejecting a true null (false positive, rate α). Type II: failing to reject a false null (false negative, rate β); power = 1 − β. (3.3)
+
+**23. What is a confidence interval?** A range produced by a procedure that captures the true parameter in, say, 95% of repeated samples. It reflects uncertainty from sampling, not the spread of individual values. (3.3)
+
+**24. Correlation vs causation?** Correlation measures association; causation requires that changing X changes Y. Confounders, reverse causality and chance can create correlation without causation; randomised experiments establish causation. (3.3)
+
+**25. When is the normal distribution a reasonable assumption?** For sums or averages of many independent effects (central limit theorem) — e.g. sample means. Many real variables (incomes, waiting times, counts) are skewed and aren't normal. (3.2)
+
+**26. How do you design an A/B test?** Choose one primary metric and a minimum detectable effect, compute the sample size for the desired power, randomise users, run for full business cycles, avoid peeking, and analyse with the planned test. (3.3)
+
+**27. Explain Bayes' theorem with an example.** P(A given B) = P(B given A)·P(A)/P(B). With a rare disease (1%) and a 95%-accurate test, a positive result still means only about a 16% chance of disease, because false positives from the large healthy group dominate. (3.2)
+
+**28. What is the central limit theorem?** The distribution of the sample mean approaches a normal distribution as the sample size grows, whatever the shape of the population (with finite variance). It justifies many confidence intervals and tests. (3.2)
+
+## 🧹 Data preprocessing
+
+**29. How do you handle missing values?** First ask why they're missing. Options: drop (if few and random), impute (median, mode, model-based), add a missing-indicator feature, or use models that handle NaN. Fit imputers on training data only. (4.2)
+
+**30. One-hot vs label encoding?** One-hot for nominal categories (no order); ordinal encoding for ordered categories (low < medium < high); label encoding only for the target. Label-encoding nominal features imposes a fake order. (4.4)
+
+**31. Normalisation vs standardisation?** Min-max scaling maps to 0–1 (bounded inputs, neural networks); standardisation gives mean 0 and standard deviation 1 (linear models, PCA, SVM, KNN). Tree models don't need scaling. (4.5)
+
+**32. What is data leakage?** Information from outside the training data — the test set or the future — influencing training: scaling on the full dataset, target-derived features, duplicates across splits. It produces great offline scores and poor production performance. Prevent it with pipelines and correct splits. (4.10)
+
+**33. How do you handle imbalanced classes?** Use the right metric (PR-AUC, recall at a precision), class weights, threshold tuning, and resampling or SMOTE on the training split only. Often threshold tuning on validation matters most. (4.6)
+
+**34. What is multicollinearity and why does it matter?** Strong correlation among predictors. It makes linear-model coefficients unstable and hard to interpret (predictions may still be fine). Detect with correlations or VIF; fix by dropping, combining or regularising. (4.7)
+
+**35. PCA in one minute?** A linear transformation to new uncorrelated axes ordered by explained variance; keep the first components to reduce dimensions. Scale features first; components are harder to interpret. (4.9)
+
+**36. Why use a scikit-learn Pipeline?** It bundles preprocessing and model so cross-validation fits preprocessing inside each fold (no leakage), and the same steps run at prediction time (no training–serving skew). (4.10, 12.1)
+
+## 🤖 Machine learning
+
+**37. Bias–variance trade-off?** Bias is error from overly simple assumptions (underfitting); variance is sensitivity to the particular training data (overfitting). More flexible models lower bias and raise variance; regularisation, more data and ensembles manage the balance. (5.1)
+
+**38. How do you detect overfitting?** Training performance much better than validation performance; learning curves that diverge. Fix with regularisation, simpler models, more data, early stopping or cross-validation for model selection. (5.1, 5.8)
+
+**39. How does gradient descent work?** Iteratively move parameters a small step (learning rate) against the gradient of the loss. Too large a step diverges or oscillates; too small is slow. Stochastic and mini-batch variants use subsets of data per step. (5.2, 6.3)
+
+**40. Ridge vs Lasso?** Both add a penalty on coefficient size. Ridge (L2) shrinks coefficients smoothly; Lasso (L1) can set some exactly to zero, performing feature selection. Elastic net combines both. (5.4)
+
+**41. Why is accuracy misleading, and what do you use instead?** With imbalanced classes a trivial model scores high accuracy. Use precision, recall, F1, PR-AUC or ROC-AUC, and pick the threshold from business costs. (5.6)
+
+**42. Precision vs recall — give an example where each matters most.** Precision when false alarms are costly (spam filtering important mail); recall when misses are costly (fraud, cancer screening). The threshold trades one for the other. (5.6)
+
+**43. ROC-AUC vs PR-AUC?** ROC-AUC measures ranking across all thresholds and is insensitive to class balance; PR-AUC focuses on the positive class and is more informative for rare events. (5.6)
+
+**44. How does a decision tree choose splits?** It tries candidate splits and picks the one that most reduces impurity (Gini or entropy for classification, variance for regression). Depth and minimum-samples limits prevent overfitting. (5.5)
+
+**45. Bagging vs boosting?** Bagging trains models in parallel on bootstrap samples and averages them (reduces variance — random forest). Boosting trains models sequentially, each correcting the previous errors (reduces bias — gradient boosting). (5.7)
+
+**46. Why does random forest work better than one tree?** Averaging many de-correlated trees (bootstrap samples plus random feature subsets at each split) cancels individual trees' errors and reduces variance. (5.7)
+
+**47. What is cross-validation and why use it?** Splitting the training data into k folds, training on k−1 and validating on the remaining fold in turn. It gives a more reliable estimate and its variability, and is used for model and hyperparameter selection. (5.8)
+
+**48. How do you choose k in k-means?** Elbow on inertia, silhouette scores, stability across runs — and whether the clusters are interpretable and actionable for the business. Scale features first. (5.9)
+
+**49. Explain support, confidence and lift.** Support: share of baskets containing the itemset. Confidence: P(B given A). Lift: confidence divided by P(B); lift > 1 means A and B occur together more than by chance. (5.10)
+
+**50. How do you explain a model's prediction?** Globally with permutation importance or mean absolute SHAP values; locally with SHAP values for one prediction. Explanations describe the model, not causal effects. (5.12, 12.9)
+
+## 🧠 Deep learning
+
+**51. Why do we need activation functions?** Without non-linear activations, stacked layers collapse into one linear transformation; non-linearities like ReLU let networks learn complex functions. (6.1)
+
+**52. What is backpropagation?** Computing the gradient of the loss with respect to every weight by applying the chain rule backwards through the network, reusing intermediate results; an optimiser then updates the weights. (6.2)
+
+**53. SGD vs Adam?** SGD updates with the raw gradient (optionally with momentum). Adam keeps moving averages of gradients and squared gradients for per-parameter adaptive steps (momentum plus RMSprop); it usually converges faster with less tuning. (6.3)
+
+**54. Vanishing and exploding gradients?** When gradients are multiplied through many layers or time steps they can shrink towards zero or blow up. Remedies: ReLU-family activations, careful initialisation, normalisation, residual connections, gradient clipping, LSTM/GRU gates. (6.2, 6.9)
+
+**55. How does dropout work?** During training, each step randomly sets a fraction of activations to zero (e.g. 20–50%), forcing redundant representations; at inference all units are used. It reduces overfitting. (6.6)
+
+**56. What do convolution and pooling do?** Convolution slides small learned filters over the input to detect local patterns with shared weights; pooling downsamples feature maps, adding some translation tolerance and reducing computation. (6.7)
+
+**57. What is transfer learning?** Starting from a model pretrained on a large dataset, freezing most layers and training a new head (then optionally fine-tuning top layers) — strong results with little data. (6.8)
+
+**58. LSTM vs GRU?** Both use gates to keep information over long sequences. LSTM has forget, input and output gates and a separate cell state; GRU has reset and update gates and no separate cell state — fewer parameters and often similar accuracy. (6.9)
+
+**59. How do you stop training at the right time?** Early stopping on validation loss with patience, restoring the best weights; checkpoints of the best model; learning-rate schedules such as reduce-on-plateau. (6.6)
+
+**60. What are GANs and diffusion models?** GANs train a generator against a discriminator; diffusion models learn to reverse a gradual noising process. Diffusion models now dominate image generation for their stability and quality. (6.10)
+
+## 💬 NLP and transformers
+
+**61. Bag-of-words vs TF-IDF vs embeddings?** BoW counts words; TF-IDF down-weights words common across documents; embeddings are dense vectors that capture meaning, so similar words and sentences are close. (7.2, 7.3)
+
+**62. What is tokenisation in LLMs?** Splitting text into sub-word units (BPE, WordPiece, SentencePiece) from a fixed vocabulary — rare words become several tokens. Costs, context limits and some quirks (counting letters) follow from it. (7.3)
+
+**63. What problem did attention solve?** Encoder–decoder RNNs squeezed a whole input into one vector. Attention lets each output step look at all inputs with learned weights, handling long sequences and alignment. (7.5)
+
+**64. Explain self-attention.** Each token creates query, key and value vectors; it attends to every token by comparing its query with their keys (scaled dot product, softmax) and takes a weighted sum of values. Multiple heads capture different relations. (7.6)
+
+**65. Encoder-only vs decoder-only vs encoder–decoder?** Encoder-only (BERT) builds representations for classification and retrieval; decoder-only (GPT, Claude) generates text left to right; encoder–decoder (T5) maps input sequences to output sequences (translation, summarisation). (7.6)
+
+**66. How would you build a sentiment classifier today?** Start with TF-IDF + logistic regression as a baseline; compare sentence embeddings + classifier and an LLM zero/few-shot prompt; fine-tune a small transformer if needed. Choose on accuracy, cost and latency. (7.4)
+
+**67. Why are positional encodings needed?** Self-attention is order-agnostic; positional information (sinusoidal, learned or rotary) tells the model where each token is. (7.6)
+
+**68. What is perplexity?** The exponential of the average negative log-likelihood per token — how "surprised" a language model is by text; lower is better, comparable only with the same tokenizer. (8.2)
+
+## ✨ Generative AI and prompting
+
+**69. How does an LLM generate text?** It predicts a probability distribution over the next token given all previous tokens, samples or picks one (temperature, top-p), appends it, and repeats. (8.2)
+
+**70. What is temperature?** A divisor on the logits before softmax: low values make output more deterministic, high values more varied. Use low for extraction and code, moderate for creative work. (8.2)
+
+**71. What makes a good prompt?** Clear task and audience, relevant context, explicit constraints and output format, examples of good outputs, and room to reason for complex tasks; then test it on an evaluation set. (8.4)
+
+**72. Few-shot vs chain-of-thought?** Few-shot shows input–output examples to set format and behaviour; chain-of-thought asks for step-by-step reasoning before the answer, which helps multi-step problems (reasoning models do this internally). (8.5)
+
+**73. What is context engineering?** Deciding what goes into the model's context window — instructions, retrieved documents, tool results, memory — and how it's ordered and compressed, so the model has what it needs and nothing that distracts. (8.6)
+
+**74. How do you get reliable JSON from an LLM?** Structured outputs or tool/function calling with a JSON schema, validation with Pydantic, and a retry or repair step when validation fails. (8.7)
+
+**75. What is a hallucination and how do you reduce it?** Fluent but unsupported content. Reduce it with grounding (RAG), instructions to cite and abstain, lower temperature, verification steps, and evaluation of groundedness. (8.4, 9.3)
+
+**76. How do you choose between models?** Run your eval set on candidate models and compare quality, latency and cost per request; consider context length, data terms and deployment options. (8.3)
+
+## 🔎 RAG and LLM applications
+
+**77. What is RAG?** Retrieval-augmented generation: retrieve relevant passages from your documents and put them in the prompt so the model answers from them, with citations, without retraining. (9.3)
+
+**78. How do you choose a chunk size?** Large enough to contain a complete answer, small enough to be specific; split along structure (headings, paragraphs) with some overlap; validate with retrieval metrics. (9.3)
+
+**79. Dense vs sparse vs hybrid retrieval?** Dense (embeddings) captures meaning; sparse (BM25) excels at exact terms, codes and names; hybrid combines both and usually wins, often followed by a reranker. (9.4)
+
+**80. What does a vector database add?** Approximate nearest-neighbour indexes (HNSW, IVF) for fast similarity search at scale, plus metadata filtering, updates and persistence. (9.2)
+
+**81. How do you evaluate a RAG system?** Separately evaluate retrieval (hit rate, MRR, nDCG on an eval set) and generation (correctness of key facts, groundedness/faithfulness, citation quality, abstention on unanswerable questions), plus latency and cost. (9.9, 14.2)
+
+**82. What is prompt injection?** Instructions hidden in user input or retrieved content that try to override the system's instructions. Defences: separate trusted and untrusted content, least-privilege tools, output checks, approvals for actions, and testing with attack cases. (9.8, 10.13)
+
+**83. When would you fine-tune instead of using RAG?** To change style, format or behaviour on a narrow task, or to run a smaller, cheaper model; not to add frequently changing knowledge — that's RAG's job. LoRA/QLoRA make fine-tuning affordable. (9.10)
+
+**84. How do you take a GenAI prototype to production?** An eval set and CI gate, versioned prompts, structured outputs, guardrails, caching, monitoring of cost/latency/quality, fallbacks between models, and a feedback loop. (9.7, Part 12)
+
+## 🕹️ Agents and MCP
+
+**85. What is an AI agent?** A system where a model decides which actions (tool calls) to take in a loop, observes the results and continues until the goal is reached, within limits. (10.1)
+
+**86. Workflow vs agent?** A workflow follows predefined steps (more predictable, testable); an agent chooses steps dynamically (more flexible, harder to control). Prefer workflows when the path is known. (10.1, 10.3)
+
+**87. What does LangGraph add over a simple loop?** Explicit state, nodes and conditional edges, persistence (checkpoints), human-in-the-loop interrupts and replay — control for complex or long-running agents. (10.3, 10.4)
+
+**88. When are multi-agent systems worth it?** When distinct roles, tools or contexts genuinely improve quality (research + review), or tasks parallelise. They add cost and failure modes, so compare against a single well-tooled agent. (10.5–10.7)
+
+**89. What is MCP?** The Model Context Protocol: an open standard for connecting AI applications (hosts/clients) to tools, resources and prompts exposed by servers, so one integration works across many hosts. (10.9)
+
+**90. MCP vs A2A?** MCP connects an agent to tools and data; A2A (Agent2Agent) lets independent agents discover each other and delegate tasks. They complement each other. (10.11)
+
+**91. How do you make agents safe?** Least-privilege tools, authorization checks in code, human approval for consequential actions, input/output guardrails, step and budget limits, sandboxing, tracing and scenario-based safety tests. (10.13, 14.3)
+
+**92. How do you evaluate agents?** Scenario suites scoring task success, tool selection and arguments, trajectory safety (e.g. approval before actions), steps, cost and latency; LLM judges validated against humans; traces for debugging. (10.12, 14.3)
+
+## 🚀 MLOps and LLMOps
+
+**93. What is MLOps?** Practices and tools for reliably developing, deploying and operating ML: versioning data and models, experiment tracking, CI/CD with quality gates, serving, monitoring and retraining, plus governance. (12.1)
+
+**94. What goes in a model registry?** Versioned models with lineage (data, code, parameters, metrics), stage or alias (champion/challenger), and approval metadata; serving loads by alias, so promotion and rollback are one change. (12.2)
+
+**95. Batch vs online inference?** Batch scores many records on a schedule (cheap, simple); online answers individual requests in real time (needed when decisions are immediate). Start with batch if the business can wait. (12.3)
+
+**96. Why containerise a model?** The same image — code, dependencies, model — runs identically on a laptop, in CI and in the cloud; it's the unit of deployment and rollback. (12.4)
+
+**97. What do you monitor for a deployed model?** Service health (latency, errors), data quality and drift, prediction distribution, performance once labels arrive, business KPIs; for LLMs also cost, groundedness, safety and feedback. (12.7)
+
+**98. Data drift vs concept drift?** Data drift: the input distribution changes. Concept drift: the relationship between inputs and target changes — inputs can look stable while accuracy falls. (12.8)
+
+**99. How do you decide when to retrain?** On a schedule, on drift triggers, or on measured performance decline — always through the same quality gate and registry, after checking the drift isn't a data bug. (12.8)
+
+**100. What does the EU AI Act require for high-risk systems, and when?** Risk management, data governance, technical documentation, logging, human oversight, accuracy and robustness, and conformity assessment. After the 2026 Digital Omnibus, stand-alone (Annex III) systems must comply from 2 December 2027 and product-embedded (Annex I) systems from 2 August 2028. (12.9)
+
+## 🧑‍💻 AI-assisted development
+
+**101. How do you use AI coding assistants responsibly?** Plan first, work in small steps, verify with tests and linters, review diffs, keep secrets out, check new dependencies, and limit agent permissions. (13.5)
+
+**102. What is AGENTS.md?** A plain Markdown file of project instructions (commands, conventions, boundaries) read by many coding agents — Copilot, Cursor, Antigravity, Kiro, Codex and others. (13.5)
+
+**103. What is spec-driven development?** Writing requirements (e.g. in EARS notation), a design and a task list before an agent writes code, then implementing task by task with tests traced to requirements. (13.4)
+
+**104. Does AI make developers faster?** It depends on task and context. A 2025 randomised trial (METR) found experienced developers 19% slower with early-2025 tools while believing they were faster — so measure delivery and quality rather than relying on impressions. (13.5)
+
+## 🗣️ Projects and behaviour
+
+**105. Walk me through a project.** Problem and decision → data and its pitfalls → baseline and metric → approach and why the winner won → how scores became actions → limitations, deployment and monitoring. Use numbers. (14.1)
+
+**106. Tell me about a model that failed.** Pick a real one: what you expected, what happened (leakage, drift, wrong metric), how you found out, what you changed in your process. Interviewers want learning, not perfection.
+
+**107. How do you explain a model to a non-technical stakeholder?** Start with the decision it supports and its accuracy in their terms ("catches 7 of 10 frauds, 1 false alarm per 100 reviews"), show a few concrete examples and reasons, and be clear about limitations.
+
+**108. How do you prioritise when a stakeholder wants a complex model fast?** Agree on the decision and success metric, ship a simple baseline quickly, then iterate where evaluation shows value; make trade-offs (time, accuracy, explainability) explicit.
+
+**109. A model shows a fairness gap between groups. What do you do?** Confirm with enough data, pick the fairness definition that fits the decision with stakeholders, investigate causes (data, features, labels), consider mitigations and their costs, document in the model card and monitor. (12.9)
+
+**110. Where do you see AI engineering going?** Answer with specifics you've seen: agents moving from demos to governed products, evaluation and observability as core skills, open standards (MCP, AGENTS.md), and regulation turning documentation into requirements — and how you're preparing.

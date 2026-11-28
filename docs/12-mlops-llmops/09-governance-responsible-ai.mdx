@@ -1,0 +1,321 @@
+---
+title: "Governance & Responsible AI"
+sidebar_label: "12.9 · Governance & Responsible AI"
+hide_title: true
+part: 12
+module: "12.9"
+level: Advanced
+time: "110 min"
+sources: [pg, agentic, extra]
+description: "Making models trustworthy and compliant: a fairness audit of the churn model with Fairlearn — selection rate, true- and false-positive rates by group, demographic parity and equalized odds — and a threshold-based mitigation with its trade-offs; explaining predictions with SHAP, globally and for one customer; a generated model card; and the rules that apply — the EU AI Act after the 2026 Digital Omnibus, India's DPDP Rules and AI Governance Guidelines, NIST AI RMF and ISO/IEC 42001 — plus governance for LLM apps and agents."
+goals:
+  - 'Audit a model for **fairness** with group metrics and choose a fairness definition'
+  - 'Apply and evaluate a **mitigation**, including its costs'
+  - 'Explain predictions **globally and locally** with SHAP'
+  - 'Write a **model card** and keep an AI inventory'
+  - 'Map use cases to the **EU AI Act**, **India DPDP** and governance frameworks'
+---
+
+## 🏛️ Why governance?
+
+A model can be accurate overall and still treat some customers unfairly, make decisions nobody can explain, or break data-protection law. **Responsible AI** is the set of practices that catch these problems; **governance** is how an organisation makes sure the practices actually happen — owners, reviews, documentation, audits.
+
+| Principle | Question | Practice in this module |
+|---|---|---|
+| **Fairness** | Does it work equally well for different groups? | Fairlearn audit and mitigation |
+| **Transparency & explainability** | Can we say why it made a decision? | SHAP explanations |
+| **Accountability** | Who owns it, and what is it for? | model card, AI inventory |
+| **Privacy** | Is personal data used lawfully and minimally? | DPDP, pseudonymised logs (12.7) |
+| **Safety & robustness** | Does it fail safely? | tests, monitoring, guardrails (12.5, 12.7, 10.13) |
+
+## ⚖️ A fairness audit of the churn model
+
+The churn model decides who gets a **retention offer** — a discount. Being flagged is a *benefit*, so missing a customer who is about to leave means they miss the offer. Let's check how the model treats age groups and genders on the test set:
+
+```python title="fairness_audit.py" run
+import sys, warnings
+import numpy as np
+import pandas as pd
+from fairlearn.metrics import (MetricFrame, demographic_parity_difference, equalized_odds_difference,
+                               false_positive_rate, selection_rate, true_positive_rate)
+from sklearn.model_selection import train_test_split
+
+warnings.filterwarnings("ignore")
+sys.path.insert(0, "examples/churn-service")
+from churn_service.features import CATEGORICAL, NUMERIC, build_pipeline
+
+df = pd.read_csv("examples/churn-service/data/customers_churn_clean.csv")
+X, y = df[NUMERIC + CATEGORICAL], df.churned
+X_tr, X_te, y_tr, y_te = train_test_split(X, y, test_size=0.25, stratify=y, random_state=42)
+model = build_pipeline("logreg").fit(X_tr, y_tr)
+pred = (model.predict_proba(X_te)[:, 1] >= 0.5).astype(int)
+
+def age_group(ages):
+    return pd.cut(ages, [0, 30, 45, 100], labels=["18-30", "31-45", "46+"]).cat.add_categories("unknown").fillna("unknown").astype(str)
+
+metrics = {"customers": lambda t, p: len(t), "actual churn": lambda t, p: t.mean(),
+           "flagged (selection rate)": selection_rate, "churners caught (TPR)": true_positive_rate,
+           "false alarms (FPR)": false_positive_rate}
+by_age = MetricFrame(metrics=metrics, y_true=y_te, y_pred=pred, sensitive_features=age_group(X_te.age))
+for name, groups in [("gender", X_te.gender), ("age group", age_group(X_te.age))]:
+    print(f"{name:10} demographic parity difference {demographic_parity_difference(y_te, pred, sensitive_features=groups):.3f} · "
+          f"equalized odds difference {equalized_odds_difference(y_te, pred, sensitive_features=groups):.3f}")
+by_age.by_group.round(3)
+```
+{/* output:start */}
+```output
+gender     demographic parity difference 0.006 · equalized odds difference 0.048
+age group  demographic parity difference 0.107 · equalized odds difference 0.286
+```
+<DataFrame data={{"kind": "DataFrame", "columns": ["customers", "actual churn", "flagged (selection rate)", "churners caught (TPR)", "false alarms (FPR)"], "index": ["18-30", "31-45", "46+", "unknown"], "indexName": "age", "rows": [["115", "0.165", "0.443", "0.895", "0.354"], ["247", "0.271", "0.425", "0.896", "0.250"], ["113", "0.248", "0.336", "0.714", "0.212"], ["25", "0.200", "0.400", "1.000", "0.250"]], "shape": [4, 5], "truncated": false}} />
+{/* output:end */}
+
+Gender looks balanced. Age doesn't: customers **46 and over** churn at about the same rate as others, but the model catches only ~71% of the older customers who leave, against ~90% for younger groups — so older customers who are about to leave are less likely to receive an offer. (The groups are small, so confirm with more data or a bootstrap interval before acting, but this is exactly the kind of gap an audit exists to surface.)
+
+### Which fairness definition?
+
+| Definition | Requires equal… | Fits when |
+|---|---|---|
+| **Demographic parity** | selection rates across groups | the benefit should be shared regardless of base rates (e.g. outreach) |
+| **Equal opportunity** | true-positive rates | people who *deserve* the benefit should get it equally (our case: churners should get offers) |
+| **Equalized odds** | true- **and** false-positive rates | both errors matter (e.g. fraud flags, loan rejections) |
+| **Calibration by group** | meaning of a score across groups | scores are read as probabilities by humans |
+
+These definitions conflict: when base rates differ between groups, a model generally can't satisfy calibration and equalized odds at the same time. Choosing one is a **business and ethical decision**, made with stakeholders and documented — not a library default.
+
+### Mitigation, and what it costs
+
+Fairlearn's `ThresholdOptimizer` picks a separate decision threshold per group so that true-positive rates match:
+
+```python title="mitigate.py" run
+from fairlearn.postprocessing import ThresholdOptimizer
+from sklearn.metrics import balanced_accuracy_score
+
+g_tr, g_te = age_group(X_tr.age), age_group(X_te.age)
+fair = ThresholdOptimizer(estimator=model, constraints="true_positive_rate_parity", objective="balanced_accuracy_score",
+                          prefit=True, predict_method="predict_proba")
+fair.fit(X_tr, y_tr, sensitive_features=g_tr)
+fair_pred = fair.predict(X_te, sensitive_features=g_te, random_state=0)
+
+compare = pd.DataFrame({
+    "TPR original": MetricFrame(metrics=true_positive_rate, y_true=y_te, y_pred=pred, sensitive_features=g_te).by_group,
+    "TPR mitigated": MetricFrame(metrics=true_positive_rate, y_true=y_te, y_pred=fair_pred, sensitive_features=g_te).by_group,
+    "flagged original": MetricFrame(metrics=selection_rate, y_true=y_te, y_pred=pred, sensitive_features=g_te).by_group,
+    "flagged mitigated": MetricFrame(metrics=selection_rate, y_true=y_te, y_pred=fair_pred, sensitive_features=g_te).by_group,
+}).round(3)
+print(f"balanced accuracy: original {balanced_accuracy_score(y_te, pred):.3f} · mitigated {balanced_accuracy_score(y_te, fair_pred):.3f}")
+print(f"equalized odds difference: original {equalized_odds_difference(y_te, pred, sensitive_features=g_te):.3f} · "
+      f"mitigated {equalized_odds_difference(y_te, fair_pred, sensitive_features=g_te):.3f}")
+compare
+```
+{/* output:start */}
+```output
+balanced accuracy: original 0.795 · mitigated 0.776
+equalized odds difference: original 0.286 · mitigated 0.235
+```
+<DataFrame data={{"kind": "DataFrame", "columns": ["TPR original", "TPR mitigated", "flagged original", "flagged mitigated"], "index": ["18-30", "31-45", "46+", "unknown"], "indexName": "age", "rows": [["0.895", "0.895", "0.443", "0.470"], ["0.896", "0.910", "0.425", "0.474"], ["0.714", "0.786", "0.336", "0.460"], ["1.000", "1.000", "0.400", "0.320"]], "shape": [4, 4], "truncated": false}} />
+{/* output:end */}
+
+The mitigation **narrows** the gap for the 46+ group (more of its churners are now caught) but doesn't close it on the test set — thresholds tuned on training data don't transfer perfectly to a group of about a hundred customers. It also costs a little balanced accuracy and flags more customers overall, which means more discounts handed out. Read the trade-offs before shipping this:
+
+- Group-specific thresholds need the **sensitive attribute at prediction time**, and treating groups differently can itself be unlawful in some contexts (for example lending or hiring in many jurisdictions). Get legal review.
+- Alternatives: fix the cause (more or better data for the under-served group, features that don't proxy for age), **reweight** training data, or train with a fairness constraint (Fairlearn's `ExponentiatedGradient`).
+- Whatever you choose, re-run the audit in CI (12.5) and in monitoring (12.7), because drift can reopen the gap.
+
+:::fromnotes[From your notes]
+Your notes use "bias" in two senses: the **bias–variance** trade-off (p15: high bias = underfitting) and imbalance causing "**biased predictions**" (p6). Fairness bias is a third meaning — *systematically different errors for different groups of people* — and it can exist in a well-fit, balanced model, like this one. Resampling the target classes doesn't fix it; group-level audits find it.
+:::
+
+## 🔍 Explaining predictions with SHAP
+
+**SHAP** values split a prediction into contributions from each feature, relative to the average prediction. For a linear model they are exact and cheap. Globally, average absolute contributions rank the features; locally, they give the **reasons** for one customer's score:
+
+```python title="explain.py" run
+import matplotlib.pyplot as plt
+import shap
+
+prep, clf = model[:-1], model[-1]
+Z_tr, Z_te = prep.transform(X_tr), prep.transform(X_te)
+names = prep.get_feature_names_out()
+original = [n.split("__", 1)[1].rsplit("_", 1)[0] if n.startswith("cat__") else n.split("__", 1)[1] for n in names]
+for c in CATEGORICAL:                                              # map one-hot columns back to their feature
+    original = [c if o.startswith(c) else o for o in original]
+
+explainer = shap.LinearExplainer(clf, shap.maskers.Independent(Z_tr, max_samples=len(Z_tr)))
+values = pd.DataFrame(explainer.shap_values(Z_te), columns=names).T.groupby(original).sum().T   # sum one-hot parts
+
+importance = values.abs().mean().sort_values(ascending=False)
+print("global importance (mean |SHAP|, log-odds):")
+print(importance.round(3).head(6).to_string())
+
+i = int(np.argmin(np.abs(model.predict_proba(X_te)[:, 1] - 0.85)))   # a typical high-risk customer (score ≈ 85%)
+customer, contrib = X_te.iloc[i], values.iloc[i].sort_values()
+fig, ax = plt.subplots(figsize=(8, 4))
+colors = ["#16a34a" if v < 0 else "#dc2626" for v in contrib]
+ax.barh([f"{k} = {customer[k]}" for k in contrib.index], contrib.values, color=colors)
+ax.axvline(0, color="#334155", lw=1)
+ax.set(xlabel="contribution to churn risk (log-odds)", title=f"Why customer {df.loc[X_te.index[i], 'customer_id']} scored {model.predict_proba(X_te.iloc[[i]])[0, 1]:.0%}")
+plt.tight_layout(); plt.show()
+```
+{/* output:start */}
+```output
+global importance (mean |SHAP|, log-odds):
+contract           0.968
+tenure_months      0.609
+plan               0.480
+satisfaction       0.453
+last_login_days    0.385
+support_tickets    0.332
+```
+<Figure src="/img/generated/12-mlops-llmops-09-governance-responsible-ai/fig-01.png" />
+{/* output:end */}
+
+The chart is something a retention agent can act on: a monthly contract and only a year of tenure push the score up, while good satisfaction pulls it down — which suggests the offer (a discounted yearly plan). It also raises a governance question: *city = Kolkata* adds noticeable risk. Is that a real pattern in service quality, or a proxy for something the business shouldn't use? Explanations are where such questions surface. For tree models use `shap.TreeExplainer`; for any model, `shap.Explainer` or permutation importance (5.12) work at higher cost.
+
+:::warning[Explanations are not causes]
+SHAP explains **the model**, not the world. "Monthly contract raises the score" means the model relies on it — not that switching a customer to a yearly contract will make them stay. Causal questions need experiments (A/B tests, 3.3).
+:::
+
+## 📄 Model cards
+
+A **model card** is the model's documentation for everyone who isn't its developer: what it's for, what it must not be used for, how it was evaluated (including by group), and its known limitations. Generate it from the metadata you already track, so it never goes stale:
+
+```python title="model_card.py" run
+from datetime import date
+from pathlib import Path
+from sklearn.metrics import roc_auc_score
+
+auc = roc_auc_score(y_te, model.predict_proba(X_te)[:, 1])
+tpr = by_age.by_group["churners caught (TPR)"]
+card = f"""# Model card — churn-classifier v1.0.0
+
+**Owner:** Customer Analytics (trainer@kaveri-analytics.example) · **Date:** {date(2026, 11, 28):%d %B %Y}
+
+## Intended use
+Rank existing customers by 30-day churn risk so the retention team can prioritise offers.
+**Not for:** pricing, credit or employment decisions; automated actions without human review.
+
+## Data
+2,000 customers (synthetic training set), 12 features; churn rate {y.mean():.1%}. Personal identifiers excluded.
+
+## Performance (held-out test set, n={len(y_te)})
+ROC-AUC {auc:.3f}; decision threshold 0.5 (class-weighted logistic regression).
+
+## Fairness
+True-positive rate by age group: {", ".join(f"{g} {v:.0%}" for g, v in tpr.items())}.
+Customers 46+ are under-flagged; mitigation under review (see audit notebook). Gender gap < 5 points.
+
+## Limitations and risks
+- Trained before the November 2026 tariff change; monitor drift in `monthly_charges` (see 12.8).
+- Unseen cities (e.g. Coimbatore) are treated as "no city".
+- Scores are not calibrated probabilities.
+
+## Monitoring
+Prediction drift, input PSI and weekly ROC-AUC on labelled cohorts; retrain through the CI quality gate.
+"""
+Path("MODEL_CARD.md").write_text(card)
+print(card)
+```
+{/* output:start */}
+```output
+# Model card — churn-classifier v1.0.0
+
+**Owner:** Customer Analytics (trainer@kaveri-analytics.example) · **Date:** 28 November 2026
+
+## Intended use
+Rank existing customers by 30-day churn risk so the retention team can prioritise offers.
+**Not for:** pricing, credit or employment decisions; automated actions without human review.
+
+## Data
+2,000 customers (synthetic training set), 12 features; churn rate 23.8%. Personal identifiers excluded.
+
+## Performance (held-out test set, n=500)
+ROC-AUC 0.857; decision threshold 0.5 (class-weighted logistic regression).
+
+## Fairness
+True-positive rate by age group: 18-30 89%, 31-45 90%, 46+ 71%, unknown 100%.
+Customers 46+ are under-flagged; mitigation under review (see audit notebook). Gender gap < 5 points.
+
+## Limitations and risks
+- Trained before the November 2026 tariff change; monitor drift in `monthly_charges` (see 12.8).
+- Unseen cities (e.g. Coimbatore) are treated as "no city".
+- Scores are not calibrated probabilities.
+
+## Monitoring
+Prediction drift, input PSI and weekly ROC-AUC on labelled cohorts; retrain through the CI quality gate.
+```
+{/* output:end */}
+
+Keep the card next to the model in the registry (as an artifact or description) and update it in the same pull request as any model change. For datasets, the equivalent is a **datasheet**; for LLM apps, a **system card** describing models, prompts, tools, guardrails and evaluations.
+
+## 📜 The rules that apply
+
+### EU AI Act
+
+The EU AI Act applies to AI systems placed on the EU market or whose output is used in the EU — including those built by Indian companies for European clients. It's **risk-based**:
+
+| Risk tier | Examples | Obligations |
+|---|---|---|
+| **Prohibited** | social scoring, manipulative techniques, emotion recognition at work or school, untargeted facial-image scraping | banned (since 2 February 2025) |
+| **High-risk** | CV screening and promotion decisions, credit scoring, education access, critical infrastructure, medical devices | risk management, data governance, documentation, logging, human oversight, accuracy and robustness, conformity assessment |
+| **Transparency** | chatbots, AI-generated or manipulated content | tell people they're dealing with AI; label synthetic content |
+| **Minimal** | spam filters, churn prediction for offers, recommendations | none required; voluntary codes |
+
+Key dates: the Act entered into force on **1 August 2024**; prohibitions applied from **2 February 2025**; obligations for **general-purpose AI models** from **2 August 2025**. The **Digital Omnibus on AI** (Regulation (EU) 2026/1744, in force since 27 July 2026) moved the high-risk obligations to **2 December 2027** for stand-alone (Annex III) systems and **2 August 2028** for AI in regulated products (Annex I). Transparency obligations still apply from **2 August 2026**, with labelling of synthetic content by systems already on the market due by **2 December 2026**.
+
+### India
+
+- **Digital Personal Data Protection (DPDP) Act 2023 and Rules** (notified November 2025): consent and notice, purpose limitation, data minimisation, security safeguards, breach reporting, rights to access and erasure. Phased in: consent-manager provisions from **13 November 2026**, most other obligations from **13 May 2027**. For ML this means a lawful basis for training data, deleting data when the purpose ends, and honouring erasure requests in datasets and logs.
+- **India AI Governance Guidelines** (MeitY, 5 November 2025): principle-based guidance (seven "sutras", including trust, people first, fairness, accountability and "understandable by design") rather than a new AI law; sector regulators add their own rules, such as the RBI's **FREE-AI** framework for financial services (August 2025).
+
+### Frameworks for doing it well
+
+| Framework | What it gives you |
+|---|---|
+| **NIST AI Risk Management Framework** (AI RMF 1.0, with a Generative AI Profile) | four functions — **Govern, Map, Measure, Manage** — for organising AI risk work |
+| **ISO/IEC 42001:2023** | a certifiable **AI management system** standard, like ISO 27001 for information security |
+| **Model cards, datasheets, system cards** | standard documentation formats |
+
+None of this is legal advice — involve your legal and compliance teams early — but engineers own the evidence: data lineage (12.2), tests and gates (12.5), monitoring (12.7), audits and cards (this module).
+
+## 🤖 Governing LLM apps and agents
+
+LLM applications add their own governance needs on top of the above:
+
+- **Inventory**: every AI system, its owner, models and prompts, data sources, users and risk tier — you can't govern what you don't know exists.
+- **Transparency**: tell users they're talking to an AI; label generated content.
+- **Human oversight**: approvals for consequential agent actions (10.4, 10.13); clear escalation paths.
+- **Guardrails and red-teaming**: test for prompt injection, data leakage and harmful output before launch and after every change (9.8, 10.13).
+- **Data protection**: no personal data in prompts or logs beyond need; provider terms that exclude training on your data; retention limits.
+- **Evaluation and monitoring**: eval sets in CI (12.5), quality and safety metrics in production (12.7).
+- **Incident response**: a way to switch off a feature, roll back a prompt or model, and notify affected people.
+
+:::interview
+**"Your model has equal accuracy for men and women. Is it fair?"** Not necessarily. Accuracy can hide different error types: one group may get more false negatives (missed benefits) and the other more false positives. Check selection rates, true- and false-positive rates and calibration by group, choose the fairness definition that fits the decision's harms and benefits with stakeholders, consider intersections of groups and sample sizes, and document the choice in the model card.
+:::
+
+:::lab
+1. Compute a **bootstrap 95% interval** for the TPR gap between the 46+ and 31–45 groups. Is the gap convincing with this sample size?
+2. Try `fairlearn.reductions.ExponentiatedGradient` with `TruePositiveRateParity` and compare balanced accuracy and the TPR gap with the threshold approach.
+3. Classify these under the EU AI Act and justify: an HR chatbot answering leave questions; a model ranking job applicants; a churn model; an app that infers employees' emotions from webcam video.
+:::
+
+## ✅ Recap
+
+:::recap
+- Responsible AI covers **fairness, transparency, accountability, privacy and safety**; governance makes the practices happen.
+- Audit **by group** (selection rate, TPR, FPR, calibration); choose a fairness definition deliberately — they conflict.
+- Mitigations (thresholds, reweighting, constraints) have **costs and legal implications**; re-audit continuously.
+- **SHAP** explains the model globally and per prediction — not causes in the world.
+- Document with **model cards**; map use cases to the **EU AI Act** (high-risk from Dec 2027 / Aug 2028 after the Omnibus), **India's DPDP Rules** and **AI Governance Guidelines**, and run the work with **NIST AI RMF** or **ISO/IEC 42001**.
+:::
+
+<Quiz
+  questions={[
+    {q: 'For retention offers (a benefit), which fairness criterion fits best?', options: ['Equal accuracy', 'Equal opportunity — equal true-positive rates', 'Equal false-positive rates only', 'No criterion'], answer: 1, explain: 'Customers who will churn should be equally likely to get the offer.'},
+    {q: 'A model satisfies calibration by group. Can it also satisfy equalized odds when base rates differ?', options: ['Always', 'Generally not — the criteria conflict', 'Only with deep learning', 'Only with more features'], answer: 1, explain: 'A known impossibility result for imperfect classifiers.'},
+    {q: 'SHAP says "monthly contract" raises a customer\'s score. What can you conclude?', options: ['Switching their contract will stop churn', 'The model relies on that feature for this prediction', 'The feature is unfair', 'The model is wrong'], answer: 1, explain: 'Explanations describe the model, not causal effects.'},
+    {q: 'Under the EU AI Act, a CV-screening model is…', options: ['Minimal risk', 'Transparency only', 'High-risk', 'Prohibited'], answer: 2, explain: 'Employment uses are listed in Annex III.'},
+    {q: 'After the 2026 Digital Omnibus, stand-alone (Annex III) high-risk obligations apply from…', options: ['2 August 2025', '2 August 2026', '2 December 2027', '2 August 2030'], answer: 2, explain: 'Annex I product-embedded systems follow on 2 August 2028.'},
+  ]}
+/>
