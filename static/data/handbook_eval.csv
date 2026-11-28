@@ -1,0 +1,35 @@
+question,reference_answer,doc_id,section,answerable
+How many casual leaves do I get in a year?,"12 days of casual leave per calendar year, credited on 1 January.",leave-policy,Leave types and entitlement,True
+Can I carry forward my unused earned leave?,"Yes, up to 30 days of EL can be carried forward; anything above 30 lapses.",leave-policy,Leave types and entitlement,True
+How much paternity leave is allowed?,"10 working days, taken within 3 months of the child's birth or adoption.",leave-policy,Leave types and entitlement,True
+When do I need a medical certificate for sick leave?,For sick leave of more than 2 consecutive days.,leave-policy,Leave types and entitlement,True
+How far in advance should planned leave be applied?,At least 3 working days in advance in HRMS.,leave-policy,Applying for leave,True
+Can I use earned leave during probation?,EL accrues from the first month but can be used only after probation is completed.,leave-policy,New joiners and probation,True
+How many days a week must I work from the office?,At least 3 days a week; Tuesday to Thursday are the default team days.,work-from-home,Hybrid schedule,True
+Is there an internet allowance for working from home?,"Yes, ₹1,000 per month through payroll, no bills required.",work-from-home,Equipment and allowances,True
+What are the core collaboration hours?,11 am to 4 pm IST.,work-from-home,Working hours,True
+What is the hotel limit per night in Bengaluru?,"₹7,000 per night (metro city).",travel-expense,Hotels and per diem,True
+What per diem do I get for a trip to Coimbatore?,"₹1,800 per day (non-metro).",travel-expense,Hotels and per diem,True
+Can a G5 employee fly business class?,"No; G4–G5 fly economy, premium economy for flights over 6 hours.",travel-expense,Travel class by grade,True
+What is the deadline for submitting travel expense claims?,Within 30 days of returning; after 30 days needs department head approval; after 90 days not reimbursed.,travel-expense,Claims,True
+What is the minimum password length?,14 characters.,it-security,Accounts and passwords,True
+I lost my laptop. What should I do?,Report it to the IT helpdesk and your manager within 2 hours so it can be wiped remotely.,it-security,Devices,True
+Can I paste client data into a free AI chatbot?,No. Client data is Restricted; Confidential/Restricted data only in approved enterprise AI tools.,it-security,Use of AI tools,True
+"Can I accept a gift worth ₹5,000 from a vendor?","No; gifts above ₹2,000 must be declined or declared to the Ethics team within 7 days.",code-of-conduct,Gifts and hospitality,True
+How do I contact the Internal Committee for a harassment complaint?,Email ic@kaveri-analytics.example.,code-of-conduct,Respectful workplace,True
+When is the annual performance review?,The annual review is in April; mid-year check-in in October.,performance-review,Review cycles,True
+What do I need to be eligible for promotion?,At least 18 months in the current grade and an annual rating of 4 or above.,performance-review,Increments and promotions,True
+How long is a performance improvement plan?,60 days.,performance-review,Performance improvement plan,True
+When is salary credited?,On the last working day of each month.,payroll-benefits,Salary payment,True
+What is the health insurance cover?,"A family floater of ₹5 lakh per year for employee, spouse and up to two children.",payroll-benefits,Health insurance,True
+How much is the employee referral bonus?,"₹50,000, paid when the referred candidate completes 3 months.",payroll-benefits,Other benefits,True
+What is my yearly learning budget?,"₹40,000 per financial year.",learning-development,Learning budget,True
+Will the company pay for my certification exam if I fail?,No; fees are reimbursed only after passing.,learning-development,Certifications,True
+What is the notice period for a G6 employee?,90 days.,exit-policy,Resignation and notice period,True
+How long does full and final settlement take?,Within 45 days of the last working day.,exit-policy,Full and final settlement,True
+How quickly will IT respond if my account is locked?,"P1: first response within 30 minutes, target resolution 4 hours.",it-helpdesk,Response times,True
+Which e-learning modules must new joiners finish and by when?,"Information security, POSH awareness and code of conduct, within 15 days of joining.",onboarding,First week,True
+Does the company offer pet insurance?,Not covered in the handbook.,,,False
+What is the dress code for client visits?,Not covered in the handbook.,,,False
+How many sabbatical months can I take after five years?,Not covered in the handbook.,,,False
+Is there a gym membership reimbursement?,Not covered in the handbook.,,,False

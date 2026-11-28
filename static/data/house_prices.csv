@@ -1,0 +1,1201 @@
+locality,area_sqft,bedrooms,bathrooms,age_years,floor,total_floors,metro_distance_km,parking,furnishing,price_lakh
+OMR,1880.0,4,4.0,8.0,7,7,2.6,No,Semi-furnished,133.59
+Sholinganallur,530.0,1,1.0,6.0,3,10,0.8,No,Unfurnished,42.13
+Tambaram,55.0,2,2.0,3.0,0,10,5.7,Yes,Semi-furnished,49.51
+Anna Nagar,1180.0,2,1.0,21.0,2,5,2.5,Yes,Semi-furnished,132.1
+T Nagar,970.0,2,2.0,4.0,6,7,4.9,Yes,Unfurnished,138.61
+Tambaram,840.0,2,1.0,15.0,4,4,5.9,Yes,Unfurnished,38.31
+Adyar,1080.0,3,3.0,4.0,3,4,2.9,Yes,Unfurnished,136.04
+Tambaram,1100.0,2,2.0,10.0,3,20,3.2,Yes,Unfurnished,54.3
+Tambaram,1070.0,2,2.0,20.0,0,14,4.5,Yes,Unfurnished,46.55
+OMR,590.0,1,1.0,2.0,7,10,1.4,Yes,Unfurnished,49.26
+T Nagar,1050.0,2,1.0,25.0,4,4,1.7,Yes,Semi-furnished,141.02
+T Nagar,830.0,2,2.0,10.0,4,7,2.7,Yes,Semi-furnished,149.12
+T Nagar,920.0,2,1.0,3.0,1,10,3.7,Yes,Unfurnished,140.42
+Velachery,1190.0,3,3.0,5.0,3,5,1.5,Yes,Semi-furnished,119.62
+OMR,1360.0,3,3.0,9.0,3,5,1.9,Yes,Semi-furnished,101.13
+OMR,1480.0,2,1.0,4.0,7,10,8.2,Yes,Unfurnished,97.83
+Sholinganallur,930.0,2,1.0,2.0,0,4,2.9,Yes,Unfurnished,76.11
+Tambaram,1490.0,3,2.0,,5,7,5.3,No,Unfurnished,70.76
+OMR,1620.0,4,4.0,3.0,5,5,1.0,Yes,Semi-furnished,151.32
+Sholinganallur,1600.0,4,4.0,17.0,1,5,4.9,Yes,Unfurnished,96.12
+Anna Nagar,1740.0,3,3.0,13.0,7,7,5.8,Yes,Semi-furnished,224.58
+Anna Nagar,1050.0,2,2.0,6.0,0,5,12.4,Yes,Unfurnished,111.87
+OMR,1040.0,2,1.0,16.0,0,14,1.7,Yes,Semi-furnished,64.64
+Adyar,1440.0,3,2.0,16.0,14,14,1.3,Yes,Semi-furnished,221.28
+Adyar,700.0,1,1.0,2.0,3,10,2.8,Yes,Unfurnished,104.91
+OMR,1180.0,3,3.0,4.0,9,10,2.8,Yes,Unfurnished,88.83
+OMR,920.0,2,2.0,12.0,4,7,1.4,Yes,Semi-furnished,81.96
+Sholinganallur,970.0,2,2.0,9.0,3,5,5.7,No,Unfurnished,69.2
+OMR,620.0,1,1.0,7.0,0,14,2.4,Yes,Semi-furnished,44.07
+OMR,820.0,2,2.0,9.0,3,4,2.7,Yes,Unfurnished,55.86
+OMR,1090.0,2,2.0,6.0,3,7,4.9,Yes,Fully furnished,77.53
+T Nagar,1470.0,3,3.0,6.0,0,7,3.0,Yes,Fully furnished,234.2
+Adyar,1530.0,3,2.0,5.0,2,4,3.2,Yes,Unfurnished,209.96
+Anna Nagar,1070.0,2,2.0,17.0,2,4,0.2,Yes,Semi-furnished,124.6
+Porur,1030.0,2,1.0,,7,10,3.7,Yes,Unfurnished,68.02
+Anna Nagar,840.0,1,1.0,5.0,8,14,3.2,Yes,Unfurnished,110.67
+Velachery,1260.0,3,3.0,1.0,4,5,2.2,Yes,Unfurnished,123.05
+Adyar,1010.0,2,1.0,14.0,5,7,4.8,Yes,Semi-furnished,126.47
+Tambaram,1340.0,3,,,9,10,4.9,Yes,Semi-furnished,65.31
+Anna Nagar,1960.0,4,4.0,4.0,1,7,1.2,No,Unfurnished,267.97
+T Nagar,1090.0,3,2.0,2.0,7,7,6.2,Yes,Semi-furnished,177.86
+Sholinganallur,670.0,3,2.0,2.0,0,7,1.0,Yes,Semi-furnished,58.3
+OMR,830.0,2,2.0,15.0,1,10,3.1,No,Semi-furnished,44.69
+Tambaram,680.0,2,1.0,3.0,14,14,8.2,Yes,Fully furnished,37.54
+Porur,740.0,2,1.0,10.0,0,7,4.3,No,Semi-furnished,46.83
+Porur,1690.0,2,1.0,15.0,9,10,1.3,Yes,Semi-furnished,122.09
+Adyar,1190.0,3,3.0,3.0,1,4,2.3,Yes,Fully furnished,188.27
+OMR,670.0,1,1.0,9.0,0,4,1.2,Yes,Fully furnished,52.68
+OMR,1360.0,3,2.0,10.0,2,14,5.4,Yes,Semi-furnished,80.97
+Tambaram,1670.0,3,2.0,5.0,4,4,2.1,No,Unfurnished,72.94
+Velachery,980.0,2,1.0,20.0,0,5,3.3,Yes,Semi-furnished,82.47
+OMR,880.0,2,2.0,4.0,12,14,2.2,Yes,Semi-furnished,71.4
+Adyar,980.0,2,1.0,11.0,1,4,4.2,Yes,Semi-furnished,130.29
+Velachery,1210.0,2,1.0,7.0,1,10,3.4,No,Unfurnished,100.23
+Velachery,1360.0,3,2.0,19.0,0,4,3.5,Yes,Semi-furnished,108.35
+Anna Nagar,1620.0,3,3.0,2.0,6,7,3.1,Yes,Unfurnished,252.2
+Tambaram,1640.0,3,2.0,9.0,4,14,1.1,No,Unfurnished,78.29
+Velachery,1630.0,4,4.0,7.0,5,14,5.4,Yes,Fully furnished,157.9
+Sholinganallur,1720.0,4,4.0,6.0,7,10,4.7,No,Fully furnished,130.38
+OMR,1370.0,3,2.0,8.0,2,7,0.7,Yes,Unfurnished,102.31
+OMR,660.0,1,1.0,11.0,0,7,0.8,Yes,Semi-furnished,49.99
+Porur,1050.0,3,2.0,6.0,0,4,2.3,Yes,Unfurnished,74.14
+Porur,1220.0,3,3.0,3.0,3,4,4.4,Yes,Fully furnished,91.78
+Anna Nagar,970.0,3,2.0,6.0,6,10,0.7,No,Unfurnished,119.72
+Velachery,1490.0,4,4.0,3.0,3,4,4.3,Yes,Semi-furnished,145.69
+T Nagar,980.0,2,1.0,2.0,12,20,4.7,Yes,Unfurnished,165.16
+Velachery,810.0,2,2.0,5.0,0,4,5.4,Yes,Unfurnished,74.03
+Adyar,1770.0,4,4.0,9.0,5,10,2.3,No,Semi-furnished,287.47
+Sholinganallur,1370.0,3,3.0,14.0,1,5,4.5,Yes,Semi-furnished,101.41
+Anna Nagar,1180.0,3,2.0,12.0,0,7,1.9,Yes,Fully furnished,147.44
+Porur,1490.0,3,2.0,8.0,2,10,2.0,Yes,Semi-furnished,101.35
+T Nagar,1560.0,2,1.0,10.0,4,5,3.1,No,Semi-furnished,221.99
+Tambaram,1230.0,2,2.0,11.0,6,14,2.5,Yes,Semi-furnished,73.52
+Porur,490.0,1,1.0,14.0,3,10,3.0,Yes,Unfurnished,28.36
+Anna Nagar,880.0,2,2.0,3.0,3,7,5.8,No,Unfurnished,111.84
+Tambaram,950.0,2,1.0,7.0,2,7,3.6,Yes,Semi-furnished,53.13
+Sholinganallur,790.0,1,1.0,6.0,3,5,2.5,Yes,Unfurnished,59.03
+Sholinganallur,1170.0,3,2.0,4.0,13,20,1.6,No,Unfurnished,105.09
+OMR,1630.0,4,4.0,6.0,3,5,0.2,Yes,Unfurnished,119.32
+Anna Nagar,940.0,2,2.0,13.0,0,4,5.7,Yes,Unfurnished,102.78
+Anna Nagar,760.0,2,,7.0,3,7,3.8,No,Semi-furnished,93.36
+Sholinganallur,2150.0,5,5.0,21.0,19,20,3.2,No,Unfurnished,151.36
+OMR,950.0,1,1.0,10.0,11,20,2.2,Yes,Semi-furnished,69.22
+Anna Nagar,730.0,2,2.0,12.0,5,7,0.2,Yes,Unfurnished,103.25
+Sholinganallur,1190.0,3,3.0,,5,5,2.4,No,Unfurnished,75.71
+Porur,1270.0,3,3.0,8.0,8,10,4.1,Yes,Fully furnished,93.19
+OMR,870.0,2,1.0,10.0,7,7,3.1,Yes,Unfurnished,60.34
+Velachery,1430.0,3,3.0,10.0,5,14,1.9,Yes,Unfurnished,151.92
+Velachery,940.0,2,1.0,4.0,5,14,1.8,Yes,Unfurnished,98.02
+T Nagar,810.0,1,1.0,4.0,4,10,9.9,Yes,Semi-furnished,100.13
+Adyar,1170.0,2,2.0,11.0,8,20,1.8,Yes,Unfurnished,156.49
+Tambaram,1420.0,3,2.0,10.0,2,7,3.3,Yes,Fully furnished,78.49
+OMR,890.0,1,1.0,2.0,7,20,1.5,No,Unfurnished,65.86
+OMR,1230.0,2,1.0,4.0,2,10,8.6,Yes,Unfurnished,89.85
+Velachery,1070.0,2,2.0,2.0,4,4,0.6,Yes,Semi-furnished,93.74
+Tambaram,2790.0,5,4.0,19.0,3,7,1.3,Yes,Fully furnished,150.23
+Adyar,870.0,2,1.0,8.0,2,10,3.8,Yes,Fully furnished,103.66
+Velachery,1740.0,3,3.0,8.0,4,5,0.5,Yes,Unfurnished,185.48
+Adyar,1080.0,2,2.0,8.0,3,4,4.0,No,Semi-furnished,132.18
+Anna Nagar,1050.0,2,2.0,17.0,3,5,1.7,Yes,Unfurnished,143.95
+Sholinganallur,1400.0,3,2.0,10.0,1,10,2.5,Yes,Semi-furnished,104.79
+Porur,1480.0,3,2.0,10.0,4,4,2.8,No,Semi-furnished,106.38
+Velachery,1670.0,4,3.0,11.0,3,4,5.0,No,Unfurnished,135.34
+OMR,1230.0,3,3.0,4.0,1,14,1.1,Yes,Semi-furnished,105.62
+Tambaram,900.0,2,1.0,4.0,18,20,5.9,Yes,Unfurnished,48.65
+Velachery,920.0,2,1.0,10.0,4,14,2.3,No,Semi-furnished,67.05
+OMR,1300.0,3,2.0,4.0,9,14,0.6,Yes,Unfurnished,102.99
+Porur,1330.0,3,3.0,4.0,0,10,0.7,Yes,Semi-furnished,87.72
+Velachery,1740.0,4,4.0,10.0,6,7,0.2,No,Fully furnished,195.03
+OMR,1260.0,3,2.0,14.0,10,10,1.7,Yes,Semi-furnished,101.79
+Tambaram,1560.0,3,2.0,12.0,8,10,3.4,Yes,Fully furnished,90.03
+Sholinganallur,1810.0,4,3.0,17.0,0,5,5.6,No,Fully furnished,124.22
+Anna Nagar,1160.0,3,2.0,5.0,0,4,4.4,Yes,Semi-furnished,150.36
+Sholinganallur,670.0,2,2.0,14.0,5,10,2.3,Yes,Semi-furnished,50.62
+Adyar,750.0,2,2.0,13.0,0,7,10.2,No,Semi-furnished,86.63
+Tambaram,680.0,2,2.0,2.0,14,20,4.4,Yes,Semi-furnished,41.33
+Tambaram,1860.0,4,3.0,3.0,5,5,1.9,Yes,Semi-furnished,109.78
+Anna Nagar,830.0,2,2.0,5.0,1,5,1.9,No,Semi-furnished,97.8
+Velachery,1650.0,4,3.0,12.0,0,4,9.8,No,Fully furnished,113.92
+Tambaram,1330.0,3,3.0,8.0,4,4,3.4,Yes,Unfurnished,69.45
+Adyar,1940.0,3,3.0,8.0,4,4,1.5,Yes,Unfurnished,271.94
+OMR,1530.0,4,4.0,10.0,7,7,2.0,No,Semi-furnished,108.97
+Tambaram,1060.0,2,1.0,6.0,7,20,1.4,Yes,Semi-furnished,63.71
+OMR,1030.0,2,2.0,10.0,1,4,0.9,Yes,Unfurnished,67.73
+Porur,1130.0,2,1.0,3.0,4,4,0.7,Yes,Unfurnished,85.38
+Anna Nagar,1170.0,2,2.0,5.0,1,10,0.8,Yes,Unfurnished,142.34
+Anna Nagar,920.0,3,2.0,11.0,1,5,1.9,No,Semi-furnished,107.1
+Velachery,1090.0,2,2.0,5.0,3,4,5.8,Yes,Fully furnished,98.38
+Anna Nagar,1870.0,3,3.0,3.0,1,14,0.4,Yes,Semi-furnished,292.58
+Velachery,630.0,2,2.0,12.0,2,4,0.0,No,Unfurnished,58.35
+Sholinganallur,1200.0,2,2.0,2.0,0,5,1.9,Yes,Semi-furnished,102.0
+OMR,820.0,3,3.0,8.0,6,10,2.8,Yes,Unfurnished,55.31
+Velachery,1170.0,2,1.0,16.0,1,10,9.1,Yes,Unfurnished,77.92
+T Nagar,1450.0,2,2.0,1.0,12,20,8.8,Yes,Unfurnished,216.46
+Sholinganallur,1080.0,2,1.0,11.0,6,7,1.6,Yes,Semi-furnished,99.53
+Velachery,1420.0,3,2.0,11.0,4,4,6.3,Yes,Unfurnished,103.62
+Sholinganallur,650.0,1,1.0,,1,4,2.9,Yes,Semi-furnished,41.83
+OMR,1590.0,2,2.0,7.0,6,7,0.8,Yes,Unfurnished,125.55
+OMR,900.0,2,1.0,28.0,7,7,1.1,Yes,Semi-furnished,60.31
+Sholinganallur,1350.0,4,3.0,18.0,1,4,2.1,Yes,Unfurnished,94.32
+Porur,1170.0,2,1.0,4.0,1,4,7.4,No,Unfurnished,70.27
+OMR,470.0,2,2.0,,4,5,2.9,Yes,Semi-furnished,32.04
+Velachery,860.0,2,1.0,10.0,2,5,6.4,No,Unfurnished,74.05
+Tambaram,1180.0,4,3.0,12.0,2,5,1.8,Yes,Unfurnished,55.32
+Velachery,1840.0,4,4.0,17.0,0,5,5.6,No,Semi-furnished,136.83
+Sholinganallur,1210.0,2,2.0,6.0,10,10,1.5,Yes,Fully furnished,122.74
+Adyar,1200.0,3,2.0,4.0,4,7,4.6,No,Unfurnished,169.53
+Velachery,690.0,2,2.0,8.0,7,14,2.9,No,Unfurnished,67.4
+OMR,1760.0,3,2.0,4.0,2,7,2.7,Yes,Fully furnished,151.56
+Sholinganallur,2000.0,4,4.0,6.0,0,5,0.9,Yes,Semi-furnished,184.25
+T Nagar,1110.0,2,2.0,3.0,18,20,0.8,No,Fully furnished,199.28
+Tambaram,1020.0,1,1.0,33.0,10,10,5.0,No,Unfurnished,41.56
+Porur,640.0,2,1.0,13.0,11,14,1.9,Yes,Semi-furnished,53.16
+Porur,1470.0,3,3.0,8.0,1,4,4.0,No,Semi-furnished,87.61
+OMR,2680.0,5,5.0,14.0,4,20,2.3,Yes,Semi-furnished,172.19
+Sholinganallur,1390.0,3,2.0,8.0,6,7,8.9,No,Semi-furnished,85.77
+Velachery,1670.0,3,3.0,5.0,2,5,4.1,Yes,Unfurnished,167.56
+Velachery,1320.0,2,1.0,12.0,3,5,6.8,Yes,Unfurnished,114.25
+Anna Nagar,790.0,1,1.0,3.0,0,4,4.2,Yes,Unfurnished,96.79
+Adyar,1710.0,3,3.0,5.0,3,4,1.2,Yes,Unfurnished,253.99
+Anna Nagar,730.0,2,1.0,16.0,3,4,2.4,Yes,Unfurnished,91.22
+Sholinganallur,1030.0,3,3.0,9.0,4,5,2.7,No,Fully furnished,91.29
+Tambaram,1210.0,2,1.0,14.0,3,7,2.7,Yes,Unfurnished,51.94
+Anna Nagar,1470.0,3,3.0,10.0,5,5,4.0,Yes,Semi-furnished,183.91
+OMR,1260.0,3,3.0,3.0,4,4,3.8,Yes,Semi-furnished,94.41
+OMR,1250.0,2,2.0,6.0,4,4,2.8,Yes,Unfurnished,94.04
+OMR,860.0,2,2.0,17.0,2,4,0.8,Yes,Unfurnished,58.55
+Porur,720.0,1,1.0,8.0,3,4,7.5,Yes,Unfurnished,41.42
+T Nagar,1120.0,3,2.0,14.0,0,5,2.0,Yes,Semi-furnished,160.61
+Sholinganallur,870.0,2,2.0,9.0,2,7,1.7,Yes,Fully furnished,61.66
+OMR,710.0,1,1.0,3.0,4,4,0.3,Yes,Unfurnished,72.36
+OMR,720.0,1,1.0,15.0,7,14,4.2,Yes,Semi-furnished,53.3
+Porur,940.0,2,1.0,7.0,4,20,5.2,Yes,Unfurnished,64.84
+Anna Nagar,600.0,1,1.0,,2,7,5.1,No,Unfurnished,56.33
+Adyar,710.0,2,2.0,7.0,0,4,0.2,Yes,Unfurnished,103.85
+Velachery,640.0,1,1.0,5.0,1,4,5.6,Yes,Unfurnished,63.92
+Tambaram,1170.0,2,1.0,6.0,7,7,2.0,Yes,Unfurnished,76.87
+Tambaram,1260.0,3,2.0,10.0,9,20,2.1,Yes,Unfurnished,71.07
+Porur,2130.0,5,4.0,1.0,18,20,1.5,Yes,Semi-furnished,162.48
+Anna Nagar,670.0,1,,6.0,4,10,3.9,Yes,Unfurnished,87.81
+Sholinganallur,880.0,2,1.0,1.0,2,14,5.2,Yes,Unfurnished,66.07
+Tambaram,1490.0,3,2.0,16.0,1,4,2.7,Yes,Unfurnished,75.42
+Tambaram,1020.0,2,1.0,9.0,1,7,2.0,Yes,Unfurnished,47.98
+OMR,990.0,2,2.0,15.0,2,7,5.6,No,Semi-furnished,58.67
+Sholinganallur,1930.0,4,3.0,23.0,1,4,2.4,Yes,Unfurnished,129.34
+Adyar,980.0,2,2.0,5.0,2,7,3.1,No,Fully furnished,135.87
+Adyar,750.0,1,1.0,16.0,0,7,1.9,Yes,Unfurnished,100.77
+Adyar,710.0,2,2.0,4.0,4,20,3.3,No,Semi-furnished,90.86
+T Nagar,1230.0,3,3.0,1.0,0,4,3.7,Yes,Unfurnished,163.58
+T Nagar,1220.0,2,2.0,12.0,3,5,1.4,Yes,Unfurnished,172.14
+Anna Nagar,700.0,2,2.0,4.0,2,4,0.8,No,Semi-furnished,103.41
+OMR,790.0,2,1.0,25.0,0,4,2.3,Yes,Semi-furnished,46.73
+Adyar,1310.0,3,2.0,13.0,5,5,0.8,Yes,Unfurnished,174.61
+OMR,1330.0,3,2.0,,1,5,2.4,Yes,Unfurnished,106.27
+Anna Nagar,890.0,2,1.0,8.0,19,20,5.4,Yes,Fully furnished,129.56
+Porur,1350.0,4,4.0,5.0,1,5,2.1,Yes,Semi-furnished,93.23
+Adyar,1330.0,3,3.0,14.0,5,7,0.1,Yes,Unfurnished,188.65
+Velachery,610.0,1,1.0,7.0,3,4,1.2,No,Unfurnished,55.19
+Sholinganallur,990.0,3,3.0,18.0,3,4,3.1,Yes,Semi-furnished,75.19
+OMR,1260.0,2,1.0,13.0,1,4,3.0,Yes,Unfurnished,83.91
+Tambaram,910.0,2,2.0,32.0,2,7,1.4,Yes,Unfurnished,35.37
+Porur,540.0,1,1.0,12.0,0,5,3.9,Yes,Semi-furnished,32.91
+OMR,1000.0,3,2.0,5.0,3,5,1.4,Yes,Semi-furnished,76.66
+Anna Nagar,1410.0,3,2.0,8.0,6,7,7.1,No,Unfurnished,163.57
+OMR,1850.0,4,3.0,4.0,1,4,4.9,Yes,Unfurnished,129.89
+Adyar,530.0,2,2.0,3.0,6,14,11.8,Yes,Unfurnished,59.15
+Tambaram,2610.0,5,4.0,10.0,2,4,4.0,No,Semi-furnished,125.47
+Sholinganallur,760.0,2,1.0,12.0,4,5,3.2,Yes,Unfurnished,58.24
+Tambaram,1510.0,4,4.0,6.0,10,20,0.9,No,Unfurnished,95.13
+Adyar,1650.0,3,3.0,9.0,1,4,2.8,Yes,Semi-furnished,230.02
+Velachery,1520.0,3,3.0,4.0,3,4,1.0,Yes,Unfurnished,176.59
+Velachery,1160.0,3,3.0,5.0,2,7,5.3,Yes,Semi-furnished,105.37
+Anna Nagar,750.0,2,2.0,6.0,4,7,1.4,Yes,Unfurnished,109.84
+OMR,1350.0,2,2.0,1.0,3,5,11.6,Yes,Semi-furnished,84.02
+Tambaram,870.0,2,2.0,5.0,3,4,2.5,Yes,Unfurnished,43.91
+Velachery,480.0,1,1.0,3.0,0,10,10.6,No,Fully furnished,38.02
+Tambaram,2800.0,5,4.0,6.0,0,7,0.6,Yes,Unfurnished,158.97
+Tambaram,1390.0,3,3.0,1.0,5,5,1.9,Yes,Semi-furnished,87.06
+Anna Nagar,2000.0,4,4.0,11.0,2,7,0.8,Yes,Semi-furnished,275.17
+Tambaram,810.0,1,1.0,18.0,2,14,1.0,Yes,Semi-furnished,40.34
+Sholinganallur,1790.0,3,2.0,7.0,0,7,2.7,No,Semi-furnished,126.61
+Anna Nagar,1860.0,5,4.0,11.0,5,5,0.4,Yes,Unfurnished,248.67
+OMR,1840.0,3,2.0,8.0,6,7,4.1,Yes,Semi-furnished,141.12
+Porur,1090.0,2,2.0,13.0,5,7,2.5,Yes,Semi-furnished,80.79
+OMR,740.0,2,1.0,,3,4,1.7,Yes,Fully furnished,46.41
+Adyar,1040.0,2,2.0,2.0,11,14,2.0,Yes,Unfurnished,173.1
+Porur,530.0,1,1.0,23.0,3,4,1.8,No,Unfurnished,32.48
+Porur,630.0,1,1.0,2.0,2,10,12.9,No,Unfurnished,37.63
+Tambaram,1130.0,2,2.0,12.0,5,5,2.2,No,Semi-furnished,60.46
+Tambaram,790.0,2,2.0,14.0,9,10,2.4,Yes,Unfurnished,44.45
+Velachery,1040.0,2,2.0,2.0,1,7,1.8,Yes,Unfurnished,98.02
+Porur,1060.0,2,2.0,6.0,8,14,5.3,No,Fully furnished,74.89
+Tambaram,2080.0,5,4.0,6.0,0,7,3.3,No,Semi-furnished,109.31
+Sholinganallur,1690.0,4,3.0,8.0,2,4,3.1,Yes,Semi-furnished,123.28
+Anna Nagar,1080.0,2,1.0,13.0,6,10,0.4,Yes,Semi-furnished,143.34
+Adyar,1640.0,3,2.0,2.0,2,14,2.5,Yes,Unfurnished,238.62
+Porur,850.0,2,1.0,7.0,5,7,5.4,Yes,Semi-furnished,51.76
+Anna Nagar,980.0,2,1.0,14.0,3,20,1.3,Yes,Unfurnished,124.72
+OMR,1490.0,3,3.0,15.0,4,10,5.8,Yes,Semi-furnished,85.41
+Sholinganallur,730.0,1,1.0,16.0,18,20,3.3,Yes,Unfurnished,56.72
+Velachery,1000.0,2,2.0,14.0,3,4,3.3,Yes,Fully furnished,94.1
+T Nagar,710.0,1,1.0,7.0,20,20,4.1,No,Unfurnished,99.13
+Velachery,1140.0,2,2.0,3.0,0,10,1.8,Yes,Semi-furnished,105.31
+Porur,1890.0,4,4.0,17.0,8,20,2.4,Yes,Unfurnished,119.75
+Adyar,860.0,2,2.0,7.0,5,5,5.5,Yes,Semi-furnished,98.1
+Velachery,1190.0,2,1.0,13.0,5,7,6.8,No,Unfurnished,87.75
+Anna Nagar,820.0,2,2.0,3.0,11,14,5.8,Yes,Unfurnished,111.55
+Porur,750.0,1,1.0,2.0,7,10,7.1,Yes,Unfurnished,54.37
+Tambaram,730.0,1,1.0,10.0,1,5,5.9,No,Unfurnished,30.82
+Velachery,1780.0,4,4.0,21.0,2,5,0.6,Yes,Semi-furnished,153.51
+Velachery,2400.0,5,4.0,5.0,1,20,3.8,Yes,Semi-furnished,249.52
+OMR,1290.0,3,2.0,2.0,5,10,0.6,Yes,Fully furnished,132.44
+Anna Nagar,870.0,1,1.0,11.0,3,4,1.1,Yes,Unfurnished,110.07
+T Nagar,1390.0,2,2.0,10.0,3,5,0.9,No,Unfurnished,214.83
+Velachery,990.0,2,1.0,5.0,0,7,1.3,Yes,Fully furnished,113.14
+Velachery,1430.0,3,2.0,2.0,1,4,2.9,Yes,Unfurnished,140.89
+Adyar,1210.0,3,3.0,21.0,0,7,1.2,Yes,Unfurnished,134.16
+Tambaram,1210.0,3,2.0,6.0,8,10,3.1,Yes,Semi-furnished,65.74
+OMR,1340.0,2,1.0,20.0,0,4,5.5,Yes,Unfurnished,78.93
+T Nagar,910.0,2,1.0,2.0,2,5,3.6,Yes,Semi-furnished,168.31
+Adyar,960.0,2,2.0,10.0,1,14,0.4,Yes,Semi-furnished,136.49
+Tambaram,620.0,1,1.0,4.0,2,4,2.2,Yes,Fully furnished,42.13
+Anna Nagar,950.0,3,3.0,6.0,0,4,4.3,Yes,Semi-furnished,139.57
+Anna Nagar,690.0,2,1.0,11.0,2,14,2.1,Yes,Semi-furnished,82.47
+Anna Nagar,1050.0,3,3.0,6.0,0,10,3.6,Yes,Unfurnished,124.9
+Adyar,800.0,2,2.0,13.0,7,7,1.3,Yes,Fully furnished,139.11
+Sholinganallur,1140.0,3,2.0,10.0,13,14,2.1,Yes,Unfurnished,103.25
+T Nagar,1280.0,3,3.0,4.0,0,4,4.6,Yes,Semi-furnished,192.5
+T Nagar,690.0,2,2.0,2.0,3,4,1.0,Yes,Semi-furnished,115.57
+Tambaram,840.0,1,1.0,4.0,10,14,2.5,Yes,Semi-furnished,54.49
+OMR,810.0,1,1.0,14.0,3,7,2.3,No,Unfurnished,49.97
+Anna Nagar,1410.0,4,3.0,3.0,3,5,1.9,No,Unfurnished,226.06
+Velachery,1930.0,5,4.0,1.0,2,7,3.5,Yes,Semi-furnished,174.8
+Sholinganallur,1460.0,3,3.0,13.0,1,4,6.1,Yes,Unfurnished,83.82
+Velachery,980.0,2,1.0,16.0,4,5,2.2,Yes,Fully furnished,94.97
+Porur,1780.0,4,4.0,3.0,7,7,1.6,Yes,Fully furnished,167.2
+Adyar,670.0,1,1.0,,5,14,2.2,Yes,Unfurnished,87.64
+Porur,1800.0,4,4.0,5.0,0,5,6.4,No,Unfurnished,103.38
+Tambaram,890.0,2,2.0,3.0,2,4,1.3,No,Semi-furnished,46.13
+Tambaram,440.0,1,1.0,11.0,1,4,1.1,Yes,Semi-furnished,23.69
+Porur,2640.0,5,4.0,3.0,4,5,1.7,Yes,Unfurnished,179.96
+Velachery,1850.0,4,,12.0,2,7,4.4,No,Semi-furnished,141.71
+Adyar,780.0,2,1.0,7.0,7,10,2.7,Yes,Semi-furnished,104.31
+OMR,6100.0,5,5.0,3.0,7,10,4.3,Yes,Semi-furnished,1266.11
+Tambaram,1020.0,2,1.0,15.0,10,14,1.0,Yes,Fully furnished,71.79
+Anna Nagar,1140.0,3,3.0,4.0,6,10,2.2,No,Fully furnished,167.99
+T Nagar,670.0,2,1.0,6.0,0,10,1.1,Yes,Unfurnished,101.66
+OMR,880.0,2,1.0,12.0,5,7,1.1,Yes,Fully furnished,84.2
+Porur,1280.0,3,3.0,17.0,4,10,3.4,Yes,Fully furnished,82.22
+Sholinganallur,1180.0,3,2.0,5.0,9,10,2.2,No,Semi-furnished,94.19
+Anna Nagar,1630.0,4,3.0,8.0,10,20,9.4,Yes,Unfurnished,195.18
+Anna Nagar,1130.0,3,3.0,4.0,0,4,5.9,Yes,Fully furnished,134.45
+Tambaram,2390.0,4,4.0,2.0,2,7,2.7,Yes,Semi-furnished,140.38
+Porur,870.0,2,2.0,10.0,2,4,2.2,Yes,Unfurnished,63.2
+Porur,1200.0,2,1.0,12.0,0,4,0.7,Yes,Unfurnished,73.06
+Sholinganallur,580.0,1,1.0,18.0,8,20,0.5,Yes,Fully furnished,48.38
+Sholinganallur,730.0,2,2.0,7.0,4,5,5.6,Yes,Unfurnished,61.12
+Tambaram,1710.0,3,3.0,26.0,5,7,1.6,No,Semi-furnished,71.45
+Tambaram,810.0,2,2.0,4.0,1,4,3.2,Yes,Unfurnished,40.5
+Velachery,1310.0,4,4.0,5.0,4,7,2.8,Yes,Semi-furnished,132.69
+Porur,1080.0,3,2.0,10.0,4,4,4.4,Yes,Semi-furnished,70.23
+Anna Nagar,780.0,2,2.0,1.0,2,7,8.2,Yes,Unfurnished,85.27
+Tambaram,980.0,2,2.0,11.0,13,20,4.8,Yes,Unfurnished,57.78
+Tambaram,930.0,2,2.0,7.0,0,10,2.4,Yes,Unfurnished,45.99
+Porur,940.0,1,1.0,8.0,0,10,6.6,Yes,Unfurnished,56.4
+Velachery,1410.0,3,3.0,2.0,2,7,3.9,Yes,Unfurnished,127.38
+Velachery,1360.0,2,2.0,6.0,3,5,2.4,No,Fully furnished,132.49
+Velachery,910.0,2,2.0,11.0,4,10,3.0,Yes,Semi-furnished,76.41
+Adyar,820.0,2,2.0,12.0,0,5,5.1,Yes,Semi-furnished,108.35
+Tambaram,1210.0,2,1.0,9.0,2,5,6.5,Yes,Unfurnished,54.17
+OMR,1060.0,2,2.0,13.0,4,7,1.6,No,Unfurnished,78.82
+Velachery,1540.0,3,2.0,29.0,7,20,2.1,No,Semi-furnished,108.76
+OMR,2640.0,5,4.0,7.0,0,10,0.7,Yes,Fully furnished,205.22
+Porur,1450.0,3,3.0,3.0,7,10,4.9,Yes,Fully furnished,115.61
+Velachery,1090.0,3,2.0,29.0,1,4,2.3,No,Fully furnished,83.4
+Tambaram,1040.0,3,3.0,4.0,5,14,7.5,Yes,Unfurnished,48.19
+Sholinganallur,830.0,2,2.0,18.0,0,5,6.9,Yes,Semi-furnished,51.54
+Velachery,820.0,2,2.0,11.0,6,7,3.1,Yes,Semi-furnished,70.65
+Anna Nagar,790.0,1,1.0,4.0,0,7,3.3,No,Semi-furnished,100.55
+Tambaram,970.0,3,3.0,14.0,3,10,1.5,Yes,Semi-furnished,42.09
+Sholinganallur,4800.0,5,5.0,25.0,2,4,1.5,Yes,Unfurnished,1068.29
+Anna Nagar,1410.0,3,3.0,1.0,2,4,2.8,Yes,Unfurnished,213.7
+Porur,960.0,1,1.0,10.0,1,5,2.2,No,Unfurnished,64.33
+Tambaram,1030.0,2,2.0,9.0,2,4,8.0,Yes,Unfurnished,48.61
+Sholinganallur,740.0,1,1.0,21.0,4,10,1.6,Yes,Fully furnished,55.95
+Anna Nagar,1890.0,4,4.0,13.0,4,4,4.2,Yes,Unfurnished,235.17
+Adyar,1300.0,3,2.0,3.0,2,4,2.3,No,Unfurnished,171.35
+Sholinganallur,1990.0,4,3.0,0.0,4,7,3.0,No,Semi-furnished,165.1
+Anna Nagar,1430.0,3,2.0,11.0,4,4,3.6,Yes,Fully furnished,194.04
+Anna Nagar,1800.0,4,4.0,14.0,10,10,1.0,Yes,Semi-furnished,199.46
+OMR,1010.0,2,2.0,6.0,5,5,4.6,Yes,Unfurnished,76.68
+Velachery,1390.0,3,2.0,7.0,0,5,6.3,Yes,Fully furnished,128.43
+Tambaram,2690.0,5,5.0,,2,7,5.7,Yes,Semi-furnished,149.72
+Anna Nagar,730.0,1,1.0,13.0,20,20,2.4,Yes,Semi-furnished,94.9
+Sholinganallur,1620.0,4,3.0,8.0,1,5,1.3,Yes,Semi-furnished,140.51
+Anna Nagar,1930.0,4,3.0,13.0,0,4,5.0,Yes,Semi-furnished,232.83
+Tambaram,1260.0,3,3.0,6.0,3,5,1.8,No,Semi-furnished,57.74
+Adyar,1420.0,3,3.0,4.0,9,10,3.2,Yes,Semi-furnished,192.59
+OMR,4800.0,5,5.0,5.0,3,20,0.4,Yes,Unfurnished,953.92
+Adyar,880.0,1,1.0,25.0,0,4,0.6,No,Semi-furnished,96.1
+Velachery,1260.0,3,3.0,18.0,0,4,2.3,Yes,Fully furnished,112.32
+Velachery,820.0,1,1.0,16.0,5,5,2.3,Yes,Unfurnished,68.58
+Porur,880.0,1,1.0,18.0,1,5,1.1,Yes,Unfurnished,61.47
+Velachery,890.0,2,,7.0,6,10,0.5,Yes,Unfurnished,78.35
+Adyar,1050.0,2,2.0,8.0,7,10,3.5,No,Fully furnished,138.19
+Sholinganallur,1160.0,2,1.0,2.0,7,10,0.5,Yes,Semi-furnished,102.35
+Sholinganallur,1280.0,3,2.0,13.0,3,5,1.5,Yes,Unfurnished,88.28
+Sholinganallur,680.0,1,1.0,17.0,2,5,4.5,Yes,Fully furnished,47.92
+T Nagar,2150.0,5,4.0,6.0,1,20,2.6,Yes,Fully furnished,343.18
+Velachery,1630.0,4,4.0,24.0,1,4,3.5,No,Unfurnished,104.14
+Anna Nagar,1410.0,3,3.0,4.0,3,4,3.0,No,Unfurnished,184.59
+Anna Nagar,970.0,1,1.0,7.0,0,4,3.0,Yes,Semi-furnished,139.96
+Adyar,1070.0,3,2.0,9.0,4,14,2.3,Yes,Semi-furnished,167.06
+OMR,1320.0,3,2.0,17.0,1,7,1.1,Yes,Semi-furnished,106.42
+Anna Nagar,1260.0,2,1.0,18.0,2,10,5.6,Yes,Fully furnished,161.51
+Anna Nagar,620.0,1,1.0,4.0,6,10,3.1,Yes,Unfurnished,85.32
+Tambaram,1410.0,2,1.0,15.0,12,14,2.9,No,Fully furnished,89.4
+OMR,2950.0,5,4.0,42.0,2,7,14.4,No,Unfurnished,112.93
+Anna Nagar,590.0,1,1.0,5.0,1,5,1.1,Yes,Unfurnished,92.72
+Porur,1540.0,3,3.0,14.0,0,4,5.7,Yes,Unfurnished,85.86
+T Nagar,1250.0,2,2.0,7.0,2,5,3.2,Yes,Unfurnished,152.54
+OMR,1060.0,2,1.0,15.0,0,4,0.8,Yes,Unfurnished,65.46
+T Nagar,1750.0,4,3.0,,17,20,1.7,Yes,Unfurnished,289.83
+OMR,740.0,1,1.0,,1,10,2.0,Yes,Semi-furnished,53.22
+OMR,1160.0,2,1.0,4.0,0,5,0.7,Yes,Semi-furnished,89.65
+OMR,1810.0,4,4.0,10.0,1,7,1.8,Yes,Unfurnished,137.06
+Velachery,1030.0,2,2.0,13.0,5,7,4.7,No,Semi-furnished,79.28
+Tambaram,950.0,2,1.0,,3,7,6.3,Yes,Unfurnished,42.4
+Tambaram,1140.0,2,1.0,5.0,11,20,3.4,No,Semi-furnished,70.05
+Anna Nagar,950.0,1,1.0,22.0,5,5,3.0,Yes,Unfurnished,108.59
+Anna Nagar,1860.0,3,2.0,6.0,1,7,2.4,Yes,Unfurnished,244.14
+Anna Nagar,810.0,1,1.0,17.0,4,7,1.5,Yes,Semi-furnished,116.14
+Sholinganallur,1480.0,3,,7.0,10,20,2.0,No,Semi-furnished,138.48
+Sholinganallur,720.0,2,2.0,11.0,3,4,3.5,No,Semi-furnished,49.76
+T Nagar,1380.0,3,3.0,10.0,5,7,0.7,Yes,Unfurnished,216.02
+Sholinganallur,1060.0,2,1.0,6.0,0,4,2.3,Yes,Unfurnished,72.19
+Anna Nagar,460.0,1,1.0,9.0,1,7,3.0,Yes,Fully furnished,62.98
+OMR,1100.0,2,2.0,3.0,14,20,3.2,Yes,Fully furnished,99.71
+OMR,7400.0,5,5.0,7.0,0,10,0.7,No,Unfurnished,1586.1
+Sholinganallur,950.0,2,2.0,,4,4,7.2,Yes,Semi-furnished,77.4
+Adyar,1850.0,3,3.0,9.0,9,20,4.0,No,Semi-furnished,298.08
+Velachery,750.0,1,1.0,4.0,7,7,1.3,Yes,Unfurnished,81.03
+OMR,770.0,1,,5.0,1,7,1.9,No,Unfurnished,57.82
+Adyar,1790.0,3,2.0,1.0,14,20,4.6,Yes,Unfurnished,300.41
+T Nagar,1140.0,2,1.0,16.0,5,7,5.2,No,Fully furnished,151.36
+OMR,1860.0,4,4.0,5.0,3,4,1.4,Yes,Unfurnished,153.51
+Sholinganallur,1230.0,3,3.0,3.0,1,5,1.2,No,Unfurnished,100.42
+Tambaram,820.0,1,1.0,1.0,10,10,6.2,No,Unfurnished,38.27
+Tambaram,1080.0,2,1.0,5.0,0,5,3.9,Yes,Semi-furnished,53.09
+Tambaram,1670.0,3,2.0,15.0,0,4,2.6,Yes,Semi-furnished,79.06
+Porur,1510.0,3,2.0,23.0,2,5,1.8,Yes,Unfurnished,96.13
+Tambaram,1100.0,2,1.0,1.0,3,4,2.4,No,Semi-furnished,62.3
+Porur,1120.0,3,2.0,22.0,2,4,1.2,No,Unfurnished,69.31
+Porur,1060.0,2,2.0,5.0,3,4,5.2,Yes,Unfurnished,66.51
+T Nagar,900.0,2,2.0,3.0,0,7,3.2,Yes,Semi-furnished,123.58
+Anna Nagar,2120.0,5,4.0,8.0,4,5,3.5,Yes,Unfurnished,319.61
+Tambaram,1100.0,3,2.0,7.0,3,4,11.5,Yes,Semi-furnished,60.41
+Anna Nagar,750.0,1,1.0,15.0,3,10,3.6,Yes,Semi-furnished,94.94
+Sholinganallur,940.0,3,2.0,7.0,0,7,1.1,Yes,Unfurnished,73.52
+OMR,1410.0,3,2.0,7.0,1,14,1.7,Yes,Semi-furnished,116.44
+Velachery,1370.0,3,2.0,8.0,0,4,5.5,Yes,Semi-furnished,107.76
+Sholinganallur,1050.0,2,2.0,12.0,1,7,6.3,Yes,Semi-furnished,71.23
+Anna Nagar,880.0,2,2.0,18.0,1,5,3.2,Yes,Semi-furnished,92.65
+OMR,1110.0,2,1.0,9.0,5,7,2.1,No,Unfurnished,80.82
+Adyar,620.0,1,1.0,12.0,4,5,5.0,Yes,Semi-furnished,81.86
+Sholinganallur,710.0,2,2.0,15.0,2,7,1.1,Yes,Semi-furnished,53.75
+OMR,1440.0,3,2.0,13.0,3,7,1.2,Yes,Semi-furnished,100.87
+Tambaram,930.0,1,1.0,9.0,14,14,2.4,No,Semi-furnished,46.63
+T Nagar,1250.0,3,2.0,4.0,4,7,3.7,Yes,Unfurnished,175.04
+Tambaram,1660.0,4,4.0,6.0,0,5,3.1,Yes,Fully furnished,103.03
+Porur,1370.0,3,2.0,5.0,4,10,3.4,No,Semi-furnished,91.44
+Porur,1110.0,2,2.0,22.0,4,4,0.9,Yes,Unfurnished,75.98
+Sholinganallur,2260.0,5,5.0,2.0,7,10,2.0,Yes,Semi-furnished,193.8
+Velachery,1380.0,3,3.0,17.0,3,7,2.6,Yes,Fully furnished,127.38
+Velachery,980.0,3,3.0,17.0,0,5,2.0,No,Semi-furnished,77.59
+Porur,1410.0,2,2.0,11.0,3,10,1.7,Yes,Unfurnished,93.39
+Tambaram,1260.0,3,2.0,6.0,0,4,4.0,Yes,Unfurnished,66.94
+Velachery,820.0,2,2.0,9.0,1,4,2.1,Yes,Semi-furnished,66.03
+Porur,1130.0,2,2.0,11.0,1,5,1.3,Yes,Fully furnished,87.78
+Anna Nagar,1040.0,2,2.0,,2,7,5.6,Yes,Semi-furnished,133.83
+OMR,560.0,2,1.0,2.0,4,7,3.0,Yes,Semi-furnished,44.26
+Tambaram,1040.0,2,1.0,4.0,2,5,0.5,Yes,Unfurnished,59.97
+Adyar,1000.0,2,1.0,7.0,0,7,3.7,Yes,Unfurnished,127.3
+Porur,950.0,2,2.0,4.0,4,20,9.2,Yes,Semi-furnished,61.3
+Adyar,630.0,2,1.0,10.0,16,20,5.1,Yes,Unfurnished,85.69
+Sholinganallur,980.0,2,1.0,,2,10,5.9,No,Semi-furnished,63.59
+OMR,1090.0,2,1.0,24.0,3,5,6.5,Yes,Semi-furnished,62.27
+Velachery,1140.0,2,2.0,6.0,7,7,3.7,Yes,Semi-furnished,122.21
+Porur,750.0,2,,7.0,14,14,1.5,Yes,Semi-furnished,61.3
+OMR,1360.0,3,2.0,22.0,6,14,5.5,Yes,Semi-furnished,83.9
+Porur,730.0,1,1.0,15.0,11,20,1.0,Yes,Unfurnished,52.97
+Adyar,1020.0,2,1.0,4.0,3,5,2.9,No,Semi-furnished,137.17
+OMR,1710.0,4,4.0,14.0,1,5,4.2,No,Semi-furnished,103.29
+OMR,870.0,1,1.0,4.0,4,5,3.4,Yes,Unfurnished,55.53
+Sholinganallur,930.0,1,1.0,11.0,7,10,2.0,Yes,Fully furnished,81.58
+Adyar,1580.0,3,2.0,32.0,6,20,1.0,Yes,Semi-furnished,200.87
+Velachery,970.0,2,1.0,7.0,1,7,8.9,Yes,Fully furnished,78.57
+Porur,990.0,2,2.0,16.0,5,5,4.5,No,Fully furnished,58.9
+OMR,1190.0,3,2.0,13.0,2,10,1.7,Yes,Unfurnished,88.1
+Adyar,1570.0,3,3.0,21.0,1,5,1.1,No,Unfurnished,184.04
+OMR,520.0,1,1.0,6.0,5,7,3.0,Yes,Fully furnished,42.81
+Anna Nagar,830.0,2,2.0,9.0,0,4,2.9,Yes,Unfurnished,106.31
+Anna Nagar,780.0,1,1.0,,0,4,3.1,Yes,Fully furnished,106.88
+Tambaram,760.0,2,1.0,7.0,0,5,6.8,Yes,Fully furnished,38.11
+Anna Nagar,820.0,1,1.0,6.0,3,5,1.5,No,Semi-furnished,104.16
+Velachery,830.0,3,3.0,11.0,1,4,3.8,No,Semi-furnished,79.8
+Tambaram,1220.0,3,3.0,14.0,0,20,0.6,Yes,Unfurnished,62.04
+Porur,810.0,1,1.0,13.0,0,10,2.2,No,Fully furnished,50.46
+OMR,1150.0,2,2.0,5.0,1,5,7.1,No,Semi-furnished,73.3
+Tambaram,1260.0,2,2.0,10.0,13,20,0.9,Yes,Unfurnished,80.9
+OMR,860.0,1,1.0,9.0,2,4,4.8,Yes,Semi-furnished,53.04
+OMR,1150.0,2,1.0,19.0,3,5,2.0,Yes,Unfurnished,82.8
+Tambaram,1910.0,4,4.0,5.0,5,14,2.4,Yes,Unfurnished,105.79
+Porur,1230.0,3,3.0,7.0,0,20,1.8,No,Unfurnished,92.36
+Porur,890.0,2,2.0,23.0,6,10,3.9,No,Fully furnished,56.93
+Velachery,1080.0,2,1.0,7.0,4,4,4.1,Yes,Semi-furnished,101.07
+OMR,810.0,1,1.0,4.0,1,7,5.2,Yes,Unfurnished,60.41
+Velachery,1210.0,2,1.0,6.0,3,4,2.1,Yes,Semi-furnished,132.59
+Porur,1470.0,3,2.0,6.0,0,4,1.5,Yes,Semi-furnished,102.48
+Velachery,830.0,2,,6.0,8,14,6.0,No,Unfurnished,73.0
+OMR,1030.0,3,2.0,21.0,0,4,1.7,Yes,Unfurnished,61.37
+Tambaram,1600.0,3,2.0,5.0,4,4,4.1,Yes,Semi-furnished,94.31
+OMR,930.0,2,1.0,2.0,0,4,1.6,Yes,Unfurnished,62.84
+Velachery,1170.0,3,3.0,19.0,5,10,4.0,Yes,Semi-furnished,97.72
+Tambaram,780.0,2,2.0,10.0,1,7,14.3,Yes,Unfurnished,26.92
+Velachery,830.0,1,1.0,12.0,0,4,4.8,Yes,Semi-furnished,72.96
+Tambaram,930.0,1,1.0,10.0,1,5,1.5,Yes,Unfurnished,40.89
+Tambaram,2260.0,5,5.0,12.0,16,20,2.9,Yes,Unfurnished,113.6
+Velachery,960.0,3,2.0,13.0,2,4,3.3,Yes,Semi-furnished,87.0
+Porur,920.0,2,2.0,10.0,4,4,2.6,Yes,Semi-furnished,62.8
+Adyar,910.0,2,2.0,2.0,1,7,4.8,Yes,Semi-furnished,121.84
+Velachery,1040.0,2,1.0,9.0,0,4,4.8,Yes,Unfurnished,80.41
+Tambaram,1370.0,3,3.0,4.0,2,7,3.4,Yes,Unfurnished,70.23
+OMR,1170.0,2,2.0,11.0,3,5,7.9,Yes,Semi-furnished,63.64
+OMR,2170.0,5,4.0,9.0,0,4,1.3,Yes,Fully furnished,173.64
+Porur,1180.0,3,3.0,20.0,2,10,1.7,No,Unfurnished,72.66
+Porur,1770.0,4,3.0,4.0,7,10,0.2,No,Semi-furnished,146.11
+OMR,1210.0,2,2.0,4.0,5,5,3.2,Yes,Unfurnished,90.55
+Velachery,1340.0,3,3.0,4.0,1,4,2.2,No,Semi-furnished,138.27
+Anna Nagar,680.0,2,1.0,12.0,2,20,3.8,Yes,Unfurnished,84.41
+T Nagar,1050.0,2,1.0,4.0,0,4,1.5,No,Unfurnished,162.51
+T Nagar,1080.0,3,2.0,4.0,4,4,1.3,No,Unfurnished,168.66
+Velachery,1020.0,2,1.0,13.0,5,5,2.9,No,Semi-furnished,90.51
+Sholinganallur,540.0,1,1.0,3.0,1,4,1.6,No,Unfurnished,40.0
+Velachery,1470.0,4,3.0,2.0,3,4,3.5,No,Semi-furnished,113.82
+Velachery,970.0,2,,4.0,13,20,3.5,No,Fully furnished,108.24
+Velachery,950.0,2,2.0,9.0,1,4,2.6,No,Semi-furnished,83.49
+OMR,1010.0,2,1.0,3.0,10,14,4.7,Yes,Unfurnished,90.22
+Sholinganallur,1020.0,2,1.0,9.0,6,7,3.0,No,Unfurnished,66.35
+Sholinganallur,1260.0,2,1.0,5.0,3,4,2.1,Yes,Semi-furnished,114.19
+Velachery,720.0,1,1.0,15.0,3,4,1.3,Yes,Unfurnished,59.77
+T Nagar,810.0,2,1.0,7.0,0,10,3.7,Yes,Semi-furnished,116.59
+Sholinganallur,1210.0,2,1.0,24.0,4,7,1.5,Yes,Semi-furnished,81.1
+OMR,1150.0,3,,8.0,2,4,5.4,Yes,Semi-furnished,80.6
+Porur,970.0,2,2.0,4.0,5,5,3.6,Yes,Semi-furnished,70.78
+Adyar,910.0,1,1.0,9.0,2,20,1.8,Yes,Unfurnished,133.17
+Tambaram,840.0,2,1.0,7.0,5,10,1.1,No,Unfurnished,45.96
+Velachery,1080.0,2,1.0,6.0,1,10,0.9,Yes,Unfurnished,107.9
+OMR,1620.0,4,3.0,32.0,7,20,6.8,Yes,Unfurnished,91.31
+Anna Nagar,780.0,2,1.0,19.0,0,4,0.3,No,Unfurnished,92.17
+Velachery,1820.0,4,3.0,16.0,2,5,1.4,No,Fully furnished,164.34
+Tambaram,1450.0,3,3.0,16.0,2,14,13.2,Yes,Unfurnished,61.63
+Tambaram,950.0,2,1.0,4.0,2,5,5.2,Yes,Semi-furnished,49.49
+OMR,1420.0,3,2.0,6.0,5,5,8.1,Yes,Semi-furnished,97.26
+Tambaram,680.0,1,1.0,3.0,8,14,4.2,Yes,Fully furnished,40.98
+Velachery,620.0,1,1.0,17.0,11,20,3.1,No,Fully furnished,55.63
+Velachery,720.0,1,1.0,24.0,13,14,3.9,No,Semi-furnished,46.29
+OMR,960.0,2,,6.0,2,10,0.9,Yes,Semi-furnished,79.58
+Anna Nagar,990.0,2,2.0,8.0,1,5,1.5,No,Semi-furnished,117.69
+Velachery,930.0,2,1.0,6.0,5,10,1.2,Yes,Unfurnished,98.49
+Porur,1140.0,2,1.0,11.0,1,4,1.0,Yes,Semi-furnished,91.46
+Tambaram,540.0,1,1.0,9.0,0,5,12.6,No,Semi-furnished,19.62
+Adyar,1300.0,3,3.0,10.0,1,4,1.3,Yes,Unfurnished,188.64
+Porur,690.0,1,1.0,12.0,2,10,5.4,Yes,Semi-furnished,42.57
+Tambaram,880.0,2,1.0,9.0,12,20,0.4,No,Unfurnished,52.01
+Velachery,960.0,3,3.0,7.0,6,10,0.3,Yes,Unfurnished,89.96
+Adyar,750.0,1,1.0,19.0,1,5,2.9,Yes,Unfurnished,89.11
+Porur,700.0,1,1.0,11.0,7,10,4.4,Yes,Semi-furnished,48.44
+T Nagar,790.0,2,1.0,5.0,1,5,1.0,Yes,Semi-furnished,140.57
+Porur,1100.0,2,1.0,20.0,9,14,2.3,Yes,Unfurnished,83.88
+Velachery,1340.0,4,4.0,8.0,1,7,6.8,Yes,Semi-furnished,114.56
+Porur,1330.0,2,2.0,15.0,4,4,6.3,No,Semi-furnished,74.03
+T Nagar,790.0,2,1.0,8.0,1,5,1.3,Yes,Unfurnished,138.4
+OMR,850.0,2,1.0,24.0,4,4,8.8,Yes,Semi-furnished,44.88
+OMR,810.0,2,1.0,24.0,4,5,7.7,Yes,Semi-furnished,44.44
+Porur,1280.0,3,2.0,9.0,5,5,5.5,Yes,Semi-furnished,85.28
+Anna Nagar,560.0,1,1.0,8.0,0,7,0.7,Yes,Semi-furnished,79.78
+Sholinganallur,1660.0,3,3.0,7.0,5,10,1.5,Yes,Unfurnished,146.09
+T Nagar,940.0,2,2.0,12.0,18,20,3.8,Yes,Semi-furnished,137.8
+T Nagar,850.0,1,1.0,12.0,11,14,2.6,Yes,Semi-furnished,133.38
+T Nagar,1230.0,2,2.0,1.0,1,7,3.0,Yes,Semi-furnished,223.03
+Adyar,1550.0,4,4.0,4.0,1,5,4.0,Yes,Semi-furnished,243.65
+Velachery,1230.0,2,1.0,20.0,2,4,3.4,No,Unfurnished,95.89
+Tambaram,1560.0,3,2.0,10.0,6,7,4.8,Yes,Unfurnished,80.48
+Porur,1150.0,2,1.0,1.0,0,4,7.9,Yes,Fully furnished,74.81
+Anna Nagar,1650.0,3,3.0,9.0,1,4,3.4,Yes,Semi-furnished,228.99
+Anna Nagar,1660.0,4,4.0,5.0,5,7,2.1,Yes,Unfurnished,222.06
+Velachery,1060.0,2,2.0,6.0,4,4,2.8,Yes,Unfurnished,101.63
+Tambaram,1770.0,3,2.0,4.0,7,14,1.0,Yes,Semi-furnished,106.63
+OMR,1160.0,2,2.0,6.0,0,10,3.1,Yes,Semi-furnished,80.21
+Sholinganallur,1130.0,2,1.0,3.0,5,7,6.3,Yes,Unfurnished,85.92
+Porur,810.0,1,1.0,6.0,16,20,0.3,Yes,Semi-furnished,67.07
+OMR,1000.0,2,,4.0,0,4,0.4,Yes,Unfurnished,72.96
+Tambaram,1420.0,3,3.0,15.0,3,5,5.6,Yes,Semi-furnished,66.67
+Tambaram,710.0,2,1.0,6.0,0,7,1.6,Yes,Unfurnished,38.16
+Velachery,1360.0,3,3.0,10.0,17,20,2.6,No,Fully furnished,134.97
+T Nagar,1230.0,3,2.0,5.0,3,4,3.9,Yes,Unfurnished,170.27
+Velachery,1210.0,3,3.0,14.0,4,7,8.8,Yes,Fully furnished,96.95
+OMR,530.0,1,1.0,10.0,1,14,5.5,Yes,Unfurnished,35.48
+Anna Nagar,1060.0,2,2.0,6.0,4,4,5.5,Yes,Unfurnished,143.05
+Velachery,1360.0,3,2.0,16.0,8,10,4.6,Yes,Unfurnished,117.99
+Porur,860.0,1,1.0,7.0,7,10,1.4,Yes,Semi-furnished,65.01
+Anna Nagar,1130.0,3,3.0,,2,5,3.9,Yes,Unfurnished,106.27
+Anna Nagar,500.0,1,1.0,10.0,5,7,7.6,Yes,Semi-furnished,68.17
+Anna Nagar,1370.0,4,3.0,9.0,19,20,0.1,No,Semi-furnished,216.69
+T Nagar,880.0,2,1.0,10.0,7,7,0.3,Yes,Semi-furnished,135.82
+Sholinganallur,1470.0,3,2.0,19.0,1,7,4.3,No,Semi-furnished,94.76
+Adyar,600.0,1,1.0,10.0,0,7,1.0,Yes,Unfurnished,77.95
+Anna Nagar,1380.0,3,3.0,6.0,2,4,2.2,Yes,Unfurnished,178.28
+Anna Nagar,1020.0,2,1.0,3.0,13,14,3.5,No,Semi-furnished,128.24
+OMR,1440.0,4,3.0,,3,4,8.4,Yes,Semi-furnished,76.95
+Adyar,810.0,2,1.0,19.0,10,20,2.8,Yes,Unfurnished,96.17
+Velachery,900.0,1,1.0,22.0,10,20,3.4,Yes,Semi-furnished,75.8
+Anna Nagar,2310.0,5,5.0,8.0,10,14,6.8,No,Unfurnished,309.05
+T Nagar,840.0,2,1.0,3.0,14,14,1.5,Yes,Unfurnished,154.92
+Tambaram,870.0,2,2.0,10.0,5,7,0.8,No,Unfurnished,43.17
+Anna Nagar,1000.0,2,1.0,4.0,3,5,6.8,No,Semi-furnished,110.12
+OMR,780.0,2,1.0,6.0,3,7,0.3,No,Semi-furnished,56.03
+Velachery,1630.0,3,3.0,18.0,10,10,0.6,Yes,Unfurnished,134.53
+Velachery,1940.0,4,4.0,6.0,2,4,0.9,Yes,Unfurnished,175.67
+Tambaram,870.0,2,1.0,3.0,2,10,4.8,Yes,Unfurnished,44.0
+Anna Nagar,620.0,1,1.0,9.0,5,5,4.9,No,Unfurnished,67.63
+Sholinganallur,1620.0,4,3.0,2.0,5,7,4.2,No,Semi-furnished,138.18
+Sholinganallur,1590.0,3,2.0,12.0,2,5,5.8,Yes,Semi-furnished,112.26
+Porur,1440.0,3,2.0,4.0,5,5,1.4,Yes,Semi-furnished,107.37
+Adyar,1610.0,3,2.0,19.0,13,14,2.3,Yes,Semi-furnished,255.22
+Porur,5200.0,5,5.0,3.0,10,10,1.7,Yes,Unfurnished,1038.42
+OMR,1040.0,2,1.0,3.0,0,4,2.9,Yes,Unfurnished,75.4
+Tambaram,700.0,1,1.0,6.0,5,10,2.8,Yes,Unfurnished,44.25
+Anna Nagar,690.0,1,1.0,,12,20,0.9,Yes,Unfurnished,117.88
+Sholinganallur,1520.0,3,2.0,7.0,9,10,3.6,Yes,Semi-furnished,123.53
+Sholinganallur,880.0,1,1.0,12.0,7,10,4.3,Yes,Semi-furnished,70.65
+Anna Nagar,2330.0,5,5.0,7.0,3,5,4.7,No,Semi-furnished,277.48
+Velachery,1130.0,3,3.0,11.0,4,10,2.4,Yes,Semi-furnished,96.35
+Adyar,890.0,2,1.0,9.0,5,5,3.3,Yes,Unfurnished,140.15
+Tambaram,1430.0,4,4.0,8.0,1,20,2.2,Yes,Semi-furnished,87.13
+Sholinganallur,1990.0,4,3.0,4.0,2,10,0.4,Yes,Semi-furnished,160.23
+Sholinganallur,1290.0,3,2.0,7.0,4,5,6.3,No,Fully furnished,101.31
+OMR,740.0,2,1.0,16.0,1,14,6.4,Yes,Unfurnished,37.97
+Porur,1240.0,2,1.0,15.0,8,10,1.2,Yes,Unfurnished,93.7
+Porur,1730.0,4,4.0,12.0,4,4,2.2,No,Semi-furnished,114.14
+OMR,930.0,2,2.0,,1,4,3.3,Yes,Semi-furnished,67.67
+Sholinganallur,850.0,1,1.0,18.0,0,4,3.9,Yes,Semi-furnished,64.23
+OMR,1540.0,4,4.0,5.0,1,10,3.1,Yes,Unfurnished,109.81
+Velachery,1150.0,3,3.0,8.0,3,4,2.8,Yes,Fully furnished,114.28
+OMR,760.0,2,2.0,23.0,5,5,3.4,Yes,Unfurnished,50.09
+Adyar,970.0,2,1.0,1.0,6,10,0.7,Yes,Fully furnished,165.93
+Porur,860.0,1,,8.0,4,5,3.4,Yes,Semi-furnished,64.41
+Porur,1210.0,2,1.0,14.0,0,5,2.4,Yes,Unfurnished,75.28
+Velachery,1140.0,3,2.0,6.0,4,4,9.9,Yes,Fully furnished,102.69
+Tambaram,1610.0,3,2.0,2.0,3,4,8.4,Yes,Semi-furnished,83.14
+Tambaram,1390.0,2,1.0,15.0,6,7,3.9,Yes,Unfurnished,72.77
+Velachery,660.0,2,1.0,18.0,1,4,2.1,No,Unfurnished,48.2
+Adyar,1260.0,2,2.0,22.0,5,20,5.0,No,Semi-furnished,163.46
+Anna Nagar,1480.0,2,1.0,3.0,2,4,1.3,Yes,Semi-furnished,212.68
+Anna Nagar,1280.0,2,1.0,2.0,3,5,7.1,Yes,Unfurnished,177.86
+T Nagar,1550.0,3,2.0,10.0,2,4,2.3,No,Fully furnished,222.08
+Velachery,920.0,2,1.0,27.0,6,14,3.0,Yes,Unfurnished,69.7
+Sholinganallur,800.0,2,1.0,7.0,9,10,1.2,No,Fully furnished,72.2
+T Nagar,1500.0,3,3.0,16.0,1,4,1.5,Yes,Semi-furnished,231.65
+Sholinganallur,770.0,2,2.0,,2,4,8.8,Yes,Semi-furnished,51.6
+Porur,540.0,1,1.0,12.0,2,4,4.2,Yes,Unfurnished,34.51
+Tambaram,1540.0,2,2.0,14.0,2,10,2.3,Yes,Semi-furnished,70.55
+Velachery,870.0,2,1.0,6.0,7,10,5.7,No,Unfurnished,72.38
+Adyar,990.0,2,1.0,24.0,0,7,2.4,No,Semi-furnished,112.1
+Tambaram,690.0,1,1.0,8.0,7,7,3.4,Yes,Semi-furnished,38.58
+T Nagar,710.0,1,1.0,25.0,4,7,3.7,Yes,Semi-furnished,76.84
+Anna Nagar,750.0,2,2.0,5.0,3,7,1.6,Yes,Semi-furnished,111.72
+Tambaram,980.0,2,1.0,3.0,2,4,2.8,Yes,Unfurnished,49.66
+Porur,1240.0,2,2.0,1.0,4,10,5.1,Yes,Unfurnished,98.73
+Anna Nagar,520.0,1,1.0,17.0,10,10,3.9,Yes,Semi-furnished,66.22
+T Nagar,1410.0,4,4.0,10.0,6,10,0.8,Yes,Fully furnished,287.5
+Sholinganallur,740.0,1,1.0,6.0,0,4,2.2,Yes,Semi-furnished,63.2
+T Nagar,770.0,1,1.0,5.0,3,4,11.8,Yes,Unfurnished,96.49
+Porur,1380.0,3,2.0,6.0,16,20,1.2,Yes,Semi-furnished,107.64
+Anna Nagar,1070.0,2,1.0,19.0,8,20,1.7,Yes,Fully furnished,147.27
+Tambaram,660.0,2,2.0,12.0,10,10,3.0,Yes,Semi-furnished,38.68
+Anna Nagar,2020.0,4,4.0,1.0,7,10,0.9,No,Semi-furnished,262.48
+OMR,830.0,2,2.0,3.0,2,7,0.4,Yes,Semi-furnished,73.47
+Adyar,1190.0,2,1.0,2.0,9,14,6.8,Yes,Semi-furnished,155.74
+OMR,1180.0,2,1.0,10.0,10,10,0.6,Yes,Unfurnished,92.81
+Tambaram,1750.0,3,3.0,9.0,4,5,5.9,Yes,Semi-furnished,71.3
+Adyar,950.0,2,1.0,15.0,0,10,3.3,Yes,Unfurnished,119.06
+T Nagar,1530.0,4,3.0,6.0,0,4,3.6,Yes,Unfurnished,227.39
+Tambaram,860.0,2,2.0,6.0,0,5,9.3,Yes,Fully furnished,41.34
+OMR,1590.0,3,2.0,5.0,9,14,1.1,Yes,Fully furnished,147.46
+Velachery,860.0,2,1.0,13.0,7,7,0.7,No,Unfurnished,77.14
+OMR,980.0,2,1.0,3.0,3,7,6.0,No,Semi-furnished,67.25
+Velachery,2060.0,5,4.0,5.0,3,7,6.1,Yes,Semi-furnished,203.21
+Tambaram,1220.0,2,1.0,,18,20,3.8,Yes,Unfurnished,69.84
+T Nagar,1140.0,2,1.0,14.0,1,4,1.4,Yes,Unfurnished,164.86
+Tambaram,2310.0,5,5.0,2.0,6,10,0.9,Yes,Unfurnished,148.06
+Porur,1240.0,2,2.0,6.0,5,5,2.3,Yes,Unfurnished,87.14
+Porur,840.0,2,2.0,8.0,4,4,3.8,Yes,Unfurnished,57.01
+Velachery,1400.0,3,2.0,6.0,4,4,1.0,Yes,Semi-furnished,147.51
+Porur,740.0,1,1.0,1.0,6,7,5.8,No,Fully furnished,51.31
+Porur,1600.0,3,3.0,12.0,3,4,1.7,No,Unfurnished,123.18
+Velachery,1640.0,4,3.0,14.0,1,7,2.2,Yes,Unfurnished,136.62
+Adyar,910.0,1,1.0,9.0,5,5,5.9,Yes,Semi-furnished,136.77
+Sholinganallur,890.0,2,,6.0,0,5,2.0,Yes,Unfurnished,75.82
+Porur,1170.0,3,2.0,8.0,13,14,5.6,Yes,Unfurnished,67.66
+Anna Nagar,1110.0,2,2.0,30.0,3,4,3.3,Yes,Unfurnished,113.96
+Porur,800.0,2,2.0,4.0,7,7,1.5,Yes,Semi-furnished,68.61
+T Nagar,1330.0,3,3.0,,0,5,1.7,No,Semi-furnished,211.08
+OMR,560.0,2,2.0,15.0,3,4,4.0,Yes,Semi-furnished,35.0
+Tambaram,950.0,1,1.0,25.0,5,5,4.8,Yes,Semi-furnished,42.91
+Velachery,960.0,2,2.0,17.0,13,14,4.9,Yes,Unfurnished,75.06
+T Nagar,1010.0,2,2.0,8.0,3,4,6.5,Yes,Unfurnished,122.3
+T Nagar,1220.0,3,3.0,25.0,10,10,4.7,Yes,Unfurnished,149.52
+Adyar,730.0,2,2.0,6.0,2,5,4.3,No,Semi-furnished,96.71
+Anna Nagar,1340.0,3,3.0,12.0,0,7,2.4,Yes,Semi-furnished,191.99
+T Nagar,1040.0,2,2.0,2.0,5,7,2.8,Yes,Fully furnished,185.56
+Anna Nagar,890.0,2,1.0,15.0,3,4,1.1,Yes,Semi-furnished,127.06
+Adyar,700.0,1,1.0,,1,14,1.8,Yes,Unfurnished,87.22
+OMR,740.0,1,1.0,19.0,2,5,2.8,No,Semi-furnished,42.28
+Anna Nagar,1240.0,3,2.0,0.0,3,4,2.1,No,Unfurnished,162.0
+Porur,800.0,2,1.0,11.0,0,4,0.4,Yes,Unfurnished,61.88
+Sholinganallur,1120.0,2,1.0,8.0,19,20,1.0,Yes,Unfurnished,89.29
+T Nagar,1560.0,4,4.0,7.0,0,20,7.3,Yes,Semi-furnished,179.16
+OMR,1550.0,3,3.0,10.0,0,7,0.9,Yes,Semi-furnished,113.91
+OMR,1840.0,3,2.0,7.0,0,5,6.5,Yes,Unfurnished,126.53
+Adyar,1000.0,3,2.0,14.0,10,10,3.6,No,Unfurnished,113.98
+Anna Nagar,770.0,1,1.0,3.0,2,4,4.3,Yes,Unfurnished,97.42
+Sholinganallur,1540.0,3,2.0,12.0,4,14,4.4,Yes,Unfurnished,100.63
+OMR,1220.0,3,2.0,18.0,4,4,2.0,Yes,Semi-furnished,94.64
+Tambaram,1590.0,3,3.0,4.0,1,4,1.4,Yes,Unfurnished,92.99
+Adyar,1100.0,2,2.0,,0,5,1.9,No,Semi-furnished,122.33
+OMR,1630.0,3,2.0,8.0,7,7,4.7,Yes,Unfurnished,115.19
+Tambaram,1450.0,3,2.0,,1,4,1.1,Yes,Semi-furnished,81.93
+Tambaram,1390.0,4,4.0,12.0,4,5,2.9,Yes,Semi-furnished,74.58
+Adyar,1300.0,2,1.0,12.0,2,20,3.5,No,Unfurnished,149.58
+OMR,1250.0,3,3.0,11.0,4,10,4.1,Yes,Semi-furnished,82.19
+Velachery,1190.0,3,3.0,2.0,0,4,3.8,No,Unfurnished,95.18
+Tambaram,1190.0,2,2.0,15.0,14,14,0.8,Yes,Unfurnished,66.57
+Adyar,1530.0,3,2.0,14.0,6,7,8.8,Yes,Semi-furnished,166.62
+T Nagar,930.0,3,2.0,4.0,0,20,1.7,No,Unfurnished,142.57
+Tambaram,1950.0,4,4.0,25.0,1,5,4.6,Yes,Unfurnished,67.67
+OMR,1060.0,3,3.0,8.0,3,5,2.6,No,Semi-furnished,78.8
+Velachery,1520.0,3,2.0,11.0,6,10,2.5,No,Fully furnished,154.83
+Sholinganallur,1070.0,2,1.0,2.0,4,7,1.8,Yes,Fully furnished,110.93
+Velachery,1010.0,2,2.0,12.0,0,5,7.4,No,Semi-furnished,73.46
+Adyar,2150.0,5,4.0,3.0,7,7,2.1,No,Unfurnished,277.52
+Velachery,990.0,3,,2.0,3,7,0.9,Yes,Unfurnished,94.38
+Anna Nagar,720.0,2,2.0,9.0,0,5,0.8,No,Unfurnished,97.82
+Adyar,870.0,2,2.0,20.0,6,14,1.7,No,Unfurnished,103.79
+OMR,990.0,2,1.0,5.0,3,10,5.7,Yes,Unfurnished,64.97
+Sholinganallur,2240.0,5,4.0,4.0,1,10,2.1,No,Semi-furnished,170.95
+OMR,1180.0,3,3.0,18.0,5,10,3.0,Yes,Semi-furnished,80.14
+Porur,1500.0,3,2.0,16.0,2,4,5.9,Yes,Fully furnished,91.66
+Velachery,790.0,1,1.0,8.0,0,10,4.9,No,Unfurnished,55.9
+OMR,1240.0,3,2.0,11.0,4,4,5.2,No,Unfurnished,73.97
+Tambaram,1370.0,3,2.0,4.0,3,4,4.4,Yes,Semi-furnished,80.61
+OMR,1990.0,4,4.0,3.0,5,7,2.9,Yes,Unfurnished,170.19
+Tambaram,870.0,1,1.0,3.0,4,4,3.4,No,Unfurnished,45.07
+OMR,1340.0,3,3.0,7.0,3,4,4.1,Yes,Fully furnished,98.53
+Anna Nagar,1220.0,3,2.0,14.0,7,7,3.4,Yes,Unfurnished,170.46
+OMR,790.0,2,1.0,7.0,2,20,3.1,Yes,Fully furnished,60.59
+OMR,1090.0,2,2.0,9.0,0,4,1.9,No,Unfurnished,66.22
+Anna Nagar,1010.0,3,3.0,13.0,1,5,1.3,Yes,Fully furnished,137.94
+OMR,510.0,1,1.0,1.0,2,4,2.4,Yes,Semi-furnished,42.66
+Tambaram,1340.0,4,3.0,16.0,2,7,1.5,No,Unfurnished,71.54
+Anna Nagar,1310.0,3,2.0,11.0,7,7,0.7,Yes,Unfurnished,175.52
+OMR,950.0,2,2.0,4.0,5,7,5.3,Yes,Semi-furnished,72.95
+Porur,710.0,1,1.0,7.0,0,4,1.2,Yes,Unfurnished,47.59
+Velachery,1790.0,2,1.0,2.0,9,10,5.2,Yes,Unfurnished,190.7
+T Nagar,1200.0,2,1.0,12.0,5,7,4.3,Yes,Semi-furnished,175.02
+Velachery,1540.0,3,3.0,9.0,5,7,2.8,Yes,Unfurnished,146.64
+OMR,1750.0,5,5.0,7.0,3,10,7.7,Yes,Unfurnished,101.48
+Porur,930.0,1,1.0,3.0,4,14,0.8,No,Fully furnished,71.85
+OMR,1440.0,4,4.0,11.0,5,5,3.0,Yes,Semi-furnished,103.03
+Adyar,1020.0,2,1.0,12.0,12,14,6.9,No,Semi-furnished,96.15
+Tambaram,1080.0,3,2.0,13.0,3,4,3.6,Yes,Unfurnished,56.55
+Sholinganallur,1070.0,1,1.0,2.0,2,7,1.5,Yes,Fully furnished,99.28
+Adyar,1100.0,2,2.0,7.0,4,4,0.9,Yes,Semi-furnished,164.62
+T Nagar,1590.0,3,3.0,6.0,2,5,3.0,No,Unfurnished,214.87
+Anna Nagar,1150.0,3,3.0,15.0,0,14,0.7,Yes,Unfurnished,142.01
+Tambaram,1050.0,2,1.0,14.0,6,20,4.9,No,Semi-furnished,51.27
+Sholinganallur,1000.0,2,2.0,12.0,4,7,4.3,Yes,Semi-furnished,68.36
+Adyar,1230.0,3,2.0,15.0,4,5,0.2,Yes,Fully furnished,187.75
+Velachery,820.0,2,1.0,9.0,2,5,1.9,Yes,Unfurnished,76.36
+Anna Nagar,930.0,2,2.0,34.0,6,14,6.9,Yes,Unfurnished,83.2
+OMR,1080.0,3,3.0,7.0,0,5,4.7,Yes,Fully furnished,69.88
+Sholinganallur,910.0,2,1.0,8.0,3,4,1.1,Yes,Unfurnished,73.4
+Adyar,1060.0,2,1.0,3.0,6,14,0.9,Yes,Unfurnished,149.01
+Anna Nagar,900.0,1,1.0,10.0,0,7,0.9,No,Unfurnished,113.6
+OMR,2130.0,4,3.0,10.0,4,5,1.4,No,Semi-furnished,171.76
+OMR,1710.0,4,3.0,18.0,7,14,3.9,Yes,Unfurnished,119.8
+Porur,1280.0,3,2.0,11.0,6,10,3.3,No,Unfurnished,79.59
+Velachery,1080.0,2,2.0,3.0,0,4,7.1,Yes,Fully furnished,93.86
+Anna Nagar,2270.0,5,4.0,9.0,12,20,3.9,Yes,Unfurnished,292.57
+Velachery,1220.0,3,3.0,9.0,4,7,5.7,Yes,Unfurnished,106.6
+Sholinganallur,1070.0,2,1.0,13.0,1,4,2.4,Yes,Unfurnished,74.42
+Tambaram,1220.0,2,1.0,9.0,0,14,1.9,Yes,Semi-furnished,62.68
+Anna Nagar,1220.0,2,2.0,6.0,3,5,1.5,Yes,Semi-furnished,142.77
+Tambaram,1750.0,5,4.0,9.0,10,10,0.9,Yes,Fully furnished,106.66
+Velachery,1090.0,2,1.0,9.0,4,10,8.9,Yes,Semi-furnished,82.23
+Tambaram,2200.0,4,4.0,,3,4,1.3,Yes,Semi-furnished,124.73
+Adyar,820.0,1,1.0,5.0,19,20,5.8,Yes,Semi-furnished,130.58
+Tambaram,1380.0,3,2.0,9.0,6,7,2.0,Yes,Semi-furnished,71.11
+Anna Nagar,790.0,2,2.0,16.0,4,4,4.1,No,Unfurnished,79.2
+Velachery,2000.0,5,4.0,10.0,3,7,4.3,Yes,Semi-furnished,188.81
+Porur,990.0,2,2.0,8.0,2,4,6.7,Yes,Semi-furnished,57.08
+OMR,1080.0,2,1.0,12.0,8,20,1.6,Yes,Unfurnished,79.91
+Anna Nagar,1490.0,3,3.0,9.0,5,10,3.3,Yes,Semi-furnished,203.53
+Anna Nagar,1660.0,3,2.0,2.0,1,5,2.0,No,Semi-furnished,225.32
+T Nagar,760.0,2,2.0,6.0,3,10,4.4,No,Semi-furnished,100.65
+Adyar,980.0,2,2.0,18.0,5,10,6.2,Yes,Semi-furnished,125.17
+Anna Nagar,690.0,3,2.0,9.0,6,10,1.3,No,Unfurnished,102.03
+Anna Nagar,1150.0,2,2.0,3.0,0,4,5.0,Yes,Unfurnished,131.28
+OMR,1060.0,2,1.0,9.0,0,4,2.1,Yes,Unfurnished,72.15
+Velachery,980.0,2,2.0,8.0,12,14,0.6,Yes,Semi-furnished,115.57
+OMR,880.0,2,2.0,,14,14,1.3,Yes,Fully furnished,60.15
+T Nagar,970.0,1,1.0,4.0,4,5,3.9,Yes,Unfurnished,133.22
+Adyar,860.0,1,1.0,13.0,2,5,3.2,No,Semi-furnished,104.39
+Velachery,1310.0,3,2.0,18.0,4,5,1.5,Yes,Unfurnished,121.62
+Tambaram,1810.0,4,3.0,13.0,0,5,2.1,No,Semi-furnished,81.66
+T Nagar,580.0,1,1.0,4.0,20,20,3.0,Yes,Fully furnished,105.82
+Velachery,1060.0,3,3.0,9.0,2,7,4.9,No,Unfurnished,88.41
+Tambaram,960.0,2,1.0,5.0,4,10,1.2,Yes,Unfurnished,52.12
+Velachery,1290.0,3,3.0,6.0,7,7,1.0,Yes,Unfurnished,138.75
+Sholinganallur,800.0,2,2.0,13.0,2,4,5.6,No,Semi-furnished,56.58
+Sholinganallur,1050.0,2,2.0,2.0,1,4,2.3,No,Semi-furnished,91.79
+Velachery,780.0,2,1.0,16.0,3,4,1.1,No,Semi-furnished,73.75
+Porur,1380.0,3,2.0,23.0,3,7,6.1,Yes,Unfurnished,64.72
+T Nagar,1140.0,2,1.0,14.0,6,7,3.7,Yes,Semi-furnished,175.96
+Anna Nagar,1040.0,2,1.0,7.0,20,20,1.6,Yes,Semi-furnished,165.28
+Velachery,1240.0,2,1.0,24.0,13,14,2.6,Yes,Semi-furnished,117.6
+OMR,1010.0,1,1.0,11.0,8,10,2.9,No,Unfurnished,65.84
+Sholinganallur,660.0,1,1.0,2.0,5,5,1.1,Yes,Semi-furnished,64.99
+Anna Nagar,1340.0,3,2.0,4.0,2,5,1.3,No,Semi-furnished,189.15
+Porur,1210.0,3,2.0,11.0,10,10,7.1,No,Semi-furnished,68.76
+OMR,1050.0,3,2.0,9.0,0,5,3.5,No,Semi-furnished,76.87
+Anna Nagar,1520.0,3,3.0,12.0,10,10,3.1,Yes,Semi-furnished,198.8
+Sholinganallur,1640.0,4,3.0,12.0,4,10,3.1,Yes,Fully furnished,125.36
+Porur,770.0,2,2.0,5.0,2,4,2.2,Yes,Unfurnished,55.51
+Anna Nagar,850.0,2,2.0,6.0,5,14,2.8,No,Semi-furnished,108.61
+Sholinganallur,1830.0,4,3.0,11.0,4,4,5.5,Yes,Unfurnished,133.66
+Adyar,1760.0,4,4.0,26.0,5,5,2.2,Yes,Unfurnished,201.83
+Adyar,860.0,2,2.0,16.0,4,20,4.4,No,Semi-furnished,105.9
+Velachery,750.0,1,1.0,20.0,5,10,0.5,Yes,Unfurnished,70.62
+Sholinganallur,890.0,2,1.0,13.0,9,14,2.6,Yes,Semi-furnished,73.64
+Adyar,930.0,2,1.0,8.0,19,20,4.5,Yes,Semi-furnished,145.4
+Sholinganallur,650.0,1,1.0,6.0,1,5,3.3,No,Semi-furnished,52.67
+OMR,1110.0,3,3.0,3.0,10,10,1.5,No,Semi-furnished,86.29
+Adyar,720.0,1,1.0,8.0,1,5,4.0,Yes,Semi-furnished,103.04
+OMR,740.0,1,1.0,11.0,4,4,7.4,No,Semi-furnished,47.26
+Velachery,1490.0,3,3.0,5.0,2,4,0.2,Yes,Fully furnished,165.94
+OMR,880.0,2,1.0,2.0,2,4,3.1,Yes,Unfurnished,71.1
+Porur,1070.0,2,1.0,1.0,6,7,3.0,Yes,Unfurnished,90.45
+Porur,1350.0,3,3.0,1.0,3,7,3.2,No,Semi-furnished,101.36
+Sholinganallur,1440.0,4,4.0,21.0,7,14,1.1,No,Semi-furnished,94.9
+Anna Nagar,980.0,2,1.0,23.0,3,5,6.6,Yes,Unfurnished,100.91
+Tambaram,1120.0,3,2.0,16.0,10,10,1.1,Yes,Fully furnished,66.91
+Velachery,840.0,2,2.0,13.0,4,5,2.7,Yes,Unfurnished,73.11
+Tambaram,1960.0,3,2.0,12.0,5,5,4.4,No,Unfurnished,94.95
+Sholinganallur,1360.0,3,3.0,3.0,9,10,4.9,Yes,Semi-furnished,113.79
+Sholinganallur,760.0,1,1.0,32.0,0,5,7.4,Yes,Unfurnished,43.66
+T Nagar,1100.0,3,3.0,8.0,17,20,1.1,Yes,Semi-furnished,192.43
+Velachery,1390.0,3,2.0,9.0,2,5,1.5,Yes,Unfurnished,129.87
+Sholinganallur,1290.0,3,3.0,6.0,1,4,4.7,Yes,Unfurnished,101.03
+Sholinganallur,2010.0,5,4.0,2.0,11,14,4.1,No,Semi-furnished,182.42
+Velachery,1730.0,4,4.0,10.0,11,14,2.6,Yes,Semi-furnished,193.58
+Sholinganallur,920.0,2,2.0,17.0,1,4,2.7,Yes,Unfurnished,67.39
+Velachery,1070.0,2,2.0,12.0,2,5,2.5,Yes,Semi-furnished,97.89
+Velachery,720.0,2,2.0,3.0,0,7,2.3,Yes,Semi-furnished,71.49
+Tambaram,1190.0,3,2.0,23.0,3,4,0.6,No,Unfurnished,45.66
+OMR,1160.0,2,2.0,18.0,1,5,6.4,Yes,Unfurnished,58.91
+Velachery,2680.0,5,5.0,3.0,0,10,0.7,Yes,Semi-furnished,297.52
+Velachery,1140.0,4,3.0,6.0,3,10,3.8,Yes,Semi-furnished,105.62
+Velachery,550.0,1,1.0,28.0,4,4,1.6,Yes,Semi-furnished,51.04
+Anna Nagar,880.0,2,2.0,6.0,3,5,6.1,No,Semi-furnished,120.78
+Adyar,1140.0,2,2.0,7.0,4,5,1.4,Yes,Semi-furnished,155.41
+Tambaram,730.0,1,1.0,9.0,10,10,1.4,Yes,Unfurnished,43.72
+OMR,830.0,2,1.0,11.0,0,4,5.1,No,Semi-furnished,64.59
+Porur,970.0,2,2.0,8.0,8,20,1.1,No,Unfurnished,65.07
+Tambaram,1230.0,3,2.0,16.0,1,4,4.4,Yes,Unfurnished,57.56
+T Nagar,1040.0,3,3.0,7.0,5,7,1.9,Yes,Unfurnished,157.49
+T Nagar,820.0,3,2.0,5.0,3,10,2.6,No,Unfurnished,115.54
+T Nagar,1430.0,3,3.0,2.0,13,20,5.6,Yes,Unfurnished,215.69
+T Nagar,920.0,2,1.0,10.0,4,7,5.0,No,Unfurnished,118.99
+Tambaram,930.0,2,1.0,29.0,14,14,1.8,Yes,Fully furnished,50.51
+Velachery,700.0,2,1.0,13.0,7,7,3.8,Yes,Fully furnished,64.57
+Velachery,850.0,2,,18.0,1,4,4.0,Yes,Semi-furnished,72.29
+Porur,1360.0,3,3.0,11.0,5,5,4.6,Yes,Semi-furnished,85.67
+Anna Nagar,640.0,2,1.0,10.0,1,7,1.7,Yes,Unfurnished,85.28
+Adyar,1070.0,3,3.0,1.0,4,7,8.4,Yes,Unfurnished,137.16
+Porur,1390.0,3,3.0,6.0,5,10,1.5,Yes,Semi-furnished,99.44
+Tambaram,970.0,3,3.0,7.0,0,7,0.8,No,Semi-furnished,52.51
+T Nagar,1190.0,3,3.0,14.0,3,5,2.1,Yes,Unfurnished,157.16
+Porur,760.0,2,1.0,7.0,7,7,3.0,Yes,Unfurnished,50.62
+Adyar,1700.0,4,4.0,2.0,0,7,11.5,Yes,Unfurnished,208.99
+Velachery,1580.0,4,,1.0,4,4,1.3,No,Semi-furnished,140.69
+OMR,1190.0,3,3.0,7.0,2,5,2.5,Yes,Semi-furnished,92.9
+T Nagar,620.0,1,1.0,9.0,0,7,1.6,Yes,Semi-furnished,97.93
+Velachery,780.0,1,1.0,30.0,5,10,2.9,No,Semi-furnished,54.56
+OMR,1520.0,3,3.0,3.0,3,5,2.2,Yes,Semi-furnished,130.93
+OMR,1940.0,4,3.0,5.0,6,10,6.2,Yes,Fully furnished,158.3
+Anna Nagar,1210.0,3,2.0,5.0,5,7,1.3,Yes,Semi-furnished,161.73
+Porur,1660.0,4,3.0,24.0,2,5,1.6,Yes,Unfurnished,100.88
+Adyar,900.0,1,1.0,7.0,3,4,3.9,Yes,Fully furnished,137.11
+Sholinganallur,1030.0,2,2.0,7.0,2,10,2.7,Yes,Unfurnished,75.95
+Anna Nagar,1100.0,3,2.0,12.0,15,20,5.6,Yes,Semi-furnished,149.13
+T Nagar,1260.0,3,2.0,17.0,4,10,1.7,Yes,Unfurnished,184.99
+Anna Nagar,660.0,1,1.0,9.0,0,4,5.1,Yes,Unfurnished,72.61
+Sholinganallur,1500.0,4,3.0,13.0,9,10,1.8,No,Fully furnished,109.77
+T Nagar,1700.0,3,3.0,2.0,2,7,1.4,Yes,Unfurnished,277.36
+OMR,750.0,1,1.0,17.0,6,20,4.9,No,Unfurnished,42.93
+Sholinganallur,700.0,1,,14.0,1,4,3.3,Yes,Unfurnished,43.38
+Sholinganallur,1230.0,3,2.0,36.0,10,10,3.2,No,Fully furnished,76.03
+Adyar,890.0,2,2.0,8.0,5,7,1.0,Yes,Unfurnished,108.17
+OMR,500.0,2,1.0,20.0,3,14,1.7,Yes,Unfurnished,31.66
+OMR,1440.0,3,2.0,15.0,0,7,3.3,No,Fully furnished,107.49
+Porur,1160.0,2,1.0,8.0,0,4,1.6,No,Semi-furnished,62.11
+Velachery,940.0,2,2.0,1.0,3,10,1.1,No,Unfurnished,95.44
+Velachery,2210.0,4,4.0,16.0,4,7,1.6,Yes,Unfurnished,182.54
+Adyar,1150.0,2,2.0,9.0,0,4,2.6,Yes,Fully furnished,160.5
+Adyar,860.0,1,1.0,23.0,1,4,0.9,No,Unfurnished,91.26
+OMR,1140.0,2,1.0,9.0,0,5,4.9,Yes,Semi-furnished,80.27
+Adyar,780.0,2,1.0,2.0,3,7,0.7,No,Unfurnished,113.11
+Anna Nagar,860.0,2,1.0,9.0,3,7,2.2,Yes,Unfurnished,105.66
+Velachery,1250.0,3,3.0,,3,4,3.0,No,Fully furnished,107.35
+Adyar,920.0,1,1.0,12.0,1,4,1.6,Yes,Fully furnished,129.34
+Adyar,950.0,1,1.0,13.0,5,10,2.5,Yes,Unfurnished,139.0
+Sholinganallur,1910.0,4,4.0,8.0,3,7,0.4,Yes,Semi-furnished,150.14
+Velachery,1460.0,4,4.0,2.0,1,10,1.7,Yes,Unfurnished,147.86
+Anna Nagar,1430.0,3,3.0,3.0,1,5,4.0,Yes,Semi-furnished,196.33
+Porur,1310.0,3,3.0,9.0,4,5,3.1,Yes,Semi-furnished,78.44
+Adyar,1290.0,3,3.0,,8,10,2.0,Yes,Unfurnished,205.05
+T Nagar,1780.0,4,4.0,17.0,0,4,3.5,Yes,Semi-furnished,232.45
+Sholinganallur,1090.0,3,3.0,9.0,0,4,2.0,Yes,Unfurnished,98.79
+Sholinganallur,2030.0,4,4.0,17.0,3,5,1.9,Yes,Unfurnished,169.52
+Porur,800.0,1,1.0,10.0,6,7,4.5,No,Semi-furnished,50.94
+Adyar,1010.0,2,2.0,6.0,3,4,1.9,Yes,Unfurnished,142.03
+Velachery,700.0,1,1.0,26.0,13,20,1.5,No,Unfurnished,52.45
+Adyar,980.0,2,1.0,8.0,4,4,4.6,Yes,Unfurnished,115.55
+Anna Nagar,1310.0,2,2.0,8.0,0,4,9.8,Yes,Semi-furnished,147.37
+Adyar,1780.0,4,4.0,10.0,9,10,0.3,Yes,Unfurnished,266.3
+Anna Nagar,880.0,2,,16.0,1,4,6.4,Yes,Semi-furnished,93.65
+Porur,1100.0,2,2.0,7.0,3,5,7.6,No,Unfurnished,61.54
+Adyar,980.0,2,1.0,10.0,2,5,1.5,Yes,Semi-furnished,146.96
+Anna Nagar,860.0,2,2.0,5.0,0,5,0.8,No,Unfurnished,119.71
+Sholinganallur,740.0,1,1.0,12.0,5,10,1.2,No,Unfurnished,56.41
+Velachery,1120.0,2,1.0,1.0,3,4,4.2,No,Unfurnished,99.48
+Velachery,620.0,2,1.0,5.0,5,7,1.4,Yes,Semi-furnished,65.43
+Adyar,1140.0,3,2.0,,3,4,0.5,Yes,Unfurnished,197.72
+Tambaram,1110.0,2,2.0,7.0,0,7,0.5,Yes,Unfurnished,51.43
+Porur,890.0,1,1.0,6.0,18,20,3.7,Yes,Fully furnished,65.1
+OMR,790.0,1,1.0,16.0,1,10,2.6,Yes,Unfurnished,53.07
+OMR,700.0,2,1.0,14.0,0,20,2.7,No,Unfurnished,43.92
+Adyar,2040.0,4,4.0,4.0,5,7,2.1,No,Unfurnished,315.74
+T Nagar,710.0,2,2.0,10.0,4,4,5.7,No,Semi-furnished,103.86
+OMR,1840.0,3,,21.0,0,5,2.1,Yes,Fully furnished,145.1
+Sholinganallur,1340.0,3,2.0,5.0,6,10,2.7,Yes,Unfurnished,104.9
+Tambaram,980.0,2,2.0,7.0,4,4,5.6,Yes,Semi-furnished,53.18
+Porur,750.0,2,1.0,12.0,6,10,3.8,Yes,Unfurnished,48.24
+OMR,1550.0,3,3.0,3.0,2,5,0.8,No,Fully furnished,136.73
+Adyar,1950.0,5,4.0,8.0,1,14,7.4,Yes,Semi-furnished,240.18
+Sholinganallur,810.0,1,1.0,19.0,0,5,1.3,Yes,Semi-furnished,63.21
+Adyar,1000.0,1,1.0,,5,5,0.9,Yes,Unfurnished,115.56
+Anna Nagar,1560.0,3,3.0,4.0,4,5,3.6,Yes,Semi-furnished,219.3
+Porur,1230.0,2,2.0,19.0,2,7,0.7,No,Semi-furnished,73.92
+Tambaram,2130.0,4,3.0,3.0,5,20,1.6,Yes,Unfurnished,121.71
+Tambaram,910.0,2,1.0,28.0,7,7,5.0,Yes,Unfurnished,36.7
+Velachery,1320.0,3,3.0,13.0,10,10,3.7,Yes,Unfurnished,112.66
+Anna Nagar,730.0,2,2.0,8.0,5,7,2.6,No,Semi-furnished,105.35
+Adyar,2200.0,4,4.0,7.0,4,4,6.1,No,Fully furnished,299.4
+Tambaram,860.0,2,1.0,13.0,5,7,1.8,Yes,Semi-furnished,51.3
+Sholinganallur,530.0,1,1.0,23.0,7,7,1.1,No,Unfurnished,34.08
+T Nagar,1060.0,3,3.0,14.0,6,7,5.7,Yes,Unfurnished,119.15
+Tambaram,1050.0,2,2.0,19.0,5,5,6.7,Yes,Semi-furnished,44.74
+Velachery,2070.0,5,4.0,17.0,3,5,2.8,Yes,Unfurnished,172.09
+Velachery,980.0,2,2.0,,0,5,3.7,Yes,Unfurnished,82.62
+OMR,1100.0,1,1.0,31.0,3,4,4.1,No,Fully furnished,67.1
+Adyar,1340.0,2,1.0,19.0,0,4,2.4,No,Unfurnished,166.93
+Velachery,1860.0,3,3.0,10.0,4,5,0.3,Yes,Semi-furnished,212.96
+Anna Nagar,1080.0,2,2.0,12.0,3,7,4.1,Yes,Unfurnished,137.69
+Porur,1550.0,3,3.0,3.0,4,14,2.0,Yes,Fully furnished,126.21
+OMR,1310.0,2,1.0,2.0,4,10,3.2,No,Unfurnished,88.96
+Tambaram,1000.0,2,1.0,7.0,6,7,2.5,No,Fully furnished,61.34
+Sholinganallur,1130.0,3,3.0,9.0,4,10,5.7,Yes,Semi-furnished,81.49
+Velachery,1110.0,2,2.0,7.0,3,5,3.6,No,Fully furnished,99.44
+T Nagar,810.0,1,1.0,8.0,2,4,2.7,Yes,Semi-furnished,127.46
+Sholinganallur,1640.0,3,3.0,18.0,6,10,0.3,Yes,Unfurnished,129.91
+OMR,700.0,1,1.0,11.0,8,10,1.8,Yes,Unfurnished,56.45
+Adyar,1620.0,3,2.0,2.0,6,10,7.0,No,Fully furnished,212.57
+Adyar,1510.0,3,2.0,15.0,11,14,8.5,Yes,Unfurnished,192.66
+Sholinganallur,1070.0,3,3.0,15.0,6,10,4.6,Yes,Semi-furnished,82.03
+OMR,850.0,1,1.0,9.0,13,14,2.9,Yes,Semi-furnished,66.59
+Adyar,1020.0,2,2.0,11.0,3,4,2.2,Yes,Unfurnished,129.34
+OMR,1290.0,3,3.0,6.0,14,20,0.3,No,Unfurnished,94.93
+OMR,1410.0,3,3.0,13.0,2,7,1.3,No,Unfurnished,84.39
+Velachery,1210.0,2,1.0,6.0,7,7,3.6,Yes,Unfurnished,129.96
+Sholinganallur,1530.0,3,3.0,9.0,4,7,2.0,Yes,Unfurnished,109.37
+Sholinganallur,920.0,2,1.0,17.0,0,5,4.0,Yes,Unfurnished,64.36
+Anna Nagar,1190.0,2,1.0,10.0,0,5,3.7,Yes,Semi-furnished,145.54
+Anna Nagar,660.0,1,1.0,10.0,0,14,6.7,Yes,Fully furnished,76.33
+Velachery,1420.0,3,2.0,23.0,5,7,5.9,No,Unfurnished,96.28
+Tambaram,1160.0,2,1.0,8.0,9,20,4.0,Yes,Unfurnished,62.77
+OMR,960.0,2,1.0,18.0,3,4,4.4,No,Unfurnished,60.65
+Porur,1610.0,4,4.0,11.0,7,7,6.4,Yes,Unfurnished,104.59
+OMR,1380.0,3,3.0,6.0,7,7,4.4,Yes,Unfurnished,100.7
+Anna Nagar,430.0,1,1.0,7.0,1,4,1.4,Yes,Unfurnished,51.3
+Tambaram,1110.0,2,2.0,14.0,4,7,2.8,Yes,Semi-furnished,50.38
+Adyar,680.0,1,1.0,26.0,0,5,3.8,No,Semi-furnished,82.48
+Porur,1560.0,3,3.0,5.0,0,5,8.1,Yes,Fully furnished,91.47
+Anna Nagar,2500.0,5,4.0,4.0,0,4,2.8,Yes,Semi-furnished,299.21
+OMR,930.0,2,1.0,22.0,0,7,1.1,Yes,Semi-furnished,65.88
+Sholinganallur,1130.0,2,1.0,16.0,2,10,8.0,Yes,Fully furnished,67.66
+OMR,1010.0,2,1.0,11.0,11,14,0.5,No,Unfurnished,81.25
+Adyar,1240.0,3,2.0,3.0,12,14,3.1,Yes,Unfurnished,204.6
+Velachery,1360.0,3,3.0,19.0,9,20,2.1,Yes,Unfurnished,124.44
+Porur,1680.0,3,2.0,3.0,7,20,2.4,Yes,Semi-furnished,141.54
+Adyar,790.0,2,1.0,17.0,10,10,8.5,Yes,Semi-furnished,83.94
+T Nagar,1850.0,4,3.0,8.0,5,5,1.5,Yes,Semi-furnished,269.84
+Adyar,810.0,2,2.0,10.0,2,7,0.8,Yes,Unfurnished,111.14
+OMR,1210.0,3,2.0,7.0,4,4,2.4,No,Semi-furnished,88.43
+Velachery,1610.0,3,2.0,5.0,5,7,2.2,Yes,Unfurnished,157.74
+OMR,55.0,3,3.0,7.0,4,5,3.7,Yes,Semi-furnished,106.83
+T Nagar,810.0,3,2.0,14.0,6,7,1.9,Yes,Fully furnished,122.36
+Porur,870.0,1,1.0,1.0,10,10,1.5,Yes,Unfurnished,59.55
+Anna Nagar,940.0,2,1.0,3.0,3,4,2.6,Yes,Semi-furnished,138.09
+Sholinganallur,1080.0,3,3.0,15.0,3,14,2.3,No,Semi-furnished,77.49
+Sholinganallur,1610.0,3,3.0,11.0,3,4,1.2,Yes,Semi-furnished,141.1
+OMR,720.0,1,1.0,28.0,1,7,1.1,Yes,Unfurnished,49.89
+OMR,1280.0,3,2.0,3.0,3,4,2.6,Yes,Semi-furnished,100.94
+Tambaram,1350.0,4,4.0,4.0,1,4,4.7,Yes,Unfurnished,71.67
+T Nagar,1320.0,2,1.0,9.0,2,7,2.9,No,Unfurnished,166.76
+Tambaram,1280.0,3,2.0,10.0,0,5,1.4,No,Unfurnished,67.72
+T Nagar,1820.0,4,4.0,11.0,1,4,1.4,Yes,Fully furnished,294.99
+Porur,1290.0,3,2.0,,13,14,1.5,No,Unfurnished,92.16
+Velachery,1460.0,3,2.0,15.0,3,4,1.8,Yes,Unfurnished,138.4
+OMR,1320.0,3,2.0,2.0,4,20,9.4,Yes,Fully furnished,83.62
+Sholinganallur,1990.0,4,4.0,11.0,7,7,4.0,Yes,Unfurnished,159.63
+Adyar,590.0,1,1.0,6.0,3,5,2.1,Yes,Semi-furnished,90.08
+Tambaram,1680.0,4,4.0,6.0,2,4,0.8,Yes,Fully furnished,117.08
+OMR,1010.0,3,3.0,25.0,4,14,6.0,Yes,Semi-furnished,50.3
+Velachery,1000.0,2,1.0,7.0,4,4,3.2,Yes,Unfurnished,92.47
+Velachery,800.0,2,2.0,20.0,5,10,7.7,Yes,Semi-furnished,71.5
+Adyar,590.0,1,1.0,39.0,7,7,6.0,Yes,Unfurnished,52.11
+T Nagar,970.0,2,1.0,7.0,3,7,2.1,Yes,Unfurnished,140.54
+OMR,880.0,2,2.0,9.0,3,4,4.2,Yes,Semi-furnished,71.71
+Adyar,1290.0,3,3.0,9.0,4,5,0.3,No,Semi-furnished,226.8
+Porur,680.0,1,1.0,10.0,1,4,2.4,Yes,Fully furnished,49.48
+Sholinganallur,1760.0,3,3.0,23.0,2,10,2.6,Yes,Semi-furnished,114.71
+Sholinganallur,1200.0,3,2.0,16.0,6,10,2.3,Yes,Fully furnished,95.12
+Sholinganallur,1010.0,3,2.0,10.0,1,4,1.3,Yes,Unfurnished,76.15
+Tambaram,870.0,2,2.0,10.0,6,7,1.8,No,Unfurnished,42.55
+Anna Nagar,850.0,2,2.0,5.0,0,4,0.6,No,Unfurnished,103.73
+Sholinganallur,760.0,1,1.0,12.0,9,10,6.3,Yes,Semi-furnished,58.24
+Anna Nagar,920.0,2,1.0,3.0,1,4,0.8,Yes,Semi-furnished,134.42
+Tambaram,1100.0,2,2.0,5.0,1,4,1.2,Yes,Semi-furnished,65.58
+Tambaram,1040.0,2,2.0,10.0,5,5,10.7,No,Unfurnished,42.29
+OMR,690.0,1,1.0,5.0,2,20,1.7,Yes,Unfurnished,46.96
+OMR,1010.0,2,2.0,3.0,14,14,6.2,Yes,Unfurnished,78.78
+Anna Nagar,820.0,1,1.0,8.0,3,5,6.2,No,Unfurnished,93.88
+OMR,1160.0,3,3.0,4.0,0,10,1.5,No,Unfurnished,78.27
+T Nagar,2040.0,4,3.0,13.0,2,5,2.4,Yes,Semi-furnished,287.75
+Anna Nagar,1350.0,3,3.0,10.0,4,4,0.7,Yes,Unfurnished,188.27
+Anna Nagar,990.0,2,2.0,3.0,1,14,4.0,Yes,Fully furnished,140.93
+Tambaram,640.0,2,1.0,12.0,3,4,8.7,Yes,Semi-furnished,28.06
+Sholinganallur,690.0,1,1.0,,5,10,4.5,Yes,Unfurnished,52.59
+Anna Nagar,630.0,2,2.0,10.0,1,20,0.6,No,Unfurnished,85.87
+Adyar,1400.0,3,3.0,8.0,2,4,10.8,Yes,Unfurnished,148.44
+T Nagar,850.0,2,2.0,7.0,2,14,2.4,Yes,Semi-furnished,129.75
+Anna Nagar,1120.0,2,2.0,28.0,4,10,5.6,Yes,Unfurnished,100.44
+Anna Nagar,900.0,2,1.0,10.0,4,4,2.9,Yes,Semi-furnished,118.57
+OMR,1130.0,2,2.0,9.0,4,5,2.6,Yes,Unfurnished,84.43
+Velachery,1750.0,4,4.0,7.0,1,5,6.5,No,Unfurnished,145.99
+Velachery,880.0,1,1.0,3.0,3,5,8.7,No,Fully furnished,75.93
+Anna Nagar,980.0,2,1.0,6.0,5,5,4.0,No,Semi-furnished,126.26
+Porur,840.0,1,1.0,13.0,1,5,6.4,Yes,Unfurnished,45.13
+T Nagar,1470.0,4,3.0,11.0,2,4,1.2,Yes,Unfurnished,218.1
+Velachery,780.0,1,1.0,11.0,2,5,2.3,No,Unfurnished,61.11
+OMR,760.0,1,1.0,10.0,5,5,2.2,Yes,Unfurnished,55.92
+Sholinganallur,700.0,1,1.0,4.0,5,7,1.4,Yes,Semi-furnished,62.75
+T Nagar,690.0,2,1.0,10.0,5,10,4.8,Yes,Semi-furnished,92.47
+Porur,1280.0,2,1.0,17.0,10,10,2.0,No,Semi-furnished,88.77
+T Nagar,2570.0,5,,9.0,1,7,1.6,No,Semi-furnished,364.28
+Sholinganallur,790.0,1,1.0,1.0,13,14,2.8,Yes,Semi-furnished,77.59
+Velachery,1510.0,2,2.0,5.0,4,7,1.6,Yes,Semi-furnished,149.7
+OMR,1200.0,2,2.0,2.0,1,5,0.4,Yes,Unfurnished,97.99
+Tambaram,760.0,2,1.0,4.0,2,4,2.1,No,Semi-furnished,46.87
+Porur,1000.0,2,2.0,32.0,0,10,0.5,Yes,Unfurnished,53.99
+Adyar,1020.0,3,3.0,7.0,0,7,6.6,Yes,Semi-furnished,134.63
+Anna Nagar,880.0,2,2.0,4.0,0,4,4.3,No,Unfurnished,99.5
+Sholinganallur,2080.0,4,4.0,2.0,6,7,3.9,No,Semi-furnished,166.16
+Adyar,590.0,1,1.0,7.0,20,20,2.7,Yes,Semi-furnished,78.95
+T Nagar,1250.0,3,3.0,20.0,7,7,1.5,Yes,Unfurnished,172.24
+Sholinganallur,1230.0,3,2.0,5.0,3,5,5.8,Yes,Semi-furnished,86.43
+Adyar,910.0,2,2.0,12.0,14,14,2.4,Yes,Semi-furnished,136.72
+Anna Nagar,1160.0,3,2.0,10.0,1,5,4.8,Yes,Semi-furnished,120.68
+Anna Nagar,1470.0,3,3.0,6.0,3,4,2.8,No,Unfurnished,173.05
+Adyar,1160.0,2,1.0,15.0,0,4,3.9,Yes,Unfurnished,138.96
+OMR,1260.0,3,3.0,7.0,12,20,3.4,Yes,Fully furnished,109.66
+OMR,1380.0,2,2.0,5.0,0,4,1.1,Yes,Unfurnished,89.94
+Velachery,560.0,1,1.0,5.0,2,10,1.1,Yes,Unfurnished,53.12
+Adyar,1790.0,4,4.0,11.0,3,4,2.9,No,Semi-furnished,286.08
+Tambaram,2330.0,5,5.0,28.0,5,5,0.8,Yes,Unfurnished,113.39
+Tambaram,1520.0,4,3.0,17.0,0,5,1.8,No,Unfurnished,69.81
+OMR,1540.0,2,2.0,5.0,4,5,2.1,No,Unfurnished,89.55
+Anna Nagar,690.0,2,2.0,9.0,4,4,3.2,Yes,Unfurnished,82.53
+OMR,1060.0,3,3.0,5.0,4,5,2.3,Yes,Unfurnished,83.22
+OMR,840.0,1,1.0,4.0,3,10,5.3,Yes,Semi-furnished,61.6
+Velachery,910.0,2,2.0,2.0,5,7,2.6,No,Unfurnished,90.06
+Tambaram,1510.0,3,2.0,12.0,0,4,0.6,Yes,Fully furnished,92.62
+Velachery,840.0,2,1.0,6.0,12,14,1.7,Yes,Unfurnished,88.47
+OMR,1050.0,2,2.0,8.0,13,14,0.6,No,Unfurnished,87.44
+Anna Nagar,590.0,1,1.0,12.0,2,7,3.4,Yes,Semi-furnished,64.65
+OMR,1040.0,3,3.0,3.0,2,5,7.5,Yes,Unfurnished,81.83
+Tambaram,1130.0,3,2.0,3.0,0,4,2.0,No,Semi-furnished,59.5
+Porur,870.0,2,2.0,12.0,3,4,4.2,Yes,Semi-furnished,53.84
+T Nagar,870.0,1,1.0,4.0,5,5,6.6,Yes,Semi-furnished,141.49
+Sholinganallur,2050.0,5,5.0,4.0,1,4,2.2,Yes,Fully furnished,190.18
+Porur,740.0,1,1.0,16.0,0,20,5.2,Yes,Unfurnished,45.01
+Velachery,780.0,2,1.0,,1,7,5.3,Yes,Fully furnished,68.6
+Velachery,840.0,2,1.0,20.0,1,5,4.5,No,Unfurnished,62.05
+Tambaram,1630.0,3,2.0,25.0,6,7,4.5,No,Semi-furnished,74.09
+Anna Nagar,2200.0,4,4.0,22.0,2,4,3.7,No,Unfurnished,207.2
+Porur,1230.0,3,3.0,2.0,0,14,0.5,Yes,Semi-furnished,92.29
+Porur,870.0,2,1.0,10.0,0,7,0.9,No,Semi-furnished,56.91
+OMR,960.0,1,1.0,16.0,1,10,1.7,Yes,Fully furnished,68.39
+Tambaram,1560.0,3,3.0,11.0,1,4,1.5,Yes,Unfurnished,76.28
+OMR,810.0,2,1.0,7.0,1,7,5.5,No,Unfurnished,45.66
+OMR,1780.0,4,4.0,4.0,9,10,4.7,Yes,Semi-furnished,144.16
+T Nagar,1760.0,3,,14.0,2,5,3.0,Yes,Semi-furnished,251.62
+Sholinganallur,1130.0,2,2.0,2.0,3,4,4.2,Yes,Unfurnished,98.25
+Velachery,1360.0,3,2.0,2.0,7,7,2.4,No,Semi-furnished,138.09
+Porur,1410.0,3,2.0,4.0,8,14,2.1,No,Unfurnished,96.52
+Velachery,1840.0,4,4.0,9.0,0,7,1.8,Yes,Fully furnished,163.33
+Sholinganallur,780.0,1,1.0,20.0,0,20,2.4,Yes,Fully furnished,58.07
+Sholinganallur,1620.0,3,2.0,7.0,1,7,1.2,No,Unfurnished,120.81
+Adyar,970.0,2,1.0,16.0,6,14,2.1,No,Semi-furnished,149.03
+Sholinganallur,850.0,1,1.0,4.0,1,4,5.9,No,Fully furnished,77.3
+OMR,1140.0,2,2.0,6.0,0,7,0.3,Yes,Unfurnished,96.73
+Adyar,1020.0,2,1.0,6.0,2,7,1.9,No,Semi-furnished,132.34
+OMR,790.0,2,1.0,5.0,2,5,12.7,Yes,Semi-furnished,43.14
+Adyar,650.0,2,2.0,18.0,5,14,4.2,Yes,Semi-furnished,80.4
+OMR,810.0,2,2.0,2.0,1,4,3.0,Yes,Unfurnished,55.45
+Anna Nagar,1780.0,4,3.0,18.0,0,7,1.6,Yes,Semi-furnished,241.38
+Velachery,2100.0,5,5.0,11.0,2,5,1.8,Yes,Unfurnished,192.3
+T Nagar,1360.0,3,3.0,14.0,3,20,7.6,Yes,Unfurnished,157.38
+OMR,1630.0,4,3.0,,3,10,6.1,Yes,Unfurnished,109.03
+Tambaram,930.0,3,3.0,13.0,4,4,5.8,No,Fully furnished,50.05
+Sholinganallur,1070.0,3,2.0,2.0,3,4,5.3,Yes,Unfurnished,76.5
+Velachery,1210.0,3,3.0,8.0,4,4,2.2,Yes,Unfurnished,118.98
+OMR,770.0,1,1.0,11.0,2,4,3.1,Yes,Unfurnished,47.19
+Adyar,790.0,2,1.0,5.0,10,20,2.0,No,Semi-furnished,119.2
+Velachery,1140.0,3,3.0,2.0,13,14,0.2,Yes,Semi-furnished,126.88
+Sholinganallur,990.0,2,1.0,4.0,9,10,1.6,No,Semi-furnished,89.88
+Anna Nagar,770.0,1,1.0,7.0,2,5,0.5,Yes,Semi-furnished,111.37
+Tambaram,1250.0,2,2.0,6.0,3,7,3.6,No,Unfurnished,68.62
+Porur,1010.0,2,1.0,1.0,1,7,6.8,Yes,Unfurnished,67.12
+T Nagar,1540.0,4,4.0,13.0,1,14,5.6,No,Fully furnished,192.59
+Tambaram,1100.0,3,3.0,3.0,1,4,0.8,Yes,Unfurnished,56.31
+T Nagar,1000.0,2,1.0,10.0,1,4,0.4,Yes,Semi-furnished,144.88
+Sholinganallur,1150.0,3,2.0,5.0,6,7,2.4,Yes,Semi-furnished,97.07
+Adyar,1040.0,2,2.0,2.0,4,4,3.2,No,Semi-furnished,145.95
+Anna Nagar,880.0,2,1.0,15.0,7,20,1.7,Yes,Fully furnished,118.74
+Tambaram,960.0,2,1.0,7.0,4,4,3.5,No,Unfurnished,52.46
+Velachery,1410.0,3,2.0,11.0,17,20,1.4,Yes,Semi-furnished,158.18
+Anna Nagar,1360.0,3,2.0,11.0,3,4,3.3,No,Semi-furnished,163.75
+OMR,1680.0,3,3.0,10.0,3,4,6.0,Yes,Unfurnished,103.41
+T Nagar,630.0,1,1.0,5.0,2,5,3.1,No,Unfurnished,86.52
+OMR,970.0,1,1.0,11.0,2,7,2.8,Yes,Unfurnished,66.23
+Porur,960.0,2,2.0,15.0,1,20,2.2,Yes,Semi-furnished,62.36
+Tambaram,1160.0,2,2.0,5.0,1,7,5.5,No,Semi-furnished,49.64
+Adyar,950.0,2,1.0,3.0,6,14,1.5,No,Unfurnished,133.78
+OMR,930.0,2,2.0,5.0,1,14,2.7,No,Semi-furnished,57.23
+Sholinganallur,1420.0,3,3.0,17.0,1,20,1.8,Yes,Semi-furnished,105.7
+Velachery,1170.0,3,3.0,8.0,2,5,2.1,Yes,Unfurnished,114.35
+Tambaram,750.0,1,1.0,21.0,4,7,2.4,Yes,Unfurnished,32.44
+Adyar,1710.0,4,3.0,6.0,3,4,0.5,No,Semi-furnished,252.94
+Tambaram,1530.0,3,2.0,8.0,2,5,4.2,Yes,Semi-furnished,75.88
+OMR,910.0,1,1.0,21.0,1,5,6.9,Yes,Semi-furnished,48.6
+Sholinganallur,1450.0,3,2.0,23.0,0,4,7.4,Yes,Unfurnished,95.29
+Tambaram,860.0,2,1.0,14.0,14,14,8.2,No,Unfurnished,40.21
+Tambaram,1590.0,3,2.0,3.0,4,5,0.3,Yes,Fully furnished,108.15
+Adyar,1020.0,3,,9.0,0,4,2.2,Yes,Semi-furnished,135.63
+Porur,840.0,3,3.0,8.0,4,4,2.3,Yes,Unfurnished,60.14
+Anna Nagar,970.0,2,2.0,3.0,3,4,4.2,No,Unfurnished,119.02
+T Nagar,850.0,2,2.0,19.0,3,10,2.2,Yes,Semi-furnished,121.05
+Velachery,1170.0,1,1.0,11.0,1,7,2.8,No,Unfurnished,90.66
+OMR,1170.0,2,1.0,4.0,7,7,1.2,Yes,Unfurnished,94.15
+OMR,1110.0,2,2.0,3.0,5,5,5.8,Yes,Semi-furnished,78.8
+Sholinganallur,920.0,1,1.0,10.0,9,20,1.1,Yes,Unfurnished,70.41
+Adyar,380.0,1,1.0,2.0,0,5,2.9,Yes,Fully furnished,66.2
+Anna Nagar,1130.0,3,2.0,16.0,2,7,10.2,Yes,Unfurnished,114.8
+Velachery,590.0,1,1.0,6.0,10,10,3.2,Yes,Fully furnished,61.22
+Tambaram,1190.0,2,2.0,3.0,19,20,2.2,Yes,Unfurnished,64.26
+OMR,1600.0,3,2.0,12.0,6,14,6.0,No,Unfurnished,93.41
+OMR,1200.0,3,2.0,,4,14,5.0,No,Semi-furnished,78.55
+Tambaram,970.0,1,1.0,8.0,1,4,2.5,No,Semi-furnished,47.44
+Porur,1040.0,2,1.0,9.0,17,20,2.8,Yes,Unfurnished,66.88
+T Nagar,1050.0,3,3.0,4.0,0,14,3.8,No,Semi-furnished,138.43
+Adyar,920.0,2,1.0,11.0,3,5,7.7,Yes,Semi-furnished,110.38
+OMR,910.0,2,1.0,19.0,3,14,2.0,No,Semi-furnished,60.63
+Sholinganallur,810.0,2,2.0,17.0,10,20,4.1,No,Unfurnished,49.03
+OMR,1630.0,3,2.0,8.0,4,10,1.6,Yes,Semi-furnished,126.32
+Adyar,1090.0,2,2.0,14.0,6,10,0.6,Yes,Semi-furnished,147.46
+Velachery,1510.0,3,,3.0,14,14,3.7,Yes,Unfurnished,141.65
+Velachery,1010.0,2,2.0,7.0,7,14,1.2,Yes,Fully furnished,109.88
+OMR,1130.0,3,2.0,17.0,10,10,2.3,No,Semi-furnished,75.69
+OMR,1040.0,3,3.0,3.0,2,4,5.4,Yes,Unfurnished,75.57
+Sholinganallur,1280.0,3,3.0,10.0,0,4,1.2,Yes,Unfurnished,104.06
+Velachery,1440.0,2,1.0,15.0,4,4,2.4,Yes,Unfurnished,123.31
+Velachery,1190.0,2,1.0,9.0,4,7,2.2,Yes,Unfurnished,105.98
+OMR,880.0,1,1.0,25.0,4,4,0.9,Yes,Unfurnished,64.18
+Sholinganallur,850.0,2,2.0,6.0,0,7,2.7,No,Semi-furnished,74.96
+Porur,1900.0,4,3.0,6.0,18,20,4.1,Yes,Unfurnished,140.84
+OMR,1000.0,2,1.0,2.0,2,20,0.6,Yes,Semi-furnished,81.24
+Tambaram,1000.0,2,1.0,10.0,0,4,1.9,Yes,Semi-furnished,57.39
+OMR,1780.0,3,2.0,9.0,6,10,3.5,No,Unfurnished,136.32
+Sholinganallur,1580.0,3,3.0,4.0,0,4,4.1,No,Unfurnished,108.9
+T Nagar,1310.0,3,3.0,11.0,7,14,3.4,Yes,Unfurnished,219.64
+Anna Nagar,960.0,2,1.0,22.0,4,4,10.4,Yes,Semi-furnished,90.09
+Tambaram,2390.0,5,5.0,6.0,4,4,4.6,No,Unfurnished,127.99
+T Nagar,1250.0,3,3.0,20.0,4,5,4.9,Yes,Unfurnished,147.35
+Tambaram,1320.0,3,3.0,14.0,4,4,2.0,Yes,Semi-furnished,70.63
+OMR,1040.0,2,2.0,7.0,10,10,3.9,Yes,Semi-furnished,78.9
+OMR,690.0,1,1.0,1.0,0,4,5.0,Yes,Unfurnished,47.86
+Adyar,710.0,1,1.0,8.0,0,10,2.9,No,Semi-furnished,99.87
+Tambaram,1260.0,3,3.0,4.0,13,20,2.0,Yes,Unfurnished,70.82
+Adyar,1250.0,2,2.0,11.0,5,7,6.2,No,Fully furnished,157.2
+Sholinganallur,1020.0,2,2.0,6.0,6,7,1.9,No,Unfurnished,85.38
+Tambaram,750.0,1,1.0,7.0,2,20,1.4,No,Semi-furnished,38.99
+T Nagar,680.0,2,2.0,5.0,4,5,3.3,No,Unfurnished,113.64
+Anna Nagar,990.0,2,2.0,5.0,4,14,3.9,No,Semi-furnished,114.38
+Sholinganallur,680.0,1,1.0,11.0,6,10,2.5,Yes,Unfurnished,65.56
+OMR,1480.0,3,2.0,2.0,4,4,1.6,Yes,Unfurnished,110.8
+Anna Nagar,1610.0,3,3.0,18.0,3,5,3.7,Yes,Unfurnished,198.51
+OMR,2800.0,5,4.0,13.0,8,10,1.9,Yes,Semi-furnished,243.38
+T Nagar,1470.0,3,2.0,1.0,2,4,1.9,Yes,Semi-furnished,250.88
+Velachery,900.0,1,1.0,10.0,13,14,2.1,No,Semi-furnished,79.27
+Porur,830.0,2,2.0,6.0,6,14,0.6,Yes,Fully furnished,67.17
+Sholinganallur,380.0,1,1.0,5.0,0,10,1.3,Yes,Unfurnished,30.77
+Tambaram,900.0,2,1.0,7.0,8,14,0.9,Yes,Semi-furnished,57.79
+Anna Nagar,1040.0,3,3.0,7.0,1,7,4.4,Yes,Fully furnished,151.23
+OMR,1510.0,3,3.0,4.0,13,14,4.0,No,Semi-furnished,126.78
+OMR,1350.0,3,3.0,6.0,7,7,0.5,No,Semi-furnished,121.42
+Sholinganallur,4800.0,5,5.0,17.0,2,5,1.2,Yes,Semi-furnished,1024.32
+Adyar,1180.0,2,2.0,2.0,9,10,2.5,No,Unfurnished,188.81
+OMR,1370.0,3,2.0,15.0,3,7,8.3,No,Semi-furnished,67.01
+Sholinganallur,1770.0,4,3.0,4.0,5,5,2.9,Yes,Unfurnished,147.95
+Velachery,770.0,2,2.0,12.0,2,5,2.2,No,Semi-furnished,62.25
+T Nagar,950.0,2,1.0,2.0,4,5,4.9,Yes,Unfurnished,121.29
+OMR,700.0,1,1.0,4.0,5,5,2.9,Yes,Semi-furnished,59.22
+Velachery,1880.0,4,4.0,7.0,4,10,2.1,No,Semi-furnished,177.88
+Sholinganallur,1690.0,4,4.0,1.0,2,10,0.5,Yes,Semi-furnished,166.04
+Adyar,1410.0,3,2.0,3.0,5,10,4.9,No,Semi-furnished,169.79
+Anna Nagar,740.0,2,1.0,22.0,6,14,6.9,Yes,Semi-furnished,72.05

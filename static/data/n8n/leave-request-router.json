@@ -1,0 +1,135 @@
+{
+  "name": "Leave request router",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "a1",
+      "name": "When clicking 'Execute workflow'",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [\n  { json: { request_id: 'LR-0101', emp_id: 'KA-1042', name: 'Priya Raman', leave_type: 'CL', days: 2 } },\n  { json: { request_id: 'LR-0102', emp_id: 'KA-1013', name: 'Mohammed Irfan', leave_type: 'EL', days: 8 } },\n  { json: { request_id: 'LR-0103', emp_id: 'KA-1034', name: 'Revathi Shankar', leave_type: 'SL', days: 3 } }\n];"
+      },
+      "id": "a2",
+      "name": "New leave requests",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json.days }}",
+              "rightValue": 5,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "a3",
+      "name": "More than 5 days?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        440,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return $input.all().map(i => ({ json: { ...i.json, route: 'HR approval', message: `${i.json.name}: ${i.json.days} days of ${i.json.leave_type} sent to HR for approval` } }));"
+      },
+      "id": "a4",
+      "name": "Send to HR",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        -100
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return $input.all().map(i => ({ json: { ...i.json, route: 'manager', message: `${i.json.name}: ${i.json.days} days of ${i.json.leave_type} sent to the manager` } }));"
+      },
+      "id": "a5",
+      "name": "Send to manager",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        100
+      ]
+    }
+  ],
+  "connections": {
+    "When clicking 'Execute workflow'": {
+      "main": [
+        [
+          {
+            "node": "New leave requests",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "New leave requests": {
+      "main": [
+        [
+          {
+            "node": "More than 5 days?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "More than 5 days?": {
+      "main": [
+        [
+          {
+            "node": "Send to HR",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send to manager",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "id": "LeaveRouter00001",
+  "active": false
+}

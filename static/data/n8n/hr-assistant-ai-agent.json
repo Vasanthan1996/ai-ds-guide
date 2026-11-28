@@ -1,0 +1,190 @@
+{
+  "name": "HR assistant (AI Agent)",
+  "nodes": [
+    {
+      "parameters": {
+        "public": false,
+        "options": {}
+      },
+      "id": "n1",
+      "name": "When chat message received",
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "7f6c1d2e-hr-assistant"
+    },
+    {
+      "parameters": {
+        "options": {
+          "systemMessage": "You are Kaveri Analytics' HR & IT assistant. Use the tools; never guess balances or policy. Ask before filing anything."
+        }
+      },
+      "id": "n2",
+      "name": "HR Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        300,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "id",
+          "value": "claude-sonnet-5-5"
+        },
+        "options": {}
+      },
+      "id": "n3",
+      "name": "Claude Sonnet 5.5",
+      "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
+      "typeVersion": 1.6,
+      "position": [
+        80,
+        260
+      ],
+      "credentials": {
+        "anthropicApi": {
+          "id": "REPLACE_ME",
+          "name": "Anthropic account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "contextWindowLength": 10
+      },
+      "id": "n4",
+      "name": "Simple Memory",
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.4,
+      "position": [
+        260,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "endpointUrl": "https://hr.kaveri-analytics.example/mcp",
+        "serverTransport": "httpStreamable"
+      },
+      "id": "n5",
+      "name": "Kaveri HR MCP server",
+      "type": "@n8n/n8n-nodes-langchain.mcpClientTool",
+      "typeVersion": 1.4,
+      "position": [
+        440,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "description": "Calculate the per diem: metro cities Rs 2,500 per day, elsewhere Rs 1,800 per day.",
+        "jsCode": "const metro = ['mumbai','delhi','bengaluru','chennai','hyderabad','kolkata','pune'];\nconst rate = metro.includes(query.city.toLowerCase()) ? 2500 : 1800;\nreturn String(rate * query.days);"
+      },
+      "id": "n6",
+      "name": "calculate_per_diem",
+      "type": "@n8n/n8n-nodes-langchain.toolCode",
+      "typeVersion": 1.3,
+      "position": [
+        620,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "toolDescription": "Raise an IT helpdesk ticket for the employee.",
+        "method": "POST",
+        "url": "https://helpdesk.kaveri-analytics.example/api/tickets",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ summary: $fromAI('summary'), priority: $fromAI('priority') }) }}",
+        "options": {}
+      },
+      "id": "n7",
+      "name": "create_it_ticket",
+      "type": "n8n-nodes-base.httpRequestTool",
+      "typeVersion": 4.5,
+      "position": [
+        800,
+        260
+      ]
+    }
+  ],
+  "connections": {
+    "When chat message received": {
+      "main": [
+        [
+          {
+            "node": "HR Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claude Sonnet 5.5": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "HR Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "HR Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Kaveri HR MCP server": {
+      "ai_tool": [
+        [
+          {
+            "node": "HR Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "calculate_per_diem": {
+      "ai_tool": [
+        [
+          {
+            "node": "HR Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "create_it_ticket": {
+      "ai_tool": [
+        [
+          {
+            "node": "HR Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

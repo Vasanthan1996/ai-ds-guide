@@ -1,0 +1,2026 @@
+customer_id,signup_date,age,gender,city,plan,contract,tenure_months,monthly_charges,total_charges,support_tickets,last_login_days,payment_method,satisfaction,churned
+C11971,2019-02-12,51.0,Female,Bengaluru,Premium,Monthly,77,1214.0,96303.6,0,8.0,Debit Card,5.0,No
+C11727,2024-12-06,48.0,Female,Bengaluru,Premium,Quarterly,6,1220.0,7591.58,1,10.0,Credit Card,5.0,No
+C10528,2020-12-05,40.0,Female,Kolkata,Premium,Quarterly,55,1215.0,68133.77,1,26.0,UPI,1.0,Yes
+C10995,2023-11-10,,Female,Pune,Standard,Quarterly,19,698.0,13261.83,3,10.0,UPI,2.0,No
+C11125,2024-10-16,56.0,Female,Mumbai,Basic,Quarterly,8,393.0,3236.42,1,9.0,UPI,4.0,No
+C11660,2020-09-01,37.0,Male,Chennai,Basic,Quarterly,58,490.0,29323.91,0,10.0,Wallet,4.0,No
+C10129,2020-02-13,38.0,Male,Chennai,Basic,Yearly,65,389.0,26115.8,2,5.0,UPI,3.0,No
+C10367,2021-06-30,,Male,Hyderabad,Basic,Monthly,48,316.0,14970.87,1,5.0,Debit Card,5.0,No
+C11306,2021-02-26,24.0,Male,Pune,Basic,Quarterly,52,385.0,19862.78,0,15.0,UPI,5.0,No
+C10234,2022-12-28,50.0,Male,Delhi,Premium,Yearly,30,1214.0,34748.12,6,24.0,UPI,2.0,Yes
+C11385,2024-04-01,36.0,Male,Kolkata,Basic,Monthly,15,333.0,4908.26,4,12.0,Net Banking,3.0,Yes
+C11780,2021-06-04,58.0,Female,Mumbai,Premium,Monthly,49,1209.0,57032.66,0,6.0,Wallet,3.0,Yes
+C11729,2022-06-29,27.0,Male,Chennai,Standard,Yearly,36,733.0,25325.13,0,24.0,UPI,5.0,No
+C11224,2023-11-01,42.0,Female,Delhi ,Standard,Monthly,20,666.0,13148.84,1,10.0,Credit Card,5.0,No
+C10553,2021-03-13,35.0,Male,Chennai,Standard,Monthly,52,802.0,43184.12,0,14.0,Net Banking,3.0,No
+C11768,2020-04-18,36.0,Female, Chennai ,Basic,Quarterly,63,332.0,20447.86,2,10.0,Debit Card,4.0,No
+C11103,2023-03-10,57.0,Male,Hyderabad ,Premium,Monthly,28,1318.0,37782.23,0,14.0,UPI,5.0,No
+C11107,2019-06-29,30.0,Male,Chennai,Basic,Monthly,73,413.0,30813.87,1,8.0,UPI,5.0,No
+C10793,2022-07-07,53.0,Male,Bengaluru,Standard,Monthly,36,690.0,25537.08,0,19.0,Credit Card,4.0,No
+C11059,2023-12-28,22.0,Female,Mumbai,Basic,Quarterly,18,317.0,5745.23,0,10.0,UPI,4.0,No
+C10890,2024-01-14,52.0,Female,Delhi,Basic,Yearly,17,380.0,6665.78,2,6.0,Credit Card,4.0,No
+C11423,2021-06-26,40.0,Female,Mumbai,Standard,Yearly,48,857.0,41661.59,0,31.0,Credit Card,4.0,No
+C10066,2024-09-10,23.0,Male,Mumbai,Premium,Yearly,9,1181.0,10923.13,0,7.0,UPI,5.0,No
+C10125,2023-09-03,58.0,Female,Chennai,Basic,Yearly,22,442.0,9944.48,3,0.0,Credit Card,4.0,No
+C11713,2020-05-03,41.0,Male,Kolkata,Premium,Yearly,62,1279.0,81848.87,1,10.0,Net Banking,3.0,No
+C10496,2019-04-01,54.0,Female,Mumbai,Standard,Monthly,76,836.0,62111.16,0,22.0,Net Banking,2.0,No
+C11197,2022-11-20,33.0,Male,Bengaluru,Standard,Monthly,31,740.0,23501.43,3,6.0,Credit Card,3.0,Yes
+C10495,2021-05-27,26.0,Female,Hyderabad,Premium,Monthly,49,1242.0,60073.22,2,4.0,Wallet,1.0,Yes
+C10412,2021-02-07,58.0,Male,Delhi,Premium,Monthly,53,1213.0,63814.03,1,12.0,Debit Card,3.0,No
+C10713,2023-03-27,36.0,Male,Hyderabad,Basic,Quarterly,27,409.0,10681.55,3,6.0,Credit Card,1.0,Yes
+C10753,2023-02-24,38.0,Female,Bengaluru,Premium,Monthly,28,1329.0,37234.42,0,4.0,Credit Card,5.0,No
+C11134,2021-10-07,18.0,Male,Hyderabad,Basic,Monthly,45,378.0,16182.58,1,1.0,UPI,4.0,No
+C10454,2022-05-08,28.0,Male,Chennai,Standard,Quarterly,38,731.0,28893.22,0,6.0,Net Banking,5.0,No
+C11619,2019-12-17,46.0,Male,Kolkata,Basic,Quarterly,67,375.0,24369.28,1,24.0,Credit Card,,No
+C10030,2024-09-19,27.0,Male,Delhi,Standard,Yearly,9,758.0,7051.03,0,4.0,UPI,4.0,No
+C11592,2021-11-23,49.0,Female,Chennai,Basic,Yearly,43,343.0,15074.07,2,11.0,Debit Card,3.0,No
+C10384,2024-08-13,35.0,Male,Mumbai,Basic,Monthly,10,469.0,4570.66,3,10.0,Credit Card,2.0,Yes
+C10351,2024-01-15,37.0,Female,Delhi,Basic,Monthly,17,300.0,5013.71,2,26.0,UPI,,Yes
+C11700,2019-04-25,37.0,Male,Hyderabad,Basic,Monthly,75,369.0,27441.3,0,16.0,Debit Card,,No
+C11524,2021-08-31,41.0,Male,Hyderabad,Basic,Quarterly,46,495.0,23854.09,0,3.0,Credit Card,5.0,No
+C10057,2021-10-24,34.0,Male,Mumbai,Premium,Monthly,44,1219.0,51938.75,2,4.0,Wallet,,No
+C11117,2021-09-16,40.0,Male,Chennai,Basic,Quarterly,46,369.0,17609.16,3,3.0,UPI,3.0,Yes
+C11456,2023-09-18,,F,Chennai,Standard,Monthly,21,719.0,15819.63,3,0.0,Wallet,3.0,No
+C11960,2020-12-03,56.0,Male,Delhi,Basic,Monthly,55,377.0,21545.47,0,8.0,UPI,5.0,No
+C10612,2024-12-03,30.0,Male,delhi,Premium,Monthly,7,1166.0,8037.08,4,32.0,Debit Card,,Yes
+C11625,2024-12-27,,Female,Bengaluru,Standard,Monthly,6,756.0,4390.55,3,20.0,Debit Card,2.0,Yes
+C11561,2023-09-11,55.0,Male,Kolkata,Standard,Yearly,21,705.0,14487.89,2,1.0,Net Banking,,No
+C10573,2020-06-08,38.0,Male,Mumbai,Standard,Monthly,61,692.0,42668.21,1,2.0,Credit Card,4.0,No
+C11365,2022-04-20,57.0,Male,Mumbai,Basic,Yearly,38,315.0,12321.84,1,25.0,Net Banking,4.0,No
+C10866,2024-10-16,25.0,Female,Pune,Basic,Monthly,8,428.0,3522.67,1,11.0,UPI,2.0,Yes
+C11573,2024-11-18,46.0,Female,Mumbai,Basic,Monthly,7,323.0,2227.02,0,4.0,UPI,4.0,Yes
+C11271,2022-07-27,32.0,Male,Kolkata,Premium,Yearly,35,1172.0,39565.01,1,15.0,UPI,4.0,No
+C10211,2019-10-08,29.0,Male,Delhi,Premium,Quarterly,69,1288.0,88294.07,2,12.0,Wallet,2.0,No
+C11243,2023-04-19,53.0,Female,Bengaluru,Premium,Monthly,26,1294.0,35212.38,1,0.0,UPI,2.0,Yes
+C10232,2020-07-20,54.0,Female,Bengaluru,Standard,Monthly,60,808.0,47667.7,4,7.0,Debit Card,1.0,No
+C11467,2024-02-18,40.0,Female,Mumbai,Standard,Yearly,16,723.0,11479.11,0,8.0,Credit Card,4.0,No
+C11945,2020-12-06,49.0,Male,Hyderabad,Basic,Monthly,55,403.0,23018.57,2,1.0,Credit Card,4.0,No
+C11872,2020-11-30,51.0,Female,mumbai,Basic,Monthly,55,331.0,17878.88,4,0.0,Debit Card,3.0,No
+C11552,2023-01-01,38.0,Male,Mumbai,Standard,Monthly,30,767.0,23142.6,2,3.0,Wallet,4.0,No
+C11458,2020-08-14,46.0,Female,Mumbai,Premium,Quarterly,59,1258.0,77042.58,0,0.0,Debit Card,5.0,No
+C11461,2021-03-08,46.0,Female,Hyderabad,Standard,Quarterly,52,713.0,37085.33,1,19.0,Credit Card,3.0,No
+C10306,2023-03-05,36.0,Female,Mumbai,Basic,Monthly,28,485.0,14081.39,3,8.0,Net Banking,3.0,No
+C11121,2024-08-30,38.0,Female,Delhi,Basic,Quarterly,10,464.0,4759.5,1,12.0,UPI,5.0,No
+C10212,2019-03-24,50.0,Female,Delhi,Standard,Monthly,76,855.0,63212.89,1,27.0,Debit Card,,Yes
+C10071,2023-02-11,25.0,Male,Chennai,Premium,Monthly,29,1311.0,37695.45,0,4.0,UPI,3.0,Yes
+C10112,2025-04-02,36.0,Male,Chennai,Standard,Yearly,3,743.0,2303.62,1,15.0,UPI,2.0,No
+C10423,2022-04-28,32.0,Female,Chennai,Standard,Quarterly,38,688.0,25547.28,5,55.0,UPI,2.0,Yes
+C11653,2020-09-22,38.0,Female,Bengaluru,Basic,Quarterly,58,450.0,25704.84,0,6.0,Wallet,5.0,No
+C10317,2023-10-05,48.0,Female,Bengaluru,Basic,Yearly,21,412.0,8531.65,0,15.0,UPI,2.0,Yes
+C11673,2023-10-21,47.0,Female,Hyderabad,Basic,Monthly,20,388.0,7397.52,0,30.0,UPI,3.0,No
+C11661,2020-08-17,34.0,Female,Chennai,Basic,Monthly,59,314.0,18263.28,1,105.0,UPI,2.0,No
+C11557,2024-03-10,29.0,Male,Kolkata,Standard,Monthly,15,764.0,11634.32,2,3.0,Debit Card,3.0,Yes
+C10298,2019-07-17,37.0,Female,Hyderabad,Basic,Quarterly,72,410.0,28115.76,0,2.0,Credit Card,5.0,No
+C10944,2021-07-23,52.0,Male,Bengaluru,Basic,Yearly,47,340.0,16384.59,2,4.0,Debit Card,3.0,No
+C11493,2023-02-13,44.0,Male,Delhi,Premium,Monthly,28,1139.0,30628.05,0,0.0,UPI,,No
+C10345,2021-11-08,37.0,Male,Hyderabad,Standard,Quarterly,44,752.0,34612.97,2,7.0,Debit Card,4.0,No
+C11290,2021-06-04,44.0,Male,Mumbai,Basic,Quarterly,49,528.0,25700.8,1,10.0,Net Banking,4.0,No
+C10562,2020-07-03,23.0,Female,Bengaluru,Standard,Monthly,60,747.0,45989.48,1,1.0,Debit Card,4.0,No
+C11289,2020-09-21,33.0,Male,Mumbai,Basic,Monthly,58,365.0,20468.85,1,7.0,UPI,4.0,No
+C11413,2022-08-30,40.0,Male,Pune,Standard,Monthly,34,700.0,23735.45,1,7.0,Credit Card,5.0,No
+C10299,2020-03-14,44.0,Female,Hyderabad,Basic,Monthly,64,420.0,27307.43,1,26.0,Credit Card,,Yes
+C11068,2025-03-03,56.0,Female,Delhi,Basic,Monthly,4,312.0,1191.95,2,7.0,UPI,3.0,Yes
+C10923,2024-06-19,25.0,Male,Delhi,Basic,Monthly,12,333.0,4179.7,0,30.0,Wallet,4.0,Yes
+C10472,2025-01-05,39.0,Female,MUMBAI,Premium,Monthly,5,1318.0,6914.79,1,2.0,Credit Card,3.0,No
+C11291,2024-11-22,26.0,Male,Mumbai,Basic,Monthly,7,358.0,2451.79,0,22.0,Debit Card,,Yes
+C11732,2023-03-14,37.0,Female,Chennai,Premium,Yearly,28,1281.0,37455.38,2,17.0,Net Banking,2.0,No
+C11563,2025-01-22,53.0,Female,Pune,Premium,Monthly,5,1297.0,6740.11,0,1.0,UPI,5.0,No
+C11492,2024-11-10,60.0,Male,Hyderabad,Basic,Quarterly,7,479.0,3210.44,3,6.0,Credit Card,2.0,No
+C11250,2025-06-02,37.0,Female,Pune,Standard,Yearly,0,717.0, ,0,5.0,UPI,3.0,No
+C10070,2019-01-19,39.0,Male,Mumbai,Standard,Monthly,78,826.0,66456.25,0,19.0,Credit Card,4.0,No
+C10585,2019-12-11,28.0,Female,Pune,Basic,Quarterly,67,310.0,21550.92,0,27.0,UPI,,No
+C11484,2023-02-24,24.0,Female,Bengaluru,Standard,Monthly,28,739.0,21694.82,3,21.0,Debit Card,,Yes
+C10860,2024-08-12,41.0,Female,Mumbai,Standard,Monthly,10,758.0,7800.87,4,4.0,UPI,2.0,No
+C11504,2023-09-28,25.0,Female,Mumbai,Standard,Quarterly,21,853.0,17825.01,1,16.0,Wallet,3.0,Yes
+C10100,2022-03-29,23.0,Male,Kolkata,Basic,Yearly,39,328.0,12497.62,2,4.0,UPI,,No
+C11754,2025-05-01,18.0,Female,Hyderabad,Standard,Yearly,2,755.0,1441.94,0,32.0,Net Banking,5.0,No
+C11988,2022-02-18,,Male,Delhi,Standard,Monthly,40,879.0,35599.06,4,6.0,UPI,3.0,Yes
+C10789,2023-01-20,31.0,Male,Hyderabad,Premium,Monthly,29,1262.0,36688.98,0,5.0,UPI,5.0,No
+C11542,2023-03-29,41.0,Male,Bengaluru,Standard,Monthly,27,835.0,22661.42,3,14.0,Wallet,4.0,Yes
+C11095,2025-03-01,50.0,Male,Delhi,Standard,Yearly,4,801.0,3199.93,0,3.0,UPI,5.0,No
+C10728,2024-08-30,46.0,Male,Chennai,Basic,Monthly,10,446.0,4535.59,2,9.0,Debit Card,5.0,No
+C11011,2024-03-17,52.0,male,Delhi,Basic,Monthly,15,364.0,5620.23,1,14.0,UPI,3.0,Yes
+C11629,2020-10-12,42.0,Female,Chennai,Standard,Monthly,57,707.0,40940.11,5,37.0,Credit Card,,Yes
+C10308,2023-08-31,34.0,Female,Delhi,Basic,Monthly,22,355.0,7502.23,1,0.0,Credit Card,,No
+C10933,2023-03-06,18.0,Male,Bengaluru,Standard,Yearly,28,889.0,24561.09,0,22.0,UPI,4.0,No
+C10766,2021-03-24,39.0,Female,Chennai,Premium,Monthly,52,1269.0,65903.97,1,1.0,UPI,3.0,Yes
+C10862,2022-10-31,,Female,Hyderabad,Standard,Yearly,32,865.0,26359.47,3,2.0,UPI,3.0,No
+C11178,2019-11-23,40.0,Female,Bengaluru,Basic,Monthly,68,371.0,24161.02,3,75.0,Credit Card,,No
+C10809,2024-07-07,38.0,Female, Mumbai ,Basic,Monthly,11,482.0,5127.41,0,13.0,UPI,4.0,No
+C11957,2020-08-02,18.0,Male,Mumbai,Premium,Monthly,59,1366.0,77372.65,3,5.0,Debit Card,2.0,Yes
+C11744,2021-10-26,26.0,Male,Kolkata,Standard,Yearly,44,797.0,36448.69,1,4.0,Debit Card,4.0,No
+C11382,2022-07-28,28.0,Male,Chennai,Premium,Quarterly,35,1257.0,42675.91,0,6.0,Wallet,5.0,No
+C10325,2019-07-11,45.0,Male,Pune,Basic,Monthly,72,434.0,32197.59,1,10.0,UPI,5.0,No
+C10394,2020-05-20,45.0,Male,Delhi,Basic,Quarterly,62,448.0,29024.65,2,7.0,UPI,3.0,No
+C10788,2024-08-19,21.0,Male,Bengaluru,Standard,Quarterly,10,756.0,7859.6,0,6.0,Credit Card,4.0,No
+C10415,2024-12-26,28.0,Male,Chennai,Standard,Monthly,6,723.0,4480.8,1,26.0,UPI,4.0,No
+C10238,2019-11-25,55.0,Female,Hyderabad,Basic,Yearly,68,388.0,27660.25,1,1.0,Net Banking,1.0,No
+C10421,2022-02-14,43.0,Male,Delhi,Basic,Monthly,41,374.0,14772.94,1,4.0,UPI,5.0,No
+C10383,2024-02-06,38.0,Female,Hyderabad,Basic,Monthly,17,344.0,5641.7,0,30.0,Net Banking,,Yes
+C10989,2023-05-23,18.0,Male,Bengaluru,Basic,Yearly,25,352.0,8766.11,0,6.0,UPI,4.0,No
+C11614,2022-01-31,27.0,Female,Bengaluru,Premium,Quarterly,41,1233.0,50774.71,3,10.0,UPI,5.0,No
+C11695,2024-12-31,28.0,Male,Delhi,Standard,Quarterly,6,767.0,4628.08,0,17.0,Debit Card,4.0,Yes
+C10745,2023-06-23,45.0,Male,Mumbai,Basic,Monthly,24,464.0,10836.75,1,26.0,UPI,,No
+C10932,2019-12-13,32.0,Male,Bengaluru,Basic,Quarterly,67,312.0,20468.24,3,16.0,Net Banking,4.0,No
+C11054,2023-07-15,32.0,Female,Chennai,Standard,Monthly,23,743.0,17588.93,0,1.0,Debit Card,5.0,No
+C11335,2019-04-27,55.0,Male,Kolkata,Basic,Monthly,75,416.0,32518.32,0,20.0,Debit Card,5.0,No
+C10257,2019-05-08,48.0,Male,Hyderabad,Premium,Monthly,74,1250.0,88446.13,2,0.0,UPI,4.0,No
+C11743,2023-01-17,30.0,Male,Chennai,Premium,Yearly,29,1182.0,34075.23,2,0.0,Debit Card,4.0,No
+C10693,2019-03-24,21.0,Female,Bengaluru,Premium,Quarterly,76,1233.0,90530.9,0,35.0,Credit Card,,No
+C11308,2022-02-03,45.0,Male, Delhi ,Basic,Monthly,41,376.0,16022.53,0,5.0,Wallet,5.0,No
+C10620,2020-11-23,40.0,Male,Chennai,Premium,Monthly,56,1260.0,72486.95,2,0.0,UPI,2.0,No
+C11209,2020-02-25,20.0,Female,Bengaluru,Basic,Monthly,65,333.0,21484.31,2,14.0,Net Banking,3.0,No
+C11588,2021-09-22,45.0,Male,Mumbai,Standard,Monthly,45,730.0,32720.89,2,7.0,UPI,3.0,No
+C10758,2023-08-11,50.0,Male,Kolkata,Standard,Yearly,23,683.0,15883.32,2,17.0,Net Banking,2.0,No
+C10614,2021-01-01,29.0,Female,Kolkata,Standard,Monthly,54,696.0,35934.87,3,65.0,Debit Card,2.0,Yes
+C11668,2019-03-08,33.0,Male,Bengaluru,Basic,Yearly,76,408.0,32185.84,1,5.0,UPI,4.0,No
+C11738,2021-04-16,,Male,Chennai,Standard,Quarterly,51,782.0,41513.71,0,12.0,Net Banking,5.0,No
+C10481,2019-03-27,18.0,Male,Bengaluru,Standard,Monthly,76,719.0,54218.78,2,0.0,Credit Card,4.0,No
+C11310,2022-02-13,,Female,Kolkata,Basic,Monthly,41,303.0,12074.46,3,0.0,Debit Card,3.0,Yes
+C10539,2024-05-28,39.0,Female,Chennai,Basic,Monthly,13,380.0,4716.16,1,84.0,Debit Card,1.0,Yes
+C10977,10/07/2022,,male,Mumbai,Standard,Monthly,36,775.0,28608.06,0,11.0,UPI,,No
+C10756,2019-10-26,45.0,Male, Bengaluru ,Standard,Monthly,69,862.0,60061.73,2,7.0,Wallet,4.0,No
+C10904,2023-08-27,,Female,Mumbai,Premium,Yearly,22,1253.0,26798.26,1,6.0,UPI,3.0,No
+C10833,2024-11-16,41.0,Female,Bengaluru,Standard,Quarterly,7,860.0,5918.45,2,11.0,UPI,2.0,No
+C10905,2019-07-05,37.0,Male,Kolkata,Basic,Quarterly,72,285.0,20982.99,2,51.0,Debit Card,,No
+C11273,2022-04-28,58.0,Male,Bengaluru,Standard,Yearly,38,906.0,33141.08,1,13.0,Net Banking,4.0,No
+C10608,2024-06-13,27.0,Female,Chennai,Basic,Monthly,12,351.0,4093.7,0,1.0,Net Banking,4.0,No
+C10694,2019-04-22,18.0,Male,Bengaluru,Premium,Yearly,75,1239.0,93801.23,1,2.0,Wallet,3.0,No
+C11886,2021-12-09,51.0,Female,Bengaluru,Basic,Monthly,43,533.0,23404.27,0,11.0,Debit Card,5.0,No
+C11533,2025-05-05,39.0,Female,Mumbai,Standard,Monthly,1,822.0,814.33,0,1.0,UPI,4.0,No
+C10116,2021-10-18,32.0,Male,Pune,Premium,Monthly,45,1315.0,56217.42,2,9.0,Credit Card,3.0,Yes
+C10592,2020-05-02,35.0,Female,Mumbai,Premium,Monthly,62,1193.0,72715.27,3,2.0,UPI,1.0,Yes
+C11842,2020-08-16,33.0,Male,Mumbai,Standard,Monthly,59,702.0,42699.5,3,19.0,Wallet,3.0,Yes
+C10939,2020-06-02,,Male,Pune,Basic,Quarterly,61,284.0,17424.09,0,8.0,UPI,5.0,No
+C11655,2021-04-22,39.0,Male,Kolkata,Basic,Monthly,51,434.0,22392.49,1,0.0,Net Banking,4.0,No
+C10582,2020-10-30,18.0,Female,Mumbai,Premium,Yearly,56,1281.0,74798.91,1,21.0,Credit Card,5.0,No
+C10252,2023-06-09,28.0,Male,Pune,Standard,Monthly,25,784.0,20318.78,1,19.0,Net Banking,2.0,No
+C11034,2020-10-01,26.0,Male,Pune,Basic,Monthly,57,569.0,31697.49,1,6.0,UPI,,No
+C11236,2019-12-22,52.0,Female,Chennai,Basic,Quarterly,67,391.0,26693.56,1,3.0,UPI,4.0,No
+C11311,2019-07-17,45.0,Female,Bengaluru,Premium,Monthly,72,1262.0,92292.08,4,15.0,Wallet,3.0,No
+C10353,31/01/2022,39.0,Male,Mumbai,Basic,Quarterly,41,374.0,15068.11,0,6.0,Net Banking,5.0,No
+C10549,2025-01-18,30.0,Female,Hyderabad,Basic,Quarterly,5,404.0,2070.84,0,9.0,UPI,4.0,No
+C10121,2020-09-11,46.0,Male,Delhi,Basic,Yearly,58,387.0,22203.03,1,1.0,Debit Card,4.0,No
+C11511,2020-01-12,37.0,Male,Chennai,Premium,Monthly,66,1210.0,77451.17,5,13.0,Wallet,,No
+C10290,2021-07-12,,Male,Chennai,Basic,Quarterly,48,463.0,23129.6,1,1.0,Debit Card,3.0,Yes
+C11223,2022-10-29,49.0,Female,Pune,Standard,Monthly,32,675.0,21433.95,0,8.0,UPI,5.0,No
+C11564,2023-01-03,34.0,Female,Pune,Basic,Monthly,30,314.0,9562.45,1,1.0,UPI,5.0,No
+C10213,2023-12-18,,Female,Chennai,Premium,Monthly,18,1157.0,20855.23,2,38.0,UPI,,Yes
+C10136,2024-01-12,36.0,Male,Chennai,Standard,Monthly,17,676.0,11684.69,0,8.0,Net Banking,4.0,No
+C11331,2020-10-31,19.0,Male,Hyderabad,Premium,Yearly,56,1326.0,76912.72,2,14.0,Debit Card,3.0,No
+C11627,2024-10-28,,F,Bengaluru,Premium,Quarterly,8,1248.0,10400.31,1,11.0,Credit Card,,No
+C11556,2021-12-11,54.0,Female,Hyderabad,Standard,Yearly,43,668.0,29356.55,2,37.0,Credit Card,3.0,No
+C10352,2019-01-27,45.0,Male,Chennai,Premium,Monthly,78,1157.0,88453.66,3,6.0,Wallet,3.0,No
+C11180,2022-03-02,39.0,Female,Chennai,Standard,Monthly,40,758.0,30685.89,0,5.0,Credit Card,3.0,No
+C10737,2023-01-04,34.0,Female,Chennai,Basic,Quarterly,30,346.0,10176.63,1,11.0,UPI,3.0,No
+C10731,2019-08-25,55.0,Female,Bengaluru,Basic,Monthly,71,417.0,29612.26,1,21.0,Debit Card,3.0,No
+C10675,2021-11-09,18.0,Male,Delhi,Standard,Quarterly,44,822.0,36009.46,0,10.0,Debit Card,3.0,No
+C10110,2025-04-27,30.0,Male,PUNE,Basic,Monthly,2,482.0,964.01,0,10.0,Debit Card,4.0,No
+C11775,2020-12-07,47.0,Female,Delhi,Standard,Monthly,55,798.0,42739.3,5,12.0,Credit Card,4.0,No
+C11940,2021-10-26,43.0,Male,Chennai,Basic,Yearly,44,370.0,16617.9,2,19.0,Wallet,1.0,Yes
+C10276,2024-04-06,44.0,Male,Bengaluru,Basic,Monthly,15,505.0,7214.31,1,1.0,Credit Card,3.0,Yes
+C11380,2022-06-01,26.0,Male,Mumbai,Premium,Yearly,37,1295.0,48700.98,0,4.0,Debit Card,4.0,No
+C11468,2020-05-02,45.0,Female,Bengaluru,Basic,Monthly,62,456.0,29156.2,0,14.0,UPI,5.0,No
+C11176,2019-03-24,51.0,Male,Hyderabad,Basic,Monthly,76,310.0,23822.38,0,4.0,Wallet,5.0,No
+C11290,2021-06-04,44.0,Male,Mumbai,Basic,Quarterly,49,528.0,25700.8,1,10.0,Net Banking,4.0,No
+C11503,2022-08-31,48.0,Female,Bengaluru,Basic,Monthly,34,402.0,13865.46,3,3.0,Credit Card,4.0,No
+C10983,2021-04-02,42.0,Female,Hyderabad,Basic,Monthly,51,366.0,18937.99,1,8.0,Debit Card,,No
+C10343,2022-12-08,58.0,Male,Hyderabad,Standard,Quarterly,31,731.0,21931.31,3,21.0,UPI,1.0,No
+C10786,2023-06-07,51.0,Male,Bengaluru,Standard,Yearly,25,783.0,19428.69,0,4.0,UPI,5.0,No
+C10508,2023-03-08,36.0,Female,Hyderabad,Premium,Monthly,28,1282.0,34549.45,1,9.0,UPI,3.0,No
+C10355,2021-08-30,42.0,Female,Mumbai,Basic,Yearly,46,378.0,17872.47,2,12.0,Debit Card,3.0,No
+C10746,2019-03-09,32.0,Female,Mumbai,Standard,Monthly,76,814.0,59033.02,2,14.0,UPI,3.0,No
+C11115,2020-12-16,44.0,Female,Kolkata,Standard,Monthly,55,698.0,38538.8,1,18.0,UPI,3.0,Yes
+C11375,2020-04-15,19.0,Male,Kolkata,Standard,Quarterly,63,638.0,40861.6,2,26.0,Wallet,3.0,No
+C10484,2024-05-07,29.0,Female,bengaluru,Basic,Monthly,14,468.0,6795.11,3,8.0,UPI,1.0,Yes
+C10255,2019-03-17,999.0,Female,Bengaluru,Premium,Yearly,76,1204.0,87988.29,0,42.0,Credit Card,2.0,No
+C11822,2020-08-26,33.0,Female,Mumbai,Standard,Yearly,59,663.0,37564.15,0,14.0,UPI,5.0,No
+C10434,2022-01-14,39.0,Female,Hyderabad,Basic,Monthly,42,381.0,16120.35,0,15.0,UPI,4.0,Yes
+C10545,2021-07-02,45.0,Male,Chennai,Standard,Monthly,48,761.0,35302.41,0,15.0,Debit Card,4.0,No
+C10307,2019-06-09,33.0,Male,Bengaluru,Standard,Quarterly,73,710.0,53246.68,0,24.0,Debit Card,,No
+C10428,2021-08-13,39.0,Female,Pune,Standard,Monthly,47,795.0,37403.36,1,2.0,Credit Card,3.0,No
+C10988,2024-06-16,31.0,Male,Chennai,Standard,Monthly,12,787.0,9507.13,3,3.0,UPI,3.0,Yes
+C10276,2024-04-06,44.0,Male,Bengaluru,Basic,Monthly,15,505.0,7214.31,1,1.0,Credit Card,3.0,Yes
+C11804,2022-01-29,40.0,Female,Delhi,Basic,Quarterly,41,482.0,19678.04,0,7.0,Wallet,4.0,No
+C10568,2024-12-08,23.0,Male,Chennai,Basic,Monthly,6,378.0,2241.19,1,6.0,Wallet,3.0,No
+C11119,2021-03-15,22.0,Male,Bengaluru,Basic,Monthly,52,465.0,25104.29,2,11.0,UPI,4.0,No
+C11840,2021-08-22,35.0,Male,Hyderabad,Basic,Monthly,46,378.0,17686.92,1,1.0,Debit Card,5.0,No
+C11421,2024-07-05,25.0,Male,Delhi,Premium,Monthly,12,1249.0,15397.15,3,1.0,UPI,3.0,No
+C10417,03/07/2019,,Female,Chennai,Basic,Monthly,73,396.0,29100.17,2,6.0,UPI,3.0,No
+C10240,2025-07-01,48.0,Female,Chennai,Standard,Quarterly,0,819.0, ,2,2.0,Debit Card,3.0,No
+C10433,2021-03-09,27.0,Male,Delhi,Standard,Yearly,52,880.0,45375.62,2,4.0,UPI,3.0,No
+C10050,2020-01-22,28.0,Male,Chennai,Basic,Quarterly,66,364.0,25058.69,0,14.0,UPI,4.0,No
+C11371,2023-06-07,24.0,Female,Chennai,Premium,Monthly,25,1216.0,29681.41,0,7.0,UPI,4.0,No
+C10807,2024-12-18,33.0,Female,Delhi,Basic,Monthly,6,295.0,1838.45,1,60.0,UPI,3.0,Yes
+C10271,2020-01-24,38.0,Female,Chennai,Standard,Yearly,66,665.0,42630.48,4,29.0,UPI,1.0,Yes
+C11478,2020-05-10,23.0,Female,Kolkata,Premium,Monthly,62,1270.0,80965.67,3,7.0,Debit Card,3.0,Yes
+C11613,2020-07-20,37.0,Male,Hyderabad,Standard,Monthly,60,703.0,42018.83,0,4.0,UPI,4.0,No
+C11445,2022-12-16,43.0,Male,Chennai,Premium,Yearly,30,1242.0,36185.37,0,3.0,Credit Card,4.0,No
+C10803,2023-06-17,35.0,Female,Pune,Basic,Monthly,24,300.0,7341.02,1,5.0,UPI,5.0,No
+C11482,2021-08-13,32.0,Female,Chennai,Standard,Monthly,47,750.0,33996.6,3,11.0,UPI,3.0,No
+C10174,2022-04-23,22.0,Female,Kolkata,Basic,Monthly,38,467.0,18451.23,0,29.0,UPI,,Yes
+C10577,2023-10-03,28.0,Male,Pune,Standard,Yearly,21,791.0,17328.48,1,16.0,Credit Card,5.0,No
+C10813,2021-05-17,41.0,Male,Kolkata,Standard,Monthly,50,780.0,38574.05,4,108.0,Credit Card,,Yes
+C10322,2021-01-10,49.0,Female,Mumbai ,Basic,Quarterly,54,390.0,21284.76,3,3.0,Debit Card,2.0,No
+C10248,2023-04-14,51.0,Male,Bengaluru,Standard,Monthly,26,717.0,18304.27,1,1.0,UPI,4.0,No
+C10463,2019-04-11,50.0,Male,Kolkata,Basic,Monthly,75,403.0,29697.91,0,0.0,Debit Card,4.0,No
+C11938,2021-08-15,53.0,Female,Delhi,Standard,Monthly,47,817.0,39051.27,3,27.0,Net Banking,,No
+C10618,2023-03-26,37.0,Female,Bengaluru,Premium,Monthly,27,1220.0,33010.91,0,15.0,Credit Card,5.0,No
+C10024,2020-12-08,52.0,Female,Pune,Basic,Yearly,55,365.0,19325.96,0,2.0,Net Banking,5.0,No
+C11857,2024-10-18,38.0,Male,Bengaluru,Premium,Quarterly,8,1195.0,9702.69,0,2.0,Debit Card,,Yes
+C10064,2022-07-17,26.0,Male,Hyderabad,Basic,Quarterly,36,350.0,12282.88,1,8.0,UPI,5.0,No
+C11010,2020-06-26,24.0,Female,MUMBAI,Standard,Monthly,61,697.0,42009.9,1,18.0,Debit Card,,No
+C10189,2024-05-10,31.0,Female,Hyderabad,Basic,Monthly,13,360.0,4736.11,3,3.0,Credit Card,4.0,No
+C10835,2023-06-07,48.0,Female,Hyderabad,Standard,Monthly,25,775.0,19869.98,3,8.0,Net Banking,1.0,No
+C11341,2025-06-05,26.0,Male,Chennai,Basic,Monthly,0,423.0, ,1,25.0,UPI,3.0,Yes
+C11890,2023-01-07,32.0,Female,Mumbai,Basic,Monthly,30,384.0,11807.64,0,20.0,UPI,2.0,Yes
+C10368,2021-03-19,30.0,Female,Delhi,Basic,Quarterly,52,405.0,21132.88,3,34.0,UPI,,No
+C10282,2024-04-09,44.0,Female,Chennai,Basic,Monthly,14,395.0,5420.14,0,5.0,Wallet,4.0,No
+C11809,2025-01-12,40.0,Female,Bengaluru,Premium,Monthly,5,1295.0,6420.33,2,4.0,Net Banking,1.0,Yes
+C10520,2023-11-28,52.0,Male,Hyderabad,Basic,Monthly,19,467.0,9010.5,3,36.0,Credit Card,,Yes
+C10197,2025-05-09,46.0,Female,Delhi,Basic,Monthly,1,471.0,494.42,0,6.0,Wallet,5.0,No
+C10583,2019-08-27,41.0,Female,Chennai,Basic,Yearly,71,334.0,24010.59,1,0.0,UPI,3.0,No
+C11946,2023-11-20,36.0,Male,Pune,Premium,Monthly,19,1361.0,25791.36,5,5.0,UPI,1.0,Yes
+C11030,2024-07-12,40.0,Male,Bengaluru,Basic,Monthly,11,399.0,4197.21,1,25.0,Credit Card,3.0,No
+C11434,2020-09-12,21.0,Male,Chennai,Basic,Monthly,58,406.0,23829.2,2,12.0,Net Banking,4.0,Yes
+C11318,2020-05-21,24.0,Male,Chennai,Basic,Yearly,62,404.0,25644.93,0,12.0,Credit Card,4.0,No
+C10101,2020-11-06,35.0,Female,Pune,Standard,Monthly,56,721.0,39103.91,3,25.0,UPI,1.0,Yes
+C11675,2023-12-23,40.0,Male,Hyderabad,Standard,Monthly,18,693.0,12321.35,0,33.0,UPI,,No
+C11085,2024-06-29,35.0,Male,Kolkata,Standard,Yearly,12,785.0,9738.03,2,15.0,UPI,,Yes
+C11964,2019-03-27,21.0,Female,Chennai,Basic,Monthly,76,345.0,27478.38,4,62.0,UPI,1.0,Yes
+C10221,2021-07-01,46.0,Female,Bengaluru,Basic,Monthly,48,404.0,20251.94,2,12.0,UPI,3.0,No
+C11344,2023-06-02,30.0,Female,Mumbai,Basic,Quarterly,25,431.0,10990.13,4,32.0,Credit Card,,No
+C11838,2023-09-06,45.0,Female,Mumbai ,Basic,Monthly,22,357.0,7648.6,0,1.0,UPI,4.0,No
+C10479,2022-04-13,33.0,Female,Delhi,Basic,Yearly,39,386.0,15307.56,1,16.0,UPI,4.0,No
+C11064,2019-01-23,38.0,Female,Delhi,Premium,Monthly,78,1336.0,107367.16,5,2.0,Net Banking,2.0,No
+C11259,2023-01-23,37.0,Female,Mumbai,Standard,Monthly,29,627.0,17895.5,0,14.0,UPI,4.0,No
+C11584,2023-05-18,47.0,Male,Bengaluru,Standard,Quarterly,25,788.0,19142.4,1,0.0,Net Banking,4.0,No
+C10619,2025-04-09,50.0,Female,Chennai ,Premium,Monthly,2,1193.0,2296.11,1,9.0,UPI,4.0,Yes
+C10671,2019-11-14,40.0,Female,Chennai,Standard,Monthly,68,874.0,62043.52,2,21.0,Credit Card,3.0,No
+C10846,2021-02-26,49.0,male,Pune ,Standard,Monthly,52,686.0,35863.06,1,3.0,UPI,3.0,Yes
+C10655,2020-08-25,37.0,Male,Pune,Standard,Monthly,59,746.0,44206.14,0,12.0,UPI,4.0,No
+C10695,2022-10-11,42.0,Male,Pune,Premium,Monthly,33,1280.0,41817.21,2,9.0,Wallet,1.0,Yes
+C10652,2024-04-21,18.0,Male,Pune,Basic,Yearly,14,419.0,5790.41,1,0.0,UPI,5.0,No
+C11862,2023-12-07,34.0,Male,Kolkata,Basic,Monthly,19,335.0,6356.58,1,10.0,Debit Card,,No
+C11300,2023-06-25,52.0,Female,Bengaluru,Basic,Monthly,24,496.0,12072.25,3,5.0,UPI,3.0,Yes
+C11648,2025-04-13,40.0,Female,HYDERABAD,Basic,Monthly,2,419.0,858.22,1,4.0,Debit Card,,Yes
+C10910,2021-03-03,50.0,Female,Bengaluru,Standard,Monthly,52,783.0,39675.79,3,19.0,Debit Card,,No
+C10369,2021-01-19,52.0,Female,Bengaluru,Basic,Monthly,54,315.0,16506.51,0,20.0,UPI,2.0,No
+C11491,2023-03-05,18.0,Female,Chennai,Standard,Monthly,28,735.0,20885.61,6,60.0,Net Banking,1.0,Yes
+C11282,2025-05-06,18.0,Female,Bengaluru,Basic,Monthly,1,330.0,343.78,2,29.0,UPI,,No
+C10079,2020-02-27,46.0,Female,Mumbai,Basic,Monthly,65,331.0,21053.03,2,15.0,Credit Card,3.0,No
+C11005,2023-10-14,,Male,Delhi,Basic,Monthly,20,371.0,7416.01,2,1.0,UPI,,Yes
+C10033,2019-01-26,43.0,Male,Bengaluru ,Basic,Quarterly,78,390.0,30535.6,1,7.0,Debit Card,3.0,No
+C11547,2019-08-01,53.0,Male,Bengaluru,Standard,Yearly,72,771.0,57389.91,2,7.0,Credit Card,1.0,No
+C11008,2019-10-22,51.0,Male,Bengaluru,Basic,Quarterly,69,487.0,34125.8,6,1.0,Credit Card,1.0,No
+C11014,2019-05-20,38.0,female,Kolkata,Standard,Quarterly,74,720.0,53434.57,1,5.0,UPI,5.0,No
+C10584,2019-06-23,47.0,Male,Bengaluru,Basic,Yearly,73,405.0,30189.29,1,13.0,Debit Card,3.0,No
+C10164,2025-04-14,32.0,Male,Chennai,Basic,Monthly,2,420.0,809.67,2,15.0,Net Banking,2.0,No
+C10204,2024-03-20,36.0,Male,Chennai,Basic,Quarterly,15,341.0,5370.59,0,2.0,Debit Card,3.0,No
+C11525,2021-08-23,34.0,Male,Delhi,Standard,Monthly,46,757.0,33121.46,1,4.0,Credit Card,3.0,No
+C10439,2021-12-30,43.0,Female,Hyderabad,Basic,Monthly,42,344.0,14103.66,0,2.0,Credit Card,4.0,No
+C11345,2021-05-10,30.0,Female,Kolkata ,Standard,Monthly,50,733.0,36059.55,0,0.0,Debit Card,4.0,Yes
+C10922,2024-01-15,24.0,Male,Pune,Basic,Monthly,17,496.0,8835.8,1,9.0,Credit Card,3.0,Yes
+C11234,2022-10-29,34.0,Female,Delhi,Basic,Monthly,32,240.0,7702.95,1,2.0,UPI,3.0,No
+C11991,2024-07-04,24.0,Female,Chennai,Premium,Monthly,12,1319.0,15928.38,6,3.0,UPI,1.0,Yes
+C11194,2023-11-30,54.0,Male,Kolkata,Standard,Quarterly,19,815.0,15373.65,0,16.0,UPI,1.0,Yes
+C11406,2019-02-23,41.0,Female,Bengaluru,Premium,Quarterly,77,1286.0,101052.13,5,11.0,Credit Card,1.0,No
+C11090,2023-10-27,31.0,Male,Mumbai,Premium,Monthly,20,1230.0,24575.1,1,5.0,Wallet,4.0,No
+C11949,2023-08-04,19.0,Male,Chennai,Premium,Monthly,23,1248.0,29697.32,2,4.0,Credit Card,3.0,Yes
+C10219,2019-06-03,40.0,Male,Pune,Premium,Yearly,74,1235.0,92488.28,0,2.0,UPI,3.0,No
+C11956,2024-03-22,40.0,Female,Kolkata,Standard,Quarterly,15,655.0,10141.71,0,12.0,Credit Card,4.0,Yes
+C10874,2022-03-18,32.0,Male,Bengaluru,Basic,Quarterly,40,361.0,13944.66,3,1.0,Wallet,2.0,No
+C10773,2022-02-16,48.0,Female,Delhi,Premium,Monthly,41,1230.0,50470.66,1,3.0,Credit Card,4.0,No
+C10362,2025-04-05,28.0,Female,Chennai,Basic,Monthly,2,390.0,750.87,1,31.0,UPI,3.0,No
+C11091,2025-01-15,39.0,Female,Bengaluru,Premium,Monthly,5,1277.0,6416.01,1,8.0,UPI,4.0,Yes
+C10060,2024-05-16,37.0,Male,Chennai,Basic,Yearly,13,357.0,4421.12,3,27.0,Wallet,,Yes
+C11494,2021-07-15,46.0,Female,Hyderabad,Standard,Monthly,48,825.0,38716.66,4,5.0,Credit Card,1.0,No
+C10535,2024-06-25,34.0,Female,Chennai,Premium,Monthly,12,1169.0,14183.8,1,2.0,Debit Card,5.0,Yes
+C10074,2019-07-31,26.0,Female,Bengaluru,Premium,Monthly,72,1233.0,84642.35,3,11.0,Credit Card,2.0,No
+C10163,2024-05-17,25.0,Male,Bengaluru,Basic,Yearly,13,385.0,5195.42,1,23.0,UPI,4.0,No
+C10744,2025-03-01,18.0,Male,Chennai,Standard,Monthly,4,701.0,2666.33,0,42.0,Debit Card,2.0,Yes
+C10530,2022-07-23,40.0,Male,Bengaluru,Standard,Quarterly,35,806.0,27165.5,1,4.0,UPI,4.0,No
+C11396,2024-09-13,28.0,Male,Chennai,Premium,Monthly,9,1265.0,11583.92,0,0.0,UPI,5.0,No
+C11058,2022-03-04,25.0,Female,Chennai,Basic,Monthly,40,411.0,16920.75,1,31.0,UPI,5.0,No
+C10600,2019-03-28,43.0,Female,Delhi,Premium,Monthly,76,1339.0,98390.89,2,7.0,Net Banking,3.0,No
+C11235,2024-04-28,28.0,Female,Chennai,Basic,Quarterly,14,331.0,4670.28,0,3.0,UPI,4.0,No
+C10046,2024-08-20,36.0,Male,Hyderabad,Basic,Monthly,10,364.0,3748.87,3,18.0,Credit Card,1.0,Yes
+C11980,2025-02-15,30.0,Male,Chennai,Standard,Quarterly,4,752.0,3051.85,1,22.0,UPI,3.0,No
+C10354,2020-11-29,36.0,Female,Mumbai,Standard,Monthly,55,670.0,35442.45,1,28.0,Credit Card,,Yes
+C10527,2022-07-30,39.0,Female,Kolkata,Premium,Quarterly,35,1227.0,43435.97,0,8.0,UPI,3.0,No
+C10556,2021-03-29,39.0,Female,Bengaluru,Standard,Quarterly,51,650.0,33942.44,1,2.0,Debit Card,3.0,No
+C10077,2020-09-12,43.0,Male,Bengaluru,Premium,Quarterly,58,1256.0,75234.66,2,2.0,Debit Card,4.0,No
+C11942,2020-06-24,32.0,Male,Mumbai,Basic,Quarterly,61,331.0,20122.83,0,10.0,Wallet,,No
+C11432,2020-01-21,40.0,Male,Delhi,Standard,Monthly,66,711.0,44778.71,0,4.0,Net Banking,4.0,No
+C11834,2023-03-27,34.0,Male,Chennai ,Standard,Quarterly,27,744.0,20021.52,2,8.0,Debit Card,2.0,Yes
+C11965,2021-10-16,55.0,Male,Hyderabad,Basic,Quarterly,45,379.0,17648.98,1,5.0,Credit Card,3.0,No
+C11718,2024-02-08,54.0,Female,Delhi,Premium,Yearly,16,1228.0,18801.69,1,1.0,Wallet,4.0,No
+C11966,2023-09-20,49.0,Female,Chennai,Basic,Monthly,21,345.0,7496.04,0,2.0,Credit Card,3.0,No
+C11702,2019-01-15,36.0,Female,Kolkata,Basic,Monthly,78,334.0,27064.73,2,1.0,Credit Card,1.0,Yes
+C10031,2020-11-02,,Female,Hyderabad,Basic,Monthly,56,413.0,23229.02,2,22.0,Net Banking,,Yes
+C11759,2019-03-15,52.0,Female,Pune,Premium,Monthly,76,1279.0,92712.3,2,26.0,Debit Card,,No
+C11532,2021-04-30,61.0,Male,Chennai,Basic,Yearly,50,422.0,21546.65,1,16.0,UPI,5.0,No
+C10375,2024-08-28,46.0,Male,Chennai,Basic,Quarterly,10,303.0,2895.06,0,5.0,UPI,4.0,No
+C11221,2022-04-05,27.0,Male,Chennai,Basic,Monthly,39,380.0,14474.7,1,5.0,Credit Card,3.0,No
+C10818,2021-04-15,43.0,Male,Mumbai,Standard,Monthly,51,673.0,34353.42,0,7.0,UPI,5.0,No
+C10680,2020-11-13,18.0,F,Bengaluru,Basic,Yearly,56,344.0,19498.62,3,5.0,UPI,3.0,No
+C11845,2021-09-10,39.0,M,Chennai,Premium,Monthly,46,1352.0,60941.02,1,38.0,Wallet,5.0,No
+C11570,2021-03-31,31.0,Male,Mumbai,Basic,Yearly,51,316.0,15489.83,0,4.0,UPI,,No
+C11587,2021-03-15,28.0,Female,Bengaluru,Basic,Quarterly,52,322.0,16809.67,2,28.0,UPI,2.0,Yes
+C10837,2024-09-21,28.0,Male,Hyderabad,Standard,Monthly,9,815.0,7283.49,2,19.0,Wallet,2.0,Yes
+C11593,2022-03-16,43.0,Female,Kolkata,Premium,Quarterly,40,1281.0,49331.96,0,11.0,UPI,5.0,No
+C10045,2020-09-29,51.0,Male,Hyderabad,Premium,Monthly,57,1280.0,74083.7,0,2.0,Debit Card,4.0,No
+C10536,2020-04-20,33.0,Male,Chennai,Standard,Monthly,63,741.0,46928.32,0,2.0,UPI,3.0,No
+C10169,2019-05-21,,Female,Bengaluru,Basic,Monthly,74,283.0,21369.23,0,19.0,Net Banking,2.0,No
+C10304,2020-10-27,38.0,Male,Mumbai,Standard,Monthly,56,675.0,39669.81,3,7.0,UPI,2.0,No
+C11681,2020-10-14,22.0,Female,Hyderabad,Standard,Yearly,57,727.0,39682.8,2,17.0,Credit Card,2.0,No
+C10430,2023-11-23,56.0,Male, Hyderabad ,Standard,Monthly,19,807.0,15870.28,2,13.0,UPI,3.0,Yes
+C11950,2021-11-09,45.0,Male,Pune,Basic,Quarterly,44,364.0,15229.17,1,1.0,Credit Card,4.0,No
+C11403,2023-07-23,39.0,Male,Kolkata,Standard,Monthly,23,785.0,17714.61,2,10.0,Debit Card,3.0,No
+C11433,2021-06-10,41.0,Male,Chennai,Premium,Quarterly,49,1190.0,55912.71,3,5.0,Debit Card,3.0,No
+C10675,2021-11-09,18.0,Male,Delhi,Standard,Quarterly,44,822.0,36009.46,0,10.0,Debit Card,3.0,No
+C10395,2021-07-27,37.0,Male,Chennai,Standard,Monthly,47,660.0,30554.33,1,12.0,Net Banking,2.0,Yes
+C11633,2020-06-30,42.0,Male,Delhi,Standard,Monthly,60,687.0,39299.32,3,1.0,Credit Card,4.0,No
+C10591,2024-10-06,,Male,Pune,Standard,Monthly,8,709.0,5666.41,2,4.0,UPI,4.0,Yes
+C11190,2019-01-06,44.0,Female,Delhi,Basic,Quarterly,78,409.0,32594.06,3,9.0,Credit Card,2.0,No
+C10775,2024-07-27,22.0,Male,Chennai,Standard,Monthly,11,710.0,7772.9,0,15.0,Net Banking,3.0,Yes
+C11669,2023-09-30,35.0,Female,Chennai,Basic,Quarterly,21,413.0,9043.7,1,5.0,Credit Card,,Yes
+C11088,2022-02-20,26.0,Male,Hyderabad,Standard,Monthly,40,731.0,29406.99,1,16.0,UPI,1.0,No
+C11037,2020-08-04,34.0,Female,Bengaluru,Standard,Yearly,59,690.0,40303.19,3,72.0,Credit Card,1.0,Yes
+C10186,2021-07-02,34.0,Male,Delhi,Basic,Yearly,48,450.0,21865.18,0,10.0,Wallet,4.0,No
+C11784,2023-05-31,62.0,Female,Chennai,Basic,Yearly,25,403.0,9871.79,0,8.0,UPI,4.0,No
+C11339,2019-09-30,50.0,Female,Pune,Basic,Yearly,70,442.0,30058.26,0,7.0,Debit Card,4.0,No
+C11451,2025-04-24,35.0,Male,Hyderabad,Standard,Monthly,2,724.0,1427.67,2,11.0,Net Banking,3.0,No
+C11641,2023-02-11,25.0,Female,Hyderabad,Basic,Monthly,29,271.0,7884.21,0,3.0,Debit Card,5.0,No
+C10301,11/07/2020,29.0,Female,Hyderabad,Premium,Monthly,60,1277.0,74690.07,0,27.0,UPI,3.0,No
+C11515,2023-08-08,38.0,Male,Pune,Premium,Monthly,23,1256.0,29527.85,2,2.0,Net Banking,3.0,Yes
+C11910,2020-11-05,47.0,Female,Pune,Premium,Monthly,56,1200.0,69719.87,2,22.0,Wallet,1.0,No
+C11387,2019-10-10,27.0,Male,Delhi,Standard,Monthly,69,750.0,49895.41,2,4.0,UPI,2.0,No
+C11620,2020-05-21,53.0,Female,Chennai,Premium,Monthly,62,1254.0,74067.14,0,11.0,UPI,3.0,No
+C10870,2021-08-12,31.0,Female,Chennai,Basic,Quarterly,47,378.0,17995.36,0,11.0,Credit Card,5.0,No
+C11958,2020-05-26,34.0,Female,Chennai,Premium,Monthly,62,1205.0,74796.23,5,10.0,Debit Card,1.0,No
+C11788,2024-02-20,39.0,Male,Delhi,Basic,Yearly,16,404.0,6513.4,0,7.0,Credit Card,5.0,No
+C11923,2023-05-02,18.0,Female,Mumbai,Basic,Quarterly,26,394.0,10174.3,4,1.0,Debit Card,4.0,No
+C10176,07/12/2023,30.0,Male,Chennai,Standard,Quarterly,19,8450.0,15517.58,1,12.0,UPI,5.0,No
+C11415,2022-09-06,,Female,Chennai,Basic,Quarterly,34,533.0,17402.7,0,19.0,Net Banking,5.0,No
+C10747,2023-05-30,43.0,Male,Bengaluru ,Basic,Monthly,25,474.0,11763.81,0,12.0,UPI,5.0,No
+C11630,2022-03-30,46.0,Male,Bengaluru,Basic,Monthly,39,388.0,14444.39,1,0.0,Wallet,,Yes
+C10124,2022-11-19,57.0,Male,Bengaluru,Basic,Monthly,31,399.0,12868.39,1,0.0,Credit Card,4.0,No
+C10967,2020-05-07,34.0,Male,Kolkata,Basic,Monthly,62,306.0,19827.39,0,5.0,Credit Card,5.0,Yes
+C11764,2021-04-08,30.0,Male,Chennai,Basic,Yearly,51,222.0,10911.76,3,14.0,Debit Card,3.0,No
+C10942,2022-11-23,41.0,Male,Pune,Basic,Monthly,31,375.0,11892.15,0,4.0,Wallet,5.0,No
+C10040,2019-05-06,32.0,Female,Delhi,Standard,Yearly,74,725.0,52032.45,1,0.0,UPI,4.0,No
+C10594,2020-04-12,40.0,Female,Delhi,Basic,Monthly,63,464.0,27958.64,1,15.0,Wallet,4.0,No
+C10722,2023-03-29,46.0,Male,Mumbai,Premium,Monthly,27,1278.0,33844.31,5,11.0,Debit Card,,Yes
+C10332,2021-04-07,40.0,Female,Chennai,Basic,Yearly,51,397.0,20038.79,0,13.0,Debit Card,5.0,No
+C10963,2024-11-10,34.0,Male,Chennai,Basic,Monthly,7,408.0,2836.06,0,15.0,UPI,5.0,Yes
+C10195,2025-02-21,51.0,Female,Chennai,Standard,Monthly,4,849.0,3331.83,1,9.0,UPI,4.0,No
+C10533,2024-04-20,45.0,Female,Bengaluru,Standard,Quarterly,14,711.0,9465.14,3,6.0,Wallet,2.0,Yes
+C11340,2020-01-07,,Female,Bengaluru,Standard,Monthly,66,766.0,50264.2,1,3.0,Credit Card,2.0,No
+C11735,2020-12-23,50.0,Male,Pune,Basic,Monthly,55,387.0,20315.58,1,15.0,Credit Card,3.0,Yes
+C10323,2025-06-18,43.0,Male,Bengaluru,Basic,Quarterly,0,362.0, ,1,1.0,Wallet,3.0,No
+C11212,2024-10-24,41.0,Male,Hyderabad,Standard,Monthly,8,681.0,5374.37,1,1.0,Debit Card,5.0,No
+C10267,2023-08-05,32.0,Female,Bengaluru,Standard,Monthly,23,749.0,17627.26,0,1.0,Net Banking,5.0,No
+C11294,2025-01-12,41.0,Male,Bengaluru,Standard,Quarterly,5,776.0,3876.52,0,2.0,Wallet,3.0,No
+C11448,2024-08-29,50.0,Male,Mumbai,Standard,Monthly,10,725.0,7092.42,1,18.0,Debit Card,5.0,No
+C10068,2025-05-14,37.0,Female,Bengaluru,Premium,Quarterly,1,1267.0,1287.08,0,37.0,UPI,,Yes
+C10969,2025-06-21,,Male,Mumbai,Standard,Monthly,0,761.0, ,0,1.0,Net Banking,3.0,Yes
+C11606,2022-04-20,30.0,Female,Bengaluru,Basic,Quarterly,38,435.0,15843.96,0,8.0,UPI,4.0,No
+C11363,2024-07-30,40.0,Female,Delhi ,Standard,Monthly,11,689.0,7671.19,2,4.0,Wallet,2.0,Yes
+C11976,2025-02-22,36.0,Female,Chennai,Basic,Monthly,4,362.0,1516.94,0,29.0,UPI,,No
+C10515,2020-02-22,45.0,Male,Bengaluru,Basic,Monthly,65,477.0,31370.59,2,1.0,UPI,3.0,No
+C11330,2023-11-05,36.0,Female,Chennai,Basic,Monthly,20,524.0,10584.19,0,21.0,Credit Card,4.0,No
+C11429,2025-04-02,40.0,Female,Hyderabad,Premium,Yearly,3,1199.0,3615.87,3,24.0,Debit Card,2.0,Yes
+C11119,2021-03-15,22.0,Male,Bengaluru,Basic,Monthly,52,465.0,25104.29,2,11.0,UPI,4.0,No
+C11353,2023-04-15,58.0,Male,Bengaluru,Basic,Quarterly,26,412.0,10574.52,1,7.0,Debit Card,3.0,No
+C11553,2020-02-10,59.0,Female,Bengaluru,Basic,Monthly,65,410.0,26162.92,5,12.0,Net Banking,2.0,No
+C11786,2025-01-31,32.0,Male,Pune,Premium,Quarterly,5,1231.0,6423.0,3,15.0,UPI,4.0,Yes
+C11654,2025-05-27,36.0,Female,Chennai,Basic,Monthly,1,325.0,334.32,0,14.0,Credit Card,4.0,No
+C10707,2022-12-15,55.0,Female,Hyderabad,Premium,Monthly,30,1183.0,34646.66,0,0.0,Credit Card,5.0,No
+C10586,2019-08-11,33.0,Female,Delhi,Basic,Yearly,71,385.0,28497.9,1,5.0,Credit Card,1.0,No
+C11674,2025-02-19,38.0,Female,Chennai,Basic,Monthly,4,518.0,2056.0,0,7.0,Debit Card,5.0,No
+C10638,2022-04-30,39.0,Male,Delhi,Basic,Quarterly,38,349.0,13590.46,3,3.0,Wallet,4.0,No
+C11457,2024-07-26,36.0,Male,Bengaluru,Premium,Monthly,11,1298.0,14421.43,1,21.0,Net Banking,,Yes
+C11550,2022-02-24,18.0,Female,Bengaluru,Premium,Monthly,40,1303.0,52876.68,3,23.0,UPI,3.0,Yes
+C11836,2021-04-05,40.0,Female,Chennai,Basic,Monthly,51,394.0,20637.58,1,2.0,Debit Card,4.0,No
+C11824,2021-08-03,37.0,Male,Delhi,Basic,Monthly,47,447.0,21308.41,0,1.0,Wallet,4.0,No
+C10681,2022-01-29,29.0,M,Chennai,Premium,Yearly,41,1176.0,48997.59,1,14.0,UPI,1.0,No
+C11774,2022-09-27,42.0,Male,Pune,Premium,Monthly,33,1371.0,45128.76,0,23.0,Net Banking,,No
+C11303,2021-09-22,30.0,Female,Hyderabad,Basic,Quarterly,45,374.0,16550.61,0,23.0,Debit Card,4.0,No
+C11753,2019-05-22,56.0,Male,Pune,Standard,Yearly,74,852.0,63218.98,2,22.0,UPI,3.0,No
+C10760,2022-07-01,46.0,Male,Mumbai,Standard,Yearly,36,838.0,29018.27,1,6.0,Credit Card,3.0,No
+C11240,2023-10-08,43.0,Female,Chennai,Basic,Quarterly,21,332.0,7066.76,0,2.0,Credit Card,3.0,No
+C10262,2023-08-20,47.0,Female,Hyderabad,Premium,Yearly,22,1268.0,28685.87,5,18.0,Credit Card,3.0,Yes
+C10465,2019-04-02,29.0,Female, Mumbai ,Basic,Monthly,76,371.0,27222.75,1,14.0,Net Banking,4.0,No
+C10986,2019-12-28,27.0,Male,Pune,Basic,Monthly,67,315.0,21506.52,1,3.0,Credit Card,3.0,Yes
+C10241,2024-01-04,18.0,Male, Hyderabad ,Basic,Yearly,18,466.0,8730.29,1,2.0,Net Banking,3.0,No
+C11285,2021-08-23,46.0,Male,Pune,Basic,Monthly,46,343.0,15997.21,3,6.0,Net Banking,3.0,No
+C11929,2021-03-04,,Male,Chennai,Basic,Yearly,52,554.0,28622.18,0,21.0,Net Banking,,No
+C11953,2020-12-04,40.0,Female,Hyderabad,Premium,Monthly,55,1160.0,63108.78,4,23.0,UPI,,No
+C11400,2021-11-20,44.0,Male,Bengaluru,Standard,Monthly,43,804.0,35183.5,1,7.0,Wallet,5.0,No
+C10611,2020-01-13,39.0,Male,Mumbai,Premium,Yearly,66,1257.0,80142.93,0,26.0,Credit Card,,No
+C10366,2020-03-27,49.0,Male,Bengaluru,Standard,Monthly,64,704.0,45649.48,1,10.0,Credit Card,4.0,Yes
+C11035,2019-08-16,27.0,Female,Bengaluru,Premium,Quarterly,71,1261.0,89317.11,2,0.0,Wallet,3.0,No
+C11256,2021-09-19,51.0,Female,Pune,Premium,Yearly,46,1344.0,60600.78,2,0.0,Wallet,4.0,No
+C10597,2020-07-16,40.0,Male,Delhi,Basic,Monthly,60,362.0,20694.63,2,18.0,Wallet,1.0,No
+C11051,2024-07-26,44.0,Female,Delhi,Premium,Monthly,11,1277.0,14183.62,0,1.0,UPI,5.0,No
+C11275,2019-06-28,36.0,Male,Chennai,Standard,Monthly,73,571.0,40261.51,4,18.0,Wallet,2.0,Yes
+C10589,2021-04-29,23.0,Female,Chennai,Standard,Quarterly,50,719.0,36131.46,3,7.0,Credit Card,2.0,No
+C10072,2019-10-24,27.0,Female,Bengaluru,Basic,Quarterly,69,543.0,37247.73,2,3.0,Credit Card,3.0,No
+C10651,2023-01-25,40.0,Female,Bengaluru,Premium,Yearly,29,1139.0,33065.96,0,8.0,Net Banking,3.0,No
+C10260,2024-09-28,30.0,Male,Delhi ,Basic,Monthly,9,399.0,3715.92,1,2.0,UPI,5.0,No
+C10052,2019-11-06,38.0,Male,Chennai,Basic,Quarterly,68,334.0,22049.67,4,15.0,Net Banking,3.0,No
+C10199,2023-01-07,54.0,Male,Chennai,Basic,Monthly,30,274.0,8608.89,1,5.0,UPI,2.0,No
+C10951,2025-06-14,26.0,Female,Mumbai,Basic,Monthly,0,363.0, ,1,8.0,UPI,3.0,Yes
+C10916,2020-10-20,18.0,Female,Kolkata,Basic,Yearly,57,351.0,20429.37,0,12.0,Debit Card,3.0,No
+C10333,2021-05-09,24.0,Female,Delhi,Premium,Monthly,50,1199.0,58413.84,0,4.0,Net Banking,3.0,No
+C11377,2023-03-16,29.0,Male,Delhi,Basic,Monthly,27,384.0,10530.89,1,8.0,Wallet,2.0,No
+C10781,2022-10-13,25.0,Male,Bengaluru,Basic,Monthly,33,476.0,15883.14,3,1.0,Debit Card,3.0,No
+C10451,2021-04-06,35.0,Male,Chennai,Standard,Yearly,51,699.0,36531.94,3,6.0,UPI,3.0,No
+C10544,2024-01-24,46.0,Female,Kolkata,Basic,Monthly,17,505.0,8548.08,1,1.0,UPI,3.0,No
+C11264,2025-02-08,51.0,Male,Kolkata,Standard,Yearly,4,771.0,3195.79,0,19.0,UPI,3.0,No
+C10480,2021-10-29,42.0,Female,Bengaluru,Premium,Yearly,44,1322.0,59559.27,1,53.0,Wallet,,No
+C10915,2024-11-10,44.0,Female,Kolkata,Standard,Monthly,7,705.0,4973.17,0,10.0,UPI,4.0,Yes
+C11430,2021-06-07,44.0,Male,Mumbai,Premium,Quarterly,49,1193.0,59085.72,0,4.0,Credit Card,4.0,No
+C10711,2019-10-07,42.0,Female,Kolkata,Premium,Yearly,69,1300.0,85648.65,2,0.0,Credit Card,1.0,No
+C10427,2021-05-27,37.0,Male,Bengaluru,Basic,Monthly,49,313.0,15721.3,1,3.0,Credit Card,5.0,No
+C10924,2020-09-14,30.0,Male,Mumbai,Standard,Yearly,58,790.0,46433.14,2,32.0,UPI,4.0,No
+C11517,2023-08-28,32.0,Male,Chennai,Standard,Monthly,22,706.0,15624.07,2,8.0,UPI,2.0,No
+C10621,2019-12-07,52.0,Male,Hyderabad,Premium,Monthly,67,1187.0,76042.27,1,10.0,UPI,4.0,No
+C10999,2023-12-25,38.0,Female,Kolkata,Premium,Monthly,18,1252.0,23002.33,2,1.0,Credit Card,,No
+C10354,2020-11-29,36.0,Female,Mumbai,Standard,Monthly,55,670.0,35442.45,1,28.0,Credit Card,,Yes
+C10486,2025-04-04,38.0,Male,Bengaluru,Basic,Monthly,2,449.0,858.73,1,8.0,UPI,5.0,Yes
+C10734,2022-09-10,43.0,Male,Bengaluru,Basic,Monthly,34,410.0,14366.99,0,4.0,Debit Card,4.0,No
+C10399,2019-03-29,39.0,Female,Mumbai,Basic,Monthly,76,484.0,36394.99,0,11.0,Wallet,2.0,No
+C11166,2020-08-21,67.0,Male,Pune,Standard,Quarterly,59,748.0,42963.56,3,9.0,Net Banking,4.0,No
+C10437,2023-01-21,33.0,Male,Chennai,Standard,Yearly,29,854.0,24868.55,2,5.0,UPI,3.0,No
+C10193,2022-09-19,39.0,Male,Chennai,Standard,Quarterly,33,811.0,26254.63,1,1.0,UPI,5.0,No
+C11453,2023-06-04,999.0,Female,Pune,Basic,Quarterly,25,465.0,12151.84,1,9.0,Debit Card,3.0,No
+C11898,2020-11-09,49.0,Male,Bengaluru,Basic,Yearly,56,298.0,16924.99,5,34.0,Net Banking,,No
+C10293,2022-12-04,22.0,Female,Pune,Standard,Monthly,31,730.0,23293.21,3,4.0,Credit Card,3.0,Yes
+C10487,2024-05-31,40.0,Male,Mumbai,Standard,Yearly,13,647.0,8797.18,2,14.0,UPI,3.0,No
+C10631,2025-06-08,32.0,Female,Pune,Basic,Monthly,0,298.0, ,1,16.0,UPI,2.0,Yes
+C10819,2024-08-27,51.0,Male,Delhi,Basic,Monthly,10,458.0,4375.72,0,0.0,Net Banking,,Yes
+C11601,2022-05-03,39.0,Female,Pune,Basic,Monthly,38,387.0,14302.11,1,0.0,Debit Card,5.0,No
+C11760,2024-10-17,45.0,Male,Pune,Basic,Monthly,8,397.0,3070.45,0,6.0,UPI,2.0,Yes
+C10142,2019-07-16,64.0,Female,Mumbai,Basic,Monthly,72,415.0,30022.93,3,11.0,Credit Card,4.0,No
+C11992,2020-01-23,36.0,Male,Delhi,Basic,Quarterly,66,387.0,26092.66,1,2.0,Credit Card,4.0,No
+C10003,2025-01-11,23.0,Male,PUNE,Premium,Yearly,5,1335.0,6916.93,2,107.0,Debit Card,,Yes
+C10772,2019-10-22,34.0,Male,Mumbai ,Standard,Monthly,69,737.0,49920.39,3,4.0,Net Banking,2.0,No
+C11895,2019-07-10,63.0,Female,Bengaluru,Premium,Monthly,72,1221.0,83741.29,1,5.0,UPI,5.0,No
+C11174,2025-06-23,42.0,Male,Hyderabad,Premium,Monthly,0,1238.0, ,1,7.0,Debit Card,4.0,Yes
+C10340,2020-12-19,45.0,Female,Kolkata,Basic,Yearly,55,414.0,22412.59,0,4.0,Credit Card,3.0,No
+C10974,2023-11-06,44.0,Female,Pune,Premium,Yearly,20,1195.0,22957.99,3,6.0,UPI,3.0,No
+C10409,2023-08-18,51.0,Male,Chennai,Basic,Yearly,22,353.0,7858.84,1,11.0,Credit Card,3.0,No
+C11336,28/05/2022,,Male,Pune,Basic,Yearly,37,353.0,13147.72,2,23.0,Wallet,4.0,No
+C10266,2020-10-17,47.0,Male,Chennai,Basic,Monthly,57,390.0,23095.44,1,6.0,Debit Card,4.0,No
+C10377,2020-11-27,,Female,Kolkata,Premium,Quarterly,55,1177.0,65146.52,0,7.0,Wallet,4.0,No
+C11079,2019-06-28,46.0,Male,Delhi,Standard,Monthly,73,756.0,52991.83,1,2.0,UPI,2.0,No
+C10483,2025-05-10,35.0,Male,Delhi,Basic,Yearly,1,413.0,408.32,0,4.0,Debit Card,3.0,No
+C10440,2022-09-01,32.0,Female,Delhi,Standard,Monthly,34,705.0,23013.21,0,12.0,Credit Card,,No
+C10272,2023-11-24,36.0,Male,Chennai,Standard,Monthly,19,715.0,13020.6,1,33.0,Credit Card,3.0,No
+C10185,2025-03-03,31.0,Male,Hyderabad,Standard,Yearly,4,844.0,3308.82,2,27.0,Debit Card,3.0,No
+C11425,2019-10-09,36.0,Female,Bengaluru,Basic,Yearly,69,382.0,27560.25,4,3.0,Wallet,3.0,No
+C10245,2024-08-22,,Female,Delhi,Basic,Quarterly,10,450.0,4392.16,0,27.0,Wallet,,No
+C10555,2021-03-27,29.0,Male,Chennai,Basic,Monthly,51,386.0,18958.93,2,50.0,Debit Card,,No
+C10531,2023-02-06,34.0,Female,Delhi,Standard,Yearly,29,776.0,21562.55,0,3.0,Net Banking,5.0,No
+C10446,2021-10-31,22.0,Female,Delhi,Standard,Monthly,44,768.0,32354.59,1,5.0,UPI,5.0,Yes
+C11408,2024-09-14,36.0,Female,Chennai,Basic,Monthly,9,338.0,3161.27,2,1.0,Credit Card,4.0,Yes
+C11332,2020-11-08,38.0,Male,Mumbai,Basic,Quarterly,56,328.0,18810.85,0,4.0,Net Banking,4.0,No
+C11041,2025-01-28,29.0,Male,Chennai,Basic,Monthly,5,371.0,1823.87,0,1.0,Credit Card,5.0,No
+C10927,2020-12-08,38.0,Female,Chennai,Standard,Monthly,55,699.0,39549.66,1,7.0,Debit Card,4.0,No
+C10901,2024-10-07,54.0,Male,Mumbai,Basic,Monthly,8,411.0,3142.92,2,5.0,Debit Card,4.0,Yes
+C10966,2019-11-12,36.0,Male,Mumbai,Standard,Monthly,68,767.0,53909.24,1,5.0,UPI,3.0,No
+C10416,2023-08-14,43.0,Female,Bengaluru,Basic,Yearly,22,365.0,7875.34,0,8.0,UPI,5.0,No
+C10274,2019-04-17,52.0,Male,Delhi,Premium,Yearly,75,1316.0,94669.94,4,14.0,Debit Card,3.0,No
+C10742,2019-10-13,52.0,Female,Chennai,Premium,Monthly,69,1224.0,85796.06,0,7.0,Wallet,5.0,No
+C11617,2021-01-30,41.0,Male,Chennai,Basic,Monthly,53,309.0,16522.04,2,13.0,UPI,2.0,No
+C11473,2024-08-02,33.0,Female,Chennai,Standard,Yearly,11,798.0,8467.43,3,2.0,UPI,3.0,No
+C10251,2023-11-22,34.0,Female,Delhi,Standard,Monthly,19,694.0,12675.78,2,1.0,Credit Card,4.0,Yes
+C10414,2022-12-07,,Female,Pune,Standard,Monthly,31,821.0,25977.72,3,1.0,Debit Card,2.0,Yes
+C11574,2022-07-24,33.0,Male,Hyderabad,Basic,Yearly,35,417.0,14232.36,1,20.0,UPI,3.0,No
+C11324,2019-10-08,42.0,Female,Hyderabad,Premium,Monthly,69,1259.0,88583.27,1,17.0,Debit Card,3.0,Yes
+C10937,2021-06-27,43.0,Male,Kolkata,Basic,Monthly,48,360.0,17645.53,0,3.0,Debit Card,5.0,No
+C10311,2024-02-20,32.0,Female,Mumbai,Premium,Monthly,16,1224.0,18875.45,1,40.0,Credit Card,,Yes
+C10580,2019-09-20,18.0,Male,Bengaluru,Premium,Monthly,70,1131.0,77619.7,1,4.0,UPI,4.0,Yes
+C10382,2020-01-19,30.0,Male,Kolkata,Basic,Monthly,66,591.0,39932.58,4,19.0,Credit Card,1.0,No
+C11384,2025-02-12,38.0,Male,Kolkata,Standard,Monthly,4,717.0,2993.06,2,3.0,UPI,3.0,Yes
+C10426,2023-01-08,27.0,Male,Hyderabad,Standard,Monthly,30,767.0,22708.21,1,6.0,UPI,4.0,Yes
+C11973,2024-04-02,34.0,Female,Hyderabad,Standard,Monthly,15,736.0,11459.11,1,20.0,UPI,3.0,Yes
+C11916,2021-12-06,21.0,Male,Chennai,Basic,Quarterly,43,407.0,16805.87,2,41.0,UPI,2.0,Yes
+C11162,2020-03-04,37.0,Female,Delhi,Premium,Yearly,64,1280.0,81187.06,6,50.0,Credit Card,1.0,Yes
+C10778,2019-03-02,32.0,Female,Chennai,Standard,Monthly,77,722.0,55261.78,1,2.0,Credit Card,5.0,No
+C11690,2021-08-07,18.0,Female,Bengaluru,Basic,Yearly,47,440.0,19823.42,0,0.0,Credit Card,5.0,No
+C10705,2024-11-01,31.0,Male,Bengaluru,Standard,Monthly,8,776.0,6170.71,0,6.0,UPI,,Yes
+C11813,2023-10-08,30.0,Male,Hyderabad,Standard,Quarterly,21,835.0,16728.87,0,3.0,Wallet,5.0,No
+C10571,2024-03-27,48.0,Male,Bengaluru,Basic,Monthly,15,382.0,5990.11,1,8.0,UPI,3.0,No
+C11266,2019-10-14,46.0,Female,Hyderabad,Basic,Monthly,69,396.0,28009.52,3,6.0,Credit Card,3.0,No
+C10183,2025-03-02,36.0,Male,Mumbai,Premium,Quarterly,4,1167.0,4633.94,4,78.0,UPI,,Yes
+C10171,2021-01-15,27.0,Male,Bengaluru,Basic,Yearly,54,450.0,24214.71,1,19.0,UPI,,No
+C11531,2020-04-09,58.0,Female,Bengaluru,Basic,Monthly,63,472.0,29318.02,1,7.0,Debit Card,4.0,No
+C11791,2024-11-01,18.0,Male,Hyderabad,Basic,Yearly,8,414.0,3452.14,2,3.0,Net Banking,4.0,No
+C11902,2021-08-20,,Male,Chennai,Premium,Monthly,47,1227.0,56769.94,1,1.0,UPI,3.0,No
+C11672,2024-06-12,54.0,Female,Delhi,Standard,Yearly,12,700.0,8725.13,3,6.0,Net Banking,,No
+C11745,2023-06-05,,Female,Delhi,Basic,Quarterly,25,383.0,9502.67,0,14.0,Debit Card,3.0,No
+C10273,2023-09-23,42.0,Female,Chennai,Standard,Yearly,21,759.0,15809.96,1,4.0,UPI,4.0,No
+C11569,2021-10-02,34.0,Male,Mumbai,Premium,Monthly,45,1222.0,52690.7,0,25.0,UPI,2.0,No
+C10702,2020-06-27,45.0,Female,Bengaluru,Standard,Monthly,61,684.0,40623.02,4,12.0,Net Banking,3.0,Yes
+C10943,2025-02-04,37.0,Male,Chennai,Premium,Quarterly,4,1211.0,4955.96,3,1.0,Credit Card,4.0,No
+C10372,2020-10-10,27.0,Female,Bengaluru,Basic,Monthly,57,463.0,27172.43,6,5.0,Net Banking,,Yes
+C10223,2022-02-24,49.0,Male,Delhi,Basic,Monthly,40,415.0,16021.37,0,10.0,Wallet,4.0,No
+C11238,2023-11-29,42.0,Male,Mumbai,Basic,Monthly,19,292.0,5457.2,0,2.0,Net Banking,4.0,No
+C11719,2024-01-26,30.0,Male,Delhi,Premium,Monthly,17,1149.0,19741.2,0,17.0,UPI,2.0,No
+C11475,2019-07-21,31.0,Female,Mumbai,Standard,Quarterly,72,697.0,50268.28,2,0.0,UPI,4.0,No
+C10519,2020-11-14,18.0,Male,Chennai,Standard,Yearly,56,666.0,36175.52,1,3.0,Debit Card,4.0,No
+C10335,2020-09-23,40.0,Male,Chennai,Basic,Yearly,58,358.0,20526.55,1,10.0,Credit Card,4.0,No
+C10706,2020-07-19,22.0,Female,Mumbai,Standard,Monthly,60,666.0,41405.03,0,2.0,Debit Card,5.0,No
+C11182,2023-11-07,36.0,Male,Chennai,Basic,Monthly,20,316.0,6537.84,3,1.0,Debit Card,2.0,Yes
+C11899,2020-01-26,46.0,Male,Chennai,Basic,Monthly,66,330.0,22567.17,0,3.0,Credit Card,4.0,No
+C11666,2023-10-30,43.0,Male,Pune,Basic,Quarterly,20,322.0,6294.65,2,2.0,Debit Card,3.0,No
+C10016,2019-12-16,46.0,Female,Bengaluru,Standard,Monthly,67,675.0,43721.89,2,2.0,UPI,3.0,No
+C11762,2025-02-02,46.0,Female,Chennai,Basic,Yearly,4,451.0,1793.26,3,5.0,Credit Card,2.0,No
+C11538,07/03/2020,41.0,Female,Hyderabad,Standard,Quarterly,64,738.0,48405.84,2,15.0,UPI,4.0,No
+C11559,2022-03-30,42.0,Male,Delhi,Standard,Quarterly,39,726.0,27309.04,0,31.0,UPI,,No
+C11707,2022-06-26,40.0,Female,Chennai,Basic,Yearly,36,455.0,17015.68,0,11.0,Debit Card,,No
+C10615,2022-08-07,33.0,Female,Bengaluru,Basic,Monthly,35,413.0,14990.65,1,1.0,Debit Card,5.0,No
+C10980,2019-01-26,24.0,Female,Chennai,Premium,Yearly,78,1315.0,103579.1,1,3.0,Credit Card,5.0,No
+C10466,2020-03-10,36.0,Female,Delhi,Standard,Monthly,64,620.0,40820.58,1,1.0,Wallet,3.0,No
+C10782,2024-08-12,58.0,Male,Pune,Basic,Yearly,10,450.0,4647.3,2,50.0,UPI,1.0,Yes
+C10200,2024-08-05,52.0,Male,Bengaluru,Standard,Monthly,11,751.0,8387.42,4,32.0,UPI,,Yes
+C11222,2020-11-09,50.0,Male,Chennai,Premium,Quarterly,56,1253.0,73590.09,1,28.0,UPI,,No
+C11069,2022-03-31,30.0,Male,Chennai,Standard,Monthly,39,765.0,29548.53,1,18.0,Debit Card,3.0,No
+C11147,2023-10-06,45.0,Male,Hyderabad,Standard,Yearly,21,741.0,16021.09,1,9.0,UPI,2.0,No
+C11317,2021-12-25,49.0,Female,Mumbai,Standard,Monthly,42,702.0,30657.64,2,6.0,Net Banking,4.0,No
+C11474,28/05/2025,50.0,Female,Mumbai,Basic,Monthly,1,420.0,411.71,2,80.0,UPI,,Yes
+C11161,2023-03-20,37.0,Female,Chennai,Premium,Yearly,27,1294.0,35231.32,0,5.0,UPI,4.0,No
+C11418,2021-07-26,40.0,Male,Mumbai,Standard,Yearly,47,723.0,35316.59,0,12.0,UPI,4.0,No
+C11827,2022-10-07,24.0,Male,Mumbai,Basic,Quarterly,33,416.0,13884.08,0,4.0,UPI,3.0,No
+C10679,2021-09-17,30.0,Male,Chennai,Standard,Monthly,46,784.0,36625.11,0,5.0,Credit Card,3.0,No
+C11038,2024-02-18,24.0,Male,Bengaluru,Basic,Monthly,16,491.0,7892.75,2,20.0,UPI,2.0,Yes
+C10044,2019-09-14,37.0,Male,Bengaluru,Premium,Yearly,70,1291.0,86975.07,1,5.0,Credit Card,3.0,No
+C10275,2021-04-04,23.0,Female,Delhi,Premium,Monthly,51,1327.0,65438.95,0,0.0,UPI,5.0,No
+C11112,2023-01-11,45.0,Male,Mumbai,Basic,Quarterly,30,372.0,10952.28,0,10.0,UPI,3.0,No
+C10102,2022-09-12,30.0,Male,Delhi,Basic,Quarterly,34,492.0,16049.99,2,18.0,UPI,4.0,No
+C11512,2024-12-20,21.0,Female,Chennai,Standard,Monthly,6,796.0,4669.48,3,24.0,Debit Card,2.0,Yes
+C11245,2023-11-20,46.0,Female,Bengaluru,Basic,Monthly,19,427.0,7896.17,0,4.0,UPI,3.0,Yes
+C11388,2020-03-10,24.0,Female,Bengaluru,Premium,Monthly,64,1263.0,77050.45,0,11.0,UPI,5.0,No
+C10108,2024-01-15,54.0,Male,Bengaluru,Premium,Quarterly,17,1146.0,19198.43,2,21.0,UPI,3.0,No
+C11270,2020-05-10,36.0,Male,Mumbai,Basic,Monthly,62,408.0,25994.72,1,2.0,Wallet,3.0,No
+C10498,2021-07-02,53.0,F,Delhi,Basic,Monthly,48,447.0,21754.95,4,70.0,UPI,2.0,Yes
+C11274,2024-09-15,52.0,Male,Delhi,Standard,Yearly,9,848.0,7597.41,1,13.0,UPI,5.0,No
+C11481,2023-08-15,45.0,Female,Mumbai,Basic,Monthly,22,431.0,9639.05,1,9.0,UPI,2.0,Yes
+C10768,2020-08-12,38.0,Male,Chennai,Standard,Quarterly,59,793.0,46139.98,0,18.0,Credit Card,3.0,No
+C10629,2024-08-06,42.0,Female,Mumbai,Basic,Monthly,10,462.0,4688.67,0,14.0,Credit Card,,No
+C11122,2022-07-25,33.0,Male,Chennai,Basic,Monthly,35,405.0,14835.04,2,1.0,UPI,3.0,Yes
+C11314,2021-08-10,44.0,Male,Chennai,Standard,Quarterly,47,721.0,34612.69,5,7.0,Debit Card,4.0,No
+C11092,2020-01-05,44.0,Male,Delhi,Premium,Yearly,66,1226.0,83483.79,1,6.0,UPI,4.0,No
+C10603,2019-06-04,50.0,Male,Pune,Standard,Yearly,73,811.0,58569.63,2,0.0,Wallet,,No
+C10073,2022-07-04,22.0,Male,Pune,Basic,Monthly,36,395.0,14770.14,2,1.0,Credit Card,4.0,No
+C10765,2023-02-17,51.0,Female,Pune,Basic,Monthly,28,432.0,12086.31,2,3.0,Debit Card,3.0,No
+C11230,2019-02-08,31.0,Male,Chennai,Standard,Monthly,77,818.0,60365.06,0,15.0,Net Banking,5.0,No
+C11183,2020-09-01,19.0,Female,Chennai,Standard,Monthly,58,827.0,48594.52,1,3.0,Net Banking,4.0,No
+C11782,2021-06-18,,Male,Hyderabad,Premium,Yearly,49,1300.0,60534.37,0,2.0,Credit Card,4.0,No
+C10482,2021-05-07,30.0,Male,Chennai,Basic,Quarterly,50,415.0,20010.02,0,7.0,UPI,4.0,No
+C11961,2021-06-08,57.0,Female,Delhi,Basic,Monthly,49,305.0,14337.67,4,28.0,Credit Card,2.0,Yes
+C10507,2023-06-19,,Male,Bengaluru,Premium,Monthly,24,1311.0,31912.66,0,19.0,Credit Card,4.0,Yes
+C11575,2021-05-05,51.0,Male,Chennai,Basic,Monthly,50,371.0,18820.87,0,11.0,UPI,2.0,No
+C10783,2021-12-07,38.0,Female,Mumbai,Standard,Yearly,43,735.0,30452.7,0,4.0,Credit Card,3.0,No
+C10375,2024-08-28,46.0,Male,Chennai,Basic,Quarterly,10,303.0,2895.06,0,5.0,UPI,4.0,No
+C11274,2024-09-15,52.0,Male,Delhi,Standard,Yearly,9,848.0,7597.41,1,13.0,UPI,5.0,No
+C11211,2024-12-27,23.0,Male,Hyderabad,Basic,Monthly,6,390.0,2254.93,1,50.0,Debit Card,2.0,Yes
+C11466,2019-12-16,33.0,Male,Delhi,Standard,Yearly,67,823.0,52679.02,1,1.0,Debit Card,4.0,No
+C10312,2024-11-14,74.0,Female, Bengaluru ,Basic,Yearly,7,377.0,2610.29,2,3.0,Credit Card,3.0,Yes
+C11963,2025-03-22,34.0,Female,Mumbai,Standard,Monthly,3,833.0,2538.82,0,25.0,Net Banking,,No
+C10406,2021-11-15,26.0,Female,Pune,Basic,Quarterly,44,393.0,17772.5,5,5.0,Net Banking,1.0,No
+C11443,2025-05-12,45.0,Female,CHENNAI,Basic,Yearly,1,407.0,395.52,2,9.0,Credit Card,1.0,No
+C11642,2021-03-24,38.0,Male,Chennai,Basic,Yearly,52,425.0,21242.58,2,21.0,Net Banking,2.0,No
+C10310,2022-10-04,30.0,M,Chennai,Premium,Quarterly,33,1222.0,41999.85,1,8.0,UPI,5.0,No
+C10227,2024-03-11,60.0,Female,Chennai,Standard,Quarterly,15,721.0,10288.63,2,7.0,UPI,,No
+C11720,2024-10-08,33.0,Female,Hyderabad,Standard,Monthly,8,748.0,6122.95,1,25.0,Credit Card,5.0,No
+C10721,2021-10-29,36.0,Male,Mumbai,Standard,Monthly,44,754.0,31636.59,1,11.0,UPI,5.0,No
+C11548,2019-02-28,36.0,Male,Hyderabad,Premium,Quarterly,77,1365.0,108413.79,2,31.0,Net Banking,,No
+C10839,2021-07-07,50.0,Male,Bengaluru,Basic,Monthly,48,373.0,18203.68,0,30.0,Wallet,4.0,No
+C10808,2022-02-04,49.0,Male,Chennai,Standard,Quarterly,41,701.0,28680.69,2,4.0,Net Banking,4.0,No
+C10149,2024-11-01,,Female,Mumbai,Standard,Monthly,8,751.0,6157.56,1,6.0,Debit Card,1.0,Yes
+C11343,2023-11-28,33.0,Male,Mumbai,Basic,Yearly,19,423.0,7955.5,4,38.0,UPI,,No
+C10931,2022-11-08,40.0,Female,Bengaluru,Standard,Yearly,32,744.0,23516.97,1,52.0,Debit Card,,No
+C10987,2021-09-25,46.0,Female,Bengaluru,Basic,Quarterly,45,391.0,17588.68,1,6.0,UPI,,No
+C10830,2022-01-12,26.0,Male,Bengaluru,Standard,Yearly,42,789.0,33562.44,6,46.0,Debit Card,1.0,Yes
+C10850,2024-12-24,36.0,Female,Kolkata,Basic,Yearly,6,287.0,1707.36,3,37.0,Wallet,1.0,Yes
+C10576,2019-03-20,22.0,Female,Mumbai,Standard,Monthly,76,788.0,60219.32,1,10.0,Credit Card,4.0,No
+C10558,2020-08-19,50.0,Male,Mumbai,Basic,Quarterly,59,471.0,26812.18,3,4.0,Debit Card,1.0,No
+C10708,2022-09-09,43.0,Female,Hyderabad,Basic,Monthly,34,420.0,14476.38,3,12.0,UPI,2.0,Yes
+C11171,2020-09-05,23.0,Male,Bengaluru,Premium,Quarterly,58,1200.0,66137.13,0,7.0,UPI,4.0,No
+C11805,2020-11-05,54.0,Female,Delhi,Basic,Monthly,56,427.0,25098.75,3,7.0,Debit Card,2.0,No
+C11177,2019-12-25,33.0,Female,Mumbai,Premium,Monthly,67,1259.0,81843.55,1,4.0,UPI,5.0,No
+C11851,2024-01-20,34.0,Female,Bengaluru,Basic,Yearly,17,435.0,7411.46,1,0.0,Net Banking,4.0,No
+C10975,2025-05-30,49.0,Male,Bengaluru,Standard,Quarterly,1,803.0,775.14,2,1.0,Wallet,3.0,Yes
+C10287,2022-06-27,40.0,Female,Chennai,Premium,Yearly,36,1218.0,41814.33,0,11.0,UPI,5.0,No
+C11624,2023-08-24,50.0,Male,Chennai,Premium,Quarterly,22,1285.0,28806.48,4,9.0,Net Banking,4.0,No
+C11074,2024-09-13,32.0,Male,Kolkata,Standard,Monthly,9,763.0,7174.02,0,24.0,UPI,,No
+C10599,2022-09-06,22.0,Male,Kolkata,Premium,Monthly,34,1203.0,40188.16,2,58.0,Wallet,,Yes
+C11354,2022-09-03,41.0,Female,Bengaluru ,Basic,Quarterly,34,369.0,12806.7,2,3.0,Wallet,3.0,No
+C11576,2020-10-31,34.0,Female,Bengaluru,Basic,Monthly,56,410.0,22898.18,0,0.0,UPI,5.0,No
+C11657,2020-10-14,51.0,Male,Bengaluru,Basic,Yearly,57,414.0,24242.48,1,8.0,Net Banking,5.0,No
+C11607,2020-01-06,36.0,Female,kolkata,Basic,Monthly,66,470.0,31721.24,4,12.0,UPI,4.0,Yes
+C11053,2024-04-10,46.0,Male,Bengaluru,Standard,Quarterly,14,791.0,10798.39,2,26.0,Debit Card,,Yes
+C11246,2025-06-25,23.0,Male,Bengaluru,Standard,Quarterly,0,801.0, ,0,4.0,Net Banking,4.0,No
+C10820,2024-02-15,18.0,Female,Bengaluru,Premium,Quarterly,16,1246.0,20806.29,4,1.0,UPI,1.0,Yes
+C10965,2019-01-25,21.0,Female,Kolkata,Basic,Monthly,78,290.0,22175.51,0,0.0,UPI,4.0,No
+C10979,2023-09-29,47.0,Male,Mumbai,Standard,Yearly,21,738.0,15400.27,2,4.0,Wallet,3.0,No
+C11402,2023-12-25,31.0,Female,Chennai,Premium,Monthly,18,1161.0,21557.97,1,22.0,Credit Card,5.0,No
+C11869,2021-01-18,45.0,Male,Mumbai,Standard,Monthly,54,707.0,39042.88,2,14.0,UPI,4.0,Yes
+C10610,2020-10-23,50.0,Male,Mumbai,Basic,Yearly,57,373.0,20902.47,3,2.0,UPI,4.0,No
+C11638,2024-09-12,46.0,Female,Pune,Basic,Quarterly,9,486.0,4423.09,2,20.0,Credit Card,2.0,No
+C10810,2024-03-27,58.0,Female,Kolkata ,Basic,Quarterly,15,648.0,9967.28,0,7.0,UPI,5.0,No
+C11741,2022-02-03,38.0,Male,Bengaluru,Basic,Quarterly,41,303.0,12855.58,1,6.0,Wallet,,No
+C11076,2021-09-09,50.0,Male,Bengaluru,Premium,Monthly,46,1250.0,58214.67,2,13.0,UPI,3.0,No
+C10494,2019-06-01,18.0,Female,Bengaluru,Premium,Monthly,74,1215.0,87936.88,1,29.0,Wallet,,No
+C11337,2025-01-03,46.0,Male,Chennai,Standard,Quarterly,5,646.0,3199.45,0,4.0,UPI,4.0,No
+C10278,2024-04-23,36.0,Male,Mumbai,Basic,Yearly,14,445.0,6522.81,1,43.0,Debit Card,,No
+C11871,2025-03-15,34.0,Male,Bengaluru,Basic,Quarterly,3,396.0,1148.81,3,64.0,UPI,2.0,Yes
+C10359,2019-01-21,45.0,Female,Mumbai,Premium,Monthly,78,1377.0,106376.04,0,1.0,Debit Card,5.0,No
+C11126,2024-09-25,38.0,Male,Mumbai,Basic,Monthly,9,433.0,3904.81,0,16.0,UPI,3.0,Yes
+C10237,2022-01-15,35.0,Female,Mumbai,Basic,Monthly,42,401.0,17310.71,2,6.0,UPI,3.0,No
+C10552,2020-10-12,23.0,Female,Chennai,Standard,Quarterly,57,653.0,36329.98,4,2.0,UPI,3.0,No
+C11892,2020-06-23,53.0,Female,Hyderabad,Standard,Quarterly,61,905.0,55569.21,1,6.0,Net Banking,4.0,No
+C11329,2019-06-08,27.0,Male,Bengaluru,Standard,Monthly,73,832.0,58209.41,1,1.0,Credit Card,4.0,No
+C10209,2020-10-21,25.0,Female,Chennai,Basic,Monthly,57,416.0,22552.56,1,9.0,Credit Card,5.0,No
+C11404,2021-06-16,,Male,Bengaluru,Premium,Monthly,49,1232.0,57912.88,5,20.0,UPI,3.0,No
+C11806,2020-12-25,30.0,Male,Delhi,Basic,Quarterly,54,541.0,28797.93,5,14.0,UPI,3.0,No
+C10059,2024-02-29,40.0,Female,Chennai,Basic,Monthly,16,424.0,6718.76,1,9.0,Debit Card,3.0,Yes
+C10632,2022-03-21,31.0,Female,Hyderabad,Standard,Monthly,39,770.0,29287.24,0,7.0,UPI,5.0,Yes
+C11667,2020-05-11,46.0,Female,Pune ,Basic,Monthly,62,354.0,21650.43,2,19.0,UPI,3.0,No
+C11884,2022-04-18,23.0,Male,Hyderabad,Standard,Yearly,39,842.0,34353.42,1,20.0,UPI,4.0,No
+C11597,2024-10-03,51.0,Female, Chennai ,Premium,Yearly,9,1306.0,12265.5,2,11.0,Debit Card,3.0,No
+C10364,2022-01-28,32.0,Female,Chennai,Premium,Yearly,41,1351.0,52965.3,2,27.0,UPI,,No
+C10506,2022-09-18,34.0,Male,Hyderabad,Basic,Monthly,33,332.0,11128.55,2,3.0,UPI,,No
+C11779,2022-08-23,26.0,Male,Bengaluru,Standard,Quarterly,34,775.0,25432.0,0,14.0,UPI,5.0,No
+C11855,2022-02-24,46.0,Male,Pune,Standard,Monthly,40,772.0,31083.57,0,8.0,UPI,5.0,No
+C11623,2021-05-24,60.0,Male,Hyderabad,Standard,Quarterly,49,652.0,32044.9,1,1.0,Wallet,4.0,No
+C11232,2024-09-07,55.0,Female,Delhi,Basic,Yearly,9,417.0,3835.56,2,4.0,Debit Card,4.0,No
+C10856,2022-12-08,37.0,Male,Mumbai,Premium,Yearly,31,1300.0,39665.71,0,11.0,UPI,4.0,No
+C11001,2021-02-16,36.0,Female,Chennai,Premium,Monthly,53,1329.0,66971.19,2,19.0,UPI,3.0,No
+C11919,2023-12-04,18.0,Female,Delhi,Standard,Yearly,19,636.0,12076.12,2,7.0,Credit Card,3.0,No
+C10119,2024-10-16,51.0,Female,Mumbai,Basic,Monthly,8,400.0,3172.09,1,44.0,UPI,2.0,Yes
+C11833,06/07/2019,46.0,Female,Mumbai,Basic,Monthly,72,351.0,26074.92,2,11.0,Debit Card,1.0,No
+C11618,2022-09-30,46.0,Male,Mumbai,Basic,Yearly,33,373.0,11714.18,2,12.0,Net Banking,4.0,No
+C10523,2022-08-01,45.0,Female,Chennai,Basic,Yearly,35,423.0,14650.13,2,32.0,Net Banking,,No
+C10514,2021-04-11,,Female,Bengaluru,Basic,Monthly,51,362.0,18686.96,0,0.0,Debit Card,4.0,No
+C10082,2022-07-23,39.0,Female,Bengaluru,Basic,Monthly,35,407.0,13964.54,2,0.0,Net Banking,4.0,Yes
+C11362,2021-03-19,45.0,Female,Bengaluru,Basic,Monthly,52,406.0,21502.91,0,9.0,UPI,2.0,No
+C11799,2022-02-13,46.0,Male,Mumbai,Basic,Quarterly,41,432.0,18210.96,0,7.0,Debit Card,4.0,No
+C10381,2025-03-10,46.0,Female,Mumbai,Premium,Monthly,3,1241.0,3614.54,2,11.0,UPI,5.0,Yes
+C11042,2019-03-19,48.0,Female,Delhi,Premium,Monthly,76,1238.0,94886.41,0,6.0,Credit Card,3.0,No
+C11710,2024-08-05,42.0,Male,Bengaluru,Standard,Quarterly,11,745.0,8317.72,1,2.0,Credit Card,4.0,No
+C10085,2020-08-17,31.0,Female,Chennai,Standard,Monthly,59,872.0,53981.37,2,4.0,UPI,3.0,No
+C11882,2020-11-26,33.0,Female,Delhi,Premium,Monthly,55,1259.0,68222.37,1,2.0,Credit Card,3.0,No
+C10985,2023-05-06,28.0,Male,Chennai,Basic,Monthly,26,360.0,9565.26,1,35.0,Net Banking,,No
+C10330,18/09/2019,40.0,Female,Bengaluru,Standard,Yearly,70,825.0,56590.12,5,23.0,Credit Card,2.0,No
+C10007,2021-11-24,25.0,Female,Hyderabad,Standard,Monthly,43,725.0,31151.32,2,14.0,Debit Card,2.0,Yes
+C10757,2023-11-11,18.0,Male,Bengaluru,Premium,Monthly,19,1255.0,24370.02,4,2.0,Credit Card,3.0,No
+C11334,2020-04-08,,Male,Kolkata,Basic,Monthly,63,370.0,22630.76,1,11.0,Net Banking,2.0,No
+C10949,2021-10-06,26.0,Female,Pune ,Premium,Quarterly,45,1167.0,52951.44,2,7.0,UPI,3.0,No
+C10889,2019-12-20,,Female,Chennai,Basic,Monthly,67,463.0,29997.31,0,20.0,Debit Card,4.0,No
+C10452,2024-10-06,30.0,Female,Pune,Standard,Yearly,8,755.0,6283.13,5,32.0,UPI,1.0,No
+C10491,2022-03-23,36.0,Male,Delhi,Premium,Monthly,39,1289.0,49824.4,1,2.0,Net Banking,5.0,No
+C11982,2024-09-01,42.0,Male,Bengaluru,Basic,Monthly,10,355.0,3660.82,5,6.0,Debit Card,3.0,No
+C10288,2021-05-06,22.0,Male,Bengaluru,Standard,Monthly,50,691.0,35162.79,3,3.0,UPI,3.0,No
+C10926,2020-11-10,18.0,Male,Bengaluru ,Standard,Monthly,56,654.0,36433.59,1,3.0,Wallet,3.0,No
+C10057,2021-10-24,34.0,Male,Mumbai,Premium,Monthly,44,1219.0,51938.75,2,4.0,Wallet,,No
+C11386,2019-09-17,45.0,Male,Chennai,Standard,Yearly,70,712.0,47447.08,1,8.0,UPI,4.0,No
+C11932,2021-11-01,34.0,Female,Delhi,Standard,Monthly,44,706.0,32195.75,2,8.0,Credit Card,3.0,No
+C10716,2019-05-20,34.0,Male,Chennai,Basic,Monthly,74,460.0,34964.3,0,24.0,Net Banking,,No
+C10814,2019-04-04,34.0,Male,Delhi,Basic,Yearly,76,348.0,26604.23,0,5.0,UPI,3.0,No
+C11818,2019-02-04,43.0,Female,Mumbai,Basic,Monthly,77,350.0,26609.0,1,7.0,UPI,5.0,No
+C11785,2019-03-03,32.0,Male,Bengaluru,Standard,Monthly,77,677.0,52402.57,0,12.0,UPI,5.0,No
+C10991,2024-12-02,27.0,Male,Delhi,Standard,Monthly,7,736.0,5033.9,5,49.0,UPI,1.0,Yes
+C11507,2021-08-10,56.0,Female,Hyderabad,Standard,Monthly,47,705.0,34043.31,2,0.0,UPI,3.0,Yes
+C11108,2024-12-27,50.0,Male,Bengaluru,Standard,Monthly,6,698.0,4353.28,2,0.0,UPI,4.0,Yes
+C11671,2019-07-24,60.0,Female,Bengaluru,Basic,Quarterly,72,347.0,24423.63,2,10.0,Credit Card,3.0,No
+C10328,2021-10-18,58.0,Female,Mumbai,Basic,Quarterly,45,392.0,17239.68,0,1.0,UPI,4.0,No
+C10443,27/07/2019,43.0,Female,Hyderabad,Basic,Yearly,72,322.0,23429.32,4,18.0,Debit Card,3.0,No
+C11519,2019-09-05,48.0,Female,Chennai,Standard,Monthly,70,753.0,54754.56,1,12.0,Wallet,4.0,Yes
+C11358,2025-04-07,37.0,Female,Mumbai,Standard,Monthly,2,784.0,1516.22,0,2.0,UPI,5.0,Yes
+C10940,2019-11-18,44.0,Female,Chennai,Basic,Monthly,68,416.0,27921.3,1,2.0,Debit Card,5.0,No
+C10893,2023-11-18,23.0,Male,Bengaluru,Standard,Monthly,19,858.0,17071.14,0,13.0,Wallet,1.0,Yes
+C10178,2023-03-28,30.0,Male,Kolkata,Premium,Yearly,27,1252.0,33259.44,2,15.0,UPI,3.0,No
+C11558,2023-03-13,36.0,Female,Mumbai,Premium,Monthly,28,1238.0,35431.08,0,1.0,UPI,4.0,No
+C11680,2019-09-08,35.0,Male,Mumbai,Basic,Monthly,70,345.0,24883.11,0,7.0,Net Banking,5.0,No
+C10087,2020-03-03,62.0,Male,Hyderabad,Basic,Monthly,64,442.0,29277.9,2,16.0,Debit Card,3.0,No
+C11426,2023-06-25,32.0,Male,Bengaluru,Standard,Quarterly,24,826.0,20752.4,2,0.0,Credit Card,2.0,No
+C11925,2020-06-08,38.0,Male,Bengaluru,Basic,Quarterly,61,349.0,20550.42,5,26.0,Net Banking,,No
+C10458,2022-07-26,21.0,Male,Mumbai,Basic,Quarterly,35,339.0,11587.64,1,5.0,Debit Card,4.0,No
+C11852,2024-05-27,23.0,Male,Pune,Basic,Yearly,13,511.0,6349.6,0,15.0,Credit Card,4.0,No
+C10055,2020-10-14,35.0,Female,Delhi,Basic,Yearly,57,253.0,14710.37,1,9.0,Wallet,4.0,No
+C11770,2019-06-02,38.0,Male,Hyderabad,Standard,Quarterly,74,715.0,53501.65,3,21.0,UPI,3.0,No
+C10644,2023-01-16,40.0,Female,Bengaluru,Premium,Monthly,29,1168.0,35244.11,1,8.0,Credit Card,,No
+C10678,2024-07-09,41.0,Male,Mumbai,Premium,Monthly,11,1334.0,14399.05,3,1.0,Net Banking,3.0,Yes
+C10222,2024-12-12,,Male,Mumbai,Standard,Monthly,6,711.0,4127.3,1,16.0,Debit Card,5.0,No
+C10114,2024-08-18,29.0,Male,MUMBAI,Standard,Monthly,10,882.0,8739.96,0,6.0,Debit Card,,Yes
+C11000,2021-09-11,45.0,Female,Bengaluru,Basic,Quarterly,46,475.0,21484.87,0,14.0,Debit Card,4.0,No
+C11299,2024-05-18,21.0,Female,Hyderabad,Standard,Monthly,13,696.0,8639.56,1,0.0,UPI,,No
+C11691,2020-05-23,38.0,Female,Hyderabad,Basic,Monthly,62,371.0,23614.68,2,10.0,Debit Card,4.0,No
+C10175,2024-10-16,28.0,Male,Chennai,Basic,Yearly,8,361.0,2847.91,1,2.0,Net Banking,3.0,No
+C11428,2021-05-30,36.0,Male,Chennai,Premium,Yearly,49,1239.0,61520.2,1,1.0,UPI,4.0,No
+C10590,2024-08-23,35.0,Male,Chennai,Basic,Yearly,10,328.0,3442.53,2,7.0,Debit Card,,No
+C11579,2023-12-08,46.0,Male,Kolkata,Standard,Yearly,19,779.0,14083.77,0,19.0,UPI,4.0,No
+C10019,2024-11-17,45.0,Female,Hyderabad,Standard,Monthly,7,687.0,4743.35,2,2.0,Net Banking,,Yes
+C10424,2020-08-19,27.0,Female,Chennai,Basic,Monthly,59,330.0,20090.15,0,21.0,Credit Card,3.0,Yes
+C11360,2022-07-14,57.0,Male,Chennai,Standard,Yearly,36,628.0,22238.97,0,0.0,Credit Card,4.0,No
+C10286,2024-11-16,51.0,Male,Bengaluru,Basic,Monthly,7,423.0,2964.35,2,12.0,UPI,1.0,No
+C11603,2023-06-09,51.0,Male,Delhi,Standard,Yearly,25,759.0,19479.09,2,18.0,UPI,3.0,No
+C10429,2019-08-23,35.0,Male, Chennai ,Standard,Monthly,71,795.0,54757.17,2,78.0,Debit Card,2.0,No
+C11969,2019-01-14,53.0,Male,Mumbai,Basic,Quarterly,78,378.0,30541.24,4,4.0,Credit Card,3.0,No
+C11441,2020-01-18,25.0,Male,Bengaluru,Basic,Monthly,66,404.0,27851.67,3,45.0,Credit Card,,No
+C10670,2020-08-28,35.0,Female,Bengaluru,Standard,Monthly,58,715.0,42986.93,1,0.0,UPI,3.0,No
+C10032,2025-02-12,,Female,Kolkata,Standard,Monthly,4,716.0,2992.13,0,11.0,UPI,5.0,Yes
+C11084,2023-11-25,45.0,Male,Pune,Standard,Monthly,19,803.0,15680.46,0,8.0,UPI,5.0,No
+C10723,2024-08-13,43.0,Male,Chennai,Basic,Monthly,10,393.0,3972.87,3,9.0,UPI,1.0,Yes
+C11470,2024-11-11,37.0,Female,Chennai,Premium,Monthly,7,1203.0,8567.35,0,10.0,UPI,,No
+C10215,2025-06-26,51.0,Male,Delhi,Premium,Quarterly,0,1281.0, ,2,2.0,Credit Card,2.0,No
+C11288,2023-04-20,46.0,Male,Bengaluru,Basic,Quarterly,26,366.0,9156.77,1,1.0,UPI,4.0,No
+C11262,2021-02-07,43.0,Female,Bengaluru,Standard,Quarterly,53,783.0,43101.94,0,23.0,Debit Card,5.0,No
+C10327,2024-03-21,39.0,Male,Hyderabad,Basic,Monthly,15,436.0,6695.04,2,19.0,Net Banking,,Yes
+C10561,2022-12-19,40.0,Male,Chennai,Standard,Yearly,30,696.0,21137.39,2,1.0,Wallet,3.0,No
+C11566,2021-06-30,36.0,Female,Mumbai,Premium,Monthly,48,1303.0,60098.83,0,4.0,Debit Card,4.0,No
+C10701,2019-08-02,43.0,Male,Bengaluru,Standard,Yearly,72,804.0,58240.89,0,13.0,Net Banking,5.0,No
+C11132,2021-01-07,45.0,Female,Mumbai,Premium,Monthly,54,1245.0,68319.37,0,16.0,Wallet,3.0,No
+C11205,2019-01-08,41.0,Male,Chennai,Premium,Monthly,78,1225.0,99213.63,4,4.0,Wallet,3.0,No
+C10342,2019-02-19,23.0,Male,Kolkata,Basic,Monthly,77,425.0,32670.29,1,2.0,Net Banking,4.0,No
+C10630,2021-01-04,54.0,Female,Hyderabad,Basic,Monthly,54,404.0,21057.49,0,4.0,Wallet,3.0,No
+C10148,2024-04-24,54.0,Female,Mumbai,Premium,Quarterly,14,1224.0,17397.96,1,7.0,Credit Card,3.0,No
+C11947,2020-01-09,,Male,Chennai,Basic,Monthly,66,516.0,32959.35,1,10.0,Debit Card,4.0,No
+C10361,2025-05-09,46.0,Female,Kolkata,Premium,Monthly,1,1227.0,1282.0,2,7.0,Net Banking,3.0,Yes
+C10084,2025-06-18,45.0,Female,Chennai,Basic,Monthly,0,470.0, ,0,5.0,UPI,4.0,No
+C10049,2024-08-31,46.0,Male,Delhi,Basic,Monthly,10,479.0,4606.22,1,5.0,UPI,4.0,Yes
+C10469,2022-08-27,41.0,Female,Chennai,Standard,Yearly,34,753.0,26696.01,2,5.0,UPI,4.0,No
+C10156,2023-03-07,33.0,Male,Delhi,Premium,Monthly,28,1144.0,31432.36,0,8.0,UPI,4.0,No
+C11260,2020-12-16,49.0,Female,Kolkata,Basic,Monthly,55,414.0,22515.87,3,3.0,UPI,1.0,No
+C11044,2022-08-03,50.0,Male,Delhi,Basic,Monthly,35,480.0,16447.59,1,17.0,Debit Card,3.0,No
+C11610,2019-10-04,46.0,Male,Mumbai,Basic,Quarterly,69,357.0,25127.36,1,7.0,Credit Card,3.0,No
+C11420,2024-06-24,40.0,Male,Kolkata,Premium,Monthly,12,1159.0,14146.43,1,20.0,Credit Card,4.0,No
+C11320,2022-09-30,38.0,Male,Pune,Basic,Monthly,33,352.0,12059.54,1,16.0,Debit Card,3.0,Yes
+C11650,2021-10-09,40.0,Female,Hyderabad,Premium,Monthly,45,1235.0,54319.6,0,12.0,Credit Card,5.0,No
+C10501,2024-05-14,33.0,Male,Hyderabad ,Basic,Monthly,13,384.0,4978.16,4,19.0,Net Banking,2.0,Yes
+C11787,2020-08-01,34.0,Male,Bengaluru,Premium,Yearly,59,1163.0,71149.29,2,5.0,UPI,3.0,No
+C10180,07/10/2020,20.0,Female, Hyderabad ,Premium,Yearly,57,1253.0,71496.55,3,47.0,Credit Card,1.0,Yes
+C11821,2022-09-01,,Female,Pune,Standard,Quarterly,34,852.0,29408.75,0,12.0,Net Banking,3.0,No
+C11778,2021-07-20,51.0,Male,Mumbai,Basic,Monthly,48,405.0,18763.33,4,10.0,UPI,2.0,Yes
+C11145,2019-09-02,43.0,Female,Bengaluru,Premium,Monthly,70,1239.0,90381.01,3,6.0,Credit Card,2.0,No
+C11839,2020-12-10,18.0,Female,Hyderabad,Standard,Monthly,55,761.0,40201.86,1,3.0,Wallet,4.0,Yes
+C11709,2023-05-12,32.0,Male,Pune,Basic,Monthly,26,335.0,8635.46,1,10.0,Wallet,4.0,No
+C10747,2023-05-30,43.0,Male,Bengaluru ,Basic,Monthly,25,474.0,11763.81,0,12.0,UPI,5.0,No
+C10529,2020-10-28,27.0,Female,Hyderabad,Premium,Monthly,56,1183.0,68708.53,0,2.0,UPI,4.0,No
+C10347,2020-05-28,,Female,Kolkata,Premium,Yearly,62,1198.0,73148.39,1,3.0,UPI,5.0,No
+C11405,2022-05-20,37.0,Male,Chennai,Premium,Quarterly,37,1339.0,50859.36,2,14.0,Debit Card,3.0,No
+C11986,2019-08-13,43.0,Female,Pune,Basic,Monthly,71,419.0,30903.73,2,6.0,Debit Card,3.0,No
+C10825,30/01/2022,21.0,Male,Hyderabad,Premium,Monthly,41,1212.0,50559.56,0,3.0,Credit Card,5.0,No
+C11998,2019-11-23,46.0,Female,Bengaluru,Standard,Yearly,68,749.0,52257.92,1,16.0,UPI,5.0,No
+C11028,2020-08-14,34.0,Female,Bengaluru,Premium,Monthly,59,1158.0,66410.14,1,14.0,Credit Card,5.0,No
+C10602,2024-03-04,36.0,Female,Hyderabad,Standard,Yearly,16,779.0,12243.94,0,9.0,UPI,3.0,No
+C11062,2023-09-21,23.0,Male,Delhi,Basic,Monthly,21,463.0,10125.31,5,69.0,UPI,,No
+C10244,2023-02-19,40.0,Female,Mumbai,Basic,Monthly,28,515.0,14434.38,1,9.0,UPI,3.0,No
+C10906,2022-04-25,28.0,Female,Delhi,Standard,Quarterly,38,714.0,25777.27,0,6.0,UPI,5.0,Yes
+C11081,2023-09-24,22.0,Female,Bengaluru,Basic,Monthly,21,297.0,6269.8,1,1.0,Credit Card,,No
+C11495,2024-12-06,36.0,Male,Mumbai,Basic,Yearly,6,346.0,2133.6,1,4.0,UPI,,No
+C10313,2021-12-10,43.0,Male,Bengaluru,Basic,Monthly,43,395.0,17171.68,1,26.0,Credit Card,5.0,No
+C10436,2020-12-26,50.0,Male,Chennai,Premium,Quarterly,54,1157.0,64574.81,2,11.0,UPI,4.0,No
+C11924,2024-05-11,18.0,Male,Bengaluru,Premium,Monthly,13,1264.0,16336.04,0,3.0,Net Banking,3.0,Yes
+C10950,2024-10-02,66.0,Female,Bengaluru,Premium,Quarterly,9,1340.0,12284.9,0,26.0,Net Banking,5.0,Yes
+C10309,2020-01-10,66.0,Female,Bengaluru,Standard,Yearly,66,822.0,51892.2,1,8.0,Wallet,2.0,No
+C10431,2023-09-16,30.0,Female,Pune,Premium,Monthly,21,1267.0,26181.7,1,17.0,UPI,4.0,Yes
+C10661,2022-07-30,49.0,Male,Bengaluru,Premium,Quarterly,35,1277.0,46302.74,0,12.0,Debit Card,4.0,No
+C10371,2024-12-04,36.0,Male, Hyderabad ,Standard,Monthly,6,694.0,4011.83,0,6.0,UPI,4.0,Yes
+C10567,2022-07-07,42.0,Male,Hyderabad,Basic,Yearly,36,345.0,12009.13,0,2.0,Net Banking,5.0,No
+C11201,2021-12-06,48.0,Male,Mumbai,Standard,Monthly,43,804.0,34768.59,2,3.0,UPI,3.0,No
+C10182,2025-01-25,34.0,Female,Pune,Premium,Monthly,5,1238.0,6148.79,1,55.0,Net Banking,2.0,Yes
+C10882,16/04/2022,32.0,Male,Delhi,Basic,Quarterly,39,355.0,14117.2,2,5.0,Net Banking,3.0,No
+C10622,2024-06-25,,Female,Mumbai,Premium,Yearly,12,1314.0,15712.24,1,9.0,UPI,5.0,No
+C10941,2020-04-25,22.0,Female,Bengaluru,Premium,Yearly,63,1176.0,74248.25,1,7.0,UPI,4.0,No
+C11736,2025-03-21,33.0,Male,Hyderabad,Premium,Yearly,3,1298.0,3926.6,0,25.0,UPI,,No
+C11407,2025-02-10,39.0,Female,Kolkata,Standard,Monthly,4,767.0,3185.71,0,3.0,UPI,4.0,No
+C11698,2024-03-10,,Male,Hyderabad,Basic,Yearly,15,390.0,6034.28,3,14.0,UPI,2.0,No
+C11870,2021-04-27,51.0,Female,Hyderabad,Standard,Monthly,50,757.0,37353.86,1,9.0,UPI,2.0,No
+C10938,2019-04-24,54.0,Female,Chennai,Basic,Quarterly,75,514.0,38085.07,1,1.0,Net Banking,4.0,No
+C11921,2023-08-11,42.0,Female,Mumbai,Basic,Monthly,23,460.0,10381.77,1,15.0,Wallet,4.0,Yes
+C10297,2020-09-27,42.0,Female,Kolkata,Standard,Monthly,57,894.0,49538.84,1,1.0,Credit Card,5.0,No
+C10917,2020-04-02,43.0,Male,Chennai,Basic,Quarterly,63,439.0,28146.93,0,8.0,Debit Card,3.0,No
+C10462,2019-08-11,,M,Chennai,Standard,Monthly,71,666.0,46325.98,3,8.0,UPI,3.0,Yes
+C11319,2023-11-16,37.0,Female,Hyderabad,Basic,Monthly,19,456.0,9036.08,4,4.0,UPI,3.0,No
+C11325,2023-05-20,36.0,Female,Bengaluru,Standard,Monthly,25,751.0,18490.48,3,2.0,Credit Card,2.0,No
+C10378,2021-06-16,32.0,Female,Mumbai,Standard,Monthly,49,723.0,34596.83,2,3.0,UPI,1.0,Yes
+C10799,2021-12-31,38.0,Male,Hyderabad,Standard,Yearly,42,749.0,31469.36,1,18.0,UPI,4.0,No
+C11118,2019-10-27,36.0,Male,hyderabad,Standard,Yearly,69,753.0,53139.0,0,8.0,Credit Card,4.0,No
+C10106,2019-12-28,39.0,Male,Delhi,Standard,Monthly,67,735.0,51600.98,0,1.0,Debit Card,3.0,No
+C10127,2019-07-03,46.0,Female,Bengaluru,Basic,Monthly,73,465.0,33923.15,0,26.0,Credit Card,4.0,No
+C11513,2023-02-25,55.0,Male,Delhi,Premium,Monthly,28,1321.0,37072.42,1,2.0,UPI,5.0,Yes
+C11327,2020-02-22,50.0,Female,Bengaluru,Basic,Quarterly,65,328.0,20454.28,0,0.0,UPI,4.0,No
+C11817,2020-04-03,18.0,Female,hyderabad,Basic,Monthly,63,388.0,23443.5,1,13.0,UPI,,No
+C10356,2023-03-03,33.0,Female,Mumbai,Standard,Quarterly,28,849.0,22832.91,0,25.0,Wallet,,No
+C11636,2024-04-07,23.0,Male,Bengaluru,Basic,Quarterly,15,296.0,4318.11,1,30.0,Credit Card,4.0,Yes
+C10683,2019-01-15,29.0,Male,Chennai,Basic,Yearly,78,400.0,30689.75,4,43.0,Net Banking,,No
+C11795,2021-09-15,52.0,Male,Pune,Standard,Yearly,46,734.0,32111.18,3,12.0,UPI,2.0,No
+C10887,2020-04-20,30.0,Male,Bengaluru,Basic,Monthly,63,405.0,24300.85,1,5.0,Credit Card,4.0,No
+C10210,2022-09-17,44.0,Male,Mumbai,Basic,Monthly,33,340.0,10947.12,1,1.0,UPI,2.0,Yes
+C11263,2021-07-20,34.0,Female,Bengaluru,Basic,Monthly,48,418.0,21021.75,1,11.0,UPI,5.0,No
+C10141,2023-05-03,24.0,Male,Mumbai,Premium,Monthly,26,1293.0,34078.67,1,8.0,Net Banking,3.0,No
+C11455,2023-11-16,36.0,Male,Bengaluru,Premium,Yearly,19,1218.0,23817.01,2,11.0,Credit Card,5.0,No
+C11356,2019-09-18,43.0,Female,Chennai,Basic,Yearly,70,352.0,24997.26,0,4.0,Debit Card,5.0,No
+C11609,2025-05-12,47.0,Male,Mumbai,Basic,Monthly,1,507.0,521.15,1,11.0,Credit Card,5.0,No
+C11594,2020-06-26,41.0,Male,Bengaluru,Basic,Monthly,61,361.0,22321.5,1,5.0,Debit Card,3.0,No
+C11111,2024-08-06,42.0,Male,Chennai,Basic,Monthly,10,378.0,3662.9,0,1.0,Credit Card,4.0,No
+C10863,2021-08-27,29.0,Female,Hyderabad,Basic,Monthly,46,350.0,16820.95,5,0.0,UPI,3.0,No
+C10907,2022-08-25,27.0,Female,Mumbai,Premium,Yearly,34,1215.0,41548.81,3,30.0,Net Banking,2.0,No
+C10712,2022-04-04,24.0,Female,Delhi,Basic,Monthly,39,421.0,16241.19,4,11.0,Credit Card,4.0,No
+C11789,2024-01-21,34.0,Female,Pune,Basic,Yearly,17,414.0,6980.34,2,1.0,UPI,4.0,No
+C10880,2021-10-08,57.0,Female,Delhi,Basic,Monthly,45,395.0,18589.62,2,2.0,Debit Card,4.0,No
+C10875,2019-11-11,36.0,Female,Delhi,Basic,Monthly,68,354.0,25106.72,1,1.0,UPI,4.0,No
+C10011,2024-07-25,32.0,Male,Bengaluru,Basic,Monthly,11,445.0,4678.55,1,7.0,Credit Card,4.0,No
+C11772,2019-04-16,40.0,Male,Hyderabad,Premium,Yearly,75,1208.0,87998.41,1,24.0,Credit Card,4.0,No
+C11139,2020-08-13,28.0,Female,Chennai,Standard,Monthly,59,702.0,41100.49,1,10.0,Debit Card,3.0,No
+C10283,2020-08-11,44.0,Male,Bengaluru,Basic,Quarterly,59,581.0,34875.03,3,2.0,Debit Card,3.0,No
+C10811,2024-09-25,45.0,Male,Chennai,Basic,Monthly,9,471.0,4191.74,2,12.0,UPI,2.0,Yes
+C11106,2020-01-19,48.0,Male,Hyderabad ,Standard,Monthly,66,814.0,55292.93,3,21.0,Wallet,1.0,Yes
+C10292,2021-04-13,34.0,Male,Chennai,Standard,Monthly,51,725.0,37872.18,1,1.0,Net Banking,1.0,Yes
+C10755,2021-02-19,48.0,Male,Delhi,Premium,Yearly,53,1195.0,60885.26,2,7.0,Net Banking,4.0,No
+C10627,2019-09-29,21.0,Female,Hyderabad,Standard,Yearly,70,650.0,47683.34,1,8.0,Debit Card,3.0,No
+C11856,2019-08-01,53.0,Female,Kolkata,Basic,Yearly,72,373.0,27974.41,1,18.0,UPI,4.0,No
+C10129,2020-02-13,38.0,Male,Chennai,Basic,Yearly,65,389.0,26115.8,2,5.0,UPI,3.0,No
+C10130,2023-05-06,34.0,Female,Delhi,Basic,Yearly,26,279.0,7027.38,1,12.0,Debit Card,3.0,No
+C11191,2020-06-29,51.0,Male,Mumbai,Basic,Quarterly,60,413.0,25246.03,3,23.0,UPI,,Yes
+C10844,2022-01-28,40.0,Male,Bengaluru,Basic,Monthly,41,474.0,19604.8,1,64.0,UPI,2.0,Yes
+C10324,2021-11-08,,Male,Mumbai,Basic,Monthly,44,400.0,17067.83,3,9.0,UPI,2.0,Yes
+C11104,2023-12-10,32.0,Male,Hyderabad,Standard,Quarterly,18,878.0,16334.61,2,48.0,UPI,2.0,Yes
+C10858,2022-06-21,30.0,Female,Pune,Basic,Quarterly,36,289.0,10099.15,0,17.0,UPI,4.0,No
+C11987,2023-11-15,44.0,Female,Bengaluru,Basic,Monthly,19,426.0,7830.06,4,2.0,UPI,1.0,Yes
+C11889,2019-04-07,52.0,Male,Pune,Premium,Yearly,75,1239.0,89104.27,0,11.0,Net Banking,5.0,No
+C11024,2024-07-15,45.0,Female,Mumbai,Standard,Quarterly,11,731.0,8199.54,0,3.0,Net Banking,5.0,No
+C10888,2020-03-23,30.0,Male,Chennai,Premium,Quarterly,64,1231.0,78242.01,3,8.0,Credit Card,3.0,No
+C10696,2020-10-12,43.0,Female,Mumbai,Basic,Quarterly,57,385.0,23011.07,0,5.0,Net Banking,4.0,No
+C10216,2024-08-29,18.0,Female,Hyderabad,Basic,Monthly,10,431.0,4479.71,2,20.0,Credit Card,2.0,No
+C11055,2023-09-28,47.0,Male,Bengaluru ,Standard,Yearly,21,729.0,15318.54,0,1.0,UPI,4.0,No
+C11449,2023-05-26,35.0,Female,DELHI,Basic,Monthly,25,343.0,8929.08,2,19.0,Debit Card,3.0,Yes
+C10159,2024-10-20,42.0,Male,Hyderabad,Basic,Monthly,8,429.0,3362.86,2,0.0,UPI,5.0,No
+C11866,2021-10-10,36.0,Male,Pune,Basic,Monthly,45,379.0,17405.52,0,4.0,Credit Card,5.0,No
+C11006,2021-09-28,41.0,Female,Bengaluru,Standard,Monthly,45,769.0,34861.79,1,5.0,Credit Card,5.0,No
+C10908,2023-09-22,55.0,Male,Chennai,Basic,Monthly,21,416.0,8616.18,1,19.0,Debit Card,4.0,No
+C10842,2023-04-15,48.0,Male,Hyderabad,Basic,Monthly,26,393.0,10038.76,1,44.0,Debit Card,4.0,Yes
+C10635,2023-03-25,36.0,Female,chennai,Standard,Quarterly,27,680.0,18405.84,1,9.0,Credit Card,5.0,No
+C10517,2019-05-04,39.0,Male,Bengaluru,Basic,Monthly,75,384.0,28577.76,0,6.0,Credit Card,4.0,No
+C11665,2024-09-17,61.0,Male,Pune,Basic,Monthly,9,319.0,2782.34,1,43.0,UPI,2.0,Yes
+C11612,2020-06-26,49.0,Male,Hyderabad,Basic,Quarterly,61,442.0,27859.38,1,51.0,UPI,2.0,No
+C10598,2023-09-10,40.0,Female,Delhi,Basic,Monthly,22,454.0,10209.95,1,36.0,UPI,,No
+C10196,2022-01-05,31.0,Female,Chennai,Premium,Monthly,42,1311.0,52329.38,2,20.0,UPI,2.0,Yes
+C11663,2021-09-20,18.0,Female,Hyderabad,Premium,Monthly,46,1353.0,65084.35,2,21.0,Debit Card,4.0,No
+C10953,2019-08-18,42.0,Male,Bengaluru,Basic,Monthly,71,363.0,26662.91,1,2.0,UPI,3.0,No
+C10411,2020-01-10,38.0,Male,Delhi,Standard,Monthly,66,567.0,36532.58,1,21.0,UPI,4.0,No
+C10097,2023-06-10,50.0,Female,Bengaluru,Basic,Quarterly,25,368.0,8890.88,0,0.0,Credit Card,4.0,No
+C11875,2019-10-11,25.0,Female,Pune,Premium,Monthly,69,1283.0,86180.69,1,2.0,Wallet,5.0,No
+C10964,2022-06-25,33.0,Female,Chennai,Standard,Monthly,36,770.0,26464.86,0,2.0,UPI,4.0,Yes
+C10157,2019-09-25,25.0,Male,Bengaluru,Basic,Yearly,70,380.0,27908.15,1,6.0,Net Banking,2.0,No
+C10420,04/01/2020,24.0,Male,Pune,Premium,Monthly,66,1255.0,84185.25,1,2.0,UPI,4.0,No
+C11826,2021-03-05,38.0,Male,Chennai,Standard,Monthly,52,760.0,39152.78,3,4.0,UPI,3.0,No
+C10478,2020-01-23,38.0,Male,Delhi,Basic,Monthly,66,380.0,24770.12,0,7.0,UPI,5.0,No
+C11880,2023-09-29,36.0,Male,Mumbai,Basic,Monthly,21,384.0,8249.19,1,8.0,Debit Card,4.0,No
+C10669,2020-01-07,55.0,Male,Bengaluru,Standard,Yearly,66,629.0,40631.49,2,85.0,UPI,3.0,No
+C11808,2023-06-11,31.0,Male,Mumbai,Standard,Yearly,25,876.0,22657.69,4,32.0,UPI,,No
+C11897,02/03/2019,34.0,Male,Delhi,Basic,Monthly,77,461.0,37019.91,0,0.0,Debit Card,2.0,No
+C11316,2019-04-12,43.0,Female,Delhi,Basic,Monthly,75,482.0,35355.4,0,2.0,UPI,3.0,Yes
+C10448,2024-07-21,27.0,Female,Delhi,Basic,Monthly,11,387.0,4431.35,0,2.0,Debit Card,5.0,No
+C10554,2024-02-19,37.0,Female,Pune,Premium,Quarterly,16,1251.0,19297.79,1,0.0,Credit Card,3.0,No
+C10179,2025-04-11,46.0,Female,Pune,Basic,Quarterly,2,405.0,785.57,1,46.0,Net Banking,,Yes
+C10391,2024-10-22,34.0,Male,Delhi,Standard,Monthly,8,815.0,6489.87,2,12.0,Debit Card,3.0,No
+C10579,2023-02-02,35.0,Male,Pune,Basic,Monthly,29,326.0,9720.66,3,6.0,Debit Card,2.0,No
+C11937,2022-02-06,30.0,Male,Mumbai,Basic,Monthly,41,345.0,14507.71,0,13.0,Wallet,1.0,Yes
+C11728,2023-05-24,53.0,Female,Pune,Basic,Monthly,25,311.0,7395.66,1,19.0,Credit Card,4.0,No
+C11304,2019-01-30,29.0,Female,Bengaluru,Premium,Monthly,78,1174.0,87467.81,3,4.0,UPI,3.0,Yes
+C11705,2021-10-03,46.0,Female,Mumbai,Basic,Monthly,45,327.0,15103.34,2,0.0,UPI,4.0,Yes
+C11656,2019-11-29,40.0,Male,Bengaluru,Basic,Monthly,68,358.0,24361.69,1,4.0,Credit Card,4.0,No
+C10821,2022-10-07,53.0,Female,Chennai,Basic,Quarterly,33,405.0,13246.98,0,4.0,UPI,4.0,No
+C11848,2022-03-14,37.0,Female,Delhi,Standard,Monthly,40,829.0,31817.72,1,1.0,Net Banking,4.0,Yes
+C11002,2019-07-25,51.0,Male,Mumbai,Standard,Quarterly,72,650.0,44854.7,6,54.0,UPI,1.0,No
+C11812,2020-03-13,41.0,Female,Mumbai,Basic,Monthly,64,450.0,27679.83,0,6.0,UPI,5.0,No
+C10665,2023-10-05,36.0,Male,Bengaluru,Standard,Quarterly,21,674.0,14324.89,3,0.0,Credit Card,1.0,No
+C10143,2025-01-05,50.0,Male,Kolkata,Standard,Monthly,5,729.0,3528.24,2,98.0,Debit Card,2.0,Yes
+C11608,2023-01-14,41.0,Female,Bengaluru,Basic,Quarterly,29,423.0,11904.02,1,88.0,UPI,2.0,Yes
+C11447,2025-01-15,45.0,Female,Pune,Standard,Yearly,5,741.0,3735.71,1,13.0,UPI,,No
+C10865,2023-06-12,33.0,Male,Chennai,Basic,Quarterly,25,336.0,8740.43,0,0.0,Debit Card,4.0,No
+C10422,2025-04-16,48.0,Female,Chennai,Basic,Monthly,2,373.0,767.04,1,2.0,Debit Card,4.0,No
+C10637,2019-10-14,29.0,Male,Delhi,Standard,Monthly,69,631.0,44330.14,1,15.0,Credit Card,5.0,No
+C11424,2019-12-11,31.0,Female,Bengaluru,Basic,Monthly,67,291.0,20323.55,0,11.0,UPI,2.0,No
+C10800,2020-03-21,,Male,Delhi,Standard,Yearly,64,749.0,48271.29,1,18.0,UPI,4.0,No
+C11101,2023-08-04,29.0,Female,Chennai,Premium,Quarterly,23,1237.0,27958.45,1,2.0,UPI,4.0,No
+C10616,2019-12-29,44.0,Male,Hyderabad,Standard,Monthly,67,755.0,49601.53,1,6.0,UPI,5.0,No
+C10295,2020-10-01,40.0,Male,Pune,Basic,Yearly,57,417.0,23197.59,1,15.0,Credit Card,3.0,No
+C10939,2020-06-02,,Male,Pune,Basic,Quarterly,61,284.0,17424.09,0,8.0,UPI,5.0,No
+C10945,2020-07-15,32.0,Male,Mumbai,Basic,Monthly,60,401.0,23797.84,3,3.0,UPI,5.0,Yes
+C11928,2022-12-06,48.0,Male,Delhi,Premium,Yearly,31,1259.0,40146.01,2,9.0,Net Banking,4.0,No
+C10089,2020-06-04,29.0,Female,Chennai,Standard,Monthly,61,789.0,46344.01,3,14.0,Wallet,1.0,Yes
+C10042,2019-02-23,,Male,Hyderabad,Standard,Yearly,77,869.0,67837.58,1,1.0,Net Banking,2.0,No
+C11825,2021-10-13,54.0,Female,Hyderabad,Standard,Monthly,45,729.0,32013.94,0,2.0,Debit Card,3.0,No
+C11959,2025-06-25,43.0,Female,Pune,Basic,Quarterly,0,503.0, ,2,18.0,UPI,4.0,No
+C10132,2019-11-09,30.0,Male,Pune,Standard,Quarterly,68,771.0,52849.65,2,8.0,Debit Card,4.0,No
+C11019,2019-09-25,49.0,Male,Chennai,Basic,Quarterly,70,381.0,27638.16,2,1.0,Credit Card,4.0,No
+C11007,2022-01-15,44.0,Female,Pune,Standard,Yearly,42,645.0,28264.18,2,25.0,Debit Card,,No
+C11985,2020-07-19,59.0,Female,Delhi,Basic,Quarterly,60,368.0,21021.42,0,5.0,Debit Card,,No
+C11879,2019-10-29,33.0,Female,Mumbai,Basic,Quarterly,69,342.0,23684.79,0,24.0,Debit Card,4.0,No
+C11361,2021-09-09,26.0,Male, Delhi ,Basic,Quarterly,46,434.0,20370.82,1,1.0,UPI,3.0,No
+C11518,2022-10-25,18.0,Female,Kolkata,Basic,Monthly,32,453.0,15114.03,0,32.0,UPI,,No
+C10165,2024-09-27,42.0,Female,Mumbai,Premium,Quarterly,9,1164.0,10749.99,1,1.0,UPI,4.0,No
+C10725,2019-07-13,,Male,chennai,Basic,Monthly,72,422.0,29140.64,2,6.0,Credit Card,4.0,No
+C10291,2021-01-11,25.0,Male,Hyderabad,Premium,Monthly,54,1270.0,66561.77,0,3.0,Credit Card,5.0,No
+C11158,2019-03-19,42.0,Male,Chennai,Basic,Quarterly,76,451.0,33374.03,4,13.0,Debit Card,1.0,No
+C11555,2025-02-21,37.0,Female,Bengaluru,Basic,Quarterly,4,445.0,1805.35,2,2.0,Net Banking,3.0,No
+C11922,2023-03-09,38.0,Male,Bengaluru,Premium,Monthly,28,1291.0,37787.61,3,5.0,UPI,3.0,Yes
+C10906,2022-04-25,28.0,Female,Delhi,Standard,Quarterly,38,714.0,25777.27,0,6.0,UPI,5.0,Yes
+C11379,2022-07-11,34.0,Female,Delhi,Standard,Monthly,36,681.0,25171.49,3,3.0,Net Banking,3.0,No
+C10779,2022-12-12,46.0,Male,Hyderabad,Basic,Monthly,31,400.0,11974.98,3,4.0,UPI,4.0,No
+C10840,2021-01-06,37.0,Female,Mumbai,Basic,Monthly,54,403.0,21792.31,1,10.0,Debit Card,5.0,No
+C10349,2020-05-31,,Male,Delhi,Basic,Monthly,61,427.0,26903.75,2,34.0,UPI,2.0,No
+C11970,2023-06-12,51.0,Female,Mumbai,Basic,Yearly,25,290.0,7517.98,3,4.0,UPI,2.0,No
+C10572,2021-11-11,30.0,male,Pune,Standard,Yearly,44,863.0,37907.82,1,14.0,Credit Card,4.0,No
+C10918,2022-03-10,18.0,Female,Chennai,Premium,Quarterly,40,1249.0,48670.98,3,47.0,Credit Card,,Yes
+C10994,2022-08-19,38.0,Female,Chennai,Standard,Monthly,34,714.0,24468.7,2,10.0,UPI,1.0,Yes
+C11912,2022-05-27,32.0,Male,Chennai,Standard,Monthly,37,743.0,26427.84,1,0.0,Net Banking,4.0,No
+C11488,2025-06-11,31.0,Female,Mumbai,Standard,Monthly,0,695.0, ,3,4.0,UPI,2.0,Yes
+C11611,2023-09-20,26.0,Female,Bengaluru,Standard,Monthly,21,639.0,12991.41,5,15.0,UPI,2.0,Yes
+C11334,2020-04-08,,Male,Kolkata,Basic,Monthly,63,370.0,22630.76,1,11.0,Net Banking,2.0,No
+C11868,2020-12-23,47.0,Male,Chennai,Basic,Quarterly,55,403.0,21773.31,0,0.0,Net Banking,,No
+C10137,2025-05-06,43.0,Male,Kolkata,Basic,Monthly,1,391.0,397.06,1,8.0,Debit Card,4.0,Yes
+C10459,2022-06-15,44.0,Male,Hyderabad,Basic,Monthly,37,290.0,10297.15,1,41.0,Net Banking,4.0,No
+C10376,2023-10-18,44.0,Male,Chennai,Basic,Monthly,20,407.0,8139.82,2,1.0,Wallet,4.0,No
+C11359,2024-11-05,25.0,Male,Delhi,Standard,Monthly,7,736.0,5210.97,2,4.0,Debit Card,2.0,Yes
+C10334,2021-08-04,37.0,Female,Pune,Basic,Monthly,47,348.0,16415.93,2,11.0,UPI,1.0,Yes
+C11323,2020-11-07,45.0,Female,Chennai,Standard,Yearly,56,670.0,37064.87,0,9.0,Wallet,,No
+C11352,2024-08-10,36.0,Male,Hyderabad,Basic,Yearly,10,373.0,3803.95,0,7.0,Debit Card,5.0,No
+C11948,2019-04-30,20.0,Female,Pune,Basic,Quarterly,75,397.0,28925.17,3,4.0,Credit Card,4.0,No
+C11783,2022-06-02,28.0,Male,Bengaluru,Premium,Monthly,37,1314.0,48824.01,2,31.0,Debit Card,,Yes
+C11476,2021-08-17,44.0,Male,Mumbai,Basic,Monthly,47,395.0,19363.28,1,2.0,UPI,3.0,No
+C10817,2022-07-17,29.0,Male,Pune,Basic,Monthly,36,326.0,11909.37,0,26.0,UPI,,No
+C11721,2023-05-06,62.0,Male,Chennai,Standard,Yearly,26,803.0,20914.09,2,19.0,Wallet,4.0,No
+C11023,08/06/2025,44.0,Female,Kolkata,Standard,Yearly,0,710.0, ,1,12.0,Debit Card,5.0,No
+C11894,2020-10-21,22.0,Male,Chennai,Standard,Yearly,57,777.0,44754.12,0,7.0,Wallet,5.0,No
+C11522,2025-03-19,29.0,Female, Mumbai ,Premium,Monthly,3,1381.0,4156.03,2,3.0,UPI,3.0,Yes
+C11520,2023-12-03,20.0,Male,Chennai,Standard,Quarterly,19,771.0,15160.33,3,28.0,UPI,,Yes
+C10911,2019-02-09,33.0,Male,Hyderabad,Standard,Monthly,77,836.0,62922.63,0,0.0,UPI,5.0,No
+C11955,2019-11-06,43.0,Female,PUNE,Basic,Monthly,68,464.0,31260.51,1,2.0,Debit Card,3.0,No
+C11284,2020-03-10,37.0,Female,Delhi,Basic,Monthly,64,396.0,26371.91,2,57.0,Wallet,,Yes
+C10329,2023-09-09,47.0,Male, Delhi ,Standard,Yearly,22,796.0,17047.98,0,17.0,UPI,3.0,No
+C11048,2024-01-28,38.0,Female,Hyderabad,Standard,Yearly,17,719.0,12308.39,3,4.0,Credit Card,2.0,No
+C10319,2023-07-16,33.0,Male,Bengaluru,Standard,Yearly,23,859.0,18917.48,2,4.0,Credit Card,4.0,No
+C11549,2025-02-24,48.0,Female,Bengaluru,Basic,Quarterly,4,414.0,1600.12,3,2.0,Credit Card,4.0,No
+C11376,2019-10-02,43.0,Male,Chennai,Basic,Quarterly,69,475.0,33136.31,0,3.0,Credit Card,5.0,No
+C11755,2019-09-02,41.0,Female,Bengaluru,Standard,Monthly,70,814.0,54502.85,3,3.0,Wallet,,No
+C10168,2024-12-16,46.0,Male,Hyderabad,Basic,Monthly,6,395.0,2310.12,2,13.0,Wallet,3.0,Yes
+C10013,2021-06-30,37.0,Male,Delhi,Basic,Yearly,48,403.0,19889.05,2,1.0,Debit Card,,No
+C11952,2025-04-28,41.0,Male,Chennai,Premium,Monthly,2,1160.0,2216.9,2,5.0,UPI,2.0,Yes
+C10172,22/04/2020,39.0,Male,Mumbai,Basic,Quarterly,63,385.0,24732.17,5,3.0,UPI,2.0,No
+C10650,2021-08-15,27.0,Female,Chennai,Premium,Monthly,47,1291.0,62545.27,3,2.0,UPI,4.0,Yes
+C11853,2023-04-16,40.0,Male,Mumbai,Basic,Monthly,26,346.0,9247.53,0,0.0,Credit Card,,No
+C10261,2024-10-30,31.0,Female,Chennai,Standard,Yearly,8,685.0,5659.87,1,2.0,UPI,3.0,No
+C11229,2024-04-27,,Male,Kolkata,Standard,Monthly,14,711.0,10406.78,1,10.0,Net Banking,2.0,Yes
+C11911,2025-04-15,54.0,Female,Chennai,Standard,Yearly,2,750.0,1512.04,0,3.0,Credit Card,5.0,No
+C10902,2023-08-02,45.0,Female,Bengaluru,Premium,Monthly,23,1246.0,30086.28,0,9.0,UPI,4.0,No
+C10673,2023-10-12,18.0,Female,Kolkata,Basic,Monthly,20,351.0,6804.24,1,9.0,Debit Card,4.0,No
+C10259,2025-04-02,37.0,Male,Chennai,Basic,Yearly,3,392.0,1135.68,0,0.0,Credit Card,3.0,No
+C10845,2020-12-28,52.0,Male,Chennai,Basic,Monthly,54,463.0,25872.53,1,6.0,UPI,4.0,No
+C10868,2019-07-21,47.0,Female,Hyderabad,Standard,Monthly,72,676.0,50294.61,0,7.0,UPI,3.0,No
+C11346,11/03/2022,34.0,Male,Delhi,Standard,Monthly,40,754.0,30731.83,1,14.0,Credit Card,3.0,No
+C10139,2021-09-01,41.0,Female,Hyderabad,Standard,Quarterly,46,696.0,32279.94,1,9.0,UPI,4.0,No
+C10894,2021-01-08,24.0,Male,Chennai,Standard,Monthly,54,833.0,46821.03,0,5.0,UPI,5.0,No
+C11861,2020-12-14,,Female,Delhi,Standard,Quarterly,55,733.0,38352.37,1,0.0,Credit Card,5.0,No
+C10550,2025-04-09,26.0,Male,Mumbai,Basic,Monthly,2,360.0,699.48,1,2.0,Wallet,5.0,Yes
+C10320,2019-06-16,56.0,Female,Kolkata,Premium,Monthly,73,1340.0,97710.04,1,5.0,Debit Card,5.0,No
+C11546,2022-06-26,39.0,Male,Bengaluru,Standard,Monthly,36,700.0,24055.26,2,6.0,Net Banking,2.0,Yes
+C11252,2019-08-06,45.0,Male,chennai,Standard,Monthly,71,794.0,58230.17,0,4.0,Net Banking,5.0,No
+C11193,2020-06-06,29.0,Male,Pune,Standard,Monthly,61,774.0,47858.7,0,2.0,Wallet,4.0,No
+C10559,2022-10-05,36.0,Male,Delhi,Standard,Monthly,33,736.0,23632.22,0,14.0,Net Banking,5.0,No
+C10140,2024-08-12,54.0,Male,Chennai ,Premium,Yearly,10,1307.0,12880.0,2,3.0,Wallet,3.0,Yes
+C11757,2020-10-19,25.0,Female,Chennai,Basic,Monthly,57,366.0,20517.68,1,3.0,Credit Card,3.0,No
+C10532,2020-01-23,23.0,Male,Delhi,Standard,Monthly,66,779.0,53952.36,1,10.0,Credit Card,2.0,No
+C10225,2022-05-22,,Male,Bengaluru,Premium,Monthly,37,1262.0,47037.69,1,10.0,Wallet,4.0,No
+C10724,2021-05-08,41.0,Female,Kolkata,Basic,Quarterly,50,350.0,18309.6,3,2.0,Wallet,2.0,No
+C10787,2024-03-20,32.0,Male,Hyderabad,Standard,Monthly,15,760.0,11849.68,1,9.0,Net Banking,2.0,Yes
+C11739,2021-02-19,28.0,Male,Mumbai,Standard,Yearly,53,738.0,39036.0,3,8.0,UPI,1.0,No
+C11293,2025-05-27,46.0,Female,Mumbai,Standard,Yearly,1,714.0,742.94,1,46.0,UPI,1.0,Yes
+C10410,2024-07-18,56.0,Female,Kolkata,Premium,Monthly,11,1275.0,13930.15,4,3.0,UPI,4.0,Yes
+C10326,2023-04-15,51.0,Female,Delhi ,Premium,Quarterly,26,1298.0,32854.24,1,2.0,UPI,4.0,No
+C11114,2019-12-16,37.0,Male,Kolkata,Standard,Yearly,67,819.0,55411.71,1,1.0,UPI,3.0,No
+C10300,2020-09-28,34.0,Male,Delhi,Standard,Quarterly,57,814.0,46080.0,2,4.0,Credit Card,4.0,Yes
+C11279,2025-02-23,19.0,Female,Pune,Basic,Monthly,4,371.0,1448.26,1,23.0,UPI,3.0,No
+C11450,2022-10-01,27.0,Male,Chennai,Premium,Monthly,33,1204.0,40182.59,2,22.0,Credit Card,,Yes
+C10026,2025-06-07,38.0,Male,Chennai,Basic,Yearly,0,323.0, ,1,30.0,Debit Card,,Yes
+C11883,2019-05-29,32.0,Male,Bengaluru,Standard,Yearly,74,732.0,55787.11,3,2.0,Credit Card,1.0,No
+C10715,2022-10-08,34.0,Female,Hyderabad,Premium,Quarterly,33,1298.0,42048.97,1,2.0,Debit Card,4.0,No
+C10847,2022-10-26,31.0,Male,Bengaluru,Basic,Monthly,32,381.0,12292.38,2,17.0,Debit Card,1.0,Yes
+C10194,2025-01-28,,Male,Hyderabad,Basic,Yearly,5,489.0,2460.72,0,37.0,Debit Card,5.0,No
+C10441,2022-11-14,45.0,Female,pune,Premium,Monthly,32,1230.0,40288.6,1,4.0,UPI,3.0,No
+C10574,23/03/2022,40.0,Female,Hyderabad,Premium,Monthly,39,1314.0,49304.32,0,22.0,Net Banking,4.0,No
+C10947,2021-01-28,50.0,Female,Delhi,Basic,Quarterly,53,380.0,19613.77,3,30.0,UPI,2.0,Yes
+C10998,2023-01-27,26.0,Female,Chennai,Basic,Monthly,29,391.0,11198.62,0,8.0,Debit Card,5.0,No
+C10504,2024-03-03,39.0,Female,Mumbai,Premium,Monthly,16,1190.0,19074.62,0,7.0,Debit Card,4.0,Yes
+C10606,2022-02-12,54.0,Female,Hyderabad,Basic,Monthly,41,342.0,14286.07,1,4.0,UPI,2.0,No
+C11188,2020-04-15,29.0,Female,Kolkata,Premium,Monthly,63,1287.0,85101.33,0,12.0,Credit Card,4.0,No
+C11179,2023-05-14,18.0,Female,Chennai,Basic,Monthly,25,571.0,14549.55,1,2.0,Net Banking,5.0,No
+C11810,2022-05-26,40.0,Female,Chennai,Standard,Yearly,37,829.0,31821.7,2,8.0,UPI,4.0,No
+C10004,2024-09-23,35.0,Male,Delhi,Standard,Monthly,9,651.0,6051.2,2,2.0,UPI,4.0,No
+C11165,2021-07-16,31.0,Female,Chennai,Standard,Quarterly,48,753.0,37007.42,0,21.0,UPI,2.0,Yes
+C10468,2024-01-14,29.0,Female,Kolkata,Standard,Quarterly,17,675.0,12011.77,1,9.0,Debit Card,4.0,No
+C10006,2021-10-22,48.0,Male,Kolkata,Premium,Monthly,44,1097.0,49186.79,3,11.0,Credit Card,4.0,Yes
+C11392,2023-09-08,47.0,Male,Hyderabad,Standard,Monthly,22,649.0,14762.02,1,2.0,Wallet,3.0,Yes
+C10548,2025-05-01,36.0,Female,Chennai,Basic,Monthly,2,368.0,706.52,0,0.0,Wallet,5.0,No
+C10229,2021-11-16,18.0,male,Delhi,Basic,Quarterly,44,348.0,14814.39,0,1.0,UPI,3.0,No
+C10543,2025-01-21,45.0,Male,Hyderabad,Basic,Yearly,5,412.0,2140.93,0,22.0,Credit Card,,No
+C10243,2022-04-03,43.0,Female,Bengaluru,Basic,Monthly,39,347.0,12946.29,0,5.0,UPI,4.0,No
+C10899,2023-02-19,56.0,Male,Chennai,Standard,Yearly,28,698.0,20476.58,1,19.0,Wallet,3.0,No
+C11766,2022-12-02,,Female,Chennai,Standard,Monthly,31,731.0,23213.64,1,0.0,Net Banking,4.0,Yes
+C11207,2023-01-15,40.0,Male,Delhi,Basic,Monthly,29,417.0,12212.08,2,10.0,Net Banking,3.0,No
+C11472,2019-02-28,32.0,Male,Chennai,Basic,Monthly,77,347.0,27626.18,2,5.0,UPI,4.0,No
+C10843,2021-06-21,62.0,Male,Mumbai,Basic,Monthly,49,320.0,16002.1,0,21.0,UPI,,No
+C11436,2020-01-17,,Female, Kolkata ,Standard,Monthly,66,720.0,46576.37,0,67.0,Debit Card,2.0,No
+C11170,2022-05-23,60.0,Male,Chennai,Standard,Monthly,37,784.0,30313.47,2,7.0,UPI,2.0,No
+C11995,2022-01-29,43.0,Male,Mumbai,Basic,Quarterly,41,369.0,14927.43,2,1.0,Credit Card,4.0,No
+C10662,2022-08-31,36.0,Male,Pune,Basic,Yearly,34,261.0,8822.76,2,18.0,Debit Card,4.0,Yes
+C11226,2022-03-12,40.0,Male,Pune,Premium,Monthly,40,1204.0,46610.67,0,32.0,UPI,4.0,Yes
+C10315,2022-03-08,47.0,Male,Bengaluru,Basic,Monthly,40,367.0,14276.72,2,7.0,Wallet,3.0,No
+C10692,2021-05-12,43.0,Female,Pune,Basic,Monthly,50,501.0,25908.7,0,1.0,Debit Card,5.0,No
+C11885,2022-03-17,999.0,Female,Bengaluru,Premium,Monthly,40,1232.0,50471.4,1,4.0,Debit Card,4.0,No
+C10425,2023-04-06,33.0,Male,Delhi,Premium,Quarterly,27,1253.0,33386.14,1,105.0,Credit Card,,Yes
+C10595,2019-06-08,36.0,Female,Chennai,Basic,Monthly,73,377.0,26632.64,3,15.0,UPI,4.0,No
+C11989,2020-06-24,33.0,Female,Kolkata,Premium,Yearly,61,1266.0,77771.36,0,4.0,Debit Card,3.0,No
+C10623,2023-05-26,38.0,Male,Kolkata,Basic,Quarterly,25,392.0,10234.95,1,4.0,UPI,3.0,No
+C11186,2022-09-05,40.0,Female,Hyderabad,Basic,Yearly,34,419.0,14675.18,0,2.0,UPI,5.0,No
+C11056,2025-04-30,39.0,Male,Delhi,Standard,Monthly,2,742.0,1436.05,2,1.0,UPI,3.0,No
+C10228,2019-04-28,48.0,Male,Mumbai,Basic,Monthly,75,372.0,28675.68,0,9.0,Net Banking,4.0,No
+C11133,2020-11-03,36.0,Male,Chennai,Basic,Monthly,56,275.0,15761.77,0,16.0,UPI,4.0,No
+C11348,2022-09-04,43.0,F,Bengaluru,Standard,Quarterly,34,758.0,26745.09,2,24.0,UPI,5.0,No
+C11113,2022-09-01,46.0,Female,Delhi,Standard,Yearly,34,815.0,28919.04,2,12.0,Wallet,2.0,No
+C10067,2023-09-16,48.0,M,Mumbai,Standard,Monthly,21,660.0,13717.55,0,0.0,Credit Card,5.0,No
+C10025,2019-07-13,59.0,Female,Hyderabad,Standard,Yearly,72,721.0,51472.22,0,4.0,UPI,2.0,No
+C10145,2022-10-01,54.0,Male,Mumbai,Basic,Monthly,33,506.0,16626.22,0,7.0,UPI,4.0,No
+C10537,2022-06-14,52.0,Female,Mumbai,Standard,Quarterly,37,597.0,22720.37,2,13.0,Credit Card,3.0,No
+C10812,2020-10-19,33.0,Male,Chennai,Premium,Quarterly,57,1311.0,73565.51,2,4.0,Wallet,2.0,No
+C11135,2020-07-19,21.0,Male,Kolkata,Standard,Yearly,60,764.0,45507.72,2,24.0,Credit Card,,No
+C10086,2020-06-11,46.0,Female,Chennai,Basic,Yearly,61,332.0,19570.41,1,7.0,UPI,4.0,No
+C11437,2022-02-03,39.0,Female,Chennai,Basic,Yearly,41,372.0,14784.44,1,21.0,UPI,,No
+C11199,2024-12-21,45.0,Male,Bengaluru,Basic,Yearly,6,292.0,1757.66,0,4.0,Debit Card,4.0,No
+C11084,2023-11-25,45.0,Male,Pune,Standard,Monthly,19,803.0,15680.46,0,8.0,UPI,5.0,No
+C11828,2020-09-12,25.0,Female,mumbai,Basic,Monthly,58,318.0,18264.85,3,9.0,Wallet,4.0,No
+C11841,2021-07-25,44.0,Male,Chennai,Standard,Monthly,47,784.0,36737.24,0,4.0,UPI,5.0,No
+C11390,2022-07-16,,Male,Chennai,Basic,Yearly,36,394.0,14605.48,1,12.0,UPI,4.0,No
+C11160,2019-04-10,37.0,Male,HYDERABAD,Basic,Monthly,75,493.0,37381.55,3,1.0,UPI,3.0,No
+C10363,2019-03-08,32.0,Female,Chennai,Standard,Quarterly,76,775.0,61166.79,2,30.0,Debit Card,,No
+C11631,2022-12-02,32.0,Male,Mumbai,Basic,Monthly,31,470.0,14615.38,3,0.0,UPI,4.0,No
+C11351,2025-03-20,36.0,Female,Hyderabad,Basic,Yearly,3,386.0,1117.14,1,14.0,Net Banking,3.0,No
+C11027,29/02/2024,19.0,Male,Kolkata,Basic,Monthly,16,412.0,6589.26,1,12.0,Debit Card,4.0,Yes
+C11031,2025-05-31,38.0,Female,Mumbai,Standard,Monthly,1,902.0,934.34,2,77.0,Debit Card,2.0,Yes
+C11233,18/07/2023,53.0,Male, Chennai ,Standard,Monthly,23,736.0,17133.14,2,3.0,Wallet,3.0,No
+C11801,2022-11-03,25.0,Female,Delhi,Basic,Monthly,32,387.0,12460.66,1,4.0,UPI,4.0,No
+C11086,2019-07-06,36.0,Male,Hyderabad,Basic,Monthly,72,387.0,27209.55,1,199.0,UPI,,Yes
+C10666,2022-03-13,24.0,Female,Delhi,Premium,Monthly,40,1302.0,52201.76,2,18.0,UPI,4.0,No
+C10365,2022-12-26,26.0,Female,DELHI,Standard,Quarterly,30,717.0,21324.0,4,9.0,UPI,3.0,Yes
+C10078,2024-01-27,29.0,Male,Delhi,Basic,Quarterly,17,438.0,7187.78,0,16.0,Credit Card,3.0,No
+C10028,2021-06-09,33.0,Male,Chennai,Basic,Quarterly,49,377.0,17668.55,0,9.0,Wallet,5.0,No
+C11454,2025-04-11,42.0,Male,Kolkata,Basic,Monthly,2,343.0,705.11,5,5.0,Wallet,2.0,Yes
+C10526,2025-02-23,18.0,Male,Bengaluru,Basic,Quarterly,4,427.0,1705.72,1,9.0,UPI,,No
+C11858,2023-06-30,63.0,Female,Bengaluru,Basic,Monthly,24,386.0,8966.0,0,1.0,Net Banking,5.0,No
+C10056,2024-09-28,47.0,Male,Hyderabad,Standard,Yearly,9,735.0,6288.89,0,16.0,UPI,5.0,Yes
+C10639,2021-05-03,43.0,Male,Hyderabad,Premium,Monthly,50,1256.0,64986.34,0,2.0,Net Banking,5.0,No
+C10303,2023-08-16,32.0,Male,Mumbai,Standard,Yearly,22,724.0,15921.12,0,8.0,UPI,4.0,No
+C10719,2020-01-31,56.0,Male,Delhi,Basic,Monthly,65,494.0,32410.8,0,5.0,UPI,4.0,No
+C10625,2025-03-25,26.0,Female,Kolkata,Standard,Monthly,3,777.0,2261.39,0,11.0,Debit Card,5.0,Yes
+C10008,2024-06-26,42.0,Male,Hyderabad,Basic,Monthly,12,509.0,6267.4,1,3.0,Net Banking,4.0,No
+C10804,2024-02-25,49.0,Female,Delhi,Standard,Monthly,16,854.0,13190.88,0,7.0,Debit Card,2.0,Yes
+C11050,2023-04-12,33.0,Female,Bengaluru,Basic,Yearly,27,449.0,12100.05,3,18.0,Credit Card,4.0,No
+C10337,2019-03-17,42.0,Female,chennai,Premium,Monthly,76,1280.0,102051.05,1,1.0,UPI,4.0,No
+C10048,2019-10-20,,Male,Bengaluru,Standard,Monthly,69,698.0,48232.08,1,2.0,UPI,3.0,No
+C11499,2024-10-08,44.0,Male,BENGALURU,Basic,Monthly,8,478.0,3934.34,4,0.0,UPI,5.0,No
+C10107,2020-07-01,40.0,Female,Mumbai,Standard,Quarterly,60,717.0,41656.79,4,0.0,UPI,3.0,No
+C10350,27/09/2022,43.0,Female,Chennai,Basic,Yearly,33,353.0,11647.29,2,3.0,UPI,3.0,No
+C11080,2020-09-05,44.0,Female,Bengaluru,Basic,Quarterly,58,411.0,23520.95,1,5.0,Debit Card,1.0,No
+C10239,2022-06-28,43.0,Male,Chennai,Basic,Monthly,36,467.0,17080.23,1,13.0,Credit Card,,No
+C10214,2019-02-21,39.0,Male,Hyderabad,Standard,Monthly,77,777.0,60773.96,0,19.0,Credit Card,5.0,No
+C11269,2024-01-18,31.0,Female,Mumbai,Premium,Yearly,17,1308.0,23198.51,1,1.0,Net Banking,4.0,No
+C11747,2024-09-10,27.0,Male,Hyderabad,Basic,Monthly,9,385.0,3594.28,2,12.0,Debit Card,2.0,Yes
+C10794,2020-05-09,,Female,Chennai,Premium,Yearly,62,1402.0,85399.27,1,11.0,UPI,,No
+C11097,2025-03-22,20.0,Female,Chennai,Basic,Quarterly,3,307.0,927.56,2,2.0,Credit Card,3.0,No
+C11823,2023-12-19,35.0,Male,Mumbai,Standard,Quarterly,18,782.0,13963.64,5,3.0,Net Banking,3.0,Yes
+C11138,2021-07-01,54.0,Male,Mumbai,Basic,Monthly,48,394.0,19770.36,1,23.0,UPI,5.0,No
+C11602,2022-11-09,57.0,Female,Chennai,Basic,Monthly,32,360.0,11616.43,0,0.0,Debit Card,3.0,No
+C11693,2021-08-06,42.0,Female,Bengaluru,Basic,Monthly,47,400.0,19585.88,4,32.0,Credit Card,3.0,Yes
+C10524,2024-08-07,53.0,Female,Delhi,Standard,Yearly,10,590.0,5781.29,0,2.0,UPI,4.0,No
+C10233,2022-06-07,38.0,Female,Kolkata,Basic,Quarterly,37,348.0,13211.25,0,12.0,Wallet,3.0,No
+C10645,2020-09-20,42.0,Male,Delhi,Basic,Monthly,58,415.0,24348.59,2,9.0,UPI,3.0,No
+C11527,2019-04-10,24.0,Male,BENGALURU,Basic,Monthly,75,326.0,24064.55,2,58.0,UPI,2.0,Yes
+C10534,2025-01-06,32.0,male,Delhi,Basic,Monthly,5,410.0,2092.68,2,1.0,UPI,3.0,No
+C11979,2021-10-19,56.0,Female,Hyderabad,Standard,Monthly,45,792.0,35650.89,1,2.0,Wallet,5.0,No
+C10604,2022-04-05,30.0,Female,Hyderabad,Standard,Quarterly,39,776.0,29705.73,0,14.0,UPI,5.0,No
+C11241,2021-09-20,26.0,Male,Pune ,Premium,Monthly,46,1263.0,57018.63,1,3.0,UPI,4.0,No
+C11075,2019-05-13,47.0,Male,Pune,Premium,Yearly,74,1208.0,89376.44,1,18.0,Net Banking,2.0,No
+C11321,2022-10-12,35.0,Female,Mumbai,Basic,Monthly,33,398.0,12887.84,0,6.0,Net Banking,3.0,No
+C10061,2022-10-03,27.0,Male,Delhi,Premium,Yearly,33,1221.0,42162.26,2,9.0,Net Banking,5.0,No
+C11582,2023-01-25,49.0,Female,Bengaluru,Standard,Monthly,29,763.0,22850.08,1,2.0,UPI,4.0,No
+C10093,2020-02-18,24.0,Female,Mumbai,Standard,Yearly,65,736.0,46570.34,0,4.0,UPI,4.0,No
+C10667,2022-06-25,18.0,Male,Hyderabad,Premium,Yearly,36,1291.0,48291.25,2,1.0,UPI,3.0,No
+C10281,2021-01-05,42.0,Male,Chennai,Basic,Monthly,54,334.0,17861.86,1,7.0,Credit Card,,No
+C11129,2021-08-14,20.0,Female,Delhi,Standard,Yearly,47,735.0,33937.21,0,13.0,Debit Card,4.0,No
+C10360,15/09/2022,31.0,Female,Delhi,Basic,Quarterly,34,423.0,14086.83,1,10.0,Wallet,,No
+C11670,2022-11-25,49.0,Female,Pune,Standard,Yearly,31,673.0,21493.77,4,4.0,UPI,3.0,No
+C11583,2020-05-22,37.0,Female,Bengaluru,Basic,Monthly,62,253.0,15079.98,3,2.0,Credit Card,3.0,No
+C10848,2020-06-02,38.0,Male,Delhi,Basic,Quarterly,61,385.0,23431.82,1,3.0,UPI,5.0,No
+C11395,20/05/2022,31.0,Female,Hyderabad,Standard,Monthly,37,686.0,26110.65,3,0.0,UPI,4.0,No
+C10111,2023-02-19,32.0,Male,Mumbai,Standard,Monthly,28,726.0,21081.43,1,21.0,Credit Card,5.0,No
+C10043,2022-02-23,50.0,Male,Delhi,Standard,Monthly,40,748.0,30107.1,1,55.0,UPI,,Yes
+C10126,2024-06-30,48.0,Female,Mumbai,Basic,Monthly,12,350.0,4137.47,4,6.0,Wallet,3.0,No
+C10205,2021-12-12,56.0,Male,Chennai,Basic,Quarterly,43,339.0,14966.69,2,39.0,UPI,4.0,No
+C10053,19/05/2020,39.0,Male,Hyderabad,Standard,Monthly,62,694.0,42160.89,1,7.0,UPI,4.0,No
+C10546,2021-08-24,23.0,Male,Mumbai,Basic,Monthly,46,441.0,21004.95,2,4.0,Credit Card,4.0,No
+C10069,2019-07-25,29.0,Female,Chennai,Basic,Yearly,72,411.0,30802.53,2,4.0,UPI,4.0,No
+C11152,2021-06-12,46.0,Male,Pune,Standard,Monthly,49,708.0,34988.46,4,12.0,Wallet,3.0,Yes
+C11567,2023-08-07,25.0,Female,Chennai,Premium,Quarterly,23,1259.0,28772.32,1,1.0,Credit Card,4.0,No
+C10184,2024-09-28,22.0,Female,Bengaluru,Basic,Monthly,9,497.0,4599.0,5,11.0,Net Banking,2.0,Yes
+C10138,2023-08-17,54.0,Female,Mumbai,Standard,Yearly,22,822.0,17567.06,0,14.0,Credit Card,3.0,No
+C10900,2020-07-25,36.0,Male,Mumbai,Basic,Yearly,60,455.0,26964.9,4,3.0,Net Banking,2.0,No
+C10797,2025-05-12,,Female,Chennai,Standard,Monthly,1,783.0,781.32,2,21.0,Debit Card,3.0,Yes
+C10133,2023-07-02,36.0,Male,Delhi,Premium,Monthly,24,1354.0,32859.17,4,87.0,UPI,,Yes
+C10081,2022-11-17,38.0,Female,Delhi,Basic,Monthly,31,411.0,12338.69,3,2.0,UPI,2.0,No
+C11502,2025-05-23,29.0,Male,Kolkata,Standard,Monthly,1,769.0,752.55,0,3.0,UPI,,No
+C11560,2020-10-22,40.0,Male,Pune,Standard,Monthly,57,827.0,49131.07,1,8.0,UPI,3.0,Yes
+C10542,2022-07-04,53.0,Male,Mumbai,Basic,Monthly,36,324.0,11437.65,2,12.0,UPI,,No
+C11615,2024-12-05,53.0,Male,hyderabad,Standard,Quarterly,6,643.0,4039.87,2,6.0,Net Banking,3.0,No
+C10984,2021-03-09,43.0,Male,Mumbai,Standard,Monthly,52,690.0,36754.87,1,48.0,Credit Card,,No
+C10166,2021-10-13,35.0,Male,Bengaluru,Basic,Monthly,45,459.0,19649.12,3,6.0,UPI,2.0,No
+C10249,2019-02-03,18.0,Male,Bengaluru,Basic,Monthly,78,484.0,37700.37,2,34.0,UPI,,Yes
+C10447,2025-03-13,43.0,Female,Kolkata,Basic,Monthly,3,426.0,1240.03,4,11.0,UPI,2.0,No
+C11164,2021-08-05,40.0,Female,Chennai,Standard,Monthly,47,743.0,34745.01,2,5.0,UPI,4.0,No
+C10859,2019-06-26,21.0,Female,BENGALURU,Standard,Monthly,73,792.0,55261.49,1,11.0,Net Banking,3.0,Yes
+C11227,2024-06-04,44.0,Male,Mumbai,Standard,Monthly,13,662.0,8872.09,1,4.0,UPI,5.0,No
+C10098,2023-10-10,38.0,Male,Chennai,Standard,Quarterly,21,844.0,17162.98,3,9.0,UPI,4.0,No
+C11999,2022-02-19,26.0,Female,Pune,Basic,Yearly,40,440.0,17279.5,0,19.0,UPI,5.0,No
+C10738,2021-11-28,33.0,Female,Bengaluru,Standard,Monthly,43,784.0,34878.97,2,9.0,UPI,4.0,No
+C11272,2023-10-17,38.0,Female,Bengaluru,Standard,Yearly,20,755.0,15800.7,1,4.0,Debit Card,3.0,No
+C10103,2024-07-10,40.0,Male,Bengaluru,Premium,Quarterly,11,1292.0,13609.8,0,6.0,Credit Card,3.0,No
+C10435,2023-04-01,51.0,Male,Chennai,Standard,Quarterly,27,686.0,18725.53,3,5.0,UPI,2.0,No
+C10075,2024-05-17,53.0,Male,Chennai,Basic,Monthly,13,321.0,3973.87,3,17.0,Credit Card,2.0,Yes
+C11815,2020-02-06,57.0,Male, Hyderabad ,Basic,Monthly,65,389.0,26124.12,1,9.0,Debit Card,2.0,No
+C11217,2021-12-17,18.0,Male,Bengaluru,Basic,Monthly,43,391.0,17024.97,2,4.0,Credit Card,3.0,No
+C10919,2024-11-27,36.0,Male,Bengaluru ,Basic,Yearly,7,412.0,2751.1,2,12.0,Wallet,2.0,Yes
+C11733,2023-08-29,33.0,Female,Hyderabad,Standard,Quarterly,22,697.0,15366.35,0,1.0,Credit Card,5.0,No
+C11692,2024-12-24,39.0,Female,Pune,Standard,Monthly,6,822.0,4807.87,1,0.0,UPI,3.0,Yes
+C11640,2019-03-19,29.0,Male,Hyderabad,Standard,Quarterly,76,760.0,59156.1,5,1.0,UPI,3.0,No
+C10763,2024-08-09,60.0,Male,Chennai,Basic,Yearly,10,478.0,4960.12,0,13.0,Credit Card,5.0,No
+C10990,2019-12-31,45.0,Female,Hyderabad,Standard,Monthly,66,744.0,48588.2,1,1.0,UPI,3.0,No
+C10389,2020-07-04,22.0,Female,Chennai,Standard,Quarterly,60,752.0,44876.88,2,10.0,UPI,4.0,No
+C10236,2024-08-23,45.0,Female,Hyderabad,Premium,Monthly,10,1239.0,11798.15,1,4.0,UPI,4.0,Yes
+C11526,2019-08-06,,Female,Chennai,Basic,Yearly,71,501.0,34956.03,0,4.0,UPI,3.0,No
+C10268,2023-10-16,42.0,Male,Chennai,Standard,Yearly,20,762.0,15600.36,1,7.0,Net Banking,4.0,No
+C11203,2020-01-04,39.0,Male,Hyderabad,Premium,Monthly,66,1173.0,76174.45,2,31.0,UPI,,No
+C10118,2020-04-03,39.0,Male,Delhi,Basic,Yearly,63,383.0,23548.64,0,0.0,Debit Card,4.0,No
+C11626,2023-04-22,27.0,Female,Hyderabad,Standard,Quarterly,26,743.0,19514.38,1,7.0,UPI,3.0,No
+C10674,2022-09-23,48.0,Female,Delhi,Standard,Monthly,33,689.0,22555.85,2,2.0,UPI,3.0,No
+C10250,2025-01-25,44.0,Female,Mumbai,Basic,Yearly,5,488.0,2410.76,5,1.0,Wallet,1.0,Yes
+C11477,2024-01-29,41.0,Male,Mumbai,Premium,Monthly,17,1216.0,21701.77,0,20.0,UPI,1.0,No
+C11853,2023-04-16,40.0,Male,Mumbai,Basic,Monthly,26,346.0,9247.53,0,0.0,Credit Card,,No
+C10095,2021-10-13,22.0,Female,Bengaluru,Premium,Monthly,45,1138.0,51022.47,3,2.0,UPI,,No
+C10034,2024-06-26,38.0,Male,Bengaluru,Basic,Monthly,12,529.0,6429.71,2,4.0,Debit Card,3.0,No
+C11293,2025-05-27,46.0,Female,Mumbai,Standard,Yearly,1,714.0,742.94,1,46.0,UPI,1.0,Yes
+C11689,2023-11-04,18.0,Female,Delhi,Standard,Yearly,20,793.0,16385.52,2,0.0,Credit Card,3.0,No
+C10449,2021-10-28,32.0,Male,Chennai,Standard,Quarterly,44,777.0,34434.96,2,7.0,UPI,4.0,No
+C10717,2024-10-31,,Male,Mumbai,Standard,Monthly,8,745.0,5730.3,0,9.0,Debit Card,3.0,Yes
+C11281,2021-04-10,49.0,Male,Bengaluru,Standard,Yearly,51,782.0,41378.55,0,6.0,Debit Card,3.0,No
+C11537,2022-05-06,32.0,Male,Hyderabad,Basic,Monthly,38,397.0,15812.9,0,2.0,Wallet,4.0,No
+C10001,2022-03-16,18.0,Female,Hyderabad,Premium,Quarterly,40,1177.0,46404.46,2,32.0,Credit Card,,Yes
+C11393,2020-10-14,,Female,Chennai,Premium,Yearly,57,1249.0,67971.73,0,11.0,Credit Card,4.0,No
+C11102,2019-11-24,18.0,Male,Bengaluru,Basic,Monthly,68,300.0,20271.75,0,2.0,Net Banking,4.0,No
+C11109,2020-04-16,30.0,Female,KOLKATA,Basic,Monthly,63,403.0,26405.68,1,0.0,Debit Card,3.0,No
+C11849,2021-12-05,36.0,Male,Bengaluru,Basic,Monthly,43,450.0,20128.12,3,1.0,Credit Card,4.0,Yes
+C10083,2020-04-28,64.0,Female,Hyderabad,Standard,Quarterly,63,708.0,44456.42,1,31.0,Net Banking,2.0,No
+C11305,2021-05-31,36.0,Female,Hyderabad,Standard,Monthly,49,721.0,35966.89,1,1.0,UPI,5.0,No
+C10677,2022-07-07,37.0,Female,Pune,Standard,Monthly,36,711.0,25018.43,1,16.0,Credit Card,3.0,Yes
+C11469,2022-07-02,28.0,Female,Hyderabad,Basic,Monthly,36,361.0,13143.93,0,5.0,UPI,5.0,No
+C11047,2019-08-22,32.0,Female,Chennai,Standard,Monthly,71,824.0,60536.98,2,3.0,Net Banking,3.0,No
+C10771,2024-04-12,26.0,Male,Bengaluru,Basic,Quarterly,14,487.0,7099.6,2,1.0,UPI,4.0,No
+C11231,2020-10-22,52.0,Male,Chennai,Basic,Yearly,57,401.0,23122.01,0,0.0,UPI,4.0,Yes
+C11541,2025-03-31,32.0,Male,Hyderabad,Premium,Yearly,3,1227.0,3777.29,1,2.0,UPI,3.0,No
+C11600,2024-06-22,39.0,Female,Bengaluru,Basic,Monthly,12,385.0,4814.25,0,7.0,Credit Card,4.0,No
+C11508,2019-08-06,52.0,Male,Mumbai,Premium,Monthly,71,1108.0,81936.37,3,1.0,Wallet,3.0,No
+C10405,2023-06-28,50.0,Female,Kolkata,Premium,Monthly,24,1233.0,28669.27,2,7.0,Debit Card,4.0,Yes
+C11750,2024-01-12,18.0,Female,Mumbai,Basic,Yearly,17,463.0,7789.95,2,3.0,Wallet,3.0,No
+C11315,2020-05-28,50.0,Male,Chennai,Basic,Monthly,62,422.0,25185.18,0,16.0,Wallet,5.0,No
+C11357,2021-04-16,44.0,Female,Mumbai,Standard,Quarterly,51,755.0,37063.04,5,1.0,UPI,3.0,No
+C10105,2025-02-22,47.0,Female,Hyderabad,Standard,Yearly,4,733.0,2868.13,2,23.0,UPI,1.0,No
+C10689,2022-10-29,37.0,female,Hyderabad,Basic,Yearly,32,333.0,11056.9,0,7.0,UPI,3.0,No
+C11697,2021-09-23,33.0,Female,Chennai,Basic,Monthly,45,342.0,15508.97,0,32.0,UPI,1.0,No
+C10827,2022-05-02,37.0,Female,Delhi ,Standard,Monthly,38,719.0,28342.5,1,10.0,Credit Card,3.0,No
+C10063,2025-03-09,49.0,Female,Mumbai,Standard,Monthly,3,838.0,2516.63,0,45.0,UPI,,Yes
+C10853,2023-08-29,30.0,Female,Pune,Premium,Yearly,22,1163.0,26078.85,1,2.0,UPI,4.0,No
+C11659,2024-11-29,52.0,F,Bengaluru,Premium,Monthly,7,1215.0,8877.97,2,52.0,Wallet,,Yes
+C10224,2023-01-07,44.0,Female,Kolkata,Basic,Monthly,30,439.0,12929.74,1,4.0,Debit Card,3.0,No
+C10146,2025-06-01,25.0,Male,Bengaluru,Premium,Monthly,1,1287.0,1293.62,0,4.0,UPI,5.0,Yes
+C11089,2021-03-02,33.0,Male,Mumbai,Standard,Yearly,52,764.0,38644.69,1,6.0,UPI,5.0,No
+C10374,2020-10-30,47.0,Male,Bengaluru,Basic,Monthly,56,423.0,23645.2,0,1.0,Credit Card,3.0,No
+C12000,2020-09-07,40.0,Male,Mumbai,Basic,Yearly,58,466.0,27916.37,2,5.0,Wallet,3.0,No
+C11143,17/04/2025,56.0,Female,Hyderabad,Premium,Monthly,2,1265.0,2599.56,1,4.0,UPI,3.0,No
+C11850,2023-05-02,18.0,Male,Hyderabad,Basic,Yearly,26,355.0,8793.34,1,18.0,UPI,4.0,No
+C11877,2021-04-22,51.0,Female,Bengaluru,Basic,Quarterly,51,440.0,21441.82,3,18.0,UPI,3.0,No
+C11621,2020-07-26,46.0,Female,Chennai,Standard,Monthly,60,823.0,48556.9,2,2.0,Debit Card,3.0,No
+C11287,2020-08-21,29.0,Female,Bengaluru,Standard,Yearly,59,656.0,40351.12,2,21.0,UPI,,No
+C10010,2025-02-07,42.0,Male,Mumbai,Standard,Quarterly,4,754.0,3026.75,1,3.0,Debit Card,5.0,No
+C10450,11/03/2022,62.0,Female,Delhi,Standard,Monthly,40,658.0,26208.64,1,72.0,UPI,,Yes
+C10709,2020-06-05,43.0,Female,Mumbai,Basic,Monthly,61,459.0,27295.79,0,0.0,Debit Card,3.0,No
+C10256,2025-06-19,37.0,Female,Hyderabad,Standard,Monthly,0,835.0, ,1,35.0,Net Banking,5.0,Yes
+C10883,2020-12-17,28.0,Female,Kolkata,Standard,Quarterly,55,725.0,38785.29,3,31.0,Credit Card,,Yes
+C10390,2025-03-19,21.0,Male,Pune,Basic,Quarterly,3,381.0,1153.61,2,2.0,Credit Card,4.0,No
+C10909,2023-10-13,27.0,Male,Bengaluru,Premium,Quarterly,20,1362.0,26916.75,2,1.0,Credit Card,3.0,No
+C10925,2023-05-07,40.0,Male,Chennai,Basic,Monthly,26,430.0,11620.8,0,21.0,UPI,3.0,Yes
+C11647,2022-06-30,55.0,Female,Bengaluru,Basic,Quarterly,36,335.0,11622.44,2,0.0,Debit Card,4.0,No
+C11248,2022-09-21,62.0,Male,Chennai,Premium,Monthly,33,1418.0,44613.62,1,6.0,Debit Card,4.0,No
+C10461,2022-07-05,55.0,Male,Mumbai,Premium,Monthly,36,1231.0,46461.92,0,3.0,Wallet,4.0,No
+C11286,2024-02-29,32.0,Male,Kolkata,Standard,Monthly,16,816.0,12850.32,2,9.0,Debit Card,4.0,Yes
+C11722,2024-02-02,,Female,Bengaluru ,Standard,Monthly,17,752.0,12152.02,2,44.0,Debit Card,1.0,Yes
+C11169,2023-04-09,32.0,Female,HYDERABAD,Basic,Monthly,27,360.0,10116.58,2,9.0,Net Banking,2.0,Yes
+C10959,2022-10-04,62.0,Male,Mumbai,Basic,Monthly,33,502.0,17087.63,3,10.0,UPI,4.0,No
+C10502,2020-02-04,27.0,Female, Pune ,Standard,Monthly,65,726.0,48528.89,2,2.0,Debit Card,3.0,No
+C10740,2020-12-11,31.0,Male,Bengaluru,Standard,Quarterly,55,826.0,46237.33,2,33.0,UPI,4.0,No
+C11874,2019-08-16,23.0,Female,Kolkata,Basic,Monthly,71,434.0,30146.54,2,29.0,Debit Card,2.0,No
+C10869,2022-02-13,48.0,Female,Chennai,Premium,Monthly,41,1164.0,49986.1,2,4.0,Wallet,3.0,Yes
+C10732,2023-03-04,33.0,Female,Chennai,Basic,Yearly,28,478.0,13836.78,2,3.0,UPI,3.0,No
+C10540,2025-04-26,33.0,Male,Hyderabad,Standard,Monthly,2,892.0,1804.43,1,9.0,Debit Card,4.0,Yes
+C11202,2025-05-21,40.0,Male,Mumbai,Premium,Monthly,1,1340.0,1286.42,2,9.0,UPI,3.0,Yes
+C10698,2022-04-16,32.0,Male,Delhi,Basic,Monthly,39,416.0,15429.93,1,58.0,Credit Card,2.0,No
+C11568,2025-02-07,43.0,Male,Chennai,Standard,Monthly,4,777.0,3142.7,3,6.0,Credit Card,3.0,No
+C11394,2023-04-11,24.0,Male,Chennai,Basic,Monthly,27,342.0,9206.04,1,5.0,Net Banking,3.0,No
+C11146,2021-04-24,35.0,Male,Bengaluru,Standard,Yearly,50,894.0,43441.54,1,25.0,Credit Card,5.0,No
+C11032,2022-06-15,35.0,Male,Delhi,Basic,Yearly,37,376.0,13248.86,0,38.0,Net Banking,,No
+C10373,2025-05-11,47.0,Female,Bengaluru,Basic,Monthly,1,368.0,371.08,5,5.0,Credit Card,3.0,No
+C10668,2022-06-15,26.0,Male,Kolkata,Basic,Monthly,37,355.0,12600.43,0,5.0,Debit Card,4.0,No
+C11545,2019-09-15,33.0,Male,Mumbai,Basic,Quarterly,70,432.0,29370.27,4,8.0,Wallet,1.0,No
+C10358,2023-02-02,40.0,Female,Hyderabad,Standard,Monthly,29,732.0,21939.02,2,1.0,Credit Card,3.0,Yes
+C10968,2020-09-24,51.0,Male,Chennai,Basic,Monthly,58,301.0,18037.03,1,18.0,UPI,4.0,No
+C10784,2021-06-09,37.0,Female,Delhi,Basic,Quarterly,49,328.0,16731.1,1,6.0,UPI,5.0,No
+C10736,2024-03-01,29.0,Female,Delhi,Standard,Quarterly,16,753.0,12542.07,1,16.0,UPI,3.0,No
+C11036,2021-04-10,,Male,Delhi,Standard,Monthly,51,745.0,37165.03,3,14.0,Debit Card,5.0,No
+C10971,2020-09-23,28.0,Female,Bengaluru,Standard,Quarterly,58,749.0,43518.38,1,6.0,UPI,,No
+C11544,2021-09-19,43.0,Female,Chennai,Basic,Quarterly,46,438.0,20082.62,4,3.0,Net Banking,,No
+C11506,2020-06-15,63.0,Male,Mumbai,Standard,Monthly,61,772.0,49362.27,1,4.0,Debit Card,4.0,No
+C11543,2024-12-04,27.0,female,Bengaluru,Premium,Quarterly,6,1250.0,7659.38,4,5.0,Credit Card,2.0,No
+C11367,2025-03-30,32.0,Female,Chennai,Standard,Monthly,3,746.0,2144.12,4,33.0,Debit Card,,Yes
+C11510,2022-08-28,51.0,Female,Hyderabad,Basic,Quarterly,34,510.0,17607.84,2,7.0,UPI,3.0,No
+C11748,2023-03-25,18.0,Female,Mumbai,Premium,Yearly,27,1264.0,33215.4,0,14.0,UPI,5.0,No
+C11253,2019-01-28,,Male,Chennai,Basic,Monthly,78,428.0,32856.44,0,6.0,Wallet,3.0,No
+C11939,2020-03-30,41.0,Male,Bengaluru,Standard,Quarterly,63,809.0,52575.03,3,3.0,Debit Card,2.0,No
+C11737,2022-05-24,40.0,Female,Pune,Basic,Quarterly,37,386.0,14110.68,1,18.0,Credit Card,4.0,No
+C11237,2019-05-25,44.0,Male,Chennai,Premium,Monthly,74,12710.0,97470.64,1,20.0,UPI,2.0,No
+C10886,2020-01-23,54.0,Female,Bengaluru,Basic,Yearly,66,374.0,24178.58,1,6.0,UPI,4.0,No
+C10080,2022-09-26,27.0,Male,Hyderabad,Basic,Monthly,33,420.0,14038.89,0,4.0,UPI,2.0,No
+C11173,2021-11-01,,Male,Bengaluru,Standard,Yearly,44,774.0,33762.51,1,4.0,Credit Card,5.0,No
+C10815,2024-10-10,47.0,Female,Chennai,Basic,Monthly,8,459.0,3610.87,0,2.0,Wallet,2.0,Yes
+C11302,2021-03-19,47.0,Male,Mumbai,Basic,Quarterly,52,360.0,18546.57,2,3.0,UPI,3.0,No
+C10672,2023-01-15,32.0,Female,Mumbai,Basic,Monthly,29,347.0,9988.46,3,29.0,Credit Card,,Yes
+C11551,2022-01-26,33.0,Female,Chennai,Premium,Monthly,41,1291.0,54189.35,0,13.0,Credit Card,,No
+C10058,2019-07-04,36.0,Male,Mumbai,Standard,Yearly,72,796.0,58745.67,1,4.0,UPI,,No
+C10134,2022-05-05,18.0,Male,Bengaluru,Premium,Monthly,38,1283.0,48835.91,1,7.0,UPI,3.0,No
+C11141,2023-08-04,45.0,Female,Bengaluru,Basic,Quarterly,23,402.0,8796.98,1,9.0,Debit Card,5.0,No
+C10934,2023-11-18,39.0,Female,Hyderabad,Premium,Monthly,19,1253.0,24570.2,0,1.0,UPI,5.0,No
+C11983,2025-01-13,43.0,Female,Pune,Standard,Yearly,5,728.0,3475.92,1,25.0,Net Banking,,Yes
+C10824,2020-07-30,18.0,Male,Delhi,Premium,Quarterly,59,1209.0,70368.23,2,19.0,UPI,3.0,No
+C11215,2024-10-14,39.0,Female,Bengaluru,Basic,Monthly,8,374.0,3128.82,2,17.0,UPI,2.0,No
+C10505,2022-06-28,65.0,Female,Mumbai,Basic,Monthly,36,388.0,13328.4,2,7.0,Debit Card,4.0,No
+C11798,2021-08-05,26.0,Male,Bengaluru,Standard,Yearly,47,733.0,33095.75,1,11.0,Credit Card,3.0,No
+C10348,2022-09-21,,Male,Bengaluru,Premium,Yearly,33,1234.0,41456.78,1,8.0,UPI,4.0,No
+C10387,2022-01-08,33.0,Male,Delhi,Premium,Monthly,42,1168.0,46855.79,3,2.0,Wallet,4.0,No
+C11025,2020-06-09,52.0,Male,Delhi,Basic,Quarterly,61,414.0,26438.16,0,3.0,UPI,5.0,No
+C10895,2022-03-11,40.0,Female,Hyderabad,Premium,Quarterly,40,1241.0,50134.49,3,47.0,Net Banking,1.0,Yes
+C10829,2022-02-14,32.0,Male,Pune,Premium,Yearly,41,1284.0,55274.69,0,8.0,Debit Card,5.0,No
+C11918,2023-02-18,29.0,Female,Hyderabad,Standard,Yearly,28,729.0,21038.05,0,0.0,Wallet,5.0,No
+C10476,2021-02-28,32.0,Male,Bengaluru,Basic,Quarterly,52,423.0,21046.6,0,11.0,UPI,5.0,No
+C11490,2024-11-19,43.0,Female,Mumbai,Standard,Quarterly,7,755.0,5139.01,0,3.0,Debit Card,3.0,No
+C11465,2020-07-24,55.0,Male,Delhi,Standard,Monthly,60,735.0,43191.61,0,29.0,UPI,3.0,No
+C11935,2019-12-21,39.0,Female,Delhi,Standard,Monthly,67,732.0,50785.4,2,3.0,Wallet,4.0,Yes
+C10653,2019-12-26,32.0,F,Delhi,Premium,Monthly,67,1224.0,85661.78,2,12.0,Credit Card,2.0,Yes
+C10173,2022-02-13,43.0,Female,Bengaluru,Standard,Yearly,41,819.0,32056.88,3,2.0,UPI,2.0,No
+C11150,2022-09-09,57.0,Female,Pune,Basic,Monthly,34,341.0,11531.1,4,8.0,Debit Card,2.0,No
+C10039,2020-12-07,43.0,Male,Bengaluru,Standard,Monthly,55,812.0,46597.89,1,7.0,Wallet,3.0,No
+C10714,2023-05-16,27.0,Female,Pune,Basic,Yearly,25,369.0,9322.72,0,24.0,UPI,,No
+C10091,2022-06-23,33.0,Female,Chennai,Basic,Monthly,36,368.0,13248.39,2,3.0,Wallet,3.0,No
+C11962,2019-03-19,23.0,Female,Bengaluru,Basic,Monthly,76,476.0,35592.12,1,5.0,UPI,5.0,No
+C11206,2023-09-27,44.0,Male,Chennai,Basic,Monthly,21,383.0,7975.09,2,11.0,Debit Card,3.0,No
+C10876,2023-06-18,18.0,Female,Pune,Basic,Quarterly,24,415.0,9666.46,1,2.0,UPI,4.0,No
+C11891,2020-06-25,54.0,Female,Bengaluru,Basic,Yearly,61,351.0,21115.51,2,4.0,UPI,1.0,No
+C11915,2019-03-18,38.0,Female,Chennai,Basic,Monthly,76,364.0,27242.28,2,15.0,Wallet,4.0,No
+C11094,2025-04-08,,Female,Bengaluru,Premium,Monthly,2,1370.0,2625.17,0,9.0,Debit Card,5.0,No
+C11156,2020-08-01,38.0,male,Chennai,Basic,Monthly,59,294.0,16594.8,1,10.0,UPI,5.0,Yes
+C11381,2021-09-05,39.0,Male,Mumbai,Basic,Monthly,46,321.0,14220.62,1,10.0,UPI,4.0,No
+C11984,2023-10-30,32.0,Male,Bengaluru,Basic,Monthly,20,399.0,7942.91,1,4.0,UPI,2.0,Yes
+C10500,2023-01-16,45.0,Female,Mumbai,Standard,Yearly,29,829.0,25160.93,2,6.0,Net Banking,4.0,No
+C10339,2025-06-10,47.0,Male,Chennai,Standard,Monthly,0,719.0, ,2,2.0,Credit Card,3.0,Yes
+C11189,2019-02-05,51.0,Female,Chennai,Basic,Yearly,77,400.0,30502.8,0,4.0,Debit Card,3.0,No
+C10029,2021-12-28,38.0,Female,Chennai,Standard,Monthly,42,704.0,28399.33,8,2.0,Net Banking,1.0,Yes
+C11218,2024-10-17,32.0,Female,Mumbai,Basic,Monthly,8,449.0,3512.31,2,3.0,Wallet,3.0,No
+C11342,2023-02-12,23.0,Male,Hyderabad,Premium,Monthly,29,1262.0,35225.14,2,35.0,UPI,,No
+C11844,2020-05-14,46.0,Male,Kolkata,Standard,Quarterly,62,648.0,39833.74,5,6.0,UPI,2.0,No
+C10946,2019-01-24,35.0,Female,Bengaluru,Basic,Yearly,78,245.0,19474.04,1,22.0,UPI,5.0,No
+C10170,2024-11-17,35.0,Female,Kolkata,Standard,Monthly,7,7530.0,5015.91,3,29.0,UPI,1.0,Yes
+C11422,2024-06-30,52.0,Male,Mumbai,Basic,Monthly,12,402.0,4615.19,6,7.0,Wallet,2.0,Yes
+C11198,2024-11-22,28.0,Female,Delhi,Basic,Monthly,7,444.0,3169.52,4,1.0,UPI,3.0,Yes
+C11254,2021-05-02,30.0,Male,Delhi,Standard,Yearly,50,790.0,39213.75,3,57.0,Credit Card,,Yes
+C11643,2019-02-16,44.0,Male,Mumbai,Premium,Yearly,77,1255.0,100977.5,0,0.0,Debit Card,5.0,No
+C10913,2020-09-19,44.0,Female,Pune,Standard,Monthly,58,817.0,46192.56,0,10.0,UPI,4.0,No
+C10492,2024-11-27,28.0,Female,Delhi,Basic,Yearly,7,453.0,3324.83,2,41.0,Wallet,,Yes
+C10954,2020-05-15,41.0,Male,Chennai,Premium,Yearly,62,1244.0,75671.24,5,46.0,UPI,1.0,Yes
+C11098,2020-10-25,34.0,Female,Hyderabad,Basic,Quarterly,57,314.0,17573.8,4,6.0,UPI,1.0,No
+C11033,2021-05-14,49.0,Male,Mumbai,Basic,Monthly,50,418.0,21283.57,1,8.0,UPI,,Yes
+C10588,2019-01-26,19.0,Female,Bengaluru,Basic,Yearly,78,394.0,29797.25,1,13.0,Credit Card,4.0,No
+C10751,2021-05-01,38.0,Male,Bengaluru,Basic,Monthly,50,422.0,21748.19,3,21.0,UPI,2.0,Yes
+C10658,2022-11-19,34.0,Female,Bengaluru,Standard,Monthly,31,741.0,23460.45,0,3.0,UPI,4.0,No
+C10235,2021-03-04,30.0,Female,Kolkata,Standard,Monthly,52,842.0,42455.23,0,2.0,Debit Card,4.0,No
+C10733,2021-06-11,42.0,Male,Chennai,Standard,Monthly,49,718.0,34346.5,1,5.0,Net Banking,1.0,Yes
+C10585,2019-12-11,28.0,Female,Pune,Basic,Quarterly,67,310.0,21550.92,0,27.0,UPI,,No
+C11652,2021-11-16,24.0,Male,Bengaluru,Basic,Monthly,44,388.0,17080.52,1,2.0,Wallet,5.0,No
+C11157,2022-10-23,29.0,Male,Chennai,Basic,Monthly,32,371.0,12251.48,1,6.0,Credit Card,5.0,No
+C11489,2019-04-10,43.0,Male,Pune,Basic,Monthly,75,460.0,34447.78,0,3.0,Credit Card,5.0,No
+C11442,2022-12-12,34.0,Male,Chennai,Basic,Yearly,31,463.0,14903.99,3,4.0,Debit Card,2.0,No
+C11647,2022-06-30,55.0,Female,Bengaluru,Basic,Quarterly,36,335.0,11622.44,2,0.0,Debit Card,4.0,No
+C10935,2019-12-02,28.0,Male,Hyderabad,Standard,Quarterly,67,779.0,53244.69,1,13.0,UPI,2.0,No
+C11210,2020-09-30,37.0,Male,Bengaluru,Basic,Monthly,57,381.0,22550.29,3,3.0,Credit Card,3.0,No
+C11066,2020-12-05,34.0,Female,Kolkata,Basic,Monthly,55,373.0,20404.48,1,45.0,Credit Card,,Yes
+C10109,2023-10-17,33.0,Female, Chennai ,Basic,Yearly,20,358.0,7070.43,1,1.0,Debit Card,4.0,No
+C11562,2023-01-11,43.0,Male,Delhi,Standard,Monthly,30,665.0,20621.42,3,13.0,Wallet,3.0,No
+C10569,2019-01-11,38.0,Female,Bengaluru,Standard,Quarterly,78,781.0,59902.98,8,17.0,Debit Card,1.0,No
+C11168,2024-05-06,32.0,Female,Mumbai,Basic,Quarterly,14,399.0,5315.16,1,2.0,Wallet,1.0,No
+C11175,2025-04-19,52.0,Male,Mumbai,Standard,Monthly,2,783.0,1572.38,1,13.0,UPI,2.0,Yes
+C10891,2025-05-19,50.0,Male,Bengaluru,Basic,Monthly,1,385.0,375.8,4,3.0,Net Banking,3.0,Yes
+C10948,2021-10-23,37.0,Female,Pune,Standard,Yearly,44,744.0,32662.11,1,4.0,Net Banking,3.0,No
+C11049,2024-11-06,,Female,Pune,Premium,Monthly,7,1269.0,9080.31,2,6.0,Credit Card,3.0,No
+C11369,2021-12-22,31.0,Male,Chennai,Basic,Yearly,42,410.0,17648.39,3,15.0,Net Banking,2.0,No
+C11628,2024-10-24,35.0,Male,Chennai,Standard,Yearly,8,761.0,5896.23,0,1.0,UPI,4.0,No
+C11464,2021-12-23,36.0,Male,Bengaluru,Basic,Quarterly,42,348.0,13917.12,1,0.0,Debit Card,3.0,No
+C10885,2021-06-06,49.0,Male,Chennai,Standard,Yearly,49,668.0,33779.18,2,19.0,Credit Card,3.0,No
+C11694,2024-01-23,32.0,Male,Hyderabad,Standard,Yearly,17,795.0,12846.76,2,42.0,Credit Card,1.0,Yes
+C10851,2019-07-29,31.0,Female,Chennai,Basic,Monthly,72,359.0,26757.69,0,5.0,Credit Card,5.0,No
+C10735,2023-12-23,31.0,Female,Chennai,Basic,Yearly,18,393.0,7425.26,2,13.0,Debit Card,4.0,Yes
+C10718,2022-03-16,23.0,Female,Chennai,Premium,Quarterly,40,1242.0,49959.27,0,6.0,Wallet,5.0,No
+C10455,2024-06-29,33.0,Female,Chennai,Standard,Monthly,12,727.0,8382.63,1,22.0,Debit Card,,Yes
+C10265,2023-06-25,19.0,Male,Pune ,Standard,Quarterly,24,716.0,17593.81,2,9.0,UPI,2.0,No
+C10076,2023-08-27,30.0,Male,Bengaluru,Standard,Monthly,22,791.0,16890.03,0,2.0,UPI,3.0,No
+C11678,2019-02-13,,Female,Mumbai,Standard,Quarterly,77,787.0,58934.98,3,28.0,Net Banking,,No
+C10445,2023-09-17,45.0,Male,Bengaluru,Standard,Monthly,21,879.0,18986.01,2,8.0,Wallet,5.0,No
+C10396,2024-07-14,44.0,Female,Mumbai,Premium,Monthly,11,1204.0,12797.82,0,43.0,Credit Card,,Yes
+C10177,2019-12-25,36.0,Male,Mumbai,Basic,Quarterly,67,402.0,26194.57,1,12.0,Net Banking,3.0,No
+C11043,2023-12-08,37.0,Female,Delhi,Standard,Monthly,19,664.0,13122.81,1,12.0,UPI,3.0,Yes
+C11829,2025-01-13,40.0,Male,Pune,Premium,Monthly,5,1187.0,5656.57,1,5.0,Debit Card,4.0,Yes
+C11419,2022-09-17,33.0,Female,Pune,Basic,Monthly,33,404.0,13493.81,2,3.0,UPI,3.0,Yes
+C11554,2022-12-09,18.0,Male,Bengaluru,Standard,Monthly,31,782.0,25165.49,2,10.0,Credit Card,3.0,No
+C11777,2020-05-04,37.0,Female,Delhi,Standard,Quarterly,62,726.0,44150.27,3,1.0,UPI,2.0,No
+C10596,2021-04-26,44.0,Male,Bengaluru,Premium,Yearly,50,1117.0,53889.22,1,12.0,UPI,3.0,No
+C10062,2023-02-09,38.0,Female,Mumbai,Basic,Quarterly,29,385.0,10775.6,0,3.0,UPI,5.0,No
+C11297,2019-05-30,29.0,Male,Chennai,Standard,Yearly,74,833.0,62921.5,0,3.0,Net Banking,5.0,No
+C10873,2024-09-19,45.0,Female,Kolkata,Basic,Quarterly,9,374.0,3450.78,3,2.0,UPI,3.0,No
+C11967,2022-12-26,,Female,Hyderabad,Standard,Yearly,30,742.0,22298.25,1,3.0,Debit Card,4.0,No
+C11904,2019-03-24,45.0,Female,Chennai,Standard,Yearly,76,751.0,59062.44,0,4.0,Debit Card,4.0,No
+C10279,2024-06-12,36.0,Female,Pune,Premium,Monthly,12,1162.0,13775.18,1,0.0,UPI,4.0,No
+C10037,2022-03-01,39.0,Female,Chennai,Premium,Monthly,40,1194.0,47212.2,3,2.0,Net Banking,2.0,Yes
+C11711,2025-05-03,60.0,Female,Hyderabad,Premium,Yearly,1,1377.0,1374.69,2,7.0,Debit Card,4.0,No
+C10663,2024-12-23,36.0,Male,Chennai,Basic,Monthly,6,340.0,1972.38,2,7.0,UPI,3.0,No
+C11830,20/08/2020,26.0,Male,Mumbai,Standard,Yearly,59,759.0,43538.85,2,3.0,Debit Card,3.0,No
+C11462,2020-04-08,31.0,Female,Mumbai,Standard,Monthly,63,831.0,49932.85,0,18.0,Credit Card,3.0,Yes
+C10978,2025-05-14,23.0,Female,Bengaluru,Standard,Monthly,1,677.0,668.99,6,1.0,Net Banking,3.0,Yes
+C11972,2021-06-01,43.0,Male,Kolkata,Basic,Monthly,49,441.0,22297.4,0,5.0,UPI,5.0,No
+C10739,2024-09-15,22.0,Male,Bengaluru,Standard,Monthly,9,774.0,6684.06,3,35.0,Debit Card,,Yes
+C10192,2023-01-26,29.0,Female,Bengaluru,Standard,Quarterly,29,608.0,18472.87,0,18.0,Credit Card,4.0,No
+C10920,2020-11-15,47.0,Female,Mumbai,Standard,Monthly,56,734.0,42471.46,0,0.0,Net Banking,5.0,No
+C10457,2024-01-09,38.0,Female,Kolkata,Standard,Monthly,17,716.0,11764.06,0,55.0,Debit Card,,Yes
+C10676,2023-04-25,32.0,Female,Bengaluru,Standard,Monthly,26,734.0,19121.35,0,2.0,Net Banking,5.0,No
+C10761,2022-03-04,27.0,Male,Delhi,Standard,Monthly,40,858.0,35217.16,1,3.0,Net Banking,3.0,No
+C11831,2020-03-25,21.0,Male,Mumbai,Standard,Quarterly,64,755.0,49654.02,0,23.0,Wallet,,No
+C11622,2024-05-29,,Male,Mumbai,Basic,Monthly,13,440.0,5631.06,3,2.0,Debit Card,3.0,Yes
+C10729,2019-05-15,40.0,Male,Mumbai,Basic,Quarterly,74,363.0,26905.37,1,59.0,Credit Card,2.0,No
+C10413,2022-12-26,35.0,Male,Chennai,Basic,Quarterly,30,330.0,9499.34,1,2.0,Wallet,3.0,No
+C11099,2019-05-14,20.0,Male,Pune,Basic,Yearly,74,380.0,29303.77,2,6.0,UPI,1.0,No
+C10826,2022-09-07,38.0,Male,Chennai,Standard,Monthly,34,665.0,21510.97,1,14.0,UPI,4.0,No
+C11861,2020-12-14,,Female,Delhi,Standard,Quarterly,55,733.0,38352.37,1,0.0,Credit Card,5.0,No
+C10617,2025-01-21,26.0,Female,Hyderabad,Basic,Monthly,5,427.0,2048.59,2,5.0,Wallet,3.0,No
+C10115,2021-03-22,18.0,Male,Chennai,Basic,Yearly,52,400.0,21482.11,4,27.0,Credit Card,2.0,No
+C10418,2025-04-18,26.0,Male,Hyderabad,Standard,Monthly,2,713.0,1387.8,0,33.0,UPI,5.0,No
+C11936,2024-05-17,50.0,Female,Chennai,Basic,Quarterly,13,347.0,4692.03,2,26.0,UPI,1.0,No
+C10970,2019-03-07,32.0,Male,Chennai,Basic,Quarterly,76,332.0,24113.05,1,12.0,Debit Card,5.0,No
+C10605,2020-01-10,53.0,Male,Kolkata,Basic,Quarterly,66,317.0,19884.23,5,19.0,Credit Card,,No
+C11944,2023-02-26,33.0,Male,Chennai,Standard,Yearly,28,790.0,22314.22,0,11.0,Credit Card,5.0,No
+C10090,2022-01-26,35.0,Male,Mumbai,Standard,Monthly,41,637.0,25120.6,0,1.0,UPI,5.0,No
+C10849,2023-10-25,24.0,Female,Chennai,Standard,Monthly,20,680.0,13957.16,0,12.0,UPI,,No
+C11539,2023-10-06,38.0,Female,Hyderabad,Basic,Monthly,21,341.0,7509.15,1,29.0,UPI,,No
+C11943,2019-09-20,38.0,Female,Bengaluru,Basic,Monthly,70,502.0,35704.72,2,3.0,UPI,4.0,No
+C10754,2023-07-31,50.0,Male,Mumbai,Basic,Monthly,23,434.0,9990.44,2,11.0,UPI,4.0,Yes
+C10499,2023-12-14,53.0,Male,Bengaluru,Premium,Yearly,18,1269.0,22893.41,1,11.0,Debit Card,4.0,No
+C11277,2023-05-20,53.0,Female,Chennai,Standard,Quarterly,25,805.0,21066.46,0,5.0,Credit Card,5.0,No
+C11326,14/08/2024,30.0,Male,Pune,Premium,Monthly,10,1282.0,12180.69,0,17.0,Wallet,4.0,Yes
+C10012,2022-04-07,53.0,Female,Pune,Basic,Monthly,39,296.0,11168.72,0,4.0,Credit Card,4.0,No
+C10397,2019-02-24,36.0,Male,Hyderabad,Basic,Monthly,77,402.0,30223.75,1,8.0,Debit Card,4.0,No
+C10285,2020-06-05,49.0,Male,Mumbai,Basic,Yearly,61,347.0,20166.53,0,1.0,Net Banking,5.0,No
+C11067,2020-07-06,31.0,Female,Bengaluru,Basic,Quarterly,60,332.0,20735.96,0,10.0,Net Banking,3.0,No
+C11192,2023-03-27,55.0,Male,Bengaluru,Basic,Quarterly,27,419.0,10944.36,0,22.0,Credit Card,,No
+C11767,2024-11-22,36.0,Male,Kolkata,Standard,Monthly,7,700.0,4990.78,5,30.0,Debit Card,1.0,Yes
+C10691,2019-10-22,,Male,Bengaluru,Premium,Monthly,69,1221.0,83694.17,4,11.0,UPI,1.0,Yes
+C11651,2023-02-02,60.0,Female,Bengaluru,Basic,Yearly,29,347.0,10310.84,0,3.0,Debit Card,4.0,No
+C11901,2019-02-13,31.0,Female,Delhi,Basic,Yearly,77,480.0,38295.34,1,98.0,Credit Card,2.0,No
+C10690,2023-08-28,47.0,Male,Mumbai,Standard,Quarterly,22,694.0,15068.17,1,2.0,Wallet,5.0,No
+C10852,2025-05-09,34.0,Male,Chennai,Basic,Quarterly,1,378.0,371.46,1,9.0,UPI,4.0,No
+C10160,2019-12-11,26.0,Female,Hyderabad,Basic,Monthly,67,518.0,36166.2,1,19.0,Net Banking,5.0,No
+C10896,2022-06-17,44.0,Male,Pune,Basic,Monthly,37,396.0,14311.24,2,35.0,Credit Card,2.0,Yes
+C11595,2019-03-01,34.0,Male,Hyderabad,Basic,Quarterly,77,343.0,27372.99,1,20.0,UPI,3.0,No
+C10258,2022-01-11,,Male,Chennai,Standard,Monthly,42,675.0,27099.93,5,3.0,UPI,2.0,Yes
+C10336,2022-07-07,33.0,Female,Delhi,Standard,Monthly,36,764.0,28302.16,1,45.0,UPI,2.0,No
+C11905,2023-01-12,38.0,Female,Delhi,Basic,Monthly,30,477.0,14897.28,4,1.0,UPI,3.0,Yes
+C11040,2023-07-12,36.0,Female,Chennai,Standard,Yearly,24,775.0,19418.93,0,2.0,UPI,4.0,No
+C10516,2024-10-12,36.0,Female, Chennai ,Premium,Monthly,8,1263.0,9652.16,1,43.0,Net Banking,2.0,Yes
+C11349,2021-05-03,24.0,Male,Bengaluru,Standard,Quarterly,50,752.0,35888.15,3,26.0,UPI,2.0,No
+C11016,2025-03-13,36.0,Female,Chennai,Standard,Monthly,3,796.0,2326.31,1,8.0,UPI,3.0,No
+C10769,2021-07-13,24.0,M,Chennai,Premium,Monthly,48,1205.0,56021.49,1,3.0,Credit Card,5.0,No
+C11790,2024-07-01,37.0,Female,Chennai,Standard,Monthly,12,733.0,8970.48,2,28.0,Net Banking,1.0,Yes
+C10762,2020-12-02,25.0,Male,Chennai,Premium,Monthly,55,1310.0,69947.15,4,60.0,Credit Card,2.0,Yes
+C11247,2025-05-29,40.0,Female,Delhi,Basic,Monthly,1,378.0,362.02,0,23.0,Debit Card,,No
+C11204,2024-10-03,44.0,Male,Delhi,Standard,Monthly,9,755.0,6708.27,1,0.0,Net Banking,3.0,No
+C11487,2020-07-19,29.0,Male, Kolkata ,Standard,Yearly,60,732.0,42782.69,1,3.0,Credit Card,4.0,No
+C10066,2024-09-10,23.0,Male,Mumbai,Premium,Yearly,9,1181.0,10923.13,0,7.0,UPI,5.0,No
+C10522,2019-10-04,44.0,Male,Bengaluru,Standard,Monthly,69,830.0,59956.42,2,33.0,Debit Card,,No
+C10023,2019-03-15,52.0,Female,Kolkata,Basic,Monthly,76,368.0,28808.09,3,20.0,UPI,3.0,No
+C10357,2019-03-12,41.0,Male,Hyderabad,Standard,Yearly,76,666.0,50101.31,1,8.0,Credit Card,4.0,No
+C11278,2020-05-07,37.0,Female,Chennai,Standard,Quarterly,62,738.0,46086.0,2,12.0,Credit Card,3.0,No
+C11313,2024-08-20,55.0,Female,Mumbai,Standard,Monthly,10,716.0,6940.95,1,8.0,Debit Card,4.0,Yes
+C11704,2023-02-03,45.0,Female,Delhi,Standard,Yearly,29,768.0,22401.1,1,26.0,Debit Card,3.0,No
+C10341,2021-03-15,40.0,Male,Chennai,Basic,Monthly,52,345.0,18789.17,2,11.0,Debit Card,5.0,No
+C10432,2024-06-28,53.0,Female,Hyderabad,Standard,Yearly,12,787.0,9068.86,0,16.0,Debit Card,,No
+C10474,2022-10-08,40.0,Female,Chennai,Standard,Monthly,33,817.0,27541.02,0,8.0,Net Banking,5.0,No
+C10218,2023-02-11,33.0,Female,Chennai,Premium,Monthly,29,1371.0,41312.36,0,6.0,UPI,3.0,No
+C10912,2020-08-27,38.0,Female,Pune,Basic,Monthly,58,438.0,25288.84,0,13.0,UPI,3.0,No
+C11228,2024-10-10,35.0,Male,Mumbai,Basic,Monthly,8,457.0,3649.67,0,36.0,UPI,,No
+C11616,2019-05-03,54.0,Female,Chennai,Standard,Monthly,75,695.0,52941.41,3,86.0,UPI,,Yes
+C11012,2025-03-27,41.0,Female,Delhi,Premium,Monthly,3,1147.0,3358.61,1,46.0,Wallet,2.0,Yes
+C11975,2020-04-18,47.0,Female,Chennai,Basic,Yearly,63,343.0,21160.91,0,8.0,UPI,5.0,No
+C10094,2022-12-14,53.0,Male,Bengaluru,Basic,Monthly,31,449.0,14557.8,1,2.0,UPI,3.0,No
+C11009,2019-07-15,25.0,Male,Hyderabad,Basic,Quarterly,72,430.0,29508.1,1,31.0,Debit Card,,No
+C11071,2022-03-16,47.0,Female,Pune,Basic,Monthly,40,471.0,19299.35,1,26.0,Net Banking,3.0,Yes
+C11093,2019-03-30,63.0,Male,Bengaluru,Premium,Monthly,76,1348.0,102048.34,0,4.0,Net Banking,3.0,No
+C11605,2023-08-01,40.0,Female,Bengaluru,Premium,Monthly,23,1223.0,29300.69,4,85.0,UPI,2.0,Yes
+C11309,2023-08-12,45.0,Female,Chennai,Standard,Monthly,22,673.0,15157.71,6,8.0,Credit Card,1.0,Yes
+C10697,2022-03-29,43.0,Male,Hyderabad,Premium,Monthly,39,1273.0,50746.11,2,2.0,UPI,3.0,Yes
+C11816,2020-04-02,,Female,Mumbai,Basic,Yearly,63,271.0,16906.81,0,10.0,Net Banking,1.0,No
+C10997,2024-04-22,55.0,Male,Delhi,Standard,Monthly,14,781.0,10759.03,0,4.0,Credit Card,4.0,Yes
+C11459,2025-01-11,47.0,Female,Kolkata,Basic,Monthly,5,405.0,1936.88,1,18.0,Net Banking,5.0,No
+C10154,2021-06-09,,Male,Mumbai,Standard,Monthly,49,661.0,31140.74,1,48.0,UPI,3.0,No
+C11100,2023-09-07,38.0,Female,Chennai,Basic,Yearly,22,401.0,8518.22,4,19.0,Wallet,2.0,Yes
+C11740,2021-11-04,39.0,Female,Hyderabad,Basic,Monthly,44,442.0,19964.24,1,2.0,UPI,4.0,No
+C11982,2024-09-01,42.0,Male,Bengaluru,Basic,Monthly,10,355.0,3660.82,5,6.0,Debit Card,3.0,No
+C10790,2021-08-07,53.0,Female,Delhi,Basic,Quarterly,47,445.0,20448.1,0,4.0,Debit Card,4.0,No
+C10581,2022-04-03,32.0,Male,Mumbai,Basic,Quarterly,39,362.0,14229.45,1,15.0,Credit Card,4.0,No
+C11471,2021-07-11,35.0,Male,Kolkata,Basic,Quarterly,48,439.0,20084.79,2,7.0,Debit Card,2.0,No
+C10704,2019-07-15,35.0,Male,Pune,Premium,Monthly,72,1201.0,87582.3,1,0.0,UPI,4.0,No
+C11213,19/07/2021,56.0,Female,Mumbai,Standard,Yearly,48,796.0,36659.53,4,2.0,UPI,3.0,No
+C11296,2025-05-02,32.0,Female,Bengaluru,Premium,Quarterly,2,1386.0,2750.69,3,16.0,Debit Card,3.0,No
+C11687,2024-08-03,31.0,Male,Mumbai,Basic,Monthly,11,359.0,3931.63,0,7.0,UPI,5.0,No
+C11261,2021-03-14,45.0,Male,Chennai,Basic,Quarterly,52,365.0,18052.1,0,10.0,Debit Card,3.0,No
+C10488,2020-05-12,33.0,Male,Bengaluru,Premium,Monthly,62,1152.0,72714.47,1,4.0,Credit Card,4.0,No
+C10560,2025-02-11,46.0,Male,Mumbai,Basic,Quarterly,4,416.0,1713.02,3,42.0,UPI,2.0,Yes
+C11142,2020-12-17,29.0,Male,Hyderabad,Basic,Quarterly,55,345.0,18644.3,1,19.0,Credit Card,5.0,No
+C11120,2024-01-04,,Male,Pune,Basic,Monthly,18,351.0,6074.02,1,2.0,Debit Card,4.0,No
+C10802,2024-06-15,36.0,Female,Bengaluru,Standard,Monthly,12,775.0,9671.9,4,30.0,UPI,2.0,Yes
+C10513,2019-02-05,27.0,Male,Chennai,Basic,Yearly,77,327.0,24784.62,3,0.0,Credit Card,4.0,No
+C10634,2022-01-19,42.0,Male,Bengaluru,Standard,Monthly,41,697.0,27401.52,0,1.0,UPI,,No
+C11498,2022-07-18,32.0,Male,delhi,Standard,Monthly,35,694.0,24670.43,0,3.0,UPI,4.0,Yes
+C11811,2021-04-19,45.0,Male,Bengaluru,Standard,Monthly,51,730.0,35596.22,2,20.0,Net Banking,4.0,No
+C11565,2021-09-25,30.0,Female,Hyderabad,Premium,Yearly,45,1133.0,51486.19,3,2.0,UPI,3.0,No
+C11151,2024-01-08,31.0,Male,Chennai,Basic,Quarterly,18,440.0,8272.39,0,11.0,Net Banking,5.0,No
+C10791,2025-01-25,47.0,Male,Chennai,Premium,Monthly,5,1246.0,6025.62,0,1.0,UPI,5.0,No
+C10117,2023-12-18,42.0,Female,Hyderabad,Basic,Quarterly,18,363.0,6555.98,0,6.0,UPI,4.0,No
+C10741,2022-07-13,41.0,Female,chennai,Basic,Monthly,36,398.0,14101.83,3,1.0,Wallet,3.0,Yes
+C11712,2023-04-25,51.0,Male,Bengaluru,Standard,Quarterly,26,709.0,17729.75,1,0.0,Debit Card,3.0,No
+C11082,2019-09-17,26.0,Male,Pune,Basic,Quarterly,70,423.0,30364.22,1,12.0,Net Banking,4.0,No
+C10831,2019-06-17,,Female,Delhi,Basic,Quarterly,73,321.0,22416.59,4,4.0,UPI,4.0,No
+C10120,2019-09-30,60.0,Male,Delhi,Basic,Monthly,70,353.0,24513.07,1,1.0,Debit Card,,No
+C10657,2023-10-21,18.0,Male,Pune,Basic,Yearly,20,429.0,8691.43,3,15.0,UPI,4.0,No
+C11933,2024-01-09,30.0,Male,Hyderabad,Standard,Monthly,17,736.0,11925.89,0,2.0,UPI,4.0,No
+C10636,2020-11-30,50.0,Female,Chennai,Basic,Monthly,55,459.0,24582.08,0,9.0,UPI,1.0,No
+C10370,2024-03-18,32.0,Male,Pune,Standard,Monthly,15,721.0,10889.66,1,3.0,Debit Card,5.0,No
+C10269,2023-09-18,52.0,Male,Chennai,Standard,Yearly,21,816.0,17657.07,4,10.0,Debit Card,2.0,Yes
+C10656,2021-09-28,39.0,Female,Bengaluru,Premium,Yearly,45,1324.0,60165.78,3,13.0,Debit Card,4.0,No
+C10936,2020-09-21,32.0,Female,Chennai,Standard,Monthly,58,717.0,40545.85,0,4.0,Debit Card,4.0,No
+C10823,2022-12-08,18.0,Male,Bengaluru,Basic,Quarterly,31,331.0,10215.88,2,4.0,Debit Card,3.0,No
+C10867,2021-08-25,46.0,Male,Pune,Basic,Monthly,46,401.0,19185.05,4,7.0,Debit Card,4.0,No
+C10047,2021-04-28,37.0,Male,Bengaluru,Basic,Monthly,50,463.0,22791.7,1,7.0,UPI,4.0,No
+C11374,2019-05-22,42.0,Male,Hyderabad,Basic,Quarterly,74,370.0,27013.58,1,11.0,Debit Card,3.0,No
+C11730,2022-01-26,34.0,Male,Bengaluru,Standard,Monthly,41,758.0,30926.99,0,22.0,Credit Card,,No
+C10992,2025-06-02,43.0,Female,Hyderabad,Premium,Yearly,0,1312.0, ,0,16.0,Credit Card,,No
+C10877,2019-11-05,35.0,Male,Bengaluru,Basic,Monthly,68,402.0,28363.76,1,0.0,Net Banking,4.0,No
+C10774,2023-09-17,41.0,Male,Pune,Basic,Monthly,21,428.0,9313.26,1,2.0,UPI,5.0,Yes
+C11220,2025-06-08,18.0,Female,Chennai,Basic,Monthly,0,315.0, ,1,8.0,Credit Card,4.0,No
+C11923,2023-05-02,18.0,Female,Mumbai,Basic,Quarterly,26,394.0,10174.3,4,1.0,Debit Card,4.0,No
+C10005,2021-08-21,40.0,Male,Chennai,Basic,Monthly,47,460.0,21297.86,3,2.0,UPI,3.0,Yes
+C11004,2023-05-19,61.0,Male,Chennai,Standard,Monthly,25,763.0,18480.81,1,3.0,UPI,3.0,No
+C11746,2022-08-29,18.0,Male,Delhi,Standard,Monthly,34,742.0,25392.37,1,18.0,UPI,4.0,Yes
+C10264,2021-05-04,26.0,Female,Chennai,Basic,Yearly,50,413.0,21111.51,1,4.0,Debit Card,,No
+C11589,2024-07-27,35.0,Female,Bengaluru,Standard,Monthly,11,684.0,7864.48,0,3.0,UPI,3.0,Yes
+C11854,2023-10-23,40.0,Male,Hyderabad,Basic,Monthly,20,526.0,10216.49,0,32.0,Credit Card,2.0,No
+C10444,2024-02-06,44.0,Female,Chennai,Standard,Yearly,17,631.0,10831.0,0,5.0,Debit Card,3.0,No
+C11003,2025-01-22,33.0,Male,Chennai,Basic,Yearly,5,438.0,2189.34,2,11.0,Debit Card,4.0,No
+C11078,2022-03-21,30.0,Male,Mumbai,Standard,Monthly,39,756.0,30078.67,2,1.0,Credit Card,2.0,No
+C10838,2019-10-21,32.0,Male,Kolkata,Basic,Monthly,69,417.0,30199.76,2,3.0,Net Banking,4.0,No
+C11814,2020-08-30,48.0,female,Bengaluru,Basic,Quarterly,58,334.0,19569.62,2,15.0,UPI,3.0,No
+C10305,2024-03-16,40.0,Male,Pune,Basic,Monthly,15,416.0,6423.06,4,20.0,Debit Card,3.0,Yes
+C11366,2021-08-24,44.0,Male,Mumbai,Basic,Yearly,46,462.0,22126.36,1,13.0,Wallet,4.0,No
+C11577,2020-11-13,45.0,Male,Hyderabad,Premium,Yearly,56,1258.0,72494.03,1,5.0,UPI,,No
+C10314,2022-07-28,23.0,Female,Bengaluru,Basic,Yearly,35,305.0,10367.45,1,6.0,Credit Card,3.0,No
+C10150,2020-03-28,44.0,Female,Chennai,Basic,Monthly,64,409.0,25408.39,0,6.0,Credit Card,5.0,No
+C11149,2023-03-07,,Male,Mumbai,Premium,Yearly,28,1224.0,33233.92,0,8.0,UPI,5.0,No
+C11214,2019-11-18,33.0,Female,Bengaluru,Standard,Yearly,68,724.0,49531.97,0,0.0,UPI,3.0,No
+C10575,2024-02-18,55.0,Female,Pune,Standard,Yearly,16,680.0,10999.72,1,2.0,Credit Card,5.0,No
+C10051,25/10/2024,33.0,Female,Chennai,Premium,Yearly,8,1220.0,9378.91,2,21.0,UPI,,No
+C11572,2022-03-23,25.0,Female,Mumbai,Basic,Monthly,39,383.0,14686.41,0,38.0,Credit Card,,Yes
+C10727,2022-09-12,,Male,Bengaluru,Standard,Yearly,34,860.0,29803.5,2,14.0,Credit Card,3.0,No
+C10834,2022-08-01,29.0,Male,Delhi,Premium,Quarterly,35,1190.0,43536.93,0,11.0,Debit Card,5.0,No
+C11378,2021-11-17,52.0,Male,Pune,Premium,Quarterly,44,1205.0,51706.79,0,6.0,Credit Card,1.0,Yes
+C11116,2024-07-24,46.0,Male,Chennai,Standard,Yearly,11,733.0,8398.19,1,4.0,UPI,4.0,No
+C11167,2023-12-11,,Male,Hyderabad,Basic,Monthly,18,492.0,9040.52,1,3.0,Net Banking,3.0,No
+C10471,2024-11-15,35.0,Male,Bengaluru,Basic,Yearly,7,3760.0,2639.77,0,4.0,UPI,5.0,No
+C10972,2019-09-26,54.0,Male, Chennai ,Standard,Monthly,70,757.0,52334.95,2,5.0,Credit Card,4.0,No
+C10654,2020-01-03,49.0,Male,Bengaluru,Standard,Monthly,66,818.0,54712.52,1,6.0,UPI,3.0,No
+C10400,2019-01-29,24.0,Male,Mumbai,Standard,Yearly,78,736.0,59546.83,0,21.0,UPI,5.0,No
+C10512,2019-07-14,33.0,Male,Pune,Basic,Monthly,72,305.0,22671.41,2,32.0,Wallet,,No
+C10321,2024-07-06,,Female,Pune,Basic,Yearly,12,454.0,5270.54,0,11.0,Wallet,3.0,No
+C10020,2019-12-09,35.0,Female,Delhi,Basic,Quarterly,67,467.0,32056.16,1,7.0,UPI,,No
+C10685,2024-11-23,25.0,Female,Delhi,Basic,Yearly,7,292.0,2136.22,0,13.0,UPI,5.0,No
+C10036,2020-02-27,55.0,Female,Chennai,Standard,Monthly,65,686.0,44770.95,0,11.0,Debit Card,4.0,No
+C10903,2025-02-22,26.0,Female,Chennai,Basic,Monthly,4,323.0,1335.7,2,17.0,Credit Card,1.0,Yes
+C11802,2023-03-01,36.0,Male,Delhi,Basic,Quarterly,28,468.0,13524.09,0,24.0,Wallet,5.0,No
+C10828,2019-05-11,45.0,Male,Bengaluru,Basic,Monthly,74,334.0,23733.39,1,5.0,UPI,4.0,No
+C11820,2023-02-05,37.0,Female,Delhi,Premium,Monthly,29,1424.0,41888.48,3,11.0,Debit Card,2.0,Yes
+C10408,2024-04-17,42.0,Female,Hyderabad,Basic,Monthly,14,365.0,5059.58,2,2.0,UPI,3.0,No
+C10921,2019-07-11,45.0,Male,Chennai,Premium,Monthly,72,1213.0,90587.63,2,1.0,UPI,4.0,No
+C10538,2025-04-04,38.0,Male,chennai,Basic,Yearly,2,305.0,640.04,2,11.0,Credit Card,4.0,No
+C10759,2020-03-04,33.0,Female, Chennai ,Standard,Monthly,64,699.0,45836.35,1,1.0,Debit Card,5.0,No
+C11930,2024-11-16,39.0,Male,Mumbai,Premium,Monthly,7,1208.0,8788.87,3,7.0,UPI,1.0,Yes
+C11063,30/09/2022,45.0,Male,Bengaluru,Basic,Monthly,33,350.0,11721.31,1,70.0,UPI,,No
+C11200,2022-12-11,48.0,Female,Hyderabad,Premium,Monthly,31,1142.0,34186.72,0,5.0,UPI,4.0,Yes
+C10246,2021-01-16,34.0,Male,Pune,Basic,Monthly,54,372.0,19989.73,0,4.0,Credit Card,4.0,No
+C11417,2021-09-17,54.0,Male,Mumbai,Standard,Monthly,46,782.0,35929.39,7,1.0,UPI,2.0,Yes
+C11128,2019-05-16,34.0,Male,Delhi,Basic,Monthly,74,291.0,21034.32,1,168.0,Net Banking,,Yes
+C10785,2019-02-08,34.0,Female,Kolkata,Basic,Yearly,77,378.0,28695.26,3,3.0,Credit Card,3.0,No
+C11765,2022-05-16,29.0,Male,Chennai,Basic,Monthly,38,500.0,19185.39,0,12.0,UPI,4.0,No
+C10490,2024-06-01,25.0,Male,Mumbai,Standard,Monthly,13,796.0,10688.56,0,9.0,Credit Card,3.0,No
+C10155,2021-04-04,32.0,Male,Chennai,Standard,Quarterly,51,754.0,37035.96,0,11.0,UPI,4.0,No
+C10962,2020-08-02,34.0,Male,Mumbai,Premium,Monthly,59,1297.0,79867.04,3,1.0,UPI,3.0,Yes
+C10854,2024-10-03,35.0,Female,Pune,Basic,Monthly,9,410.0,3835.01,1,19.0,UPI,2.0,No
+C11312,2023-01-20,43.0,Male,Pune,Premium,Monthly,29,1253.0,35000.73,2,11.0,Debit Card,4.0,Yes
+C10626,2019-04-28,46.0,Male,Bengaluru,Basic,Quarterly,75,394.0,29846.87,0,8.0,UPI,3.0,No
+C10686,2019-10-14,41.0,Male,Bengaluru,Standard,Monthly,69,682.0,46565.04,2,6.0,Net Banking,1.0,Yes
+C11581,2023-03-26,20.0,Female, Pune ,Standard,Quarterly,27,760.0,19607.24,1,6.0,Credit Card,4.0,No
+C10570,2020-01-22,44.0,Male,Mumbai,Premium,Quarterly,66,1236.0,79010.21,0,10.0,Credit Card,4.0,No
+C11934,2022-01-04,,Female,Hyderabad,Basic,Monthly,42,538.0,22250.8,1,2.0,Net Banking,3.0,No
+C10018,2020-06-02,34.0,Female,Chennai,Basic,Monthly,61,343.0,21378.94,2,8.0,Credit Card,1.0,No
+C10128,2022-11-23,36.0,Male,Chennai,Basic,Monthly,31,403.0,12355.4,2,29.0,UPI,,No
+C11347,2022-05-19,37.0,Female,Mumbai,Standard,Quarterly,37,854.0,32562.34,2,9.0,Debit Card,5.0,Yes
+C11280,2022-12-30,,Male,Delhi,Basic,Quarterly,30,383.0,11807.58,1,21.0,Net Banking,,No
+C11994,2020-09-24,46.0,Male,Chennai,Basic,Yearly,58,487.0,27088.76,1,17.0,UPI,2.0,No
+C10928,2023-10-09,41.0,Male,Pune,Standard,Monthly,21,709.0,15566.95,6,3.0,Net Banking,3.0,Yes
+C10981,2023-02-21,42.0,Female,Kolkata,Standard,Yearly,28,807.0,23635.72,2,4.0,Debit Card,,No
+C11990,2020-04-30,37.0,Male,Chennai,Premium,Monthly,62,1134.0,71190.57,1,1.0,UPI,4.0,No
+C10191,2020-10-15,43.0,Female,Kolkata,Basic,Monthly,57,357.0,20409.63,2,23.0,UPI,2.0,Yes
+C11140,2019-09-02,36.0,Male,Delhi,Basic,Yearly,70,400.0,29324.57,2,5.0,Debit Card,3.0,No
+C10993,2021-03-29,53.0,Female,Hyderabad,Basic,Quarterly,51,362.0,18330.05,2,5.0,Wallet,2.0,No
+C11981,2019-06-14,35.0,Male,Pune,Basic,Monthly,73,414.0,31213.95,3,9.0,Credit Card,3.0,No
+C11677,2023-03-29,22.0,Male,Hyderabad,Basic,Monthly,27,331.0,8991.19,1,2.0,Credit Card,3.0,No
+C10607,2021-07-31,46.0,Male,Pune,Standard,Yearly,47,819.0,36994.43,2,10.0,Debit Card,3.0,No
+C10181,2021-01-23,21.0,Female,Pune,Standard,Quarterly,54,591.0,32338.24,1,17.0,UPI,3.0,No
+C10302,2020-04-11,30.0,Female,Chennai,Standard,Quarterly,63,794.0,51758.28,4,4.0,Net Banking,2.0,No
+C10497,2023-03-15,47.0,Male,Mumbai,Standard,Monthly,27,851.0,23343.12,0,13.0,UPI,4.0,No
+C11717,2021-08-12,48.0,Male,Bengaluru,Standard,Yearly,47,722.0,33197.98,2,2.0,UPI,2.0,No
+C11731,2023-07-12,48.0,Male,Kolkata ,Premium,Monthly,24,1352.0,33287.13,2,10.0,Wallet,5.0,Yes
+C11682,2020-12-11,38.0,Male,Hyderabad,Basic,Monthly,55,352.0,19347.0,0,20.0,Credit Card,4.0,No
+C11658,2021-06-23,39.0,Female,Pune,Basic,Yearly,48,365.0,17598.54,1,4.0,Debit Card,4.0,No
+C10518,2022-05-16,44.0,Male,Hyderabad,Basic,Monthly,38,351.0,12968.24,3,18.0,Credit Card,1.0,Yes
+C11324,2019-10-08,42.0,Female,Hyderabad,Premium,Monthly,69,1259.0,88583.27,1,17.0,Debit Card,3.0,Yes
+C11070,2022-08-03,23.0,Male,Bengaluru,Basic,Monthly,35,355.0,12773.3,0,0.0,Credit Card,5.0,No
+C10477,2024-12-12,37.0,Female,Mumbai,Basic,Monthly,6,292.0,1803.51,1,2.0,Credit Card,4.0,No
+C10158,2025-01-20,26.0,Male,Delhi,Basic,Monthly,5,368.0,1776.94,0,13.0,UPI,5.0,No
+C11244,2023-09-23,,Female,Chennai,Basic,Monthly,21,463.0,9426.18,5,60.0,UPI,2.0,Yes
+C11196,2023-10-07,46.0,Male,Chennai,Basic,Yearly,21,350.0,7114.9,0,17.0,UPI,4.0,Yes
+C10017,2023-01-13,37.0,Female,Mumbai,Basic,Monthly,30,376.0,11180.28,1,8.0,Debit Card,4.0,No
+C11536,2022-05-31,48.0,Male,Mumbai,Standard,Yearly,37,750.0,27812.74,2,43.0,Debit Card,,No
+C11073,2022-06-25,60.0,Male,Mumbai,Premium,Monthly,36,1195.0,44049.86,1,0.0,UPI,5.0,No
+C11997,2019-09-24,37.0,Male,Bengaluru,Basic,Quarterly,70,363.0,24965.83,4,2.0,Debit Card,3.0,No
+C10547,2020-03-08,28.0,Female,Bengaluru,Premium,Yearly,64,1229.0,82139.88,4,44.0,Net Banking,,No
+C11540,16/12/2022,32.0,Female,Mumbai,Basic,Monthly,30,471.0,13686.82,0,7.0,UPI,4.0,Yes
+C10659,2025-01-20,,Male,Delhi,Basic,Quarterly,5,446.0,2241.86,2,6.0,Wallet,1.0,No
+C11645,2023-06-03,32.0,Female,Chennai,Basic,Quarterly,25,410.0,10501.21,2,4.0,Net Banking,2.0,No
+C11020,2021-10-07,44.0,Male,Mumbai,Basic,Monthly,45,425.0,18782.04,3,5.0,Wallet,3.0,Yes
+C11683,2022-03-12,34.0,Female,Hyderabad,Basic,Monthly,40,417.0,16165.67,1,8.0,UPI,3.0,No
+C11505,2025-04-25,63.0,Male,Hyderabad,Standard,Yearly,2,622.0,1297.07,1,6.0,UPI,5.0,No
+C10960,2023-03-31,36.0,Male,Mumbai,Premium,Quarterly,27,1264.0,33364.72,1,6.0,Credit Card,4.0,No
+C11907,2019-10-06,36.0,Male,Mumbai,Premium,Quarterly,69,1293.0,86375.73,2,5.0,Debit Card,4.0,No
+C10284,2024-06-25,27.0,Female,Bengaluru,Standard,Monthly,12,767.0,9327.76,0,34.0,UPI,,Yes
+C10798,2021-11-20,29.0,Female,Chennai,Basic,Monthly,43,374.0,15844.16,0,8.0,Debit Card,5.0,Yes
+C11646,2022-04-27,41.0,Female,Mumbai,Standard,Monthly,38,759.0,28027.79,1,5.0,UPI,4.0,No
+C10226,2023-10-22,44.0,Female,Pune,Basic,Yearly,20,346.0,7045.58,1,2.0,Credit Card,5.0,No
+C10027,2024-05-23,24.0,Female,Mumbai,Premium,Quarterly,13,1233.0,15311.75,0,44.0,Credit Card,,Yes
+C11794,2019-06-28,49.0,Female,Delhi,Basic,Monthly,73,327.0,24506.18,1,14.0,Credit Card,4.0,No
+C10438,2024-03-25,44.0,Male,Mumbai,Standard,Monthly,15,855.0,12470.66,4,42.0,Wallet,2.0,Yes
+C11974,2021-08-15,46.0,Female,Bengaluru,Basic,Yearly,47,379.0,17125.03,0,4.0,Debit Card,3.0,No
+C11389,2023-02-09,42.0,Male,Pune,Basic,Monthly,29,352.0,10108.82,2,7.0,Credit Card,,No
+C10230,2022-10-30,67.0,Male,Chennai,Standard,Monthly,32,768.0,24075.84,4,1.0,UPI,,Yes
+C10038,2020-09-03,35.0,Female,Mumbai,Basic,Yearly,58,335.0,20268.28,1,5.0,Credit Card,4.0,No
+C10750,2023-08-28,,Male,Pune,Basic,Monthly,22,406.0,9190.06,1,48.0,UPI,,Yes
+C11046,2025-03-18,38.0,M,Bengaluru,Premium,Yearly,3,1176.0,3689.43,0,0.0,Wallet,5.0,No
+C11399,2021-10-15,33.0,Female,Mumbai,Standard,Quarterly,45,828.0,37263.17,0,1.0,Credit Card,,No
+C10470,2023-03-20,,Female,Mumbai,Basic,Monthly,27,351.0,9115.39,2,4.0,Debit Card,4.0,Yes
+C11714,2023-12-26,47.0,Male,Pune,Standard,Quarterly,18,765.0,13910.13,4,16.0,Credit Card,3.0,No
+C11993,2019-11-15,22.0,Female,Bengaluru,Basic,Yearly,68,520.0,35805.92,1,0.0,UPI,5.0,No
+C10688,2022-07-27,49.0,Female,Kolkata,Standard,Monthly,35,626.0,21960.05,2,13.0,Debit Card,2.0,Yes
+C11867,2023-09-28,33.0,Male,Kolkata,Standard,Yearly,21,770.0,16100.33,0,6.0,Debit Card,5.0,No
+C10640,2021-08-09,34.0,Female,Pune,Basic,Monthly,47,494.0,24361.24,2,24.0,Debit Card,3.0,No
+C11742,2021-01-30,27.0,Female,Bengaluru,Basic,Quarterly,53,495.0,25181.08,5,72.0,Debit Card,1.0,No
+C11219,2023-07-11,42.0,Male,Delhi,Basic,Monthly,24,343.0,8586.89,0,2.0,UPI,5.0,No
+C11159,2025-05-29,40.0,Female,Mumbai,Premium,Monthly,1,1261.0,1239.42,0,0.0,UPI,3.0,No
+C11416,2022-01-19,42.0,Female,Hyderabad,Basic,Monthly,41,386.0,16503.75,1,43.0,UPI,,No
+C11528,2021-02-06,30.0,Female,Mumbai,Basic,Monthly,53,410.0,21270.49,0,24.0,UPI,,No
+C11684,2019-01-27,25.0,Male,Bengaluru,Standard,Quarterly,78,910.0,69699.29,2,7.0,Credit Card,2.0,No
+C11301,2020-09-07,53.0,Female,Chennai,Premium,Quarterly,58,1227.0,71414.22,1,7.0,UPI,2.0,No
+C11931,2019-06-15,51.0,Female,Delhi,Standard,Yearly,73,674.0,48612.85,3,1.0,UPI,4.0,No
+C10801,2019-10-22,19.0,Male,Hyderabad,Premium,Monthly,69,1194.0,86430.62,0,1.0,Net Banking,5.0,No
+C11604,2021-03-11,39.0,Female,Hyderabad,Basic,Yearly,52,367.0,19794.46,1,10.0,UPI,4.0,No
+C10161,2025-01-21,,Male,Chennai,Basic,Monthly,5,282.0,1475.33,1,32.0,UPI,4.0,No
+C10957,2022-05-12,35.0,Male,Hyderabad,Basic,Yearly,38,444.0,17248.5,6,15.0,Credit Card,2.0,No
+C11187,2023-07-04,25.0,Female,Bengaluru,Standard,Monthly,24,788.0,19635.24,6,13.0,Net Banking,1.0,Yes
+C10822,2025-05-20,36.0,Male,Delhi,Standard,Monthly,1,748.0,744.22,3,32.0,Wallet,,Yes
+C11703,2020-02-01,44.0,Male,Bengaluru,Standard,Monthly,65,796.0,51731.43,0,29.0,UPI,,Yes
+C10878,2019-12-16,39.0,Male,Bengaluru,Basic,Quarterly,67,411.0,27492.18,0,10.0,UPI,5.0,No
+C10914,2022-06-09,,Male,Kolkata,Standard,Yearly,37,860.0,31713.21,1,1.0,UPI,3.0,No
+C10153,2020-12-03,21.0,Female,Chennai,Standard,Monthly,55,702.0,37590.64,0,11.0,Debit Card,4.0,Yes
+C11860,2019-03-05,24.0,Male,Bengaluru,Basic,Monthly,77,374.0,28629.47,0,5.0,UPI,5.0,No
+C11800,2019-05-09,32.0,Male,Delhi,Basic,Monthly,74,452.0,34081.91,2,0.0,Net Banking,3.0,No
+C10510,2019-07-30,57.0,Female,Chennai,Standard,Monthly,72,651.0,46717.29,0,19.0,Credit Card,1.0,No
+C11136,2022-03-30,61.0,Female,Bengaluru,Standard,Monthly,39,755.0,28908.57,2,6.0,UPI,3.0,No
+C11251,2024-03-14,54.0,Female,Chennai,Premium,Monthly,15,1303.0,19406.62,2,1.0,Credit Card,2.0,Yes
+C11685,17/11/2024,,Male,Chennai,Basic,Monthly,7,432.0,2956.65,0,7.0,Credit Card,5.0,No
+C10104,2021-12-18,23.0,Male,Kolkata,Premium,Monthly,43,1194.0,52641.82,1,27.0,Wallet,2.0,No
+C11446,2022-10-14,68.0,Female,Mumbai,Basic,Monthly,33,276.0,8740.23,0,4.0,Wallet,2.0,No
+C11444,2023-01-15,43.0,Female,Chennai,Basic,Quarterly,29,362.0,10134.27,3,4.0,Credit Card,1.0,No
+C11761,2019-03-23,30.0,Male,Bengaluru,Premium,Monthly,76,1274.0,94012.15,0,4.0,UPI,3.0,No
+C10587,2019-05-07,48.0,Female,Chennai,Basic,Monthly,74,330.0,23707.61,1,3.0,Credit Card,4.0,No
+C11792,2024-09-11,39.0,Female,Bengaluru,Basic,Quarterly,9,424.0,3812.01,4,7.0,Wallet,1.0,Yes
+C11144,2022-01-17,39.0,Female,Hyderabad,Basic,Yearly,42,415.0,17186.15,0,1.0,Net Banking,5.0,No
+C10054,2024-07-07,19.0,Female,Delhi,Premium,Monthly,11,1223.0,13891.29,1,3.0,Net Banking,3.0,No
+C10152,2022-02-07,60.0,Female,Pune,Basic,Monthly,41,443.0,18470.28,1,18.0,UPI,,Yes
+C10404,2022-04-07,34.0,Female,Chennai,Premium,Monthly,39,1231.0,50370.77,1,27.0,UPI,5.0,No
+C11968,2020-07-11,40.0,Female,Pune,Basic,Monthly,60,405.0,24456.25,2,6.0,Wallet,3.0,No
+C10208,2020-01-30,33.0,Male,Delhi,Basic,Monthly,65,399.0,25142.09,0,23.0,UPI,,No
+C11920,2019-08-08,53.0,Female,Kolkata,Basic,Monthly,71,377.0,25887.9,0,50.0,UPI,,No
+C11123,2022-06-08,52.0,Female,HYDERABAD,Basic,Monthly,37,539.0,19043.52,1,7.0,Net Banking,4.0,No
+C11909,2022-09-20,28.0,Female,Hyderabad,Standard,Monthly,33,804.0,27249.15,1,11.0,UPI,3.0,No
+C10009,2022-03-11,38.0,Male,Chennai,Basic,Monthly,40,379.0,14993.44,2,9.0,Credit Card,4.0,No
+C11015,2023-11-16,18.0,Male,Bengaluru,Basic,Monthly,19,319.0,5813.98,0,0.0,Credit Card,4.0,No
+C11819,2021-03-18,34.0,Male,Mumbai,Standard,Monthly,52,736.0,37690.44,1,2.0,Credit Card,3.0,No
+C11061,2023-08-11,23.0,Female,Kolkata,Standard,Monthly,23,758.0,17200.16,0,29.0,Debit Card,,Yes
+C10453,2019-12-17,51.0,Female,Delhi,Standard,Quarterly,67,613.0,40097.66,0,17.0,Net Banking,4.0,No
+C11676,2021-05-16,30.0,Male,Kolkata,Premium,Yearly,50,1190.0,59709.68,0,5.0,Net Banking,4.0,No
+C10254,2023-11-29,52.0,Male,Bengaluru,Standard,Monthly,19,906.0,16424.41,0,8.0,UPI,4.0,No
+C11328,2019-12-27,42.0,Male,Mumbai,Premium,Yearly,67,1250.0,86019.73,0,12.0,UPI,5.0,No
+C10897,2025-06-10,18.0,Male,Bengaluru,Premium,Monthly,0,1252.0, ,2,3.0,UPI,4.0,Yes
+C11756,2023-05-16,27.0,Male,Mumbai,Basic,Quarterly,25,425.0,10534.39,1,4.0,UPI,3.0,Yes
+C10881,2020-08-25,25.0,Male,Bengaluru,Basic,Monthly,59,337.0,19728.21,3,8.0,UPI,4.0,No
+C11596,2024-04-07,41.0,Female,Delhi,Premium,Quarterly,15,1303.0,20107.03,0,10.0,UPI,4.0,No
+C11914,2023-08-18,43.0,Male,Mumbai,Basic,Monthly,22,322.0,7336.92,0,2.0,Credit Card,4.0,Yes
+C10624,2020-01-05,18.0,Male,Mumbai,Premium,Yearly,66,1229.0,78347.76,0,10.0,Net Banking,1.0,No
+C10346,2022-12-15,34.0,Male,Hyderabad,Basic,Yearly,30,423.0,12608.44,3,3.0,UPI,4.0,No
+C11724,2019-08-16,40.0,Male,Mumbai,Basic,Yearly,71,434.0,29293.67,1,3.0,UPI,3.0,No
+C10263,2023-05-04,38.0,Male,Bengaluru,Standard,Monthly,26,806.0,21196.38,2,0.0,UPI,3.0,No
+C11635,2021-09-13,40.0,Female,Kolkata,Standard,Monthly,46,681.0,32509.99,2,20.0,Net Banking,3.0,No
+C11322,2023-05-06,43.0,Female,Mumbai,Basic,Quarterly,26,397.0,10458.64,2,7.0,Net Banking,3.0,No
+C11439,2023-02-28,41.0,Male,Kolkata,Basic,Yearly,28,367.0,10753.14,4,30.0,Credit Card,,No
+C10151,2024-09-14,44.0,Female,Hyderabad,Standard,Monthly,9,773.0,6685.95,2,12.0,UPI,4.0,No
+C10473,2021-06-17,39.0,Male,Chennai,Standard,Quarterly,49,781.0,39618.44,1,29.0,Wallet,,No
+C10641,2019-02-09,47.0,Female,Hyderabad,Standard,Monthly,77,782.0,59969.26,0,0.0,Debit Card,3.0,No
+C11732,2023-03-14,37.0,Female,Chennai,Premium,Yearly,28,1281.0,37455.38,2,17.0,Net Banking,2.0,No
+C11908,2021-05-26,35.0,Female,Chennai,Premium,Quarterly,49,1237.0,59684.59,2,0.0,Credit Card,4.0,No
+C10551,2022-12-11,18.0,Male,mumbai,Standard,Monthly,31,792.0,23340.9,1,3.0,Debit Card,4.0,No
+C11803,2020-06-09,53.0,Female,Chennai,Basic,Yearly,61,471.0,29740.52,1,43.0,UPI,,No
+C10929,2025-03-23,35.0,Male,Delhi,Basic,Quarterly,3,433.0,1337.49,0,4.0,Net Banking,4.0,Yes
+C10489,2024-07-28,38.0,Female,Mumbai,Basic,Monthly,11,262.0,2893.77,1,2.0,Debit Card,,No
+C11835,2025-03-14,41.0,Male,Chennai,Basic,Monthly,3,452.0,1352.33,4,6.0,Net Banking,2.0,Yes
+C11172,2023-10-31,43.0,Male,Hyderabad,Standard,Quarterly,20,781.0,15554.11,4,24.0,Credit Card,2.0,Yes
+C10147,2025-04-27,35.0,Female,Bengaluru,Basic,Monthly,2,419.0,852.47,2,0.0,Credit Card,3.0,Yes
+C11913,2023-10-11,44.0,Male,Pune,Premium,Monthly,20,1189.0,23313.31,5,19.0,Credit Card,2.0,Yes
+C11954,2020-03-04,37.0,Female,Kolkata,Standard,Monthly,64,646.0,42585.05,1,6.0,Wallet,4.0,No
+C10403,2022-10-05,48.0,Male,HYDERABAD,Standard,Monthly,33,769.0,25434.44,1,9.0,Wallet,3.0,No
+C10955,2023-10-24,36.0,Male,Kolkata,Standard,Monthly,20,827.0,16625.86,0,24.0,Credit Card,5.0,Yes
+C11903,2020-11-21,25.0,Female,pune,Standard,Monthly,56,774.0,43232.01,0,47.0,UPI,,No
+C10660,2023-11-17,43.0,Male,Bengaluru ,Basic,Monthly,19,447.0,8811.79,3,12.0,Credit Card,2.0,Yes
+C11373,2025-04-28,,Male,Bengaluru,Premium,Monthly,2,1241.0,2499.95,1,7.0,UPI,5.0,No
+C10464,2022-04-27,58.0,Female,Bengaluru,Standard,Yearly,38,731.0,27164.05,0,10.0,Net Banking,4.0,No
+C11350,2021-01-25,30.0,Female,Chennai,Basic,Monthly,53,405.0,22052.56,0,3.0,Debit Card,4.0,No
+C10187,2024-08-21,,Female,Bengaluru,Premium,Monthly,10,1235.0,12835.26,1,4.0,Net Banking,1.0,Yes
+C11148,2021-07-25,,Male,Hyderabad,Standard,Monthly,47,732.0,33377.74,3,3.0,UPI,,No
+C11225,2022-09-30,,Female,Chennai,Basic,Monthly,33,410.0,12900.8,2,1.0,Credit Card,4.0,No
+C10609,2023-04-21,18.0,Male,Hyderabad,Standard,Monthly,26,808.0,20357.42,0,42.0,Debit Card,5.0,Yes
+C10144,2025-03-04,40.0,Male,Mumbai,Premium,Monthly,3,1190.0,3653.8,0,17.0,Wallet,4.0,No
+C10752,2024-03-04,53.0,Male,Bengaluru,Standard,Monthly,16,715.0,11293.5,1,7.0,Credit Card,5.0,Yes
+C11535,2023-03-02,35.0,Male,Chennai,Standard,Yearly,28,700.0,19817.27,0,7.0,Debit Card,4.0,No
+C10982,2023-10-22,39.0,Male,Hyderabad,Basic,Monthly,20,351.0,7200.04,2,10.0,Net Banking,5.0,Yes
+C10198,2021-05-11,38.0,Male,Pune,Standard,Yearly,50,752.0,36622.63,2,6.0,Net Banking,4.0,No
+C11634,2021-05-20,32.0,Male,Delhi,Basic,Monthly,50,395.0,19421.49,2,3.0,UPI,3.0,Yes
+C10884,2019-08-04,32.0,Male,Mumbai,Basic,Monthly,71,523.0,38249.91,2,1.0,UPI,4.0,No
+C10280,2022-08-12,43.0,Female,Pune,Standard,Quarterly,35,775.0,26422.17,0,2.0,Credit Card,5.0,No
+C10294,2020-06-25,45.0,Female,Chennai,Basic,Quarterly,61,492.0,31105.54,0,0.0,UPI,5.0,No
+C11847,2022-06-29,50.0,Female,Bengaluru,Standard,Yearly,36,782.0,29082.25,6,18.0,Net Banking,3.0,No
+C10401,2025-03-01,44.0,Female,Bengaluru,Standard,Yearly,4,730.0,2875.34,0,9.0,Wallet,2.0,No
+C10123,2019-10-17,46.0,Male,Chennai,Basic,Yearly,69,351.0,24307.31,2,4.0,Credit Card,3.0,No
+C11208,2024-06-18,47.0,Male,Mumbai,Basic,Yearly,12,321.0,3996.36,1,8.0,UPI,4.0,No
+C10203,2020-08-28,44.0,Female,Mumbai,Premium,Monthly,58,1238.0,72291.04,1,21.0,Debit Card,,No
+C11463,2021-12-16,43.0,Female,Chennai,Basic,Monthly,43,399.0,16448.33,1,19.0,Credit Card,2.0,No
+C10836,2024-03-08,31.0,Female,Mumbai,Standard,Yearly,16,755.0,12088.47,1,10.0,Net Banking,4.0,No
+C10247,2024-05-09,39.0,male,Delhi,Basic,Yearly,13,484.0,6264.5,4,59.0,Credit Card,1.0,No
+C11440,2022-08-01,53.0,Male,Kolkata,Standard,Monthly,35,685.0,24281.3,1,1.0,Credit Card,3.0,No
+C11734,2022-02-21,49.0,Male,Bengaluru,Standard,Yearly,40,663.0,26136.68,0,16.0,Wallet,4.0,No
+C11776,2023-10-14,32.0,Male,Mumbai,Standard,Monthly,20,816.0,16626.94,1,8.0,Net Banking,5.0,No
+C11927,2022-08-31,,Female,Bengaluru,Standard,Yearly,34,873.0,30616.05,0,4.0,UPI,5.0,No
+C11708,2022-11-08,39.0,Female,Bengaluru,Standard,Yearly,32,673.0,22276.53,1,1.0,Net Banking,4.0,No
+C11906,2024-09-22,41.0,Male,Mumbai,Standard,Yearly,9,654.0,5678.13,2,2.0,Debit Card,3.0,No
+C11154,2022-08-15,26.0,Female,Chennai,Basic,Monthly,35,367.0,12215.25,0,2.0,Credit Card,5.0,No
+C11662,2022-04-18,31.0,Female,Delhi,Premium,Monthly,39,1278.0,49667.15,1,5.0,Wallet,5.0,No
+C11427,2024-12-25,52.0,Female,Chennai,Basic,Yearly,6,384.0,2337.6,1,9.0,UPI,3.0,No
+C10385,2019-10-19,26.0,Male,Bengaluru,Basic,Yearly,69,307.0,21502.56,0,5.0,Wallet,,No
+C11781,2023-09-14,,Female,Chennai,Basic,Yearly,21,373.0,7785.81,3,4.0,Credit Card,3.0,No
+C10855,2023-12-30,44.0,Male,Chennai,Standard,Monthly,18,819.0,15138.67,1,1.0,Wallet,3.0,Yes
+C11590,2021-05-26,48.0,Male,Chennai,Basic,Quarterly,49,444.0,20860.47,1,14.0,Debit Card,5.0,No
+C10220,2021-08-09,44.0,Male,Bengaluru,Basic,Quarterly,47,439.0,20025.9,0,24.0,UPI,4.0,No
+C10642,2024-01-01,40.0,Male,Hyderabad,Standard,Monthly,18,698.0,12778.33,1,8.0,Debit Card,4.0,No
+C10002,2022-07-18,34.0,Male,Mumbai,Basic,Monthly,35,429.0,14460.71,1,16.0,Credit Card,4.0,No
+C10113,2019-06-04,37.0,Male,Bengaluru,Basic,Yearly,73,407.0,28255.03,2,31.0,UPI,,No
+C10699,2020-09-13,54.0,Female,Delhi,Basic,Monthly,58,406.0,24347.39,1,27.0,Net Banking,3.0,No
+C11941,2020-09-20,39.0,Male,Bengaluru,Basic,Quarterly,58,286.0,16180.3,0,6.0,UPI,5.0,No
+C10952,2025-03-16,37.0,Male,Bengaluru,Standard,Quarterly,3,735.0,2161.95,1,21.0,Credit Card,3.0,Yes
+C11649,2020-07-07,20.0,Male,Pune,Basic,Monthly,60,471.0,28751.23,0,1.0,UPI,3.0,No
+C11637,2024-09-12,35.0,Female,Bengaluru,Premium,Monthly,9,1228.0,11298.32,1,2.0,Credit Card,3.0,Yes
+C11771,2020-10-04,44.0,Male,Delhi,Premium,Yearly,57,1205.0,69472.59,0,26.0,UPI,3.0,No
+C11411,2019-09-21,41.0,Male,Hyderabad,Standard,Monthly,70,827.0,60779.42,0,26.0,Wallet,4.0,No
+C11410,2022-07-11,33.0,Female,Delhi,Basic,Yearly,36,322.0,11755.87,1,1.0,Debit Card,,No
+C11534,2020-02-06,,Female,Delhi,Basic,Monthly,65,359.0,22504.42,0,16.0,Credit Card,4.0,No
+C11292,2024-11-07,23.0,Male,Delhi,Standard,Monthly,7,620.0,4390.23,2,6.0,Wallet,3.0,Yes
+C11832,2019-10-02,45.0,Female,Kolkata,Standard,Monthly,69,706.0,47488.86,1,7.0,UPI,2.0,No
+C10442,2022-08-13,58.0,Male, Chennai ,Basic,Monthly,35,472.0,15869.02,3,13.0,UPI,4.0,No
+C11521,2019-03-21,41.0,Male,Bengaluru,Standard,Monthly,76,757.0,55975.88,1,44.0,UPI,,No
+C11137,2021-06-18,,Male,Mumbai,Premium,Monthly,49,1224.0,62086.71,1,11.0,Credit Card,3.0,No
+C11716,2023-05-16,35.0,Female,Hyderabad,Premium,Monthly,25,1259.0,32031.69,1,2.0,Wallet,3.0,Yes
+C11257,2023-02-04,25.0,Male,Hyderabad,Basic,Quarterly,29,387.0,11147.29,2,6.0,Credit Card,3.0,No
+C11888,2021-08-18,,Male,Chennai,Premium,Monthly,47,1188.0,57741.8,4,10.0,UPI,2.0,Yes
+C11632,2024-04-02,26.0,Male,Pune,Premium,Monthly,15,1207.0,18542.31,1,2.0,Net Banking,3.0,No
+C11696,2022-10-16,38.0,Female,Mumbai,Basic,Monthly,32,388.0,12567.8,0,1.0,Net Banking,5.0,No
+C11398,2020-10-25,48.0,Male,Pune,Basic,Monthly,57,326.0,18161.74,0,37.0,UPI,2.0,Yes
+C10664,2019-04-15,,Male,Chennai,Basic,Monthly,75,482.0,36427.11,2,24.0,UPI,,Yes
+C11859,2025-03-07,41.0,Female,Bengaluru,Standard,Quarterly,3,632.0,1952.25,0,3.0,Credit Card,5.0,No
+C11258,2024-03-11,36.0,Male,Hyderabad,Basic,Monthly,15,474.0,7029.17,2,49.0,UPI,1.0,Yes
+C11878,2025-01-22,31.0,Female,Bengaluru,Premium,Monthly,5,1190.0,6233.63,0,9.0,UPI,5.0,No
+C11701,2023-04-02,65.0,Male,Pune,Premium,Yearly,27,1275.0,35677.16,3,9.0,UPI,3.0,Yes
+C10318,2025-06-22,36.0,Female,Delhi,Standard,Yearly,0,818.0, ,1,5.0,Credit Card,,No
+C10649,2021-07-20,45.0,Male,Delhi,Standard,Monthly,48,718.0,35613.27,2,1.0,UPI,5.0,No
+C11435,2022-11-13,41.0,Female,chennai,Basic,Quarterly,32,352.0,11054.73,0,6.0,Debit Card,5.0,No
+C11480,2023-05-07,22.0,Male,Mumbai,Standard,Yearly,26,727.0,18954.33,0,19.0,Wallet,,No
+C10710,2023-09-22,72.0,Female,Mumbai,Standard,Monthly,21,779.0,16582.0,0,3.0,UPI,4.0,No
+C11383,2020-06-25,52.0,Female,Mumbai,Premium,Yearly,61,1214.0,72580.07,3,19.0,Wallet,,No
+C11283,2020-11-25,,Male,Mumbai,Basic,Yearly,55,470.0,26969.27,0,24.0,Credit Card,,No
+C11769,2020-10-10,,Female,Chennai,Standard,Monthly,57,729.0,43025.82,1,4.0,Debit Card,4.0,No
+C10973,2019-08-08,28.0,Male,Chennai,Basic,Monthly,71,410.0,28012.47,2,7.0,UPI,4.0,No
+C10628,2024-07-05,34.0,Male,Chennai,Basic,Monthly,12,335.0,3974.11,1,11.0,Debit Card,4.0,Yes
+C10633,2025-01-26,37.0,Female,Chennai,Premium,Monthly,5,1215.0,6143.82,2,13.0,UPI,3.0,Yes
+C11307,2022-03-30,27.0,Female,Delhi,Basic,Yearly,39,443.0,17182.44,2,19.0,Debit Card,3.0,No
+C11401,2019-07-26,23.0,Female,Mumbai,Basic,Quarterly,72,283.0,19700.52,3,6.0,UPI,4.0,No
+C11409,2023-04-13,35.0,Male,Pune,Standard,Monthly,27,778.0,20540.77,1,19.0,Credit Card,2.0,Yes
+C11249,2021-06-29,28.0,Male,Pune,Premium,Monthly,48,1176.0,53986.94,1,24.0,Debit Card,,Yes
+C11978,2025-06-19,50.0,Female,Kolkata,Basic,Monthly,0,331.0, ,0,18.0,Credit Card,4.0,No
+C11255,2022-02-11,27.0,Female,Chennai,Basic,Yearly,41,274.0,11346.62,0,15.0,UPI,4.0,No
+C11497,2020-06-28,45.0,Female,Pune,Standard,Yearly,60,714.0,42714.98,3,8.0,Credit Card,1.0,No
+C11372,2023-03-18,27.0,Female,Kolkata,Basic,Yearly,27,355.0,9361.64,0,8.0,Debit Card,,No
+C11530,2023-06-11,18.0,Male, Bengaluru ,Standard,Yearly,25,757.0,18064.05,0,19.0,UPI,5.0,No
+C11664,2021-06-27,,Female,Chennai,Standard,Monthly,48,790.0,39418.62,0,2.0,UPI,4.0,No
+C11355,2019-01-13,20.0,Female,Pune,Standard,Yearly,78,740.0,56068.19,3,23.0,Wallet,3.0,No
+C11951,2020-03-01,25.0,Female,Kolkata,Basic,Monthly,64,382.0,25350.45,0,7.0,UPI,5.0,No
+C11926,2021-10-04,60.0,Female, Chennai ,Standard,Monthly,45,846.0,37325.94,2,32.0,Credit Card,,Yes
+C11644,04/06/2019,42.0,Male,Chennai,Basic,Monthly,73,359.0,26185.93,1,6.0,Net Banking,4.0,No
+C11873,16/05/2025,,Female,Kolkata,Basic,Monthly,1,382.0,396.4,1,9.0,Wallet,4.0,No
+C10796,2024-06-28,36.0,Female,Bengaluru,Standard,Monthly,12,761.0,8853.66,0,6.0,UPI,3.0,No
+C10646,2019-11-20,31.0,Female,Pune,Premium,Yearly,68,1278.0,86220.46,1,7.0,UPI,4.0,No
+C11013,2019-08-31,36.0,Female,Mumbai,Standard,Monthly,71,730.0,54032.64,0,4.0,Net Banking,3.0,No
+C11893,2019-12-24,39.0,Male,Mumbai,Standard,Monthly,67,768.0,53478.03,0,11.0,Wallet,5.0,No
+C10557,2024-04-04,33.0,Female,Bengaluru,Basic,Yearly,15,340.0,5052.24,2,4.0,Net Banking,3.0,No
+C10682,2019-11-01,30.0,Female,Chennai,Premium,Monthly,68,1318.0,88524.18,0,0.0,Credit Card,5.0,No
+C10578,2023-05-01,69.0,Male,Delhi,Premium,Monthly,26,1218.0,31390.32,1,9.0,Wallet,4.0,No
+C11110,2024-06-17,32.0,Male,Chennai,Premium,Yearly,12,1375.0,16957.92,1,10.0,Credit Card,4.0,No
+C11267,2021-04-16,,Female,Chennai,Basic,Monthly,51,388.0,19932.65,2,4.0,UPI,3.0,No
+C11723,2020-02-09,58.0,Female,Delhi,Premium,Monthly,65,1314.0,86066.66,1,13.0,Credit Card,4.0,No
+C11184,2021-01-01,42.0,Female,Chennai,Basic,Quarterly,54,378.0,20490.3,1,0.0,Net Banking,5.0,No
+C10525,2021-03-24,37.0,Male,Chennai,Premium,Quarterly,52,1174.0,63611.86,3,52.0,Wallet,2.0,No
+C11060,2024-12-15,31.0,Male,Delhi,Basic,Monthly,6,382.0,2369.34,0,34.0,Debit Card,,Yes
+C10541,2020-03-19,43.0,Female,Kolkata,Standard,Monthly,64,641.0,41913.31,2,3.0,UPI,3.0,No
+C11195,2019-09-07,22.0,Female,Pune,Standard,Yearly,70,752.0,52380.15,1,0.0,UPI,5.0,No
+C11679,2019-09-19,39.0,Male,Pune,Basic,Yearly,70,397.0,26968.96,0,5.0,Debit Card,5.0,No
+C10749,2020-01-11,36.0,Female,Hyderabad,Standard,Yearly,66,720.0,48650.96,1,0.0,Net Banking,1.0,No
+C11876,2021-11-04,38.0,Female,Hyderabad,Basic,Monthly,44,385.0,16319.01,0,33.0,Debit Card,,Yes
+C11431,2023-01-06,30.0,Male,Kolkata,Standard,Monthly,30,639.0,19384.93,1,5.0,Debit Card,4.0,No
+C10485,2022-09-25,56.0,Female,Chennai,Premium,Yearly,33,1241.0,40261.25,2,8.0,Credit Card,3.0,No
+C11758,2021-02-06,37.0,Male,Kolkata,Basic,Monthly,53,410.0,21981.62,2,3.0,Debit Card,4.0,No
+C10096,2024-11-16,,Male,Delhi,Basic,Monthly,7,377.0,2752.16,4,33.0,Wallet,,Yes
+C11021,2020-07-25,,Male,Pune,Basic,Yearly,60,398.0,24521.94,0,19.0,Debit Card,2.0,No
+C10564,2023-10-04,24.0,Male,Delhi,Standard,Yearly,21,755.0,15788.57,2,7.0,Net Banking,2.0,No
+C11265,2021-06-08,75.0,Female,Mumbai,Basic,Monthly,49,335.0,15603.68,1,40.0,Credit Card,1.0,Yes
+C10743,2023-09-10,44.0,Female,Pune,Basic,Yearly,22,4460.0,9725.9,1,3.0,UPI,4.0,No
+C10864,2022-08-20,41.0,Male,Mumbai,Basic,Yearly,34,227.0,7676.25,0,23.0,Wallet,4.0,No
+C11599,2019-04-28,44.0,Male,Hyderabad,Premium,Quarterly,75,1300.0,96466.37,3,18.0,UPI,3.0,No
+C11715,2024-05-01,28.0,Male,Bengaluru,Premium,Monthly,14,1214.0,16244.79,2,5.0,UPI,3.0,No
+C11485,09/07/2023,39.0,Female,Delhi,Standard,Yearly,24,698.0,17555.45,0,3.0,UPI,4.0,No
+C10892,2024-07-04,37.0,Female,Kolkata,Premium,Monthly,12,1298.0,16267.1,0,16.0,UPI,5.0,No
+C11578,2020-07-30,40.0,Female,Pune,Basic,Quarterly,59,422.0,24929.11,0,21.0,Debit Card,3.0,No
+C11039,2023-04-17,37.0,Female,Mumbai,Basic,Yearly,26,329.0,8674.52,0,1.0,UPI,4.0,No
+C10207,2023-10-01,34.0,Male,Chennai,Standard,Monthly,21,861.0,18361.15,1,2.0,UPI,4.0,No
+C10393,2022-06-06,28.0,Female,Delhi,Basic,Monthly,37,419.0,15899.87,4,11.0,UPI,2.0,Yes
+C10795,2022-06-29,35.0,Male,Chennai,Premium,Monthly,36,1232.0,45214.92,3,4.0,UPI,1.0,Yes
+C10871,2021-04-28,51.0,Female,Hyderabad,Standard,Monthly,50,674.0,32780.86,0,22.0,UPI,,No
+C10398,2022-07-07,29.0,Female,bengaluru,Basic,Yearly,36,437.0,15178.49,4,7.0,Credit Card,2.0,No
+C10767,2022-09-11,33.0,Female,Chennai,Basic,Quarterly,34,431.0,14315.27,0,14.0,UPI,4.0,No
+C11865,2019-04-15,35.0,Male,Delhi,Premium,Quarterly,75,1211.0,93172.17,0,5.0,Debit Card,5.0,No
+C11242,2020-04-02,45.0,Male,Bengaluru,Standard,Monthly,63,748.0,45610.3,2,13.0,Net Banking,,Yes
+C11029,2024-03-04,,Female,Hyderabad,Standard,Quarterly,16,789.0,12501.83,2,158.0,Wallet,,Yes
+C11793,2020-02-05,38.0,Male,Chennai,Basic,Monthly,65,414.0,25831.74,0,7.0,UPI,3.0,No
+C10643,2023-12-13,47.0,Male,Chennai,Standard,Monthly,18,841.0,14408.99,1,5.0,Credit Card,5.0,No
+C11917,2024-08-03,24.0,Female,Delhi,Standard,Yearly,11,704.0,7590.72,1,58.0,UPI,,Yes
+C10613,2024-12-31,51.0,Male,Kolkata,Standard,Quarterly,6,713.0,4168.17,0,4.0,UPI,4.0,No
+C11763,2019-10-22,18.0,Female,Chennai,Basic,Quarterly,69,398.0,26766.76,2,30.0,UPI,2.0,No
+C10961,2020-12-28,45.0,Male,Mumbai,Standard,Monthly,54,843.0,47765.95,1,2.0,Debit Card,,No
+C11571,2024-12-12,43.0,Female,Bengaluru,Standard,Monthly,6,678.0,4268.75,0,0.0,Wallet,3.0,No
+C10726,2022-02-15,39.0,Female,Chennai,Standard,Monthly,41,747.0,31249.23,1,6.0,Net Banking,4.0,No
+C10684,2019-08-16,49.0,male,Mumbai,Standard,Quarterly,71,656.0,45884.53,2,22.0,UPI,,No
+C10099,2022-09-04,27.0,Female,Chennai,Basic,Quarterly,34,425.0,14588.76,0,10.0,Wallet,5.0,No
+C10805,2024-10-22,18.0,Male,Chennai,Basic,Yearly,8,447.0,3725.84,3,3.0,UPI,3.0,No
+C11752,2022-04-03,56.0,female,Chennai,Standard,Monthly,39,769.0,29475.27,3,12.0,UPI,3.0,No
+C11598,2021-11-22,37.0,Female,Chennai,Premium,Monthly,43,1292.0,56781.49,1,30.0,UPI,,Yes
+C10407,2022-04-22,31.0,Male,Bengaluru,Standard,Yearly,38,782.0,30676.89,0,94.0,Net Banking,5.0,No
+C10503,2024-04-21,51.0,Male,Pune,Premium,Quarterly,14,1241.0,17648.67,1,86.0,Net Banking,,Yes
+C11072,2024-05-21,36.0,Female,Delhi,Premium,Monthly,13,1208.0,16256.19,1,15.0,Debit Card,5.0,Yes
+C11057,2025-06-01,55.0,Female,Pune,Standard,Monthly,1,652.0,661.36,2,0.0,Net Banking,2.0,No
+C10930,2021-11-22,44.0,Male,Hyderabad,Standard,Monthly,43,727.0,30997.67,1,13.0,UPI,2.0,No
+C10780,2024-03-11,36.0,Male,Pune,Basic,Quarterly,15,362.0,5226.36,1,5.0,Credit Card,2.0,No
+C11864,2020-10-22,28.0,Male,Mumbai,Basic,Quarterly,57,386.0,21847.89,2,16.0,Credit Card,2.0,No
+C10201,2022-01-09,40.0,Female,Hyderabad,Basic,Monthly,42,436.0,19051.68,0,4.0,Debit Card,5.0,No
+C10135,2020-05-07,57.0,Female,Delhi,Standard,Monthly,62,817.0,50930.05,5,36.0,UPI,,Yes
+C11052,2019-01-06,29.0,Male,Chennai,Basic,Monthly,78,267.0,21814.14,3,70.0,Net Banking,2.0,Yes
+C10041,2022-06-28,40.0,Female,Mumbai,Basic,Monthly,36,413.0,15046.61,0,1.0,UPI,,No
+C11018,2021-09-05,48.0,Female,Pune,Basic,Monthly,46,397.0,19159.5,3,0.0,Credit Card,3.0,No
+C10231,2025-01-08,32.0,Female,Chennai,Basic,Yearly,5,424.0,2082.28,4,3.0,Wallet,4.0,No
+C11514,2020-04-26,50.0,M,Hyderabad,Premium,Monthly,63,1248.0,80526.6,2,42.0,Net Banking,4.0,No
+C11797,2019-11-22,47.0,Female,Mumbai,Standard,Monthly,68,844.0,55009.75,0,4.0,Debit Card,4.0,No
+C10379,2020-06-05,29.0,Female,Bengaluru,Basic,Yearly,61,532.0,33028.32,0,10.0,Debit Card,,No
+C10289,2023-10-11,37.0,Male,Mumbai,Basic,Yearly,20,525.0,10957.6,1,9.0,Credit Card,4.0,No
+C10419,2024-07-20,43.0,Male,Chennai,Basic,Monthly,11,375.0,3971.33,1,53.0,Net Banking,2.0,Yes
+C11699,2022-12-21,34.0,Male,Kolkata,Basic,Yearly,30,450.0,12976.42,1,7.0,Debit Card,3.0,Yes
+C10392,2022-10-21,37.0,Female,Chennai,Standard,Yearly,32,715.0,23216.5,1,1.0,Net Banking,4.0,No
+C10593,2023-06-13,24.0,male,Bengaluru,Standard,Quarterly,24,670.0,16139.92,2,10.0,Debit Card,4.0,No
+C11523,2023-10-11,22.0,Female,Pune,Basic,Monthly,20,373.0,7636.23,4,1.0,UPI,1.0,Yes
+C11163,2019-05-09,34.0,Female,Hyderabad,Basic,Monthly,74,512.0,36009.89,2,20.0,UPI,3.0,No
+C11087,2020-11-05,19.0,Male,Hyderabad,Basic,Yearly,56,461.0,26115.72,1,1.0,Debit Card,3.0,No
+C11496,2022-02-01,18.0,Male,Delhi,Premium,Monthly,41,1262.0,50827.66,0,13.0,UPI,5.0,No
+C10648,2024-10-14,51.0,Male,Mumbai,Standard,Monthly,8,791.0,6491.26,2,3.0,Credit Card,4.0,Yes
+C11153,2024-03-18,43.0,Male,Chennai,Basic,Monthly,15,365.0,5548.93,5,41.0,Credit Card,2.0,Yes
+C11368,2020-02-24,50.0,Male,Chennai,Standard,Yearly,65,613.0,40130.09,0,1.0,UPI,3.0,No
+C10521,2024-11-17,34.0,Female,Pune,Basic,Monthly,7,447.0,2976.12,1,45.0,Credit Card,,Yes
+C11863,2022-10-24,45.0,Male,Kolkata,Standard,Quarterly,32,794.0,26201.96,0,12.0,UPI,3.0,No
+C11881,2023-10-19,44.0,Female,Mumbai,Standard,Monthly,20,839.0,17238.05,2,13.0,Credit Card,3.0,Yes
+C10065,2023-10-25,34.0,Male,Delhi,Basic,Monthly,20,356.0,7289.08,1,76.0,Wallet,1.0,Yes
+C11837,30/11/2024,45.0,Male,Chennai,Standard,Yearly,7,846.0,5852.89,3,0.0,Credit Card,4.0,No
+C10015,2019-02-16,29.0,Female,Mumbai,Basic,Quarterly,77,511.0,37517.78,1,24.0,Wallet,4.0,No
+C11181,2021-02-13,,Male,Hyderabad,Premium,Quarterly,53,1213.0,66425.51,1,10.0,Debit Card,4.0,No
+C11065,2023-07-05,33.0,Female,Bengaluru,Basic,Yearly,24,456.0,10695.55,1,9.0,Wallet,3.0,No
+C10493,2023-11-04,35.0,Male,Delhi,Basic,Yearly,20,358.0,7416.02,0,17.0,Net Banking,4.0,No
+C10380,2021-07-15,52.0,Male,Hyderabad,Standard,Monthly,48,805.0,37004.62,4,16.0,Net Banking,1.0,No
+C10188,2021-07-24,40.0,Male,Chennai,Standard,Monthly,47,689.0,31481.18,2,3.0,UPI,4.0,No
+C10764,2019-11-04,27.0,Male,Chennai,Basic,Monthly,68,472.0,31277.33,1,2.0,UPI,5.0,No
+C10217,2025-03-21,60.0,Female,Chennai,Basic,Quarterly,3,498.0,1563.67,1,27.0,Credit Card,,No
+C10792,2020-07-29,35.0,Male,Bengaluru,Basic,Monthly,59,426.0,24559.89,0,3.0,Credit Card,5.0,No
+C11077,2025-04-11,32.0,Female,Mumbai,Basic,Monthly,2,458.0,947.85,1,32.0,Debit Card,4.0,No
+C10879,2023-11-29,33.0,Male,Delhi,Standard,Monthly,19,760.0,14931.86,1,9.0,UPI,3.0,No
+C10338,2023-04-04,38.0,Female,Hyderabad,Basic,Monthly,27,314.0,8500.53,4,5.0,UPI,1.0,Yes
+C11773,2019-09-30,35.0,Female,Delhi,Standard,Monthly,70,781.0,53260.68,4,15.0,Debit Card,1.0,No
+C10720,2022-06-09,41.0,Female,Kolkata,Standard,Monthly,37,748.0,26353.38,1,3.0,UPI,4.0,No
+C11749,2024-07-30,43.0,Female,Mumbai,Basic,Yearly,11,426.0,4870.9,0,3.0,UPI,5.0,No
+C10296,2023-05-20,20.0,Male,Pune,Basic,Monthly,25,214.0,5323.7,1,2.0,Debit Card,3.0,No
+C11726,2024-12-12,35.0,Male,Chennai,Standard,Yearly,6,711.0,4166.73,1,0.0,UPI,,No
+C11017,2021-01-30,30.0,Male,Delhi,Premium,Monthly,53,1326.0,73133.39,3,1.0,Wallet,3.0,No
+C11276,2020-12-10,25.0,Female,Bengaluru ,Premium,Yearly,55,1253.0,66504.29,1,17.0,Credit Card,3.0,No
+C11751,2022-10-11,38.0,Male,Delhi,Basic,Monthly,33,483.0,16087.29,2,9.0,UPI,,No
+C11486,2025-02-08,48.0,Male,Chennai,Standard,Yearly,4,769.0,3021.55,3,9.0,UPI,4.0,Yes
+C10456,2023-06-24,52.0,Female,Chennai,Standard,Monthly,24,731.0,18382.05,0,1.0,Credit Card,3.0,No
+C11665,2024-09-17,61.0,Male,Pune,Basic,Monthly,9,319.0,2782.34,1,43.0,UPI,2.0,Yes
+C10816,2024-02-23,23.0,Male,Pune,Standard,Monthly,16,683.0,11135.55,6,4.0,UPI,,No
+C11887,2023-08-11,39.0,Male,Chennai,Premium,Monthly,23,1218.0,27824.16,1,1.0,Net Banking,5.0,No
+C10270,2023-05-13,24.0,Female,Chennai,Premium,Yearly,26,1265.0,33075.35,1,12.0,Credit Card,3.0,No
+C10996,2022-06-09,40.0,Female,Mumbai,Standard,Monthly,37,681.0,24209.15,1,1.0,Net Banking,4.0,Yes
+C10202,2021-11-29,35.0,Female,Kolkata,Premium,Yearly,43,1241.0,55856.13,1,3.0,UPI,2.0,No
+C10162,2024-04-03,31.0,Male,Pune,Basic,Monthly,15,535.0,7807.4,2,8.0,Debit Card,3.0,Yes
+C11580,2020-01-04,39.0,Male,Pune,Basic,Yearly,66,378.0,24904.81,2,40.0,Credit Card,,No
+C10730,2019-11-10,,Male,Mumbai,Premium,Monthly,68,1293.0,92028.52,1,7.0,Credit Card,4.0,No
+C10402,2022-03-20,28.0,Male,Pune ,Standard,Quarterly,39,697.0,26228.39,2,4.0,Credit Card,4.0,No
+C10703,2021-06-18,57.0,Female,Chennai,Basic,Monthly,49,421.0,19905.58,1,8.0,UPI,3.0,No
+C11501,2024-04-16,41.0,Female,Delhi,Basic,Monthly,14,386.0,5528.82,1,6.0,Net Banking,4.0,No
+C11846,2022-10-10,55.0,Female,Delhi,Standard,Yearly,33,754.0,24134.12,4,34.0,Debit Card,,No
+C11796,2025-05-30,36.0,Male,Bengaluru,Standard,Quarterly,1,774.0,794.48,2,30.0,UPI,1.0,No
+C11130,2022-08-28,,Female,Kolkata,Premium,Yearly,34,1234.0,41205.25,2,4.0,Net Banking,4.0,No
+C10566,2022-12-21,30.0,Female,Delhi,Basic,Quarterly,30,418.0,12246.3,1,2.0,UPI,4.0,No
+C11414,2024-06-01,25.0,Male,Kolkata,Basic,Monthly,13,447.0,6049.35,0,2.0,Wallet,3.0,No
+C11022,2020-05-25,22.0,Female,Hyderabad,Standard,Yearly,62,684.0,41230.02,1,7.0,UPI,4.0,No
+C11026,2024-05-02,61.0,Female,Bengaluru,Basic,Quarterly,14,400.0,5565.95,2,21.0,Credit Card,4.0,No
+C11412,2022-04-17,43.0,Male,Kolkata,Basic,Yearly,39,424.0,16112.36,1,13.0,Debit Card,4.0,No
+C11896,2020-11-12,42.0,Female,Chennai,Standard,Yearly,56,714.0,40874.06,1,57.0,UPI,2.0,No
+C11586,2020-11-12,29.0,Female,Kolkata,Premium,Yearly,56,1283.0,69657.96,1,0.0,Net Banking,5.0,No
+C11105,2024-12-14,20.0,Female,Chennai,Standard,Yearly,6,826.0,4737.22,1,3.0,Net Banking,3.0,Yes
+C10206,2020-01-07,39.0,Male,Bengaluru,Standard,Yearly,66,859.0,56829.01,2,19.0,UPI,2.0,No
+C10035,2022-08-11,24.0,Male,Mumbai,Basic,Monthly,35,526.0,17829.13,1,6.0,Debit Card,3.0,No
+C10776,2024-08-31,47.0,Female,Pune,Basic,Monthly,10,320.0,3306.0,0,0.0,Net Banking,5.0,No
+C10509,2023-08-02,53.0,Male,Mumbai,Standard,Yearly,23,835.0,19773.3,1,50.0,UPI,4.0,Yes
+C11452,2022-12-22,46.0,Female,DELHI,Standard,Quarterly,30,809.0,25446.22,0,10.0,Wallet,5.0,No
+C11479,2022-12-11,44.0,Male,Mumbai,Premium,Quarterly,31,1362.0,43190.21,0,15.0,Debit Card,5.0,No
+C11996,2022-12-17,,Female,Hyderabad,Basic,Monthly,30,442.0,13321.78,3,1.0,Net Banking,3.0,Yes
+C11391,2025-05-03,26.0,Female,Kolkata,Basic,Quarterly,1,452.0,449.76,0,16.0,UPI,5.0,No
+C10092,2022-12-24,,Male,Delhi,Premium,Yearly,30,1170.0,34585.86,1,18.0,UPI,1.0,No
+C11364,2019-09-28,,Female,Chennai,Standard,Yearly,70,795.0,56932.96,1,5.0,UPI,3.0,No
+C10898,2021-01-23,34.0,Female,Chennai,Basic,Monthly,54,408.0,22476.15,2,11.0,UPI,2.0,No
+C10565,2020-08-03,37.0,Male,Delhi,Standard,Monthly,59,771.0,46840.51,2,2.0,UPI,4.0,No
+C11370,2024-01-21,40.0,Female,Bengaluru,Basic,Monthly,17,375.0,6194.55,0,9.0,Debit Card,4.0,No
+C10777,2019-07-13,38.0,Male,Delhi,Standard,Monthly,72,818.0,58580.26,2,18.0,UPI,3.0,No
+C10242,2025-02-19,37.0,Male,Hyderabad,Basic,Yearly,4,401.0,1564.69,1,19.0,Net Banking,2.0,No
+C10014,2021-03-31,58.0,Male,Hyderabad,Basic,Monthly,51,403.0,20309.58,3,18.0,UPI,2.0,No
+C10316,2025-03-21,28.0,Male,Bengaluru,Basic,Quarterly,3,413.0,1234.82,2,15.0,UPI,3.0,No
+C10601,2020-03-14,34.0,Female,Mumbai,Basic,Quarterly,64,348.0,22299.27,1,3.0,UPI,5.0,No
+C10388,2022-05-07,28.0,Female,Kolkata,Basic,Monthly,38,414.0,15144.55,1,1.0,Wallet,5.0,No
+C11298,2019-07-21,53.0,Male,Chennai,Standard,Monthly,72,760.0,52534.97,4,46.0,Credit Card,,Yes
+C10167,2021-03-17,38.0,Male,Hyderabad,Premium,Monthly,52,1251.0,64444.54,1,2.0,UPI,5.0,No
+C10841,2024-09-25,30.0,Female,Chennai,Standard,Yearly,9,754.0,6716.74,0,17.0,UPI,5.0,No
+C10021,2022-12-28,18.0,Female,Hyderabad,Standard,Monthly,30,751.0,23336.71,1,1.0,Net Banking,3.0,No
+C10647,2023-09-11,31.0,Male,Chennai,Standard,Yearly,21,696.0,14519.99,2,24.0,Credit Card,,No
+C11843,2024-06-06,,Female,Chennai,Standard,Monthly,13,865.0,11197.41,0,2.0,UPI,2.0,No
+C11509,2022-05-20,37.0,Female,Chennai,Standard,Yearly,37,727.0,25921.23,2,12.0,UPI,3.0,No
+C11155,2019-05-28,40.0,Male,Mumbai,Basic,Monthly,74,340.0,24044.44,4,3.0,Debit Card,4.0,No
+C11529,2021-03-21,18.0,Male,Chennai,Premium,Yearly,52,1225.0,65721.99,4,7.0,UPI,3.0,No
+C10832,2024-06-23,38.0,Male,Mumbai,Standard,Monthly,12,731.0,8826.77,0,30.0,UPI,,No
+C11268,2021-09-27,24.0,Female,Kolkata,Standard,Yearly,45,779.0,33632.38,1,3.0,UPI,5.0,No
+C11591,2024-03-18,36.0,Male,Chennai,Premium,Monthly,15,1165.0,17609.09,1,1.0,Credit Card,4.0,No
+C11900,2019-09-21,52.0,Female,Chennai,Basic,Monthly,70,384.0,27754.39,0,5.0,UPI,3.0,No
+C10563,2020-12-24,37.0,Female,Pune,Standard,Monthly,55,667.0,35209.43,0,3.0,Debit Card,4.0,No
+C11977,2024-12-26,34.0,Male,Mumbai,Basic,Yearly,6,484.0,2917.0,1,16.0,Credit Card,4.0,No
+C10687,2023-05-03,40.0,Male,Mumbai,Basic,Monthly,26,325.0,8539.68,3,5.0,UPI,4.0,No
+C10958,2023-11-25,26.0,Male,Mumbai,Basic,Monthly,19,464.0,9135.91,1,8.0,Debit Card,,No
+C10190,2019-03-11,54.0,Female,Bengaluru,Premium,Monthly,76,1366.0,108466.66,0,1.0,Debit Card,5.0,No
+C11807,2020-01-20,50.0,Female,Chennai,Standard,Quarterly,66,712.0,45448.35,2,10.0,Credit Card,3.0,No
+C10976,2021-03-23,36.0,Male,Delhi,Premium,Monthly,52,1244.0,62785.03,2,5.0,Credit Card,2.0,No
+C10700,2021-01-11,33.0,Male,Bengaluru,Premium,Yearly,54,1415.0,77962.5,3,61.0,Debit Card,1.0,Yes
+C11500,2021-01-04,36.0,Female,Delhi,Premium,Monthly,54,1360.0,72023.41,2,16.0,Debit Card,1.0,Yes
+C11706,2020-11-24,41.0,Male,Kolkata,Basic,Monthly,56,386.0,22220.41,1,11.0,Debit Card,4.0,No
+C10511,2021-09-25,27.0,Female,Chennai,Standard,Quarterly,45,863.0,38152.07,1,45.0,UPI,,No
+C11083,2024-04-18,18.0,Male,Pune,Standard,Monthly,14,759.0,10672.29,3,4.0,UPI,3.0,No
+C10475,2020-02-22,,Male,Bengaluru,Basic,Monthly,65,419.0,25934.42,6,67.0,Credit Card,,Yes
+C11585,2025-01-05,46.0,Male,Delhi,Premium,Quarterly,5,1258.0,6264.82,1,4.0,UPI,5.0,No
+C10857,2024-08-28,,Female,Hyderabad,Standard,Monthly,10,741.0,7562.9,1,1.0,Wallet,3.0,No
+C10748,2020-12-06,38.0,Male,Mumbai,Basic,Quarterly,55,422.0,23999.31,0,14.0,Net Banking,4.0,No
+C10253,2022-03-14,,Male,Mumbai,Basic,Monthly,40,446.0,18199.07,1,9.0,UPI,5.0,No
+C10022,2020-07-26,18.0,Male,Bengaluru,Basic,Monthly,60,366.0,21611.14,1,3.0,UPI,3.0,No
+C11338,2024-04-02,62.0,Female,Delhi,Premium,Quarterly,15,1228.0,19234.27,1,3.0,Debit Card,3.0,Yes
+C10460,2022-09-08,34.0,Male,Delhi,Standard,Yearly,34,758.0,26554.64,1,41.0,Credit Card,,No
+C11185,2022-11-09,19.0,Female,Chennai,Basic,Monthly,32,352.0,11730.34,2,0.0,Credit Card,5.0,No
+C10277,2019-11-13,49.0,Female,Bengaluru,Standard,Monthly,68,757.0,50447.54,0,1.0,Credit Card,4.0,No
+C10956,2022-10-02,36.0,Male,Pune,Basic,Monthly,33,547.0,18643.25,2,5.0,UPI,3.0,No
+C11216,2024-01-24,46.0,Female,Mumbai,Standard,Monthly,17,766.0,13226.38,0,11.0,Credit Card,4.0,No
+C10386,2024-03-27,40.0,Female,Kolkata,Standard,Yearly,15,734.0,11261.95,3,3.0,UPI,3.0,No
+C10806,2025-06-26,34.0,Male,Chennai,Basic,Quarterly,0,437.0, ,3,10.0,Wallet,4.0,Yes
+C11438,11/06/2021,38.0,Male,Mumbai,Basic,Monthly,49,396.0,19988.2,2,59.0,Credit Card,,Yes
+C11516,2019-10-04,25.0,Female,Bengaluru,Standard,Yearly,69,646.0,46220.83,3,12.0,Credit Card,3.0,No
+C10344,2022-09-29,36.0,Male,Delhi,Basic,Monthly,33,356.0,12299.23,1,10.0,Debit Card,4.0,No
+C10770,2024-05-17,38.0,Female,Delhi,Premium,Quarterly,13,1293.0,16926.83,1,11.0,UPI,,No
+C11333,2020-05-16,36.0,Female,Mumbai,Basic,Monthly,62,426.0,26183.37,3,15.0,UPI,3.0,No
+C11686,2020-10-22,34.0,Male,Bengaluru,Basic,Monthly,57,393.0,22868.11,0,8.0,Debit Card,5.0,No
+C10131,2019-04-21,45.0,Male,Chennai,Basic,Quarterly,75,377.0,29508.96,2,9.0,UPI,3.0,No
+C11688,2023-04-19,48.0,Female,Mumbai,Premium,Monthly,26,1168.0,29758.94,5,37.0,Credit Card,,Yes
+C10872,2022-12-24,33.0,Male,Chennai,Standard,Monthly,30,780.0,23141.58,1,2.0,UPI,4.0,No
+C11124,2023-03-19,22.0,Male,Chennai,Standard,Quarterly,27,768.0,20161.71,1,18.0,Credit Card,1.0,No
+C11397,2022-04-12,58.0,Male,Mumbai,Basic,Monthly,39,366.0,14777.62,0,14.0,Net Banking,4.0,No
+C10088,2019-01-12,20.0,Female,Mumbai,Basic,Quarterly,78,226.0,17575.29,0,2.0,UPI,5.0,No
+C11483,2024-08-17,38.0,Female,Delhi,Premium,Monthly,10,1250.0,12211.5,0,7.0,UPI,5.0,No
+C10331,2019-12-28,41.0,Female,Hyderabad,Standard,Monthly,67,802.0,55780.9,0,11.0,UPI,3.0,Yes
+C11239,2025-05-23,31.0,Male,Chennai,Basic,Monthly,1,396.0,394.4,2,12.0,Net Banking,2.0,Yes
+C10467,2020-03-06,42.0,Male,Delhi,Premium,Monthly,64,1290.0,78933.3,2,4.0,Credit Card,4.0,No
+C10122,2021-05-18,53.0,Male,Delhi,Basic,Yearly,50,452.0,23485.81,0,1.0,UPI,,No
+C11639,2025-05-03,45.0,Female,Bengaluru,Premium,Monthly,1,1247.0,1205.06,1,12.0,UPI,4.0,Yes
+C11045,2023-03-09,36.0,Male,Chennai,Standard,Monthly,28,732.0,21244.21,2,45.0,Wallet,,Yes
+C11725,2023-02-04,41.0,Female,Mumbai,Premium,Yearly,29,1245.0,37644.55,0,1.0,UPI,5.0,No
+C11096,2021-11-13,29.0,Male,Bengaluru,Basic,Quarterly,44,491.0,22334.11,2,5.0,Wallet,4.0,No
+C11131,2019-06-16,42.0,Female,Kolkata,Basic,Monthly,73,303.0,22954.37,0,15.0,UPI,4.0,No
+C11295,2023-07-22,48.0,Female,Bengaluru,Standard,Yearly,23,796.0,18406.63,0,3.0,Wallet,5.0,No
+C10861,2019-06-27,44.0,Female,Hyderabad,Basic,Monthly,73,424.0,31905.35,3,13.0,Credit Card,1.0,Yes
+C11460,2021-10-01,27.0,Male, Bengaluru ,Standard,Monthly,45,781.0,35335.0,0,18.0,Debit Card,3.0,No
+C11127,2022-01-25,41.0,Male,Mumbai,Standard,Monthly,41,729.0,28653.44,1,51.0,Credit Card,,No
