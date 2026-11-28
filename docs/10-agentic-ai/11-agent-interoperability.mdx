@@ -1,0 +1,333 @@
+---
+title: "Agent Interoperability: A2A, ACP & ANP"
+sidebar_label: "10.11 · A2A, ACP & ANP"
+hide_title: true
+part: 10
+module: "10.11"
+level: Advanced
+time: "90 min"
+sources: [agentic, extra]
+description: "How agents built by different teams and frameworks work together: MCP (agent-to-tool) versus A2A (agent-to-agent); A2A v1.0 concepts — Agent Cards and skills, tasks and their lifecycle, messages, parts and artifacts, JSON-RPC, gRPC and REST bindings, streaming, push notifications and signed cards; an HR agent served with the a2a-sdk and called by another agent, including a multi-turn input-required task; IBM's ACP and its merge into A2A; ANP's decentralised identity; and related protocols such as AG-UI and AP2."
+goals:
+  - 'Distinguish **agent-to-tool** (MCP) from **agent-to-agent** (A2A) communication'
+  - 'Describe A2A''s **Agent Card**, **task lifecycle**, messages, parts and artifacts'
+  - 'Serve an agent over **A2A** and call it from another agent — including **input-required** turns'
+  - 'Explain what happened to **ACP** and what **ANP** adds'
+  - 'Choose the right protocol for a given integration'
+---
+
+## 🤝 Agents that work with other teams' agents
+
+Inside one company, the HR team builds an HR agent with LangGraph, IT builds a helpdesk agent with Agent Framework, and Finance buys an expense agent from a vendor. A manager's assistant needs all three. They don't share code, frameworks or even clouds — they need a **common protocol**.
+
+| | MCP | A2A |
+|---|---|---|
+| Connects | an agent to **tools and data** | an agent to **another agent** |
+| The other side is | a capability — deterministic, does exactly what it's told | an autonomous peer — may plan, ask questions, take hours |
+| Interaction | call a tool, get a result | send a message, follow a **task** through its states, receive **artifacts** |
+| Visibility | tool schemas are fully exposed | the remote agent is **opaque**: you see its skills, not its prompts, tools or memory |
+| Typical use | your agent uses GitHub, a database, the HR system | your assistant delegates to the HR team's agent |
+
+They're complementary: an A2A agent usually uses MCP servers internally.
+
+```mermaid
+flowchart LR
+  U["👤 manager"] --> MA["manager's assistant"]
+  MA -- "A2A" --> HR["HR agent<br/>(LangGraph)"]
+  MA -- "A2A" --> IT["IT helpdesk agent<br/>(Agent Framework)"]
+  MA -- "A2A" --> FIN["expense agent<br/>(vendor)"]
+  HR -- "MCP" --> T1[("handbook · HRMS")]
+  IT -- "MCP" --> T2[("ticketing")]
+```
+
+## 📜 A2A in a nutshell
+
+**A2A** (Agent2Agent) was introduced by Google in April 2025, donated to the Linux Foundation, and reached **v1.0** in early 2026; it's now part of the Agentic AI Foundation alongside MCP. Its building blocks:
+
+| Concept | What it is |
+|---|---|
+| **Agent Card** | a JSON document at `/.well-known/agent-card.json`: name, description, **skills** (with examples), endpoints (`supported_interfaces`), capabilities (streaming, push), security schemes — optionally **signed** |
+| **Message** | one turn from the user (client agent) or the agent, made of **parts** — text, files (bytes or URL) or structured data |
+| **Task** | a unit of work with an ID and a **state**: submitted → working → (input-required ⇄ working) → completed / failed / canceled / rejected (also auth-required) |
+| **Artifact** | an output of a task — a document, a JSON result, an image |
+| **Bindings** | the same operations over **JSON-RPC**, **gRPC** or **HTTP+JSON (REST)** |
+| **Streaming & push** | Server-Sent Events while connected; webhooks (push notifications) for long-running tasks |
+
+```mermaid
+stateDiagram-v2
+  [*] --> submitted
+  submitted --> working
+  working --> input_required: needs more information
+  input_required --> working: client replies (same task)
+  working --> completed
+  working --> failed
+  working --> canceled
+  submitted --> rejected
+  completed --> [*]
+```
+
+## 🛠️ Serving the HR agent over A2A
+
+With the **a2a-sdk** (v1.x), you describe the agent in an `AgentCard`, implement an `AgentExecutor` that turns incoming messages into task events, and mount the routes in a Starlette or FastAPI app. The executor wraps our HR agent: questions go through the tool loop from 10.1; leave requests check the balance, then **pause in `input-required`** until the client confirms.
+
+```python title="hr_a2a_server.py" run
+import asyncio, json, re, sys
+from pathlib import Path
+
+import httpx
+from starlette.applications import Starlette
+
+sys.path.insert(0, str(Path("data").resolve().parents[1] / "examples" / "agent-kit"))
+import kaveri_tools as kt
+from standin import StandInAnthropic, parse_days, parse_leave_type, parse_start
+
+from a2a.types import AgentCard, AgentCapabilities, AgentInterface, AgentSkill, Role, TaskState
+from a2a.helpers import (get_message_text, new_task_from_user_message, new_text_artifact_update_event,
+                         new_text_message, new_text_status_update_event)
+from a2a.server.agent_execution import AgentExecutor, RequestContext
+from a2a.server.events import EventQueue
+from a2a.server.request_handlers import DefaultRequestHandler
+from a2a.server.routes import create_agent_card_routes, create_jsonrpc_routes
+from a2a.server.tasks import InMemoryTaskStore
+
+card = AgentCard(
+    name="Kaveri HR Agent",
+    description="Answers Kaveri Analytics HR policy questions and files leave requests for employees.",
+    version="1.0.0",
+    supported_interfaces=[AgentInterface(protocol_binding="JSONRPC", protocol_version="1.0",
+                                         url="http://hr-agent.kaveri.local/a2a/")],
+    default_input_modes=["text/plain"], default_output_modes=["text/plain"],
+    capabilities=AgentCapabilities(streaming=True),
+    skills=[AgentSkill(id="policy_qa", name="Policy Q&A", description="Answers questions from the employee handbook, with sources.",
+                       tags=["hr", "policy"], examples=["Can I carry forward casual leave?"]),
+            AgentSkill(id="leave", name="Leave requests", description="Checks balances and files leave after confirmation.",
+                       tags=["leave"], examples=["Apply 2 days of casual leave from 8 Dec for KA-1042"])],
+)
+
+def answer_question(question: str) -> str:
+    """The HR agent's own loop (10.1) — invisible to callers."""
+    client, messages = StandInAnthropic(), [{"role": "user", "content": question}]
+    tools = [t for t in kt.TOOL_SPECS if t["name"] in ("search_handbook", "get_leave_balance", "calculate")]
+    for _ in range(6):
+        r = client.messages.create(model="claude-sonnet-5-5", max_tokens=800, messages=messages, tools=tools)
+        messages.append({"role": "assistant", "content": r.content})
+        if r.stop_reason != "tool_use":
+            return r.content[0].text
+        messages.append({"role": "user", "content": [
+            {"type": "tool_result", "tool_use_id": b.id, "content": json.dumps(kt.TOOLS[b.name](**b.input), default=str)}
+            for b in r.content if b.type == "tool_use"]})
+
+PENDING = {}       # task id → leave request awaiting confirmation
+
+class HRAgentExecutor(AgentExecutor):
+    async def execute(self, context: RequestContext, queue: EventQueue) -> None:
+        text = get_message_text(context.message)
+        task = context.current_task
+        if task is None:                                   # new task: announce it first (A2A rule)
+            task = new_task_from_user_message(context.message)
+            await queue.enqueue_event(task)
+        update = lambda state, msg: new_text_status_update_event(task_id=task.id, context_id=task.context_id, state=state, text=msg)
+        artifact = lambda name, body: new_text_artifact_update_event(task_id=task.id, context_id=task.context_id, name=name, text=body)
+
+        if task.id in PENDING:                             # a reply to our earlier question
+            req = PENDING.pop(task.id)
+            if text.strip().lower().startswith("yes"):
+                filed = kt.apply_leave(**req)
+                await queue.enqueue_event(artifact("leave_request", json.dumps(filed)))
+                await queue.enqueue_event(update(TaskState.TASK_STATE_COMPLETED, f"Filed {filed['request_id']}."))
+            else:
+                await queue.enqueue_event(update(TaskState.TASK_STATE_CANCELED, "Not filed, as requested."))
+            return
+
+        await queue.enqueue_event(update(TaskState.TASK_STATE_WORKING, "Checking the handbook and HR system…"))
+        q = text.lower()
+        if "apply" in q and "leave" in q:
+            emp = re.search(r"KA-\d{4}", text).group()
+            req = {"emp_id": emp, "leave_type": parse_leave_type(q) or "CL", "start_date": parse_start(q), "days": parse_days(q) or 1}
+            balance = kt.get_leave_balance(emp)[req["leave_type"]]
+            PENDING[task.id] = req
+            await queue.enqueue_event(update(TaskState.TASK_STATE_INPUT_REQUIRED,
+                f"{balance} {req['leave_type']} days available. Confirm {req['days']} day(s) from {req['start_date']}? (yes/no)"))
+            return
+        await queue.enqueue_event(artifact("answer", answer_question(text)))
+        await queue.enqueue_event(update(TaskState.TASK_STATE_COMPLETED, "Answered."))
+
+    async def cancel(self, context: RequestContext, queue: EventQueue) -> None:
+        raise NotImplementedError
+
+handler = DefaultRequestHandler(agent_executor=HRAgentExecutor(), task_store=InMemoryTaskStore(), agent_card=card)
+hr_app = Starlette(routes=create_agent_card_routes(card) + create_jsonrpc_routes(handler, rpc_url="/a2a/"))
+print("HR agent ready with skills:", [s.id for s in card.skills])
+```
+{/* output:start */}
+```output
+HR agent ready with skills: ['policy_qa', 'leave']
+```
+{/* output:end */}
+
+In production you'd run `hr_app` with uvicorn behind HTTPS. Here an in-process HTTP transport stands in for the network, so the client below makes real A2A HTTP calls without opening a port.
+
+## 🔍 Discovery: reading the Agent Card
+
+```python title="discover.py" run
+WIRE = []
+async def record(request):
+    if request.method == "POST":
+        WIRE.append(json.loads(request.content))
+
+http = httpx.AsyncClient(transport=httpx.ASGITransport(app=hr_app), base_url="http://hr-agent.kaveri.local",
+                         event_hooks={"request": [record]})
+
+async def fetch_card():
+    r = await http.get("/.well-known/agent-card.json")
+    c = r.json()
+    print(f"{c['name']} v{c['version']} — {c['description']}")
+    print("endpoint:", c["supportedInterfaces"][0])
+    for s in c["skills"]:
+        print(f"  • {s['id']}: {s['description']}  e.g. {s['examples'][0]!r}")
+asyncio.run(fetch_card())
+```
+{/* output:start */}
+```output
+Kaveri HR Agent v1.0.0 — Answers Kaveri Analytics HR policy questions and files leave requests for employees.
+endpoint: {'url': 'http://hr-agent.kaveri.local/a2a/', 'protocolBinding': 'JSONRPC', 'protocolVersion': '1.0'}
+  • policy_qa: Answers questions from the employee handbook, with sources.  e.g. 'Can I carry forward casual leave?'
+  • leave: Checks balances and files leave after confirmation.  e.g. 'Apply 2 days of casual leave from 8 Dec for KA-1042'
+```
+{/* output:end */}
+
+A client agent (or a human building one) reads this card to decide **whether** to delegate and **how** to phrase requests — the skills' descriptions and examples play the role tool descriptions play in MCP.
+
+## 📨 Sending tasks
+
+The manager's assistant sends a policy question and streams the task's events:
+
+```python title="ask_policy.py" run
+from a2a.client import ClientConfig, create_client
+from a2a.types import SendMessageRequest
+
+def describe(chunk):
+    kind = chunk.WhichOneof("payload")
+    if kind == "task":
+        return f"task {chunk.task.id[:8]} · {TaskState.Name(chunk.task.status.state)}"
+    if kind == "status_update":
+        s = chunk.status_update.status
+        return f"status · {TaskState.Name(s.state)} · {get_message_text(s.message) if s.HasField('message') else ''}"
+    if kind == "artifact_update":
+        a = chunk.artifact_update.artifact
+        return f"artifact '{a.name}' · {a.parts[0].text[:140]}"
+    return kind
+
+async def ask(text, task=None):
+    client = await create_client("http://hr-agent.kaveri.local", client_config=ClientConfig(httpx_client=http, streaming=True))
+    msg = new_text_message(text, role=Role.ROLE_USER, task_id=task.id if task else None,
+                           context_id=task.context_id if task else None)
+    last_task = task
+    async for chunk in client.send_message(SendMessageRequest(message=msg)):
+        print("   ", describe(chunk))
+        if chunk.WhichOneof("payload") == "task":
+            last_task = chunk.task
+    return last_task
+
+kt.reset()
+print("👤 assistant → HR agent: Can I carry forward casual leave?")
+asyncio.run(ask("Can I carry forward casual leave? I'm KA-1042."))
+print("\non the wire:", json.dumps(WIRE[-1])[:260], "…")
+```
+{/* output:start */}
+```output
+👤 assistant → HR agent: Can I carry forward casual leave?
+    task 956db870 · TASK_STATE_SUBMITTED
+    status · TASK_STATE_WORKING · Checking the handbook and HR system…
+    artifact 'answer' · Casual leave (CL): 12 days per calendar year, credited on 1 January. CL cannot be carried forward and lapses on 31 December. [Leave Policy ›
+    status · TASK_STATE_COMPLETED · Answered.
+
+on the wire: {"method": "SendStreamingMessage", "params": {"message": {"messageId": "8892533e-2c66-4185-a5f9-5896c3edcb2f", "role": "ROLE_USER", "parts": [{"text": "Can I carry forward casual leave? I'm KA-1042."}]}, "configuration": {}}, "id": "99ed2a62-b374-4003-82b3-cb5 …
+```
+{/* output:end */}
+
+Note what the caller **didn't** see: the HR agent's tool calls, prompts and data sources. A2A agents are opaque by design — you rely on their published skills, contracts and results.
+
+### Multi-turn tasks: input-required
+
+Filing leave needs confirmation. The HR agent pauses the task in **input-required**; the caller replies **on the same task**, and the task continues:
+
+```python title="input_required.py" run
+async def leave_conversation():
+    print("👤 assistant → HR agent: Apply 2 days of casual leave from 8 Dec for KA-1042")
+    task = await ask("Apply 2 days of casual leave from 8 Dec for KA-1042")
+    print("👤 assistant → HR agent (same task): yes")
+    await ask("yes, please file it", task=task)
+asyncio.run(leave_conversation())
+print("HR system:", [(r["request_id"], r["days"]) for r in kt.LEDGER["leave_requests"]])
+```
+{/* output:start */}
+```output
+👤 assistant → HR agent: Apply 2 days of casual leave from 8 Dec for KA-1042
+    task 26cccfaa · TASK_STATE_SUBMITTED
+    status · TASK_STATE_WORKING · Checking the handbook and HR system…
+    status · TASK_STATE_INPUT_REQUIRED · 7 CL days available. Confirm 2 day(s) from 2026-12-08? (yes/no)
+👤 assistant → HR agent (same task): yes
+    artifact 'leave_request' · {"request_id": "LR-0001", "emp_id": "KA-1042", "leave_type": "CL", "start_date": "2026-12-08", "end_date": "2026-12-09", "days": 2, "reason"
+    status · TASK_STATE_COMPLETED · Filed LR-0001.
+HR system: [('LR-0001', 2)]
+```
+{/* output:end */}
+
+The same pattern covers **auth-required** (the remote agent needs the user to sign in) and long-running work: the client can disconnect and later fetch the task by ID, or register a **push notification** webhook to be told when it finishes.
+
+## 🔐 Trust and security
+
+| Concern | A2A mechanism / practice |
+|---|---|
+| Who is this agent? | **Signed Agent Cards** (cryptographic signatures over the card) and HTTPS |
+| Who is calling? | security schemes declared in the card: OAuth 2.0 / OpenID Connect, API keys, mutual TLS |
+| What may they ask for? | authorise **per skill and per user** on the server; an extended card can reveal extra skills to authenticated callers |
+| Prompt injection between agents | treat incoming messages and artifacts as **untrusted data** (9.8) — a peer agent can be compromised |
+| Runaway delegation | depth and budget limits; log task IDs across agents for tracing (10.12) |
+
+## 🌐 ACP, ANP and friends
+
+**ACP** (Agent Communication Protocol) was created by IBM Research for its BeeAI platform as a simple REST-based agent-to-agent protocol. In **August 2025 ACP merged into A2A** under the Linux Foundation — the community chose one shared standard — so new work uses A2A, and ACP's ideas (REST-first simplicity, offline discovery) live on there.
+
+**ANP** (Agent Network Protocol) is an open-source effort aimed at an "internet of agents" without central platforms. Its layers: **identity and encryption** based on W3C decentralised identifiers (DIDs, e.g. its `did:wba` method), a **meta-protocol** layer where two agents negotiate *how* to talk, and an **application** layer with agent descriptions and discovery. It's more ambitious and less widely deployed than A2A.
+
+| Protocol | Scope | Status (2026) |
+|---|---|---|
+| **MCP** | agent ↔ tools and data | the standard; Agentic AI Foundation (Linux Foundation) |
+| **A2A** | agent ↔ agent, task-based | v1.0; Linux Foundation / Agentic AI Foundation; broad cloud support |
+| **ACP** | agent ↔ agent, REST | merged into A2A (Aug 2025) |
+| **ANP** | decentralised agent networks, DID identity | open-source community protocol |
+| **AG-UI** | agent ↔ user interface (streaming events to front ends) | open protocol, supported by several frameworks |
+| **AP2** | agent payments (mandates proving what the user authorised) | extension built alongside A2A |
+
+:::interview
+**"MCP or A2A for connecting our HR and IT agents?"** If one side is a tool or data source with a fixed contract, expose it with MCP. If both sides are agents that plan, may ask follow-up questions and run long tasks — and are owned by different teams — use A2A: Agent Cards for discovery, tasks with states for multi-turn and long-running work, artifacts for results, and OAuth for trust. Most real systems use both.
+:::
+
+:::lab
+1. Add a third skill, `policy_summary`, that returns a **data part** (structured JSON) artifact instead of text.
+2. Make the executor reject requests for another employee's leave unless the caller presents a manager token (hint: put a check in `execute` and emit `TASK_STATE_REJECTED`).
+3. Write a "manager's assistant" that reads the Agent Card, picks the skill whose examples best match a request (word overlap, as in Part 9), and then sends the task.
+4. Run `hr_app` with uvicorn on port 9999 and call it with the official A2A Inspector.
+:::
+
+## ✅ Recap
+
+:::recap
+- **MCP** connects agents to tools; **A2A** connects agents to other (opaque, autonomous) agents.
+- A2A: **Agent Card** for discovery; **messages** of parts; **tasks** with states (input-required, auth-required, completed…); **artifacts** for outputs; JSON-RPC, gRPC and REST bindings; streaming and push.
+- The a2a-sdk: `AgentCard` + `AgentExecutor` (Task first, then status and artifact events) + route factories; `create_client` on the caller side.
+- **ACP merged into A2A**; **ANP** explores decentralised, DID-based agent networks; **AG-UI** and **AP2** cover UIs and payments.
+- Treat peer agents as untrusted: signed cards, OAuth, per-skill authorisation, injection defences, budgets.
+:::
+
+<Quiz
+  questions={[
+    {q: 'Where does an A2A client find out what a remote agent can do?', options: ['Its system prompt', 'Its Agent Card at /.well-known/agent-card.json', 'Its tool schemas', 'Its source code'], answer: 1, explain: 'The card lists skills, endpoints, capabilities and security schemes.'},
+    {q: 'A remote agent needs the caller to confirm before filing leave. Which task state does it use?', options: ['completed', 'input-required', 'rejected', 'submitted'], answer: 1, explain: 'The client replies on the same task, which then continues.'},
+    {q: 'What is the key difference between calling an MCP tool and delegating to an A2A agent?', options: ['A2A is faster', 'The A2A agent is an opaque, autonomous peer that runs a task with states; an MCP tool is a capability you call directly', 'MCP needs HTTP', 'A2A has no security'], answer: 1, explain: 'Agents plan, ask questions and run long tasks; tools execute.'},
+    {q: 'What happened to IBM\'s Agent Communication Protocol (ACP)?', options: ['It replaced MCP', 'It merged into A2A in August 2025', 'It became ANP', 'It was discontinued without successor'], answer: 1, explain: 'The community converged on one agent-to-agent standard.'},
+    {q: 'In the a2a-sdk v1, a task-based executor must…', options: ['Send several Messages', 'Enqueue the Task first, then status and artifact updates', 'Return a string', 'Use gRPC only'], answer: 1, explain: 'Mixing message and task events raises InvalidAgentResponseError.'},
+  ]}
+/>

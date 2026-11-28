@@ -1,0 +1,261 @@
+---
+title: "Advanced RAG"
+sidebar_label: "9.4 · Advanced RAG"
+hide_title: true
+part: 9
+module: "9.4"
+level: Advanced
+time: "130 min"
+sources: [agentic, extra]
+description: "Techniques that make retrieval robust, each measured on the handbook evaluation set: contextual chunk headers, query expansion with pseudo-relevance feedback, small-to-big (sentence → section) retrieval, and hybrid fusion — then rerankers, LLM query rewriting (multi-query, HyDE, decomposition), metadata routing, context ordering and compression, and pointers to GraphRAG and agentic RAG."
+goals:
+  - 'Improve retrieval with **contextual headers**, **query expansion** and **small-to-big** retrieval — and measure each change'
+  - 'Add a **reranker** stage and know when it pays off'
+  - 'Use LLMs to **rewrite, expand or decompose** queries'
+  - 'Order and **compress** retrieved context; route queries with **metadata**'
+  - 'Recognise when **GraphRAG** or **agentic RAG** is needed'
+---
+
+## 🚀 Where basic RAG breaks
+
+Basic RAG (9.3) fails in predictable ways: the question uses different words from the document, the answer spans chunks, a chunk makes no sense without its document's context, too many near-duplicates crowd the top-k, or the question needs several hops. Advanced RAG is a toolbox of fixes — and the rule is the same as everywhere else: **change one thing, measure it** on your evaluation set.
+
+```mermaid
+flowchart LR
+  Q["question"] --> QR["query rewriting<br/>expansion · HyDE · decomposition"]
+  QR --> RT["routing & filters<br/>(metadata)"]
+  RT --> HY["hybrid retrieval<br/>(BM25 + vectors)"]
+  HY --> RR["rerank<br/>(cross-encoder / LLM)"]
+  RR --> CC["order & compress"]
+  CC --> G["generate with citations"]
+```
+
+## 🧪 Setting up the measurements
+
+```python title="setup.py" run
+import re
+from pathlib import Path
+from collections import Counter
+import numpy as np
+import pandas as pd
+from rank_bm25 import BM25Okapi
+
+rows = []
+for path in sorted(Path("data/handbook").glob("*.md")):
+    text = path.read_text(encoding="utf-8")
+    title = text.splitlines()[0].lstrip("# ").strip()
+    for sec in re.split(r"\n(?=## )", text)[1:]:
+        rows.append({"doc_id": path.stem, "title": title, "section": sec.splitlines()[0].lstrip("# ").strip(),
+                     "body": "\n".join(sec.splitlines()[1:]).strip().replace("**", "")})
+chunks = pd.DataFrame(rows)
+keys = list(zip(chunks["doc_id"], chunks["section"]))
+evalset = pd.read_csv("data/handbook_eval.csv")
+answerable = evalset[evalset["answerable"]]
+
+STOP = set("the a an of to and or in on for is are be my i do can how what when much many does with by at as it this that from per get".split())
+toks = lambda s: [w for w in re.findall(r"[a-z0-9₹]+", s.lower()) if w not in STOP]
+
+def evaluate(score_fn):
+    """recall@1 and MRR of the correct section over the answerable questions."""
+    ranks = []
+    for q in answerable.itertuples():
+        order = np.argsort(-score_fn(q.question))
+        ranks.append([keys[i] for i in order].index((q.doc_id, q.section)) + 1)
+    ranks = np.array(ranks)
+    return {"recall@1": (ranks == 1).mean(), "MRR": (1 / ranks).mean()}
+
+results = {}
+```
+
+## 🏷️ Technique 1 — contextual chunk headers
+
+A chunk like *"Up to 30 days can be carried forward"* doesn't say *what* can be carried forward. Prefixing every chunk with its **document title and section** (or, more powerfully, a one-sentence LLM-written summary of where it sits — Anthropic calls this **contextual retrieval**) gives retrieval the missing context:
+
+```python title="contextual_headers.py" run
+for name, texts in [("body only", chunks["body"]),
+                    ("+ title and section header", chunks["title"] + " — " + chunks["section"] + "\n" + chunks["body"])]:
+    index = BM25Okapi([toks(t) for t in texts])
+    results[name] = evaluate(lambda q, index=index: index.get_scores(toks(q)))
+texts = chunks["title"] + " — " + chunks["section"] + "\n" + chunks["body"]
+bm25 = BM25Okapi([toks(t) for t in texts])
+pd.DataFrame(results).T.round(3)
+```
+{/* output:start */}
+<DataFrame data={{"kind": "DataFrame", "columns": ["recall@1", "MRR"], "index": ["body only", "+ title and section header"], "indexName": "", "rows": [["0.767", "0.878"], ["0.800", "0.894"]], "shape": [2, 2], "truncated": false}} />
+{/* output:end */}
+
+An LLM-written context sentence goes further than a header, at the cost of one cheap model call per chunk at indexing time (prompt caching makes it inexpensive):
+
+```text title="contextual_chunk_prompt.txt — run once per chunk during indexing"
+<document>{whole_document}</document>
+Here is a chunk from that document:
+<chunk>{chunk}</chunk>
+Write one short sentence situating this chunk within the document, to improve search retrieval of the chunk.
+Answer with the sentence only.
+```
+
+## 🔁 Technique 2 — query expansion
+
+Users' words often differ from the document's. **Pseudo-relevance feedback** — a classic IR trick — retrieves once, takes the most frequent terms of the top results, adds them to the query and searches again:
+
+```python title="query_expansion.py" run
+def expanded_scores(question, top_k=3, extra_terms=5):
+    first = np.argsort(-bm25.get_scores(toks(question)))[:top_k]
+    counts = Counter(w for i in first for w in toks(texts[i]))
+    original = set(toks(question))
+    expansion = [w for w, _ in counts.most_common(50) if w not in original][:extra_terms]
+    return bm25.get_scores(toks(question) + expansion)
+
+results["+ pseudo-relevance feedback"] = evaluate(expanded_scores)
+pd.DataFrame(results).T.round(3)
+```
+{/* output:start */}
+<DataFrame data={{"kind": "DataFrame", "columns": ["recall@1", "MRR"], "index": ["body only", "+ title and section header", "+ pseudo-relevance feedback"], "indexName": "", "rows": [["0.767", "0.878"], ["0.800", "0.894"], ["0.833", "0.901"]], "shape": [3, 2], "truncated": false}} />
+{/* output:end */}
+
+LLMs make expansion smarter: generate several **paraphrases** of the question (multi-query), or a **hypothetical answer** and search with that (**HyDE** — the fake answer uses document-like vocabulary), or **decompose** a multi-part question into sub-questions:
+
+```python title="llm_query_rewriting.py — needs an API key"
+import anthropic, json
+client = anthropic.Anthropic()
+
+def rewrite(question):
+    prompt = f"""<question>{question}</question>
+Return JSON with keys:
+"paraphrases": 3 alternative phrasings using vocabulary an HR policy document would use,
+"hypothetical_answer": a 2-sentence answer in the style of a company handbook (it may be wrong — it is only used for search),
+"sub_questions": the separate questions to answer if it asks several things (else an empty list)."""
+    r = client.messages.create(model="claude-haiku-5-5", max_tokens=400, messages=[{"role": "user", "content": prompt}])
+    return json.loads(next(b.text for b in r.content if b.type == "text"))
+
+plan = rewrite("If I resign in my first month, how long is my notice and do I get my leave encashed?")
+# search with every paraphrase + the hypothetical answer, fuse the rankings with RRF, answer each sub-question
+```
+
+## 🔬 Technique 3 — small-to-big retrieval
+
+Small chunks match precisely; big chunks give the model enough context. **Small-to-big** (parent–child) retrieval gets both: index **sentences**, but return their **parent section**:
+
+```python title="small_to_big.py" run
+sentences, parent = [], []
+for i, r in chunks.iterrows():
+    for s in re.split(r"(?<=[.!?])\s+|\n", r["body"]):
+        if len(s.split()) >= 4:
+            sentences.append(f"{r['title']} {r['section']} {s}")      # keep the header on each sentence
+            parent.append(i)
+sentence_index = BM25Okapi([toks(s) for s in sentences])
+parent = np.array(parent)
+
+def small_to_big_scores(question):
+    s = sentence_index.get_scores(toks(question))
+    best = np.full(len(chunks), -np.inf)
+    np.maximum.at(best, parent, s)                                     # a section scores as its best sentence
+    return best
+
+results["small-to-big (sentences → sections)"] = evaluate(small_to_big_scores)
+print(f"{len(sentences)} sentences index {len(chunks)} sections")
+pd.DataFrame(results).T.round(3)
+```
+{/* output:start */}
+```output
+113 sentences index 43 sections
+```
+<DataFrame data={{"kind": "DataFrame", "columns": ["recall@1", "MRR"], "index": ["body only", "+ title and section header", "+ pseudo-relevance feedback", "small-to-big (sentences → sections)"], "indexName": "", "rows": [["0.767", "0.878"], ["0.800", "0.894"], ["0.833", "0.901"], ["0.867", "0.928"]], "shape": [4, 2], "truncated": false}} />
+{/* output:end */}
+
+Each row is a separate variant built on the header-prefixed chunks (they aren't stacked), and each improved on the plain baseline here — recall@1 from 0.77 to 0.87. On your data some may not help, or may even hurt. Keep the ones your measurements support. (With 30 questions, one question is 3.3 points of recall@1, so treat small differences with the caution of 8.8.)
+
+## 🏅 Reranking
+
+Retrievers score the query and each chunk **separately** (fast, approximate). A **reranker** reads the query and a candidate **together** — a cross-encoder or an LLM — giving much better relevance judgements, but too slowly to score millions of chunks. So: retrieve 20–100 candidates cheaply, rerank them, keep the best 3–5.
+
+```python title="rerank.py — needs internet / an API key"
+# Hosted reranker (Voyage AI)
+import voyageai
+vo = voyageai.Client()
+candidates = [texts[i] for i in np.argsort(-bm25.get_scores(toks(question)))[:20]]
+reranked = vo.rerank(question, candidates, model="rerank-3", top_k=3)
+for r in reranked.results:
+    print(round(r.relevance_score, 3), r.document[:80])
+
+# Open-source cross-encoder (pip install sentence-transformers)
+from sentence_transformers import CrossEncoder
+ce = CrossEncoder("BAAI/bge-reranker-base")
+scores = ce.predict([(question, c) for c in candidates])
+```
+
+Rerankers usually give the **largest single quality gain** after hybrid search, at the cost of extra latency (tens to hundreds of milliseconds) — measure both.
+
+## 🧭 Routing and filters
+
+Not every question should search everything. A cheap classifier or LLM call can **route** the query — to a document set, a SQL tool for numbers ("how many leaves do I have left?" needs the HR database, not the handbook), or a refusal — and extract **filters** (department, year, product, policy version) to apply in the vector query (9.2).
+
+## 📐 Ordering and compressing context
+
+```python title="context_ordering.py" run
+def lost_in_middle_order(ranked_chunks):
+    """Put the best chunks at the start and end of the context, weaker ones in the middle."""
+    front, back = [], []
+    for i, c in enumerate(ranked_chunks):
+        (front if i % 2 == 0 else back).append(c)
+    return front + back[::-1]
+
+print(lost_in_middle_order(["#1 best", "#2", "#3", "#4", "#5 weakest"]))
+```
+{/* output:start */}
+```output
+['#1 best', '#3', '#5 weakest', '#4', '#2']
+```
+{/* output:end */}
+
+- **Order**: best evidence first (and last, for long contexts); group chunks from the same document.
+- **Compress**: drop near-duplicates; keep only relevant sentences of long chunks (an LLM or a small extractive model can do it); summarise when many sources agree.
+- **Budget**: cap the context in tokens, not in chunk count (8.6).
+
+## 🕸️ Beyond chunk retrieval
+
+| Situation | Approach |
+|---|---|
+| Questions about relationships across many documents ("which vendors supply both Pune and Chennai?") | **GraphRAG** — extract entities and relations into a knowledge graph; retrieve subgraphs and community summaries (10.7) |
+| Multi-hop questions, or the system must decide *whether* and *where* to search | **Agentic RAG** — an agent plans searches, reads results, searches again, uses SQL or APIs (10.7) |
+| Structured data (tables, metrics) | text-to-SQL or tools instead of embedding table rows |
+| Very long single documents | long-context models with prompt caching may beat chunked retrieval — test both |
+
+## 🧰 Which technique when?
+
+| Symptom in your eval results | Try |
+|---|---|
+| Right document, wrong chunk | contextual headers/summaries, small-to-big, reranking |
+| Paraphrased questions miss | hybrid search, better embedding model, multi-query/HyDE |
+| Exact codes, IDs, names miss | keep BM25 in the hybrid; metadata fields |
+| Answer spans several chunks | small-to-big, larger chunks, query decomposition |
+| Good chunk retrieved but answer still wrong | reorder/compress context, better prompt, stronger model |
+| Questions need multiple steps or sources | agentic RAG, tools |
+
+:::lab
+1. Combine techniques: small-to-big **plus** pseudo-relevance feedback. Does it beat either alone?
+2. Fuse BM25 and the 9.1 embedding scores with RRF on top of the contextual headers. Record recall@1 and MRR.
+3. With an API key, generate contextual sentences for every chunk with a small model and re-run the header experiment.
+4. Write ten multi-hop questions about the handbook and test which techniques help with them.
+:::
+
+## ✅ Recap
+
+:::recap
+- Improve one stage at a time and **measure** (recall@1, MRR) on the same eval set.
+- **Contextual headers/summaries** make chunks self-explanatory; **query expansion** bridges vocabulary gaps; **small-to-big** combines precise matching with full context.
+- **Rerank** a larger candidate set with a cross-encoder or LLM — often the biggest single gain.
+- Use LLMs for **multi-query, HyDE and decomposition**; **route** and **filter** with metadata.
+- **Order** the best evidence first/last and **compress** context.
+- Move to **GraphRAG** for relationship questions and **agentic RAG** for multi-step needs.
+:::
+
+<Quiz
+  questions={[
+    {q: 'What does contextual retrieval add to each chunk?', options: ['A random ID', 'Context about where it sits in its document (title, section, or an LLM-written sentence)', 'Its embedding twice', 'Stopwords'], answer: 1, explain: 'Chunks that make sense on their own are retrieved more accurately.'},
+    {q: 'In small-to-big retrieval you…', options: ['Index sections and return sentences', 'Index small units (sentences) and return their larger parent (section)', 'Use bigger embeddings', 'Search only titles'], answer: 1, explain: 'Precise matching on small units, full context in the prompt.'},
+    {q: 'Why not use a cross-encoder reranker for the whole collection?', options: ['It is inaccurate', 'It scores each query–document pair jointly, which is too slow for millions of chunks', 'It cannot read text', 'It needs labels'], answer: 1, explain: 'Retrieve candidates cheaply first, then rerank a few dozen.'},
+    {q: 'HyDE searches with…', options: ['The user\'s exact words only', 'A hypothetical answer generated by an LLM, which uses document-like vocabulary', 'Random keywords', 'The previous answer'], answer: 1, explain: 'The fake answer is closer in wording to real passages.'},
+    {q: '"How many leave days do I have left?" in a handbook RAG system should ideally be…', options: ['Answered from the policy text', 'Routed to an HR database tool, since it needs personal data', 'Ignored', 'Answered by guessing'], answer: 1, explain: 'Policies say the rules; balances live in systems of record.'},
+  ]}
+/>

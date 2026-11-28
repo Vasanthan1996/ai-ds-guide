@@ -1,0 +1,380 @@
+---
+title: "LangGraph: State & Routing"
+sidebar_label: "10.3 · LangGraph: State & Routing"
+hide_title: true
+part: 10
+module: "10.3"
+level: Advanced
+time: "120 min"
+sources: [agentic, extra]
+description: "LangGraph fundamentals: typed state, nodes and edges, START and END, conditional routing, Command for update-and-route, reducers and why parallel writes need them, map-reduce fan-out with Send (checking every line of an expense claim in parallel), the add_messages reducer, and building the tool-calling agent loop by hand with ToolNode — the same graph create_agent builds for you."
+goals:
+  - 'Model a workflow as a **graph**: state, nodes, edges, START and END'
+  - 'Route with **conditional edges** and **Command**'
+  - 'Use **reducers** to merge updates — and know when they''re required'
+  - 'Fan out in parallel with **Send** (map-reduce)'
+  - 'Build the **agent loop** by hand with a model node and a ToolNode'
+---
+
+## 🕸️ Why graphs?
+
+Agents in production are rarely "one model in a loop". They mix **deterministic code** (validation, database calls, business rules) with **LLM steps**, branch on results, run steps in parallel, pause for humans and resume after crashes. **LangGraph** models all of that as a **state machine**:
+
+| Concept | What it is |
+|---|---|
+| **State** | a typed dict shared by all nodes — the single source of truth for a run |
+| **Node** | a function `state → partial update` (plain Python or an LLM call) |
+| **Edge** | what runs next: fixed (`A → B`) or **conditional** (a function picks) |
+| **Reducer** | how an update merges into a key: overwrite (default), append, add… |
+| **Compile** | validates the graph and returns a runnable with `invoke` / `stream` |
+
+`create_agent` from 10.2 is itself a LangGraph graph; here you build graphs yourself.
+
+## 🚦 A routing workflow: triaging employee requests
+
+The **routing** pattern from 10.1: classify a request, then send it to the right specialist. The classifier is a keyword stand-in for an LLM classification call (with a real model you'd use structured output, 8.7); the specialists call the real kit tools.
+
+```python title="triage_graph.py" run
+import operator, sys
+from pathlib import Path
+from typing import Annotated, Literal, TypedDict
+
+import pandas as pd
+from langgraph.graph import StateGraph, START, END
+
+sys.path.insert(0, str(Path("data").resolve().parents[1] / "examples" / "agent-kit"))
+import kaveri_tools as kt
+
+class TriageState(TypedDict):
+    request: str
+    emp_id: str
+    category: str
+    answer: str
+    log: Annotated[list[str], operator.add]          # reducer: updates are APPENDED, not overwritten
+
+def classify(state: TriageState) -> dict:
+    q = state["request"].lower()
+    category = ("it" if any(w in q for w in ["vpn", "laptop", "password", "printer", "wifi"]) else
+                "leave" if "leave" in q else
+                "expense" if any(w in q for w in ["claim", "per diem", "hotel", "reimburse"]) else "other")
+    return {"category": category, "log": [f"classify → {category}"]}
+
+def leave_desk(state: TriageState) -> dict:
+    b = kt.get_leave_balance(state["emp_id"])
+    return {"answer": f"{b['name']}: CL {b['CL']}, SL {b['SL']}, EL {b['EL']} days left.", "log": ["leave_desk: balance looked up"]}
+
+def it_desk(state: TriageState) -> dict:
+    t = kt.create_it_ticket(state["emp_id"], "network" if "vpn" in state["request"].lower() else "hardware",
+                            state["request"][:80], "P2")
+    return {"answer": f"Ticket {t['ticket_id']} raised ({t['priority']}).", "log": ["it_desk: ticket created"]}
+
+def expense_desk(state: TriageState) -> dict:
+    hit = kt.search_handbook(state["request"], k=1)[0]
+    return {"answer": f"See {hit['source']}.", "log": ["expense_desk: policy searched"]}
+
+def human_handoff(state: TriageState) -> dict:
+    return {"answer": "Forwarded to the HR team — they'll reply within one working day.", "log": ["handoff: no specialist"]}
+
+def route(state: TriageState) -> Literal["leave_desk", "it_desk", "expense_desk", "human_handoff"]:
+    return {"leave": "leave_desk", "it": "it_desk", "expense": "expense_desk"}.get(state["category"], "human_handoff")
+
+builder = StateGraph(TriageState)
+for node in [classify, leave_desk, it_desk, expense_desk, human_handoff]:
+    builder.add_node(node)                           # node name = function name
+builder.add_edge(START, "classify")
+builder.add_conditional_edges("classify", route)     # route() returns the next node's name
+for desk in ["leave_desk", "it_desk", "expense_desk", "human_handoff"]:
+    builder.add_edge(desk, END)
+triage = builder.compile()
+
+kt.reset()
+for req in ["How much leave do I have?", "VPN drops every 10 minutes", "Is a hotel in Pune reimbursed fully?", "Can I get a parking pass?"]:
+    out = triage.invoke({"request": req, "emp_id": "KA-1042", "log": []})
+    print(f"{req!r:42} → {out['answer']}\n{'':45}{out['log']}")
+```
+{/* output:start */}
+```output
+'How much leave do I have?'                → Priya Raman: CL 7, SL 10, EL 11 days left.
+                                             ['classify → leave', 'leave_desk: balance looked up']
+'VPN drops every 10 minutes'               → Ticket IT-0001 raised (P2).
+                                             ['classify → it', 'it_desk: ticket created']
+'Is a hotel in Pune reimbursed fully?'     → See Travel and Expense Policy › Hotels and per diem.
+                                             ['classify → expense', 'expense_desk: policy searched']
+'Can I get a parking pass?'                → Forwarded to the HR team — they'll reply within one working day.
+                                             ['classify → other', 'handoff: no specialist']
+```
+{/* output:end */}
+
+LangGraph can draw any compiled graph — this is the Mermaid it generates for `triage`:
+
+```python title="draw.py" run
+print(triage.get_graph().draw_mermaid())
+```
+{/* output:start */}
+```output
+---
+config:
+  flowchart:
+    curve: linear
+---
+graph TD;
+	__start__([<p>__start__</p>]):::first
+	classify(classify)
+	leave_desk(leave_desk)
+	it_desk(it_desk)
+	expense_desk(expense_desk)
+	human_handoff(human_handoff)
+	__end__([<p>__end__</p>]):::last
+	__start__ --> classify;
+	classify -.-> expense_desk;
+	classify -.-> human_handoff;
+	classify -.-> it_desk;
+	classify -.-> leave_desk;
+	expense_desk --> __end__;
+	human_handoff --> __end__;
+	it_desk --> __end__;
+	leave_desk --> __end__;
+	classDef default fill:#f2f0ff,line-height:1.2
+	classDef first fill-opacity:0
+	classDef last fill:#bfb6fc
+```
+{/* output:end */}
+
+Rendered:
+
+```mermaid
+flowchart TD
+  S(["__start__"]) --> C["classify"]
+  C -.-> L["leave_desk"] & I["it_desk"] & X["expense_desk"] & H["human_handoff"]
+  L & I & X & H --> E(["__end__"])
+```
+
+Dotted edges are conditional: only one of them runs per request.
+
+:::tip
+Type the router's return value with `Literal[...]` (as `route` does). LangGraph uses it to know the possible destinations — for drawing the graph and for validating it at compile time.
+:::
+
+### `Command`: update and route in one step
+
+A node can also decide where to go next by returning a `Command`, which combines a state update with `goto`. It keeps routing logic next to the code that knows the answer:
+
+```python title="command.py" run
+from langgraph.types import Command
+
+def classify_and_route(state: TriageState) -> Command[Literal["leave_desk", "it_desk", "expense_desk", "human_handoff"]]:
+    update = classify(state)
+    return Command(update=update, goto=route({**state, **update}))
+
+b2 = StateGraph(TriageState)
+b2.add_node("classify", classify_and_route)
+for node in [leave_desk, it_desk, expense_desk, human_handoff]:
+    b2.add_node(node)
+    b2.add_edge(node.__name__, END)
+b2.add_edge(START, "classify")
+print(b2.compile().invoke({"request": "My laptop won't start", "emp_id": "KA-1042", "log": []})["log"])
+```
+{/* output:start */}
+```output
+['classify → it', 'it_desk: ticket created']
+```
+{/* output:end */}
+
+## ➕ Reducers: merging updates
+
+By default, a node's update **overwrites** a key. That's fine when one node writes at a time — but when **parallel** branches write the same key in the same step, LangGraph can't know which value wins and raises an error. A **reducer** says how to merge:
+
+```python title="reducers.py" run
+from langgraph.errors import InvalidUpdateError
+
+def build(with_reducer: bool):
+    findings_type = Annotated[list[str], operator.add] if with_reducer else list[str]
+    S = TypedDict("S", {"findings": findings_type})
+    g = StateGraph(S)
+    g.add_node("check_policy", lambda s: {"findings": ["policy ok"]})
+    g.add_node("check_budget", lambda s: {"findings": ["over budget by ₹1,400"]})
+    g.add_edge(START, "check_policy"); g.add_edge(START, "check_budget")      # both run in parallel
+    g.add_edge("check_policy", END); g.add_edge("check_budget", END)
+    return g.compile()
+
+print("with operator.add:", build(True).invoke({"findings": []})["findings"])
+try:
+    build(False).invoke({"findings": []})
+except InvalidUpdateError as exc:
+    print("without a reducer:", type(exc).__name__, "—", str(exc).splitlines()[0])
+```
+{/* output:start */}
+```output
+with operator.add: ['over budget by ₹1,400', 'policy ok']
+without a reducer: InvalidUpdateError — At key 'findings': Can receive only one value per step. Use an Annotated key to handle multiple values.
+```
+{/* output:end */}
+
+| Reducer | Merge rule | Typical key |
+|---|---|---|
+| none (default) | last write wins — but only one writer per step | `category`, `answer` |
+| `operator.add` | concatenate lists / add numbers | `log`, `findings`, `cost` |
+| `add_messages` | append messages; a message with an existing **id** replaces it | `messages` |
+| your function `(old, new) → merged` | anything: dedupe, max, merge dicts | `seen_urls`, `scores` |
+
+## 🔀 Map-reduce with `Send`: checking an expense claim
+
+Some work fans out to a number of branches you only know at run time — one per document, per search query, per line item. `Send(node, payload)` launches a node once per payload, **in parallel**, each with its own input; a reducer gathers the results.
+
+Priya's Bengaluru trip claim has five lines. Each is checked against the Travel and Expense Policy in parallel, then a final node totals the approved amount:
+
+```python title="expense_map_reduce.py" run
+from langgraph.types import Send
+
+METRO_HOTEL_CAP, METRO_PER_DIEM = 7000, 2500          # from Travel and Expense Policy › Hotels and per diem
+
+class ClaimState(TypedDict):
+    city: str
+    items: list[dict]
+    results: Annotated[list[dict], operator.add]       # each parallel check appends its verdict
+    summary: str
+
+def check_item(item: dict) -> dict:                    # receives ONE item, not the whole state
+    c, amt = item["category"], item["amount"]
+    if c == "hotel":
+        cap = METRO_HOTEL_CAP * item["nights"]
+        verdict = ("approved", amt, "within the metro hotel limit") if amt <= cap else \
+                  ("partly approved", cap, f"capped at ₹{METRO_HOTEL_CAP:,}/night")
+    elif c == "per_diem":
+        allowed = METRO_PER_DIEM * item["days"]
+        verdict = ("approved", min(amt, allowed), "per diem paid without bills")
+    elif c == "airport_cab":
+        verdict = ("approved", amt, "home–airport cab at actuals") if item.get("receipt") else ("needs receipt", 0, "receipt required")
+    elif c == "local_cab":
+        verdict = ("rejected", 0, "local transport is covered by the per diem")
+    elif c == "alcohol":
+        verdict = ("rejected", 0, "alcohol is not reimbursable")
+    else:
+        verdict = ("needs review", 0, "category not covered by the policy")
+    status, approved, why = verdict
+    return {"results": [{"item": item["item"], "claimed": amt, "approved": approved, "status": status, "why": why}]}
+
+def fan_out(state: ClaimState) -> list[Send]:
+    return [Send("check_item", item) for item in state["items"]]      # one parallel branch per line
+
+def summarise(state: ClaimState) -> dict:
+    claimed = sum(r["claimed"] for r in state["results"])
+    approved = sum(r["approved"] for r in state["results"])
+    return {"summary": f"claimed ₹{claimed:,} · approved ₹{approved:,} · {sum(r['status'] != 'approved' for r in state['results'])} line(s) need attention"}
+
+g = StateGraph(ClaimState)
+g.add_node("check_item", check_item)
+g.add_node("summarise", summarise)
+g.add_conditional_edges(START, fan_out, ["check_item"])
+g.add_edge("check_item", "summarise")
+claims = g.compile()
+
+claim = {"city": "Bengaluru", "results": [], "items": [
+    {"item": "Hotel, 2 nights", "category": "hotel", "amount": 15_400, "nights": 2},
+    {"item": "Per diem, 3 days", "category": "per_diem", "amount": 7_500, "days": 3},
+    {"item": "Cab home → airport", "category": "airport_cab", "amount": 950, "receipt": True},
+    {"item": "Cab hotel → client office", "category": "local_cab", "amount": 600},
+    {"item": "Team dinner — wine", "category": "alcohol", "amount": 2_200},
+]}
+out = claims.invoke(claim)
+print(out["summary"])
+pd.DataFrame(out["results"])
+```
+{/* output:start */}
+```output
+claimed ₹26,650 · approved ₹22,450 · 3 line(s) need attention
+```
+<DataFrame data={{"kind": "DataFrame", "columns": ["item", "claimed", "approved", "status", "why"], "index": ["0", "1", "2", "3", "4"], "indexName": "", "rows": [["Hotel, 2 nights", "15400", "14000", "partly approved", "capped at ₹7,000/night"], ["Per diem, 3 days", "7500", "7500", "approved", "per diem paid without bills"], ["Cab home → airport", "950", "950", "approved", "home–airport cab at actuals"], ["Cab hotel → client office", "600", "0", "rejected", "local transport is covered by the per diem"], ["Team dinner — wine", "2200", "0", "rejected", "alcohol is not reimbursable"]], "shape": [5, 5], "truncated": false}} />
+{/* output:end */}
+
+Five branches ran in the same step; the `operator.add` reducer collected their verdicts, and `summarise` ran once after all of them. With LLM nodes, the same pattern parallelises document summaries, multi-query retrieval (10.7) or research sub-questions (10.8).
+
+## 💬 Messages state and the agent loop by hand
+
+Chat agents keep a `messages` list with the `add_messages` reducer (or extend `MessagesState`, which declares it). It **appends** new messages, and **replaces** one whose `id` already exists — that's how a message can be edited (10.4).
+
+Now the agent loop as a graph: a **model** node, a **tools** node (`ToolNode` executes every tool call in the last AI message, in parallel) and a conditional edge (`tools_condition`) that loops back while the model keeps asking for tools:
+
+```python title="agent_by_hand.py" run
+from langchain_core.tools import tool
+from langgraph.graph import MessagesState
+from langgraph.prebuilt import ToolNode, tools_condition
+from standin import StandInChatModel
+
+tools = [tool(f) for f in [kt.search_handbook, kt.get_leave_balance, kt.apply_leave, kt.calculate]]
+model = StandInChatModel().bind_tools(tools)          # production: ChatAnthropic(model="claude-sonnet-5-5").bind_tools(tools)
+
+def call_model(state: MessagesState) -> dict:
+    return {"messages": [model.invoke(state["messages"])]}
+
+g = StateGraph(MessagesState)
+g.add_node("model", call_model)
+g.add_node("tools", ToolNode(tools))
+g.add_edge(START, "model")
+g.add_conditional_edges("model", tools_condition)     # → "tools" if the AI message has tool calls, else END
+g.add_edge("tools", "model")                          # the loop
+agent = g.compile()
+
+out = agent.invoke({"messages": [("user", "I travelled to Bengaluru for 3 days. What per diem can I claim?")]})
+for m in out["messages"]:
+    print(f"{m.type:>5}: {m.content[:100] if m.content else [c['name'] for c in m.tool_calls]}")
+```
+{/* output:start */}
+```output
+human: I travelled to Bengaluru for 3 days. What per diem can I claim?
+   ai: ['search_handbook']
+ tool: [{"source": "Travel and Expense Policy › Hotels and per diem", "doc": "travel-expense", "text": "- H
+   ai: ['calculate']
+ tool: 7500
+   ai: Your per diem is ₹2,500 × 3 days = ₹7,500, paid without bills.
+```
+{/* output:end */}
+
+```mermaid
+flowchart LR
+  S(["START"]) --> M["model"]
+  M -.->|"tool calls"| T["tools<br/>(ToolNode)"]
+  T --> M
+  M -.->|"no tool calls"| E(["END"])
+```
+
+That's the whole architecture of a tool-calling agent. Owning the graph means you can insert anything between those nodes — a validation node, a cost check, an approval step (10.4), a reflection step (10.8) — which `create_agent` exposes as middleware instead.
+
+## 🧭 Choosing the abstraction
+
+| Need | Use |
+|---|---|
+| a standard tool-calling agent, plus policies | `create_agent` + middleware (10.2) |
+| fixed business steps with LLM calls inside | a LangGraph **workflow** (routing, chaining, map-reduce) |
+| custom control flow around an agent: validation, multiple agents, approvals, loops with exit criteria | a LangGraph graph with an agent as one node, or several (10.4–10.8) |
+
+:::interview
+**"Why does LangGraph need reducers?"** State is shared and nodes return partial updates. When several nodes update the same key in one step — parallel branches or `Send` fan-out — the framework must know how to combine them. A reducer (append, add, merge messages by id) defines that; without one, concurrent writes are rejected rather than silently losing data.
+:::
+
+:::lab
+1. Add a `payroll_desk` to the triage graph for questions with "salary" or "payslip", and a test request for it.
+2. Make `classify` return a **confidence**; route low-confidence requests to `human_handoff`.
+3. Extend the expense checker with a "train ticket" category that checks the travel class allowed for Priya's grade (`get_employee` gives it; the policy table is in Travel and Expense Policy › Travel class by grade).
+4. Add a `budget` key with an `operator.add` reducer to the hand-built agent and a node after `tools` that stops the loop when it exceeds a limit.
+:::
+
+## ✅ Recap
+
+:::recap
+- LangGraph = **state** + **nodes** + **edges**, compiled into a runnable state machine.
+- **Conditional edges** and **Command** route at run time; type routers with `Literal`.
+- **Reducers** merge updates; parallel writes to one key need one (`operator.add`, `add_messages`, custom).
+- **Send** fans out to a dynamic number of parallel branches — map-reduce.
+- A tool-calling agent is `model ⇄ ToolNode` with `tools_condition`; owning the graph lets you add validation, approvals and loops.
+:::
+
+<Quiz
+  questions={[
+    {q: 'A LangGraph node returns…', options: ['The whole new state, always', 'A partial update to the state', 'A string', 'The next node only'], answer: 1, explain: 'Updates merge into the shared state, using reducers where defined.'},
+    {q: 'Two parallel nodes write the "findings" key in the same step and the key has no reducer. What happens?', options: ['The last one wins silently', 'An InvalidUpdateError', 'Both values are concatenated', 'The graph deadlocks'], answer: 1, explain: 'Concurrent writes need a reducer to say how to merge.'},
+    {q: 'What does Send("check_item", item) do inside a conditional edge function?', options: ['Sends an email', 'Starts one run of check_item with that item as its input; several Sends run in parallel', 'Ends the graph', 'Retries a node'], answer: 1, explain: 'Send enables map-reduce over a list only known at run time.'},
+    {q: 'add_messages receives a message whose id already exists in the state. It…', options: ['Raises an error', 'Appends a duplicate', 'Replaces the existing message', 'Ignores it'], answer: 2, explain: 'That is how messages are edited or updated.'},
+    {q: 'In the hand-built agent, what does tools_condition decide?', options: ['Which tool to call', 'Whether to go to the tools node (tool calls present) or END', 'The model to use', 'The reducer'], answer: 1, explain: 'It inspects the last AI message for tool calls.'},
+  ]}
+/>

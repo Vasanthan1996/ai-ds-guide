@@ -1,0 +1,229 @@
+---
+title: "Zapier & Make"
+sidebar_label: "11.2 · Zapier & Make"
+hide_title: true
+part: 11
+module: "11.2"
+level: Intermediate
+time: "90 min"
+sources: [agentic, extra]
+description: "The two biggest cloud automation platforms: Zapier's Zaps, filters, paths, code steps, AI steps, Zapier Agents and Zapier MCP; Make's scenarios, routers, iterators and aggregators, error handlers, Make AI Agents and its MCP server and client; the same leave workflow designed in both; connecting them safely to your own Python service with signed, idempotent webhooks (run here); and choosing and governing no-code automations."
+goals:
+  - 'Describe **Zaps** and **scenarios** and their building blocks'
+  - 'Use **AI steps, agents and MCP** in Zapier and Make'
+  - 'Connect automations to a Python service with **signed, idempotent webhooks**'
+  - 'Choose between **n8n, Zapier and Make** for a given team and use case'
+  - 'Govern no-code automations: ownership, credentials, errors, data'
+---
+
+## ⚡ Zapier in one page
+
+A **Zap** is a trigger followed by one or more actions. Zapier's strength is breadth: thousands of apps (over 8,000), each with ready-made triggers and actions, and an editor simple enough for any team.
+
+| Building block | What it does |
+|---|---|
+| **Trigger** | "New form response", "New email matching search", "New row", **Schedule**, **Webhooks by Zapier** (Catch Hook) |
+| **Action** | create, update, send, search in any connected app |
+| **Filter** / **Paths** | continue only if a condition holds / branch into different action sequences |
+| **Formatter** | dates, numbers, text, lookup tables without code |
+| **Code by Zapier** | a short Python or JavaScript step |
+| **Tables, Forms, Interfaces** | built-in storage and simple apps around your Zaps |
+| **AI steps** | summarise, classify, extract or draft with an LLM inside a Zap |
+| **Copilot** | describe the automation in plain English; Zapier drafts it |
+| **Zapier Agents** | AI "teammates" you instruct in plain language; they watch triggers and act across your apps |
+| **Zapier MCP** | an MCP server that lets Claude, ChatGPT, Cursor or your own agents call Zapier actions — with app- and action-level access controls; each tool call counts as tasks |
+
+Billing is by **task** (each successful action step). Zapier is cloud-only.
+
+## 🎛️ Make in one page
+
+**Make** (formerly Integromat) builds **scenarios** on a visual canvas of **modules** connected left to right. It shines when data needs reshaping: arrays, mapping and branching are first-class.
+
+| Building block | What it does |
+|---|---|
+| **Modules** | triggers ("watch" modules or instant webhooks), actions, searches |
+| **Router** + **filters** | split the flow into routes, each with its own filter |
+| **Iterator** / **Aggregator** | turn an array into separate bundles, and collect bundles back into one |
+| **Data mapping** | drag fields from earlier modules; functions for text, dates, maths, arrays |
+| **Error handlers** | resume, ignore, retry, rollback or commit when a module fails |
+| **AI modules & Make AI Agents** | LLM steps and agents with tools; agents can add **MCP tools** from external servers |
+| **Make MCP Server** | exposes your *active, on-demand* scenarios as tools to AI clients (a hosted, stateless Streamable HTTP server) |
+| **Make MCP Client** | lets scenarios and agents use tools from other MCP servers |
+
+Billing is by **credits/operations** (each module run). Make offers EU and US hosting zones.
+
+## 🔁 The same workflow in both
+
+"An employee submits a leave form → check the balance in our HR service → if more than 5 days, ask HR in Slack; otherwise notify the manager → log it to a sheet."
+
+<Tabs>
+<TabItem value="zap" label="As a Zap">
+
+```mermaid
+flowchart TD
+  T["⚡ Google Forms<br/>New form response"] --> W["🌐 Webhooks by Zapier<br/>POST /leave/check (our service)"]
+  W --> P{"🔀 Paths"}
+  P -- "Path A: days > 5" --> S["💬 Slack<br/>Send message to #hr-approvals"]
+  P -- "Path B: otherwise" --> E["✉️ Gmail<br/>Email the manager"]
+  S & E --> G["📊 Google Sheets<br/>Create row"]
+```
+
+</TabItem>
+<TabItem value="make" label="As a Make scenario">
+
+```mermaid
+flowchart LR
+  T["📝 Google Forms<br/>Watch responses"] --> H["🌐 HTTP<br/>Make a request (our service)"] --> R{"🔀 Router"}
+  R -- "filter: days > 5" --> S["💬 Slack<br/>Create a message"]
+  R -- "filter: days ≤ 5" --> E["✉️ Gmail<br/>Send an email"]
+  S --> L1["📊 Sheets: Add a row"]
+  E --> L2["📊 Sheets: Add a row"]
+```
+
+</TabItem>
+</Tabs>
+
+The interesting step is the middle one: the automation calls **your** service, which owns the business rules (balances, policy) — keeping them in tested code instead of copying them into every Zap and scenario.
+
+## 🔐 Connecting automations to your Python service
+
+Zapier, Make and n8n all call services over HTTPS webhooks and **retry** on failures and timeouts. A service that accepts those calls must therefore:
+
+1. **Authenticate** them — a shared secret in a header, ideally an **HMAC signature** of the body with a timestamp (so a captured request can't be replayed later).
+2. Be **idempotent** — the same request delivered twice must not file leave twice; use a key such as the form response ID.
+3. **Answer fast** with a small JSON body the next steps can map.
+
+The HR service below does all three; the tests play the automation platform:
+
+```python title="hr_webhook_service.py" run
+import hashlib, hmac, json, sys, time
+from pathlib import Path
+
+from fastapi import FastAPI, Header, HTTPException, Request
+from fastapi.testclient import TestClient
+
+sys.path.insert(0, str(Path("data").resolve().parents[1] / "examples" / "agent-kit"))
+import kaveri_tools as kt
+
+SECRET = b"shared-secret-from-your-vault"          # configured in Zapier/Make/n8n and in the service
+TOLERANCE_S = 300                                   # reject requests older than 5 minutes (replays)
+PROCESSED: dict[str, dict] = {}                     # idempotency store — a database table in production
+
+app = FastAPI(title="Kaveri HR automation API")
+
+def verify(body: bytes, timestamp: str, signature: str) -> None:
+    if abs(time.time() - int(timestamp)) > TOLERANCE_S:
+        raise HTTPException(401, "stale request")
+    expected = hmac.new(SECRET, f"{timestamp}.".encode() + body, hashlib.sha256).hexdigest()
+    if not hmac.compare_digest(expected, signature):
+        raise HTTPException(401, "bad signature")
+
+@app.post("/leave/check")
+async def leave_check(request: Request, x_timestamp: str = Header(...), x_signature: str = Header(...),
+                      idempotency_key: str = Header(...)):
+    body = await request.body()
+    verify(body, x_timestamp, x_signature)
+    if idempotency_key in PROCESSED:                  # a retry: return the first answer, do nothing again
+        return {**PROCESSED[idempotency_key], "replayed": True}
+    req = json.loads(body)
+    balance = kt.get_leave_balance(req["emp_id"])[req["leave_type"]]
+    result = {"emp_id": req["emp_id"], "days": req["days"], "balance": balance,
+              "enough_balance": balance >= req["days"], "route": "hr" if req["days"] > 5 else "manager"}
+    PROCESSED[idempotency_key] = result
+    return result
+
+client = TestClient(app)
+
+def automation_call(payload: dict, key: str, tamper: bool = False, age_s: int = 0):
+    """What Zapier/Make/n8n send: JSON body + timestamp + HMAC signature + idempotency key."""
+    body = json.dumps(payload).encode()
+    ts = str(int(time.time()) - age_s)
+    sig = hmac.new(SECRET, f"{ts}.".encode() + body, hashlib.sha256).hexdigest()
+    if tamper:
+        body = json.dumps({**payload, "emp_id": "KA-1001"}).encode()   # body changed after signing
+    return client.post("/leave/check", content=body, headers={"X-Timestamp": ts, "X-Signature": sig,
+                                                               "Idempotency-Key": key, "Content-Type": "application/json"})
+
+leave = {"emp_id": "KA-1042", "leave_type": "CL", "days": 2}
+for label, kwargs in [("first delivery", {}), ("retry (same key)", {}), ("tampered body", {"tamper": True}),
+                      ("replayed after 10 min", {"age_s": 600})]:
+    r = automation_call(leave, key="form-response-8812", **kwargs)
+    print(f"{label:22} → {r.status_code} {r.json()}")
+```
+{/* output:start */}
+```output
+first delivery         → 200 {'emp_id': 'KA-1042', 'days': 2, 'balance': 7, 'enough_balance': True, 'route': 'manager'}
+retry (same key)       → 200 {'emp_id': 'KA-1042', 'days': 2, 'balance': 7, 'enough_balance': True, 'route': 'manager', 'replayed': True}
+tampered body          → 401 {'detail': 'bad signature'}
+replayed after 10 min  → 401 {'detail': 'stale request'}
+```
+{/* output:end */}
+
+In Zapier the call is a **Webhooks by Zapier → POST** (or **Code by Zapier** to compute the signature); in Make, the **HTTP → Make a request** module; in n8n, the **HTTP Request** node with a **Crypto** node for the HMAC. All three map the JSON response (`route`, `enough_balance`) into the following steps.
+
+:::tip
+Going the other way — your service starting a Zap or scenario — post JSON to the **Catch Hook** (Zapier) or **Custom webhook** (Make) URL, and treat that URL as a secret: anyone who has it can start the automation.
+:::
+
+## 🤖 Agents and MCP in Zapier and Make
+
+Both platforms now play two roles in the agent world:
+
+| Role | Zapier | Make |
+|---|---|---|
+| **Build agents inside the platform** | Zapier Agents | Make AI Agents |
+| **Be the "action layer" for outside agents** (MCP server) | Zapier MCP: thousands of app actions for Claude, ChatGPT, Cursor or your agents | Make MCP Server: your on-demand scenarios as tools |
+| **Use outside tools** (MCP client) | — (connect via Zapier MCP from the AI side) | Make MCP Client in scenarios and agents |
+
+For an AI assistant that must touch many SaaS apps, an MCP server from Zapier or Make can save months of integration work: authentication, pagination and API quirks are handled for you. The trade-offs are the ones from 10.10 — an external party holds the credentials, costs accrue per call, and you must restrict which actions agents may run (both platforms offer per-app and per-action controls).
+
+## 🧭 Choosing a platform
+
+| If… | Consider |
+|---|---|
+| data must stay in your network; developers are involved; you want code nodes and strong AI nodes | **n8n** (self-hosted) |
+| non-technical teams need the broadest app catalogue and the simplest editor | **Zapier** |
+| flows involve heavy data shaping — arrays, nested JSON, many branches — at low cost per step | **Make** |
+| logic is complex, must be unit-tested, versioned and evaluated, or runs at high volume | **code** (Python service, LangGraph), possibly *called by* the automation |
+
+## 🏛️ Governing no-code automations
+
+| Risk | Practice |
+|---|---|
+| "Shadow automation" nobody owns | an inventory with an owner and purpose for every Zap/scenario/workflow |
+| Personal credentials in shared automations | service accounts with least privilege; shared, managed connections |
+| Silent failures | error notifications to a channel; error handlers; weekly failure review |
+| Business rules copied everywhere | keep rules in one service (as above) and call it |
+| Personal data spreading into tools and logs | minimise fields; set log/execution retention; check data residency (EU/US zones) |
+| AI steps acting on untrusted text | the 9.8 and 10.13 rules apply: no side effects without approval, allow-listed actions |
+
+:::interview
+**"A business team built 40 Zaps that copy HR data between apps. What do you do?"** Inventory them with owners; move shared credentials to service accounts with least privilege; centralise the business rules into one API that the Zaps call; add error alerts and data-retention settings; review which personal data flows where; and for AI steps, restrict actions and require approval for anything that changes records.
+:::
+
+:::lab
+1. Add a check to the service that rejects `days` above 30 with a 422, and test it with `automation_call`.
+2. Change the idempotency store so entries expire after 24 hours.
+3. Design (on paper or in a free account) the leave flow in Zapier *and* Make. Count how many tasks/operations one run uses in each.
+4. Connect Zapier MCP or Make MCP to an MCP client (Claude Desktop, Claude Code or your 10.10 agent) and allow just one read-only action. Try to make the client use a different action — what happens?
+:::
+
+## ✅ Recap
+
+:::recap
+- **Zapier**: Zaps (trigger → actions), filters, paths, formatter, code steps, AI steps, **Agents** and **Zapier MCP**; billed per task; cloud only.
+- **Make**: scenarios of modules, routers, iterators/aggregators, rich mapping, error handlers, **AI Agents**, MCP **server and client**; billed per operation/credit.
+- Keep business rules in **your service** and call it with **signed, timestamped, idempotent** webhooks — automations retry.
+- Choose by team, data location, data shape and complexity; move complex logic to code.
+- Govern: owners, service accounts, error alerts, data minimisation, approvals for AI actions.
+:::
+
+<Quiz
+  questions={[
+    {q: 'Why must a webhook endpoint called by Zapier or Make be idempotent?', options: ['To be faster', 'Platforms retry on failures and timeouts, so the same request can arrive twice', 'It is required by HTTPS', 'To save tasks'], answer: 1, explain: 'Use an idempotency key such as the form response ID.'},
+    {q: 'What does the timestamp in the HMAC signature protect against?', options: ['Typos', 'Replaying a captured request later', 'Slow networks', 'Large bodies'], answer: 1, explain: 'Old timestamps are rejected.'},
+    {q: 'Which Make feature turns an array into separate bundles?', options: ['Router', 'Iterator', 'Aggregator', 'Filter'], answer: 1, explain: 'An aggregator collects bundles back into one.'},
+    {q: 'What is Zapier MCP?', options: ['A Zapier pricing plan', 'An MCP server exposing Zapier app actions to AI tools and agents', 'A code step', 'A Make competitor'], answer: 1, explain: 'It makes Zapier an action layer for external agents.'},
+    {q: 'A team needs data to stay inside the company network. Which tool fits best?', options: ['Zapier', 'Make', 'Self-hosted n8n', 'Any cloud tool'], answer: 2, explain: 'Zapier and Make are cloud-only.'},
+  ]}
+/>

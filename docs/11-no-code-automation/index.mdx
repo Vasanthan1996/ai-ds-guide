@@ -1,0 +1,41 @@
+---
+title: "No-Code AI Workflow Automation"
+sidebar_label: "📍 Part 11 Overview"
+hide_title: true
+part: 11
+description: "Building AI automations and agents without writing much code: n8n's self-hostable workflows and AI Agent nodes, Zapier and Make for connecting thousands of SaaS apps (including their agents and MCP servers), and visual agent builders such as Flowise — with real screenshots, workflow files you can import, and the governance and security that no-code automations need."
+---
+
+<PartOverview part={11} />
+
+## ⚙️ Why no-code still matters
+
+Most automation in a company isn't a Python project: "when a leave request arrives, check the days and route it", "when a ticket is P1, page the on-call engineer", "every Monday, summarise last week's tickets into Slack". **Workflow automation tools** let analysts, operations and HR teams build these themselves, by connecting **triggers** (an email, a form, a schedule, a webhook) to **actions** in hundreds or thousands of apps — and, increasingly, by dropping an **AI agent** into the middle.
+
+```mermaid
+flowchart LR
+  T["⚡ trigger<br/>form · email · schedule · webhook"] --> F["🔀 logic<br/>filter · route · transform"]
+  F --> A["🤖 AI step<br/>classify · extract · agent with tools"]
+  A --> X["✅ actions<br/>HRMS · Slack · email · sheets"]
+  A -. "MCP" .- M["🔌 tools from MCP servers (Part 10)"]
+```
+
+<Flow
+  title="🗺️ The path through this part"
+  steps={[
+    {icon: '🧩', title: 'n8n', text: '11.1', detail: 'Self-hostable workflows, the item data model, the AI Agent node with memory and tools, MCP — run and screenshotted on n8n 2.x.'},
+    {icon: '⚡', title: 'Zapier & Make', text: '11.2', detail: 'Zaps, scenarios, AI steps and agents, their MCP servers, and connecting them safely to your own Python services.'},
+    {icon: '🧱', title: 'Visual agent builders', text: '11.3', detail: 'Flowise agentflows (now sunset), what that teaches about tool risk, and moving flows to maintained tools or code.'},
+  ]}
+/>
+
+:::info[What's real here]
+n8n 2.49 and Flowise 3.1.4 were installed and run for this part: the screenshots are real, the n8n workflow was executed from the CLI, and the workflow files are in `static/data/n8n/` and `static/data/flowise/` for you to import. Zapier and Make are cloud-only, so they're shown with diagrams and their documented formats. Python code that integrates with these tools runs here as usual.
+:::
+
+| | n8n | Zapier | Make |
+|---|---|---|---|
+| Hosting | cloud **or self-hosted** (fair-code licence) | cloud only | cloud only |
+| Strength | developer-friendly, code nodes, strong AI/agent nodes, data stays with you | the largest app catalogue, simplest for non-technical users | visual scenarios with powerful data mapping and branching |
+| AI | AI Agent, LLM chains, vector stores, MCP client and server nodes | AI steps, Zapier Agents, Zapier MCP | AI modules, Make AI Agents, MCP server and client |
+| Pricing unit | executions (cloud) | tasks | credits/operations |

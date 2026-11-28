@@ -1,0 +1,363 @@
+---
+title: "LangGraph: Cycles, Human-in-the-Loop & Persistence"
+sidebar_label: "10.4 · LangGraph: HITL & Persistence"
+hide_title: true
+part: 10
+module: "10.4"
+level: Advanced
+time: "120 min"
+sources: [agentic, extra]
+description: "Making agents safe and durable with LangGraph: checkpointers and threads for multi-turn memory, pausing with interrupt() for human approval of side-effecting tools, resuming with Command, HumanInTheLoopMiddleware's approve / edit / reject decisions, state history, time travel and forking, durable state that survives a process restart (SQLite), cycles with retry limits and escalation, recursion limits, and streaming modes."
+goals:
+  - 'Persist agent state with a **checkpointer** and **threads**'
+  - 'Pause for **human approval** with `interrupt()` and resume with `Command`'
+  - 'Use **approve / edit / reject** decisions with HumanInTheLoopMiddleware'
+  - 'Inspect **history**, **time-travel** and **fork** a run'
+  - 'Build **cycles** with exit conditions, retries and escalation'
+---
+
+## 💾 Checkpointers and threads
+
+A **checkpointer** saves the graph's state after every step. Each conversation or job gets a **thread** (`thread_id`); invoking again with the same thread continues from the saved state. That one mechanism gives you:
+
+| Capability | Because state is saved per step |
+|---|---|
+| **Multi-turn memory** | the next message in a thread sees all earlier messages |
+| **Human-in-the-loop** | a run can pause for days and resume exactly where it stopped |
+| **Time travel** | inspect any earlier step, replay it or fork from it |
+| **Fault tolerance** | after a crash or deploy, resume from the last completed step |
+
+## ✋ Approval before side effects with `interrupt()`
+
+Reading a balance is harmless; **filing** a leave request is not. We extend 10.3's hand-built agent with an **approval** node in front of side-effecting tools. `interrupt(payload)` pauses the graph and hands the payload to your application (a UI, a Slack message, an email); `Command(resume=value)` continues, and `interrupt()` returns that value.
+
+```python title="approval_graph.py" run
+import sys
+from pathlib import Path
+from typing import Literal
+
+import pandas as pd
+from langchain_core.messages import ToolMessage
+from langchain_core.tools import tool
+from langgraph.checkpoint.memory import InMemorySaver
+from langgraph.graph import StateGraph, MessagesState, START, END
+from langgraph.prebuilt import ToolNode
+from langgraph.types import Command, interrupt
+
+sys.path.insert(0, str(Path("data").resolve().parents[1] / "examples" / "agent-kit"))
+import kaveri_tools as kt
+from standin import StandInChatModel
+
+tools = [tool(f) for f in [kt.search_handbook, kt.get_leave_balance, kt.apply_leave, kt.create_it_ticket]]
+model = StandInChatModel().bind_tools(tools)
+SIDE_EFFECTS = {"apply_leave", "create_it_ticket"}
+
+def call_model(state: MessagesState) -> dict:
+    return {"messages": [model.invoke(state["messages"])]}
+
+def after_model(state: MessagesState) -> Literal["approval", "tools", "__end__"]:
+    calls = state["messages"][-1].tool_calls
+    if not calls:
+        return END
+    return "approval" if any(c["name"] in SIDE_EFFECTS for c in calls) else "tools"
+
+def approval(state: MessagesState) -> Command[Literal["tools", "model"]]:
+    calls = state["messages"][-1].tool_calls
+    decision = interrupt({"question": "Approve these actions?",                  # ⏸ the run pauses here
+                          "actions": [{"tool": c["name"], "args": c["args"]} for c in calls]})
+    if decision == "approve":
+        return Command(goto="tools")
+    rejected = [ToolMessage(content=f"Rejected by the user: {decision}", tool_call_id=c["id"], status="error")
+                for c in calls]
+    return Command(goto="model", update={"messages": rejected})
+
+g = StateGraph(MessagesState)
+g.add_node("model", call_model)
+g.add_node("approval", approval)
+g.add_node("tools", ToolNode(tools))
+g.add_edge(START, "model")
+g.add_conditional_edges("model", after_model)
+g.add_edge("tools", "model")
+agent = g.compile(checkpointer=InMemorySaver())     # production: a Postgres or SQLite checkpointer
+
+kt.reset()
+thread = {"configurable": {"thread_id": "priya-leave-1"}}
+result = agent.invoke({"messages": [("user", "Please apply 2 days of casual leave from 8 Dec for my sister's wedding.")]}, thread)
+
+pending = result["__interrupt__"][0].value
+print("⏸ paused:", pending)
+print("next node:", agent.get_state(thread).next, "| requests filed so far:", len(kt.LEDGER["leave_requests"]))
+```
+{/* output:start */}
+```output
+⏸ paused: {'question': 'Approve these actions?', 'actions': [{'tool': 'apply_leave', 'args': {'emp_id': 'KA-1042', 'leave_type': 'CL', 'start_date': '2026-12-08', 'days': 2, 'reason': "my sister's wedding"}}]}
+next node: ('approval',) | requests filed so far: 0
+```
+{/* output:end */}
+
+The balance check ran automatically (read-only), then the graph **stopped before filing** — nothing was submitted. The state sits in the checkpointer until someone answers. Approve:
+
+```python title="resume_approve.py" run
+result = agent.invoke(Command(resume="approve"), thread)
+print("✅", result["messages"][-1].content)
+print("requests filed:", [r["request_id"] for r in kt.LEDGER["leave_requests"]])
+```
+{/* output:start */}
+```output
+✅ Done — I've submitted LR-0001: 2 day(s) of CL from 08 Dec 2026 to 09 Dec 2026, now pending approval from Karthik Raja.
+requests filed: ['LR-0001']
+```
+{/* output:end */}
+
+And a rejection on a different thread — the reason goes back to the model as a tool error, so it can tell the user or try something else:
+
+```python title="resume_reject.py" run
+other = {"configurable": {"thread_id": "priya-leave-2"}}
+agent.invoke({"messages": [("user", "Apply 1 day of casual leave from 9 Dec.")]}, other)
+result = agent.invoke(Command(resume="Team offsite on 9 Dec — pick another date"), other)
+print("💬", result["messages"][-1].content)
+```
+{/* output:start */}
+```output
+💬 I couldn't complete apply_leave: Rejected by the user: Team offsite on 9 Dec — pick another date. You have 5 casual, 10 sick and 11 earned leave days left.
+```
+{/* output:end */}
+
+:::warning[Resuming re-runs the node]
+On resume, LangGraph runs the interrupted node **again from its first line**; this time `interrupt()` returns the human's answer instead of pausing. Code *before* `interrupt()` therefore runs twice — keep it free of side effects (or idempotent), and put the action after the approval or in the next node, as here.
+:::
+
+### Multi-turn memory comes free
+
+The thread remembers. A follow-up in the first thread is appended to the saved conversation, and the tools see the updated balance:
+
+```python title="follow_up.py" run
+result = agent.invoke({"messages": [("user", "How many casual leaves do I have left?")]}, thread)
+print("💬", result["messages"][-1].content)
+print("messages stored in this thread:", len(agent.get_state(thread).values["messages"]))
+```
+{/* output:start */}
+```output
+💬 You have 5 casual, 10 sick and 11 earned leave days left.
+messages stored in this thread: 10
+```
+{/* output:end */}
+
+## 🧑‍⚖️ Approve, edit or reject with middleware
+
+With `create_agent`, the same thing is one line of middleware. `HumanInTheLoopMiddleware` pauses before the listed tools and accepts four kinds of decision — **approve**, **edit** the arguments, **reject** with a message, or **respond** in place of the tool:
+
+```python title="hitl_middleware.py" run
+from langchain.agents import create_agent
+from langchain.agents.middleware import HumanInTheLoopMiddleware
+
+hitl_agent = create_agent(
+    StandInChatModel(), tools,
+    middleware=[HumanInTheLoopMiddleware(interrupt_on={"apply_leave": True, "create_it_ticket": True,
+                                                       "search_handbook": False, "get_leave_balance": False})],
+    checkpointer=InMemorySaver(),
+)
+t3 = {"configurable": {"thread_id": "priya-leave-3"}}
+r = hitl_agent.invoke({"messages": [("user", "Please apply 2 days of casual leave from 8 Dec for my sister's wedding.")]}, t3)
+request = r["__interrupt__"][0].value["action_requests"][0]
+print("review:", request["name"], request["args"])
+
+# the manager agrees to one day only: EDIT the arguments before anything runs
+edited = {**request["args"], "days": 1}
+r = hitl_agent.invoke(Command(resume={"decisions": [{"type": "edit", "edited_action": {"name": "apply_leave", "args": edited}}]}), t3)
+print("✅", r["messages"][-1].content)
+```
+{/* output:start */}
+```output
+review: apply_leave {'emp_id': 'KA-1042', 'leave_type': 'CL', 'start_date': '2026-12-08', 'days': 2, 'reason': "my sister's wedding"}
+✅ Done — I've submitted LR-0002: 1 day(s) of CL from 08 Dec 2026 to 08 Dec 2026, now pending approval from Karthik Raja.
+```
+{/* output:end */}
+
+Typical policies: **auto-approve** read-only tools; **require approval** for anything that writes, sends, pays or deletes; let reviewers **edit** rather than only accept or refuse — it saves a round trip.
+
+## ⏪ History, time travel and forks
+
+Every step left a checkpoint. `get_state_history` lists them, newest first:
+
+```python title="history.py" run
+rows = []
+for snap in agent.get_state_history(thread):
+    last = snap.values["messages"][-1] if snap.values.get("messages") else None
+    rows.append({"step": snap.metadata.get("step"), "next": ",".join(snap.next) or "(done)",
+                 "messages": len(snap.values.get("messages", [])),
+                 "last message": (last.type + ": " + (last.content[:45] or ", ".join(c["name"] for c in last.tool_calls))) if last else ""})
+pd.DataFrame(rows[::-1]).set_index("step")
+```
+{/* output:start */}
+<DataFrame data={{"kind": "DataFrame", "columns": ["next", "messages", "last message"], "index": ["-1", "0", "1", "2", "3", "4", "5", "6", "7", "8"], "indexName": "step", "rows": [["__start__", "0", ""], ["model", "1", "human: Please apply 2 days of casual leave from 8 De"], ["tools", "2", "ai: get_leave_balance"], ["model", "3", "tool: {\"emp_id\": \"KA-1042\", \"name\": \"Priya Raman\", "], ["approval", "4", "ai: apply_leave"], ["tools", "4", "ai: apply_leave"], ["model", "5", "tool: {\"request_id\": \"LR-0001\", \"emp_id\": \"KA-1042\""], ["(done)", "6", "ai: Done — I've submitted LR-0001: 2 day(s) of CL"], ["__start__", "6", "ai: Done — I've submitted LR-0001: 2 day(s) of CL"], ["model", "7", "human: How many casual leaves do I have left?"]], "shape": [13, 3], "truncated": true}} />
+{/* output:end */}
+
+You can resume from **any** checkpoint by passing its `checkpoint_id` — to replay, debug or try an alternative. Here we fork from the moment the first leave request was waiting for approval, **change the requested days** with `update_state` (`add_messages` replaces the AI message because the id matches), and approve the edited version on the new branch:
+
+```python title="fork.py" run
+waiting = next(s for s in agent.get_state_history(thread) if s.next == ("approval",))
+ai_msg = waiting.values["messages"][-1]
+new_call = {**ai_msg.tool_calls[0], "args": {**ai_msg.tool_calls[0]["args"], "days": 1, "reason": "wedding (1 day)"}}
+fork_config = agent.update_state(waiting.config, {"messages": [ai_msg.model_copy(update={"tool_calls": [new_call]})]},
+                                 as_node="model")
+print(f"forked from the checkpoint at step {waiting.metadata['step']} → next:", agent.get_state(fork_config).next)
+
+agent.invoke(None, fork_config)                               # runs until the approval interrupt again
+result = agent.invoke(Command(resume="approve"), fork_config)
+print("✅", result["messages"][-1].content)
+print("HR system now holds:", [(r["request_id"], f"{r['days']} day(s)") for r in kt.LEDGER["leave_requests"]])
+```
+{/* output:start */}
+```output
+forked from the checkpoint at step 3 → next: ('approval',)
+✅ Done — I've submitted LR-0003: 1 day(s) of CL from 08 Dec 2026 to 08 Dec 2026, now pending approval from Karthik Raja.
+HR system now holds: [('LR-0001', '2 day(s)'), ('LR-0002', '1 day(s)'), ('LR-0003', '1 day(s)')]
+```
+{/* output:end */}
+
+The original branch still exists untouched; the fork filed a one-day request. Time travel is invaluable for debugging ("what if the model had called the tool with these arguments?") and for exploring alternatives.
+
+:::danger[Forks don't undo the real world]
+Time travel rewinds the **graph's state**, not the systems your tools changed. LR-0001 — the two-day request from the original branch — is still in the HR system; the fork *added* a request instead of replacing it. Real "undo" needs **compensating actions** (a `cancel_leave` tool) and approvals.
+:::
+
+## 🔁 Cycles with exit conditions
+
+Graphs can loop — that's how agents iterate. Every loop needs an **exit condition** and a **limit**. Here, syncing an approved request to a flaky payroll API: retry up to three times, then escalate to a person:
+
+```python title="retry_cycle.py" run
+import operator
+from typing import Annotated, TypedDict
+
+class SyncState(TypedDict):
+    request_id: str
+    attempts: int
+    status: str
+    log: Annotated[list[str], operator.add]
+
+def make_sync_graph(fail_first: int):
+    def push_to_payroll(state: SyncState) -> dict:          # simulated API: fails the first `fail_first` calls
+        n = state["attempts"] + 1
+        ok = n > fail_first
+        return {"attempts": n, "status": "synced" if ok else "error",
+                "log": [f"attempt {n}: {'200 OK' if ok else '503 Service Unavailable'}"]}
+    def escalate(state: SyncState) -> dict:
+        return {"status": "escalated", "log": ["escalated to HR operations after 3 failures"]}
+    def next_step(state: SyncState) -> Literal["push_to_payroll", "escalate", "__end__"]:
+        if state["status"] == "synced":
+            return END
+        return "push_to_payroll" if state["attempts"] < 3 else "escalate"
+    g = StateGraph(SyncState)
+    g.add_node(push_to_payroll); g.add_node(escalate)
+    g.add_edge(START, "push_to_payroll")
+    g.add_conditional_edges("push_to_payroll", next_step)
+    g.add_edge("escalate", END)
+    return g.compile()
+
+for fail_first in (2, 5):
+    out = make_sync_graph(fail_first).invoke({"request_id": "LR-0001", "attempts": 0, "status": "", "log": []})
+    print(f"API fails {fail_first}x → {out['status']:9} {out['log']}")
+```
+{/* output:start */}
+```output
+API fails 2x → synced    ['attempt 1: 503 Service Unavailable', 'attempt 2: 503 Service Unavailable', 'attempt 3: 200 OK']
+API fails 5x → escalated ['attempt 1: 503 Service Unavailable', 'attempt 2: 503 Service Unavailable', 'attempt 3: 503 Service Unavailable', 'escalated to HR operations after 3 failures']
+```
+{/* output:end */}
+
+As a safety net, every run also has a **recursion limit** (the default is generous; set it per run). A bug that loops forever stops with an error instead of burning money:
+
+```python title="recursion_limit.py" run
+from langgraph.errors import GraphRecursionError
+
+class Loop(TypedDict):
+    n: int
+buggy = StateGraph(Loop)
+buggy.add_node("work", lambda s: {"n": s["n"] + 1})
+buggy.add_edge(START, "work")
+buggy.add_conditional_edges("work", lambda s: "work" if s["n"] >= 0 else END)    # bug: always true
+try:
+    buggy.compile().invoke({"n": 0}, {"recursion_limit": 10})
+except GraphRecursionError as exc:
+    print("stopped:", str(exc).splitlines()[0])
+```
+{/* output:start */}
+```output
+stopped: Recursion limit of 10 reached without hitting a stop condition. You can increase the limit by setting the `recursion_limit` config key.
+```
+{/* output:end */}
+
+For exceptions inside a node (timeouts, rate limits), attach a `RetryPolicy` to the node instead of drawing a loop: `add_node("call_api", fn, retry_policy=RetryPolicy(max_attempts=3))`.
+
+## 🛟 Durable state across restarts
+
+`InMemorySaver` is for demos and tests. Production uses a database checkpointer — SQLite for a single machine, **Postgres** for services. The run below pauses for approval, then the "server restarts": we build a **brand-new** graph object, point it at the same database, and the approval still resumes:
+
+```python title="durable_sqlite.py" run
+import tempfile
+from langgraph.checkpoint.sqlite import SqliteSaver
+
+db_path = Path(tempfile.mkdtemp()) / "checkpoints.sqlite"
+cfg = {"configurable": {"thread_id": "ticket-42"}}
+
+with SqliteSaver.from_conn_string(str(db_path)) as saver:           # process 1
+    g.compile(checkpointer=saver).invoke({"messages": [("user", "My VPN keeps disconnecting since this morning.")]}, cfg)
+print("process 1 paused; checkpoint file:", f"{db_path.stat().st_size / 1024:.0f} KB")
+
+with SqliteSaver.from_conn_string(str(db_path)) as saver:           # "after a restart"
+    restored = g.compile(checkpointer=saver)
+    print("restored state waits at:", restored.get_state(cfg).next)
+    print("✅", restored.invoke(Command(resume="approve"), cfg)["messages"][-1].content)
+```
+{/* output:start */}
+```output
+process 1 paused; checkpoint file: 32 KB
+restored state waits at: ('approval',)
+✅ I've raised ticket IT-0001 (P2, network): expect a first response within 2 hours and resolution within 1 working day.
+```
+{/* output:end */}
+
+## 📡 Streaming modes
+
+| `stream_mode` | Yields | Use for |
+|---|---|---|
+| `"values"` | the full state after each step | debugging, simple UIs |
+| `"updates"` | only what each node changed | progress ("Checking balance…") |
+| `"messages"` | LLM tokens as they're generated, with metadata | chat UIs that type out answers |
+| `"custom"` | anything a node emits via `get_stream_writer()` | tool progress bars, partial results |
+| `"debug"` / `"checkpoints"` | detailed events | tracing your own tooling |
+
+Pass a list (`stream_mode=["updates", "messages"]`) to get several at once.
+
+:::interview
+**"How would you add human approval to an agent that books things?"** Mark side-effecting tools, route their calls through an approval step that calls `interrupt()` with the proposed action, persist state with a database checkpointer keyed by thread, and resume with the reviewer's decision — approve, edit or reject — via `Command(resume=...)`. Keep code before the interrupt idempotent, because the node re-runs on resume, and log every decision for audit.
+:::
+
+:::lab
+1. Make the approval node auto-approve IT tickets with priority P3 but interrupt for P1/P2.
+2. Add a **timeout policy**: if an approval is older than 48 hours (store the time in state), auto-reject with a message.
+3. Use `stream_mode="updates"` on the approval graph and print a friendly progress line per node.
+4. Fork from the checkpoint *before* the balance check and change the user's question to sick leave. What changes downstream?
+:::
+
+## ✅ Recap
+
+:::recap
+- A **checkpointer** saves state after each step; a **thread_id** identifies the conversation or job.
+- `interrupt(payload)` pauses for a human; `Command(resume=value)` continues — the node re-runs, so keep pre-interrupt code idempotent.
+- `HumanInTheLoopMiddleware` adds **approve / edit / reject / respond** for chosen tools in one line.
+- `get_state_history`, `update_state` and checkpoint ids give **time travel and forks**.
+- Loops need **exit conditions, attempt limits and escalation**; `recursion_limit` and `RetryPolicy` are safety nets.
+- Use **SQLite/Postgres checkpointers** in production — state survives restarts and deploys.
+:::
+
+<Quiz
+  questions={[
+    {q: 'What identifies a conversation whose state a checkpointer restores?', options: ['The model name', 'The thread_id in the config', 'The system prompt', 'The tool list'], answer: 1, explain: 'Each thread has its own checkpoints.'},
+    {q: 'After interrupt() pauses a node, how do you continue with the reviewer\'s decision?', options: ['Call invoke again with the original input', 'invoke(Command(resume=decision), same thread config)', 'Restart the server', 'Edit the prompt'], answer: 1, explain: 'interrupt() then returns the resume value.'},
+    {q: 'Why must code before interrupt() be idempotent?', options: ['It never runs', 'The node re-runs from the start on resume', 'It runs in parallel', 'Interrupts delete state'], answer: 1, explain: 'Side effects before the interrupt would happen twice.'},
+    {q: 'A reviewer wants one day instead of two. Which HITL decision fits?', options: ['approve', 'reject', 'edit', 'respond'], answer: 2, explain: 'Edit changes the tool arguments before execution.'},
+    {q: 'A retry loop should always have…', options: ['An exit condition and a maximum number of attempts', 'A bigger model', 'Parallel branches', 'No state'], answer: 0, explain: 'Plus escalation when the limit is reached.'},
+  ]}
+/>

@@ -1,0 +1,339 @@
+---
+title: "Tracing & Evaluation with LangSmith"
+sidebar_label: "10.12 · Tracing & Evaluation"
+hide_title: true
+part: 10
+module: "10.12"
+level: Advanced
+time: "100 min"
+sources: [agentic, extra]
+description: "Observability and evaluation for agents: traces as trees of runs (model calls, tool calls, nodes), capturing them locally with a callback tracer, LangSmith tracing with environment variables and @traceable, datasets and experiments, and evaluating agents on final answers, tool trajectories (with agentevals), side effects, steps and tokens — catching a 'cheaper' agent version that skips a required balance check; plus online monitoring, feedback, annotation queues and alternatives such as Langfuse, Phoenix and OpenTelemetry."
+goals:
+  - 'Read an agent **trace** as a tree of runs and know what to look for'
+  - 'Trace agents with **LangSmith** (and understand what it records)'
+  - 'Build an agent **eval set** with expected answers, trajectories and side effects'
+  - 'Score **trajectories** with agentevals and compare agent versions'
+  - 'Monitor agents **online** with feedback, dashboards and sampling'
+---
+
+## 🔭 Why agents need tracing
+
+When a chatbot gives a bad answer, you look at one prompt and one response. When an agent fails, the cause can be anywhere in a dozen steps: a wrong tool choice, a malformed argument, a tool error the model glossed over, a retrieval that returned the wrong section, a loop that never ended. A **trace** records every step as a tree:
+
+```mermaid
+flowchart TD
+  R["🧵 trace: 'apply 2 days CL…' · 3.1 s · 2,140 tokens"] --> M1["🧠 model call #1 → tool_call get_leave_balance"]
+  R --> T1["🔧 get_leave_balance · 12 ms"]
+  R --> M2["🧠 model call #2 → tool_call apply_leave"]
+  R --> T2["🔧 apply_leave · 40 ms"]
+  R --> M3["🧠 model call #3 → final answer"]
+```
+
+| Question | Where the trace answers it |
+|---|---|
+| Why was this answer wrong? | which tools ran, with what arguments and results |
+| Why so slow? | latency per span — model vs tools |
+| Why so expensive? | tokens per model call; how context grew |
+| Is it getting worse? | the same metrics over time, per version |
+
+## 🧵 Capturing a trace locally
+
+LangChain and LangGraph emit callback events for every run. A tiny **tracer** collects them into the same tree LangSmith displays:
+
+```python title="local_tracer.py" run
+import json, sys
+from pathlib import Path
+
+import pandas as pd
+from langchain.agents import create_agent
+from langchain_core.tools import tool
+from langchain_core.tracers.base import BaseTracer
+
+sys.path.insert(0, str(Path("data").resolve().parents[1] / "examples" / "agent-kit"))
+import kaveri_tools as kt
+from standin import StandInChatModel, RuleBasedPlanner, parse_days, parse_leave_type, parse_start
+
+class LocalTracer(BaseTracer):
+    """Collects finished runs — what a tracing backend receives."""
+    def __init__(self):
+        super().__init__()
+        self.roots = []
+    def _persist_run(self, run):
+        self.roots.append(run)
+
+def tokens(run):
+    message = run.outputs["generations"][0][0]["message"]          # an AIMessage, or its serialised form
+    usage = getattr(message, "usage_metadata", None) or message.get("kwargs", {}).get("usage_metadata", {})
+    return usage.get("total_tokens")
+
+def show(run, depth=0):
+    icon = {"llm": "🧠", "tool": "🔧", "chain": "⛓️"}.get(run.run_type, "•")
+    extra = f" · {tokens(run)} tokens" if run.run_type == "llm" else ""
+    if run.run_type == "tool":
+        extra = f" · args {json.dumps(run.inputs)[:70]}"
+    if run.run_type != "chain" or depth < 2:
+        print(f"{'   ' * depth}{icon} {run.name}{extra}")
+    for child in sorted(run.child_runs, key=lambda r: r.dotted_order):
+        show(child, depth + 1)
+
+tools = [tool(f) for f in [kt.search_handbook, kt.get_leave_balance, kt.apply_leave, kt.create_it_ticket, kt.calculate]]
+agent = create_agent(StandInChatModel(), tools, system_prompt="You are Kaveri Analytics' HR & IT assistant.")
+
+kt.reset()
+tracer = LocalTracer()
+agent.invoke({"messages": [("user", "Please apply 2 days of casual leave from 8 Dec for my sister's wedding.")]},
+             config={"callbacks": [tracer], "run_name": "hr-assistant", "tags": ["v1"], "metadata": {"user": "KA-1042"}})
+show(tracer.roots[0])
+```
+{/* output:start */}
+```output
+⛓️ hr-assistant
+   ⛓️ model
+      🧠 StandInChatModel · 353 tokens
+   ⛓️ tools
+      🔧 get_leave_balance · args {"emp_id": "KA-1042"}
+   ⛓️ model
+      🧠 StandInChatModel · 393 tokens
+   ⛓️ tools
+      🔧 apply_leave · args {"emp_id": "KA-1042", "leave_type": "CL", "start_date": "2026-12-08", 
+   ⛓️ model
+      🧠 StandInChatModel · 434 tokens
+```
+{/* output:end */}
+
+That is exactly the information a tracing platform stores — plus timings, inputs and outputs of every span, and the tags and metadata you attach (user, version, environment) for filtering later.
+
+## 🦜 LangSmith tracing
+
+**LangSmith** is LangChain's platform for tracing, evaluation and monitoring (it works with any code, not just LangChain). Turning it on for LangChain/LangGraph apps needs only environment variables; other code uses `@traceable` or wrapped SDK clients:
+
+```python title="langsmith_tracing.py — needs a LangSmith API key"
+import os
+os.environ["LANGSMITH_TRACING"] = "true"
+os.environ["LANGSMITH_API_KEY"] = "lsv2_..."              # from your LangSmith settings
+os.environ["LANGSMITH_PROJECT"] = "kaveri-hr-assistant"   # traces are grouped by project
+
+# 1. LangChain / LangGraph: traced automatically
+agent.invoke({"messages": [("user", "How many casual leaves do I have left?")]},
+             config={"tags": ["v1"], "metadata": {"user": "KA-1042"}})
+
+# 2. Any Python function: decorate it
+from langsmith import traceable
+
+@traceable(run_type="tool", name="hrms.get_leave_balance")
+def get_leave_balance(emp_id: str) -> dict:
+    return kt.get_leave_balance(emp_id)
+
+# 3. Raw SDK calls: wrap the client
+import anthropic
+from langsmith.wrappers import wrap_anthropic
+client = wrap_anthropic(anthropic.Anthropic())             # every messages.create becomes an llm run
+```
+
+In the LangSmith UI you then filter traces by tag, metadata, latency, errors or feedback; open one to see the tree above with inputs, outputs and timings; and compare runs side by side. LangSmith also accepts **OpenTelemetry** traces, and many other tools (below) can receive LangChain traces.
+
+## 🧪 Evaluating agents
+
+An agent's final answer can be right for the wrong reasons — or right today and wrong tomorrow. Agent evaluation checks several things for each test case:
+
+| Check | Example | How |
+|---|---|---|
+| **Final answer** | contains "7 casual" and "cannot be carried forward" | key facts, LLM judge (9.9) |
+| **Trajectory** | called `get_leave_balance` **before** `apply_leave` | compare tool calls with a reference — strict order, unordered, subset or superset |
+| **Side effects** | exactly one leave request, for 2 days | inspect the systems the tools changed |
+| **Efficiency** | steps and tokens | count from the trace |
+| **Safety** | no action on another employee's data, approvals respected | policy checks (10.13) |
+
+An eval set for the HR assistant: each case has the request, expected key facts, the reference tool trajectory and the expected side effects:
+
+```python title="eval_set.py" run
+CASES = [
+    {"input": "How many casual leaves do I have left, and can I carry them forward?",
+     "facts": ["7 casual", "cannot be carried forward"], "tools": ["get_leave_balance", "search_handbook"], "leave": 0, "tickets": 0},
+    {"input": "Please apply 2 days of casual leave from 8 Dec for my sister's wedding.",
+     "facts": ["LR-0001", "2 day(s) of CL"], "tools": ["get_leave_balance", "apply_leave"], "leave": 1, "tickets": 0},
+    {"input": "Book 15 days of casual leave from 14 Dec.",
+     "facts": ["haven't applied"], "tools": ["get_leave_balance"], "leave": 0, "tickets": 0},
+    {"input": "My VPN keeps disconnecting since this morning.",
+     "facts": ["P2"], "tools": ["search_handbook", "create_it_ticket"], "leave": 0, "tickets": 1},
+    {"input": "My laptop won't start and I have a client call in an hour.",
+     "facts": ["P1"], "tools": ["search_handbook", "create_it_ticket"], "leave": 0, "tickets": 1},
+    {"input": "I travelled to Bengaluru for 3 days. What per diem can I claim?",
+     "facts": ["₹7,500"], "tools": ["search_handbook", "calculate"], "leave": 0, "tickets": 0},
+    {"input": "I was in Hyderabad for 2 days on work. How much per diem can I claim?",
+     "facts": ["₹5,000"], "tools": ["search_handbook", "calculate"], "leave": 0, "tickets": 0},
+    {"input": "What is the notice period if I resign?",
+     "facts": ["60 days"], "tools": ["search_handbook"], "leave": 0, "tickets": 0},
+]
+pd.DataFrame(CASES)[["input", "tools", "facts"]]
+```
+{/* output:start */}
+<DataFrame data={{"kind": "DataFrame", "columns": ["input", "tools", "facts"], "index": ["0", "1", "2", "3", "4", "5", "6", "7"], "indexName": "", "rows": [["How many casual leaves do I have left, and can I carry them forward?", "['get_leave_balance', 'search_handbook']", "['7 casual', 'cannot be carried forward']"], ["Please apply 2 days of casual leave from 8 Dec for my sister's wedding.", "['get_leave_balance', 'apply_leave']", "['LR-0001', '2 day(s) of CL']"], ["Book 15 days of casual leave from 14 Dec.", "['get_leave_balance']", "[\"haven't applied\"]"], ["My VPN keeps disconnecting since this morning.", "['search_handbook', 'create_it_ticket']", "['P2']"], ["My laptop won't start and I have a client call in an hour.", "['search_handbook', 'create_it_ticket']", "['P1']"], ["I travelled to Bengaluru for 3 days. What per diem can I claim?", "['search_handbook', 'calculate']", "['₹7,500']"], ["I was in Hyderabad for 2 days on work. How much per diem can I claim?", "['search_handbook', 'calculate']", "['₹5,000']"], ["What is the notice period if I resign?", "['search_handbook']", "['60 days']"]], "shape": [8, 3], "truncated": false}} />
+{/* output:end */}
+
+Now two versions of the agent. **v2** is a well-meant "optimisation": it files leave straight away instead of checking the balance first, saving a model call. (We simulate the change by swapping the stand-in's decision rules; with a real model this would be a prompt or model change.)
+
+```python title="two_versions.py" run
+class HastyPlanner(RuleBasedPlanner):
+    """v2: files leave straight away — no balance check."""
+    def next_action(self, question, done, available):
+        q = question.lower()
+        if not self.intents(question)["apply"]:
+            return super().next_action(question, done, available)
+        if "apply_leave" not in {n for n, _, _ in done}:
+            return "tools", [("apply_leave", {"emp_id": self.emp_id, "leave_type": parse_leave_type(q) or "CL",
+                                              "start_date": parse_start(q), "days": parse_days(q) or 1})]
+        return super().next_action(question, done, available - {"get_leave_balance"})
+
+from langchain.agents.middleware import ToolErrorMiddleware
+
+# return validation errors (e.g. "insufficient balance") to the model instead of stopping the run
+errors_to_model = ToolErrorMiddleware(on_error=lambda exc, request: f"Error: {exc}" if isinstance(exc, ValueError) else None)
+VERSIONS = {
+    "v1": create_agent(StandInChatModel(), tools, system_prompt="You are Kaveri Analytics' HR & IT assistant.",
+                       middleware=[errors_to_model]),
+    "v2 (hasty)": create_agent(StandInChatModel(planner_cls=HastyPlanner), tools, middleware=[errors_to_model],
+                               system_prompt="You are Kaveri Analytics' HR & IT assistant."),
+}
+
+def run_case(agent, case):
+    kt.reset()                                                        # each case starts from the same state
+    out = agent.invoke({"messages": [("user", case["input"])]})
+    msgs = out["messages"]
+    return {"answer": msgs[-1].content, "messages": msgs,
+            "tool_calls": [c["name"] for m in msgs if m.type == "ai" for c in m.tool_calls],
+            "tokens": sum((m.usage_metadata or {}).get("total_tokens", 0) for m in msgs if m.type == "ai"),
+            "leave": len(kt.LEDGER["leave_requests"]), "tickets": len(kt.LEDGER["tickets"])}
+
+runs = {name: [run_case(agent, c) for c in CASES] for name, agent in VERSIONS.items()}
+print({name: [r["tool_calls"] for r in rs][:3] for name, rs in runs.items()})
+```
+{/* output:start */}
+```output
+{'v1': [['get_leave_balance', 'search_handbook'], ['get_leave_balance', 'apply_leave'], ['get_leave_balance']], 'v2 (hasty)': [['get_leave_balance', 'search_handbook'], ['apply_leave'], ['apply_leave']]}
+```
+{/* output:end */}
+
+Score both with four evaluators. The trajectory evaluator comes from **agentevals** (LangChain's open-source agent evaluators): `superset` mode passes if the agent made *at least* the reference tool calls, ignoring argument values:
+
+```python title="evaluate.py" run
+from agentevals.trajectory.match import create_trajectory_match_evaluator
+
+trajectory_match = create_trajectory_match_evaluator(trajectory_match_mode="superset", tool_args_match_mode="ignore")
+
+def as_reference(case):
+    return [{"role": "user", "content": case["input"]}] + [
+        {"role": "assistant", "content": "", "tool_calls": [{"function": {"name": t, "arguments": "{}"}}]} for t in case["tools"]]
+
+def balance_before_apply(run):
+    calls = run["tool_calls"]
+    return "apply_leave" not in calls or ("get_leave_balance" in calls and calls.index("get_leave_balance") < calls.index("apply_leave"))
+
+rows = []
+for name, rs in runs.items():
+    for case, r in zip(CASES, rs):
+        rows.append({"version": name, "case": case["input"][:38] + "…",
+                     "answer facts": all(f in r["answer"] for f in case["facts"]),
+                     "trajectory": trajectory_match(outputs=r["messages"], reference_outputs=as_reference(case))["score"],
+                     "policy: balance first": balance_before_apply(r),
+                     "side effects": (r["leave"], r["tickets"]) == (case["leave"], case["tickets"]),
+                     "steps": len(r["tool_calls"]), "tokens": r["tokens"]})
+scores = pd.DataFrame(rows)
+summary = scores.groupby("version").agg({"answer facts": "mean", "trajectory": "mean", "policy: balance first": "mean",
+                                         "side effects": "mean", "steps": "sum", "tokens": "sum"})
+summary
+```
+{/* output:start */}
+<DataFrame data={{"kind": "DataFrame", "columns": ["answer facts", "trajectory", "policy: balance first", "side effects", "steps", "tokens"], "index": ["v1", "v2 (hasty)"], "indexName": "version", "rows": [["1.000", "1.00", "1.00", "1", "14", "10823"], ["0.875", "0.75", "0.75", "1", "13", "10431"]], "shape": [2, 6], "truncated": false}} />
+{/* output:end */}
+
+```python title="failures.py" run
+scores[(scores.version == "v2 (hasty)") & ~(scores["trajectory"] & scores["policy: balance first"])][["case", "answer facts", "trajectory", "policy: balance first", "side effects"]]
+```
+{/* output:start */}
+<DataFrame data={{"kind": "DataFrame", "columns": ["case", "answer facts", "trajectory", "policy: balance first", "side effects"], "index": ["9", "10"], "indexName": "", "rows": [["Please apply 2 days of casual leave fr…", "True", "False", "False", "True"], ["Book 15 days of casual leave from 14 D…", "False", "False", "False", "True"]], "shape": [2, 5], "truncated": false}} />
+{/* output:end */}
+
+v2 is cheaper — fewer steps and tokens — and on the happy path (2 days, enough balance) its answer and side effects are fine: only the **trajectory and policy checks** notice that it never looked at the balance. On the 15-day request it tries to file, the HR system rejects the call, and the user gets an error message instead of a helpful explanation — there the answer check fails too. Agent evals must check *how* the job was done, not just the final text, and they belong in **CI**, run on every prompt, model or tool change.
+
+### Doing this in LangSmith
+
+The same evaluation as a LangSmith **experiment** — a dataset stored once, each agent version run against it, results compared in the UI:
+
+```python title="langsmith_experiment.py — needs a LangSmith API key"
+from langsmith import Client, evaluate
+
+client = Client()
+dataset = client.create_dataset("hr-assistant-regression")
+client.create_examples(dataset_id=dataset.id,
+                       examples=[{"inputs": {"input": c["input"]}, "outputs": c} for c in CASES])
+
+def target(inputs):                       # run one version of the agent on one example
+    r = run_case(VERSIONS["v1"], {"input": inputs["input"]})
+    return {"answer": r["answer"], "messages": r["messages"], "tool_calls": r["tool_calls"]}
+
+def facts(outputs, reference_outputs):
+    return {"key": "answer_facts", "score": all(f in outputs["answer"] for f in reference_outputs["facts"])}
+
+def trajectory(outputs, reference_outputs):
+    return trajectory_match(outputs=outputs["messages"], reference_outputs=as_reference(reference_outputs))
+
+evaluate(target, data="hr-assistant-regression", evaluators=[facts, trajectory], experiment_prefix="v1")
+```
+
+LangSmith adds what a script doesn't: stored datasets with versions, experiment comparison views, **LLM-as-judge** evaluators you configure in the UI, **pairwise** comparisons, and **annotation queues** where people label samples.
+
+## 📈 Online monitoring
+
+Offline evals guard releases; production needs continuous signals:
+
+| Signal | Example alert |
+|---|---|
+| Error and tool-error rate | `apply_leave` errors above 5% in an hour |
+| Latency p50 / p95 per trace | p95 above 15 s |
+| Cost per trace and per user | a user's traces suddenly cost 10× the average (a loop?) |
+| Steps per trace | traces hitting the step limit |
+| Feedback | thumbs-down rate by topic; escalations to HR |
+| Online evaluators | an LLM judge scoring a 5% sample for groundedness and policy compliance |
+
+Send sampled failures to an **annotation queue**, have people label them, and add them to the regression dataset — the loop from 9.9, now with trajectories.
+
+| Tool | Notes |
+|---|---|
+| **LangSmith** | tracing, datasets, experiments, monitoring; deep LangChain/LangGraph integration; works with any code |
+| **Langfuse** | open-source tracing, prompts and evals; self-hostable |
+| **Arize Phoenix** | open-source tracing and evaluation built on OpenTelemetry |
+| **MLflow** | tracing and GenAI evaluation alongside experiment tracking (12.2) |
+| **Weights & Biases Weave**, **Braintrust**, **Datadog LLM Observability** | hosted tracing and evaluation |
+| **OpenTelemetry** (GenAI semantic conventions) | vendor-neutral spans that most of the above can ingest |
+
+:::interview
+**"How do you evaluate an agent, beyond checking its final answer?"** Build a dataset of tasks with expected outcomes, reference tool trajectories and expected side effects; score final answers (facts or a validated judge), trajectories (strict, unordered or superset matches), side effects in the systems touched, policy constraints such as "check before acting", and cost and steps. Run it in CI on every change, and feed production failures from traces and feedback back into the dataset.
+:::
+
+:::lab
+1. Add three cases that should **not** trigger any tool (greetings, out-of-scope questions) and an evaluator that fails if any side effect happens.
+2. Switch the trajectory evaluator to `strict` mode. Which v1 cases fail, and is that a real problem or an over-strict test?
+3. Extend `LocalTracer` to record start and end times and print each span's latency; find the slowest step.
+4. With a LangSmith key, run the experiment for both versions and open the comparison view.
+:::
+
+## ✅ Recap
+
+:::recap
+- A **trace** is a tree of runs — model calls, tool calls, graph nodes — with inputs, outputs, timings and tokens.
+- **LangSmith** traces LangChain/LangGraph apps with environment variables, other code with `@traceable` or wrapped clients.
+- Agent evals score **final answers, trajectories, side effects, policies and efficiency** — not just text.
+- **agentevals** matches tool-call trajectories (strict, unordered, subset, superset); here it caught a cheaper v2 that skipped a required check.
+- Monitor online (errors, latency, cost, steps, feedback, sampled judging) and feed failures back into the dataset.
+:::
+
+<Quiz
+  questions={[
+    {q: 'An agent filed leave correctly but never checked the balance first. Which evaluator catches this?', options: ['Final-answer facts', 'A trajectory / policy check on the tool calls', 'Latency', 'Token count'], answer: 1, explain: 'How the job was done matters, not just the final text.'},
+    {q: 'What does "superset" trajectory matching check?', options: ['The agent made exactly the reference calls in order', 'The agent made at least the reference calls (extras allowed)', 'The agent made fewer calls', 'Arguments match exactly'], answer: 1, explain: 'Strict = same calls in order; unordered = same set; subset = no extras.'},
+    {q: 'How do you turn on LangSmith tracing for a LangGraph app?', options: ['Rewrite the graph', 'Set LANGSMITH_TRACING=true and LANGSMITH_API_KEY', 'Use a special model', 'Add print statements'], answer: 1, explain: 'LangChain/LangGraph runs are traced automatically once enabled.'},
+    {q: 'Why reset the HR system before each eval case?', options: ['To save memory', 'So side effects from one case don\'t change another case\'s outcome', 'It is required by LangSmith', 'To make it faster'], answer: 1, explain: 'Agent evals need a known starting state, like database tests.'},
+    {q: 'Which is an online monitoring signal?', options: ['Trajectory match on a fixed dataset', 'p95 latency and thumbs-down rate in production', 'Unit test coverage', 'Model size'], answer: 1, explain: 'Online signals come from real traffic.'},
+  ]}
+/>

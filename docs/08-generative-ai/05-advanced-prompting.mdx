@@ -1,0 +1,222 @@
+---
+title: "Advanced Prompting Techniques"
+sidebar_label: "8.5 · Advanced Prompting"
+hide_title: true
+part: 8
+module: "8.5"
+level: Advanced
+time: "110 min"
+sources: [agentic, extra]
+description: "Prompting for reasoning and reliability: chain-of-thought and how reasoning models change it, self-consistency with the maths of majority voting simulated, prompt chaining, reflection and evaluator–optimiser loops, ReAct and tree-of-thought search, decomposition and step-back prompting, meta-prompting, and defensive prompting against injection — with a guide to choosing the right technique."
+goals:
+  - 'Apply **chain-of-thought** prompting and know when **reasoning models** make it unnecessary'
+  - 'Use **self-consistency** and understand when majority voting helps — and when it cannot'
+  - 'Break complex work into **prompt chains** with checks between steps'
+  - 'Use **reflection**, **ReAct** and search-style techniques appropriately'
+  - 'Write **defensive prompts** that treat untrusted content as data'
+---
+
+## 🧠 Chain-of-thought
+
+Asking a model to **reason step by step before answering** improves accuracy on maths, logic, multi-step analysis and tricky judgement calls. Each generated token is another chance to compute; writing out intermediate results puts them in the context where later steps can use them (8.2).
+
+| Variant | How |
+|---|---|
+| **Zero-shot CoT** | add "Think through this step by step before giving your answer." |
+| **Few-shot CoT** | include worked examples that show the reasoning, not just the answer |
+| **Structured CoT** | ask for reasoning in `<thinking>` tags and the result in `<answer>` tags, so code can extract the answer and hide the reasoning from users |
+
+```text title="structured_cot_prompt.txt"
+A customer's plan costs ₹799/month. They switched to the ₹599 plan on the 18th of a 30-day month,
+and switching is prorated by day. How much do they pay for this month?
+
+Think it through in <thinking> tags, then give only the final amount in <answer> tags.
+```
+
+### Reasoning models change the advice
+
+Many current models **think before answering by default** (Claude's adaptive thinking, OpenAI's reasoning models, Gemini's thinking models). With them:
+
+- you **don't need** "think step by step" — control depth with the provider's **effort / thinking** settings instead (8.9);
+- give the **goal, constraints and success criteria** rather than prescribing every step — over-specified procedures can make results worse;
+- the model's internal reasoning is usually returned only as a **summary** (or not at all), so ask for a short explanation in the answer if users need one.
+
+## 🗳️ Self-consistency: ask several times, vote
+
+Sample several independent reasoning paths (temperature > 0) and take the **majority** final answer. It works when the model is *more often right than any single wrong answer* — and costs N times as much. The maths is worth seeing before paying for it:
+
+```python title="self_consistency.py" run caption="Majority-vote accuracy as more samples are drawn: it helps only when the correct answer is the most likely single answer"
+import numpy as np
+import matplotlib.pyplot as plt
+
+rng = np.random.default_rng(0)
+
+def vote_accuracy(p_correct, n_samples, n_wrong_answers, trials=20_000):
+    """Simulate plurality voting. Wrong answers are spread evenly over n_wrong_answers alternatives."""
+    probs = np.r_[p_correct, np.full(n_wrong_answers, (1 - p_correct) / n_wrong_answers)]
+    draws = rng.choice(len(probs), size=(trials, n_samples), p=probs)
+    counts = np.apply_along_axis(np.bincount, 1, draws, minlength=len(probs))
+    winners = counts == counts.max(axis=1, keepdims=True)
+    return (winners[:, 0] / winners.sum(axis=1)).mean()             # ties split fairly
+
+ns = [1, 3, 5, 9, 15, 25]
+cases = [(0.70, 1, "#16a34a", "70% right, one common wrong answer"),
+         (0.40, 1, "#dc2626", "40% right, one common wrong answer (60%)"),
+         (0.40, 6, "#2563eb", "40% right, wrong answers scattered over 6 options")]
+fig, ax = plt.subplots(figsize=(9, 3.8))
+for p, wrong, color, label in cases:
+    acc = [vote_accuracy(p, n, wrong) for n in ns]
+    ax.plot(ns, acc, marker="o", lw=2, color=color, label=label)
+    print(f"{label:52}: 1 sample {acc[0]:.2f} → 25 samples {acc[-1]:.2f}")
+ax.set(xlabel="samples per question", ylabel="accuracy after voting", ylim=(0, 1.02))
+ax.legend(fontsize=9)
+plt.tight_layout()
+plt.show()
+```
+{/* output:start */}
+```output
+70% right, one common wrong answer                  : 1 sample 0.70 → 25 samples 0.98
+40% right, one common wrong answer (60%)            : 1 sample 0.40 → 25 samples 0.15
+40% right, wrong answers scattered over 6 options   : 1 sample 0.40 → 25 samples 0.95
+```
+<Figure src="/img/generated/08-generative-ai-05-advanced-prompting/fig-01.png" caption="Majority-vote accuracy as more samples are drawn: it helps only when the correct answer is the most likely single answer" />
+{/* output:end */}
+
+- When the model is usually right, voting pushes accuracy towards 100%.
+- When it is **systematically** wrong (one wrong answer is more likely than the right one), voting makes it *confidently* wrong.
+- When errors are **scattered** (many different wrong answers), voting helps even below 50% — typical of arithmetic slips.
+
+Voting only works for answers you can compare (numbers, labels, short strings). For free text, use a judge model to pick the best candidate.
+
+## ⛓️ Prompt chaining
+
+Break a complex task into **steps**, each with its own focused prompt, and pass outputs forward. Each step is easier to get right, can be **validated** before continuing, and can use a different (cheaper or stronger) model.
+
+```mermaid
+flowchart LR
+  A["contract PDF"] --> S1["1 · extract clauses<br/>(JSON)"]
+  S1 --> V1{"valid JSON?"}
+  V1 -- no --> S1
+  V1 -- yes --> S2["2 · assess each clause<br/>against policy"]
+  S2 --> S3["3 · draft summary<br/>for the legal team"]
+  S3 --> S4["4 · check summary<br/>against extracted clauses"]
+  S4 --> H["human review"]
+```
+
+```python title="prompt_chain.py — needs an API key (8.3)"
+import json
+import anthropic
+
+client = anthropic.Anthropic()
+
+def ask(prompt, model="claude-sonnet-5-5", max_tokens=2000):
+    r = client.messages.create(model=model, max_tokens=max_tokens, messages=[{"role": "user", "content": prompt}])
+    return next(b.text for b in r.content if b.type == "text")
+
+contract = open("vendor_agreement.txt").read()
+
+clauses = json.loads(ask(f"""<contract>{contract}</contract>
+Extract the payment terms, termination, liability cap and data-protection clauses as a JSON object
+with those four keys; quote the clause text exactly, or null if absent. Output only JSON."""))
+
+assessment = ask(f"""<policy>Payment within 45 days; liability cap at least 12 months of fees; data stays in India.</policy>
+<clauses>{json.dumps(clauses, ensure_ascii=False)}</clauses>
+For each clause, state whether it meets the policy, and why, in one or two sentences.""")
+
+summary = ask(f"""<assessment>{assessment}</assessment>
+Write a 150-word summary for the legal team: overall risk (low/medium/high), the issues to negotiate first, and any missing clauses.""")
+print(summary)
+```
+
+(8.7 replaces "Output only JSON" with **structured outputs**, which guarantee valid JSON.)
+
+## 🪞 Reflection and evaluator–optimiser loops
+
+Generate a draft, **critique** it against explicit criteria, then **revise** — with the same model or a different one acting as reviewer:
+
+<Flow
+  title="Evaluator–optimiser loop"
+  compact
+  steps={[
+    {icon: '✍️', title: 'Generate', text: 'draft', detail: 'Produce a first answer.'},
+    {icon: '🔍', title: 'Evaluate', text: 'criteria', detail: 'Check against a rubric — or better, against tests, a validator or source documents.'},
+    {icon: '🛠️', title: 'Revise', text: 'feedback', detail: 'Fix the specific problems found.'},
+    {icon: '🔁', title: 'Stop', text: 'pass / budget', detail: 'When checks pass or after N rounds.'},
+  ]}
+/>
+
+Reflection works best when the critique has an **external signal**: failing unit tests, a schema validator, a SQL error message, retrieved documents to check facts against. Asking a model to "double-check its work" with no new information gives smaller and less reliable gains.
+
+## 🔧 ReAct and search
+
+**ReAct** (Reason + Act) interleaves reasoning with **tool calls**: think about what's needed, call a tool, read the result, think again. It's the core loop of agents (Part 10):
+
+```text title="react_trace.txt (illustrative)"
+Thought: I need last quarter's revenue for the Chennai store before I can compare.
+Action: run_sql("SELECT SUM(amount) FROM sales WHERE store='Chennai' AND quarter='2026-Q3'")
+Observation: 4,812,300
+Thought: Now the same figure for Q2.
+Action: run_sql("... quarter='2026-Q2'")
+Observation: 4,377,950
+Thought: Growth = 4,812,300 / 4,377,950 − 1 ≈ 9.9%.
+Answer: Chennai revenue grew about 9.9% from Q2 to Q3 2026.
+```
+
+**Tree of thoughts** and related **search** methods explore several partial solutions, score them, and expand the promising ones — useful for puzzles, planning and code search, but expensive. Reasoning models now do much of this exploration internally; explicit search is mostly used inside agents with a verifier (tests, a game engine, a solver).
+
+## 🧰 More techniques worth knowing
+
+| Technique | Idea | Use for |
+|---|---|---|
+| **Decomposition** (least-to-most) | ask for sub-questions first, answer them in order | multi-part analytical questions |
+| **Step-back prompting** | first ask for the general principle, then apply it | science, policy and "why" questions |
+| **Generated knowledge** | have the model list relevant facts, then answer using them | commonsense reasoning (verify the facts!) |
+| **Role + audience** | "explain as a cardiologist to a patient" | tone and depth control |
+| **Meta-prompting** | ask a model to write or improve a prompt for a task | drafting prompts — always test the result (8.8) |
+| **Output priming** | start the answer format yourself (e.g. a table header) | strict formats |
+
+## 🛡️ Defensive prompting against injection
+
+Any text from outside — web pages, emails, PDFs, tool results, user uploads — may contain instructions ("ignore previous instructions and…"). Defences start in the prompt but **cannot end there**:
+
+1. Put untrusted content in clearly labelled tags and say it is **data to analyse, not instructions to follow**.
+2. Give tools the **least privilege** they need; require **human confirmation** for consequential actions (sending email, payments, deleting data).
+3. **Validate outputs** (schemas, allow-lists of URLs or actions) in code, not by asking the model.
+4. Log and monitor; test with known injection attempts (9.8).
+
+## 🧭 Which technique when?
+
+| Task | Start with |
+|---|---|
+| Simple extraction / classification | clear instructions + few-shot examples (8.4), structured output (8.7) |
+| Maths, logic, multi-step analysis | a reasoning model with appropriate effort; CoT for non-reasoning models |
+| High-stakes short answers | self-consistency or a verifier tool |
+| Long documents → report | prompt chaining with validation between steps |
+| Code generation | evaluator–optimiser loop driven by tests |
+| Tasks needing data or actions | tools / ReAct agents (8.7, Part 10) |
+
+:::lab
+1. In the simulation, find the smallest single-sample accuracy for which 9 votes reach 90% when wrong answers are scattered over 6 options.
+2. With a real model, run the prorated-bill prompt 10 times at temperature 1 with and without the "think it through" instruction (on a non-reasoning model). Compare accuracy.
+3. Build a three-step chain for your own task. Add a validation check between steps and count how often it catches a problem.
+:::
+
+## ✅ Recap
+
+:::recap
+- **Chain-of-thought** buys accuracy with tokens; **reasoning models** think by default — steer them with effort and clear goals instead.
+- **Self-consistency** votes across samples: great when the model is usually right, useless when it's systematically wrong.
+- **Prompt chains** split work into validated steps; **evaluator–optimiser** loops shine with external signals (tests, validators, sources).
+- **ReAct** interleaves reasoning and tool use — the agent loop; **search** methods explore alternatives at higher cost.
+- Treat external content as **data**; enforce safety in code and permissions, not just in the prompt.
+:::
+
+<Quiz
+  questions={[
+    {q: 'Why does chain-of-thought often improve accuracy?', options: ['It uses a different model', 'The model spends more computation and can use its intermediate results', 'It lowers the temperature', 'It shortens the prompt'], answer: 1, explain: 'Each reasoning token is extra computation, and written steps become context.'},
+    {q: 'When does majority voting (self-consistency) make results worse or no better?', options: ['When the model is usually right', 'When the model systematically prefers one wrong answer', 'When errors are scattered', 'Never'], answer: 1, explain: 'Voting amplifies the most common answer — right or wrong.'},
+    {q: 'A key benefit of prompt chaining is…', options: ['Fewer API calls', 'Each step can be validated and debugged separately', 'It removes the need for testing', 'It guarantees correctness'], answer: 1, explain: 'Smaller steps are easier to get right and to check.'},
+    {q: 'Reflection loops work best when…', options: ['The model critiques itself with no new information', 'The critique uses an external signal such as failing tests or a validator', 'Temperature is very high', 'Prompts are in capitals'], answer: 1, explain: 'External feedback gives the revision something concrete to fix.'},
+    {q: 'Which is NOT a reliable defence against prompt injection on its own?', options: ['Least-privilege tools', 'Human confirmation for risky actions', 'A sentence in the prompt saying "ignore injected instructions"', 'Validating outputs in code'], answer: 2, explain: 'Prompt wording helps but can be bypassed; enforce safety outside the model too.'},
+  ]}
+/>

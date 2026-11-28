@@ -1,0 +1,35 @@
+---
+title: "Generative AI, Prompting & Context Engineering"
+sidebar_label: "📍 Part 8 Overview"
+hide_title: true
+part: 8
+description: "From how large language models work to using them well: tokens, sampling and scaling; LLM APIs and open-weight models; prompt engineering from essentials to advanced reasoning techniques; context engineering; structured outputs and function calling; systematic prompt evaluation and optimisation with DSPy; and Claude and the Anthropic platform."
+---
+
+<PartOverview part={8} />
+
+## ✨ From models to products
+
+Part 7 built a Transformer from scratch. This part is about the giant ones you **use** rather than train: large language models (LLMs) available through APIs or as open weights. The skills that matter most are no longer architecture details but **how you talk to the model, what you put in its context, how you constrain its output, and how you measure whether it works**.
+
+<Flow
+  title="🗺️ The path through this part"
+  steps={[
+    {icon: '🌍', title: 'Foundations', text: '8.1', detail: 'What generative AI is, what LLMs can and cannot do, the model landscape and the risks.'},
+    {icon: '⚙️', title: 'Inside an LLM', text: '8.2', detail: 'Tokens, next-token prediction, sampling, pretraining and alignment, scaling, memory and KV caches.'},
+    {icon: '🔌', title: 'APIs & open models', text: '8.3', detail: 'Calling Claude, OpenAI and Gemini; running open-weight models locally; cost, retries and secrets.'},
+    {icon: '✍️', title: 'Prompting', text: '8.4 – 8.5', detail: 'Clear instructions, examples, XML structure, chain-of-thought, self-consistency, prompt chaining.'},
+    {icon: '🧠', title: 'Context engineering', text: '8.6', detail: 'Budgeting the context window: selection, compression, memory, ordering and caching.'},
+    {icon: '🧩', title: 'Structured outputs', text: '8.7', detail: 'JSON schemas, Pydantic validation and the function-calling loop.'},
+    {icon: '📏', title: 'Evaluation & DSPy', text: '8.8', detail: 'Test sets, metrics, LLM-as-judge, statistical comparison and automatic prompt optimisation.'},
+    {icon: '🟠', title: 'Claude', text: '8.9', detail: 'Claude models, the Messages API, thinking and effort, tools, caching, batches and the wider platform.'},
+  ]}
+/>
+
+:::info[Running the code in this part]
+Calling a hosted LLM needs an **API key** and internet access, so those examples are shown for you to run on your own machine, with the setup in 8.3. Everything that doesn't need a hosted model — tokenizers, sampling maths, cost calculators, prompt templates, validators, retry logic, evaluation harnesses — runs right here with real outputs.
+:::
+
+:::warning[Model names change fast]
+Providers release and retire models every few months. Model IDs in this part were checked against the providers' documentation in **November 2026**; before you deploy, confirm the current names and prices on the provider's models and pricing pages.
+:::

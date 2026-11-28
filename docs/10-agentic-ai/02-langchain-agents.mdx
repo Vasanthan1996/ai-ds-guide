@@ -1,0 +1,315 @@
+---
+title: "LangChain Agents & Tool Use"
+sidebar_label: "10.2 · LangChain Agents"
+hide_title: true
+part: 10
+module: "10.2"
+level: Advanced
+time: "100 min"
+sources: [agentic, extra]
+description: "Building agents with LangChain 1.x: tools from typed Python functions, strict schemas with enums and limits, injecting the logged-in user through ToolRuntime context instead of trusting the model, create_agent, streaming agent steps, middleware (audit logging, call limits, PII redaction, human approval, summarization, retries, fallbacks), structured final answers, and swapping models with init_chat_model."
+goals:
+  - 'Turn Python functions into **tools** with clear schemas'
+  - 'Inject **user context** into tools so the model can''t act as someone else'
+  - 'Build and **stream** an agent with `create_agent`'
+  - 'Add **middleware** for auditing, limits, PII redaction and approvals'
+  - 'Return **structured output** and switch models with one string'
+---
+
+## 🦜 Why a framework?
+
+The loop in 10.1 was 30 lines. A framework earns its place when you need the things around the loop: **one interface for many model providers**, tool schemas generated from code, **streaming**, **memory and persistence**, **human approval**, retries and fallbacks, and **tracing**. In LangChain 1.x, `create_agent` gives you the agent loop (built on LangGraph, 10.3) plus a **middleware** system for everything else.
+
+| Plain loop (10.1) | LangChain `create_agent` |
+|---|---|
+| you write the loop, schemas and message format | loop, schemas and message handling built in |
+| one provider's API | any provider: `init_chat_model("anthropic:claude-sonnet-5-5")`, OpenAI, Gemini, local models |
+| add retries, limits, approvals yourself | ready-made middleware |
+| full control, no dependencies | faster to build; learn the abstractions |
+
+## 🧰 Tools from Python functions
+
+`@tool` reads a function's **name, type hints and docstring** and builds the schema the model sees. Use `Annotated[..., Field(...)]` for argument descriptions and limits, and `Literal` for enums:
+
+```python title="tools.py" run
+import json, sys
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Annotated, Literal
+
+from pydantic import Field
+from langchain.tools import tool, ToolRuntime
+
+sys.path.insert(0, str(Path("data").resolve().parents[1] / "examples" / "agent-kit"))
+import kaveri_tools as kt
+
+@dataclass
+class UserContext:
+    emp_id: str          # set by YOUR app from the login session — never chosen by the model
+
+@tool
+def search_handbook(query: str) -> list[dict]:
+    """Search the Kaveri Analytics employee handbook. Use for any question about policies, limits or processes."""
+    return kt.search_handbook(query)
+
+@tool
+def get_leave_balance(runtime: ToolRuntime[UserContext]) -> dict:
+    """Get the current user's remaining casual (CL), sick (SL) and earned (EL) leave days."""
+    return kt.get_leave_balance(runtime.context.emp_id)
+
+@tool
+def apply_leave(
+    leave_type: Literal["CL", "SL", "EL"],
+    start_date: Annotated[str, Field(description="First day of leave, YYYY-MM-DD")],
+    days: Annotated[int, Field(ge=1, le=30, description="Number of days")],
+    runtime: ToolRuntime[UserContext],
+    reason: str = "",
+) -> dict:
+    """Submit a leave request for the current user. This has a side effect: check the balance first."""
+    return kt.apply_leave(runtime.context.emp_id, leave_type, start_date, days, reason)
+
+@tool
+def create_it_ticket(category: Literal["network", "hardware", "access", "software"], summary: str,
+                     runtime: ToolRuntime[UserContext], priority: Literal["P1", "P2", "P3"] = "P3") -> dict:
+    """Raise an IT helpdesk ticket for the current user. P1 = cannot work at all, P2 = badly impaired, P3 = normal."""
+    return kt.create_it_ticket(runtime.context.emp_id, category, summary, priority)
+
+calculate = tool(kt.calculate)          # wrapping an existing function works too
+
+import pandas as pd
+schema = apply_leave.tool_call_schema.model_json_schema()      # exactly what the model receives
+print(schema["title"], "—", schema["description"], "| required:", schema["required"])
+pd.DataFrame(schema["properties"]).T.reindex(columns=["type", "enum", "minimum", "maximum", "default", "description"]).fillna("")
+```
+{/* output:start */}
+```output
+apply_leave — Submit a leave request for the current user. This has a side effect: check the balance first. | required: ['leave_type', 'start_date', 'days']
+```
+<DataFrame data={{"kind": "DataFrame", "columns": ["type", "enum", "minimum", "maximum", "default", "description"], "index": ["leave_type", "start_date", "days", "reason"], "indexName": "", "rows": [["string", "['CL', 'SL', 'EL']", "", "", "", ""], ["string", "", "", "", "", "First day of leave, YYYY-MM-DD"], ["integer", "", "1", "30", "", "Number of days"], ["string", "", "", "", "", ""]], "shape": [4, 6], "truncated": false}} />
+{/* output:end */}
+
+The schema the model receives has the enum, the limits and the descriptions — and **no `runtime` and no employee ID**. The user's identity comes from `UserContext`, which your application fills in from the login session. Whatever the model writes (or a prompt injection persuades it to write), it can only ever act for the logged-in user.
+
+:::warning
+Never let the model choose **whose** data it reads or changes when the app already knows. An `emp_id` argument on `apply_leave` invites "file leave for KA-1001 too" — from a confused model or an attacker's injected text (9.8, 10.13).
+:::
+
+## 🤖 `create_agent`
+
+```python title="create_agent.py" run
+from langchain.agents import create_agent
+from standin import StandInChatModel
+
+SYSTEM = ("You are the HR & IT assistant for Kaveri Analytics. Today is 2026-12-01. "
+          "Use the tools; never guess balances, dates or policy. Cite handbook sources.")
+
+model = StandInChatModel()       # production: from langchain.chat_models import init_chat_model
+                                 #             model = init_chat_model("anthropic:claude-sonnet-5-5")
+tools = [search_handbook, get_leave_balance, apply_leave, create_it_ticket, calculate]
+agent = create_agent(model, tools=tools, system_prompt=SYSTEM, context_schema=UserContext)
+
+def trace(result):
+    for m in result["messages"]:
+        if m.type == "human":
+            print(f"👤 {m.content}")
+        elif m.type == "ai" and m.tool_calls:
+            print("🧠 calls " + ", ".join(f"{c['name']}({c['args']})" for c in m.tool_calls))
+        elif m.type == "tool":
+            print(f"🔧 {m.name} → {m.content[:110]}{'…' if len(m.content) > 110 else ''}")
+        elif m.type == "ai":
+            print(f"✅ {m.content}")
+
+kt.reset()
+priya = UserContext(emp_id="KA-1042")
+result = agent.invoke({"messages": [{"role": "user", "content": "Please apply 2 days of casual leave from 8 Dec for my sister's wedding."}]},
+                      context=priya)
+trace(result)
+```
+{/* output:start */}
+```output
+👤 Please apply 2 days of casual leave from 8 Dec for my sister's wedding.
+🧠 calls get_leave_balance({})
+🔧 get_leave_balance → {"emp_id": "KA-1042", "name": "Priya Raman", "CL": 7, "SL": 10, "EL": 11}
+🧠 calls apply_leave({'leave_type': 'CL', 'start_date': '2026-12-08', 'days': 2, 'reason': "my sister's wedding"})
+🔧 apply_leave → {"request_id": "LR-0001", "emp_id": "KA-1042", "leave_type": "CL", "start_date": "2026-12-08", "end_date": "20…
+✅ Done — I've submitted LR-0001: 2 day(s) of CL from 08 Dec 2026 to 09 Dec 2026, now pending approval from Karthik Raja.
+```
+{/* output:end */}
+
+Notice the `apply_leave` call has **no employee ID** — the stand-in follows the schema like a real model would, and the tool took the ID from the context. The same agent serves another employee just by passing a different context:
+
+```python title="other_user.py" run
+result = agent.invoke({"messages": [{"role": "user", "content": "What's my leave balance?"}]},
+                      context=UserContext(emp_id="KA-1034"))
+trace(result)
+```
+{/* output:start */}
+```output
+👤 What's my leave balance?
+🧠 calls get_leave_balance({})
+🔧 get_leave_balance → {"emp_id": "KA-1034", "name": "Revathi Shankar", "CL": 0, "SL": 4, "EL": 7}
+✅ You have 0 casual, 4 sick and 7 earned leave days left.
+```
+{/* output:end */}
+
+`agent` is a compiled LangGraph graph, so you get its features for free: `invoke`, `stream`, `batch`, async versions, checkpointing (10.4) and a drawable structure.
+
+## 📡 Streaming the steps
+
+Users shouldn't stare at a spinner while the agent works. `stream_mode="updates"` yields each step as it finishes — show "Checking your balance…" in the UI, then the answer. (`stream_mode="messages"` streams the model's tokens as they're generated.)
+
+```python title="stream.py" run
+for update in agent.stream({"messages": [{"role": "user", "content": "My VPN keeps disconnecting since this morning."}]},
+                           context=priya, stream_mode="updates"):
+    for node, data in update.items():
+        last = data["messages"][-1] if data and "messages" in data else None
+        if last is None:
+            continue
+        what = ", ".join(c["name"] for c in last.tool_calls) if getattr(last, "tool_calls", None) else str(last.content)[:90]
+        print(f"[{node:>5}] {what}")
+```
+{/* output:start */}
+```output
+[model] search_handbook
+[tools] [{"source": "IT and Information Security Policy › Accounts and passwords", "doc": "it-secu
+[model] create_it_ticket
+[tools] {"ticket_id": "IT-0001", "emp_id": "KA-1042", "category": "network", "summary": "My VPN ke
+[model] I've raised ticket IT-0001 (P2, network): expect a first response within 2 hours and resol
+```
+{/* output:end */}
+
+## 🧱 Middleware
+
+Middleware hooks into the loop **around every model call and every tool call** — the place for policies that shouldn't live in a prompt:
+
+```mermaid
+flowchart LR
+  BA["before_agent"] --> BM["before_model"] --> WM["wrap_model_call<br/>(retry · fallback · route)"] --> AM["after_model"]
+  AM --> WT["wrap_tool_call<br/>(audit · approve · limit)"] --> BM
+  AM --> AA["after_agent"]
+```
+
+| Built-in middleware | Use it to… |
+|---|---|
+| `HumanInTheLoopMiddleware` | pause before chosen tools (e.g. `apply_leave`) for approve / edit / reject (10.4) |
+| `ToolCallLimitMiddleware`, `ModelCallLimitMiddleware` | cap calls per run or thread — stops runaway loops and cost blow-ups |
+| `PIIMiddleware` | redact, mask, hash or block emails, cards, IPs, URLs or your own patterns |
+| `SummarizationMiddleware` | summarise old messages when the conversation gets long |
+| `ToolErrorMiddleware` | return chosen tool exceptions (e.g. validation errors) to the model as error messages — by default an exception stops the run |
+| `ModelRetryMiddleware`, `ToolRetryMiddleware` | retry transient failures with backoff |
+| `ModelFallbackMiddleware` | switch to another model or provider when one fails |
+| `LLMToolSelectorMiddleware` | let a small model pick the relevant tools when there are many |
+| `TodoListMiddleware`, `ContextEditingMiddleware` | planning and context clean-up for long tasks (10.8) |
+
+Three in action: an **audit log** you write yourself, a **call limit**, and **PII redaction** on the user's input:
+
+```python title="middleware.py" run
+from langchain.agents.middleware import wrap_tool_call, wrap_model_call, ToolCallLimitMiddleware, PIIMiddleware
+
+AUDIT, SEEN_BY_MODEL = [], []
+
+@wrap_tool_call
+def audit_log(request, handler):
+    """Record every tool call with its outcome — your compliance trail."""
+    result = handler(request)
+    AUDIT.append({"tool": request.tool_call["name"], "args": request.tool_call["args"],
+                  "status": getattr(result, "status", "success")})
+    return result
+
+@wrap_model_call
+def record_prompt(request, handler):
+    SEEN_BY_MODEL.append(request.messages[-1].content)      # what the model actually received
+    return handler(request)
+
+guarded = create_agent(
+    model, tools=tools, system_prompt=SYSTEM, context_schema=UserContext,
+    middleware=[PIIMiddleware("email", strategy="redact", apply_to_input=True),
+                ToolCallLimitMiddleware(tool_name="apply_leave", run_limit=1),
+                audit_log, record_prompt],
+)
+kt.reset()
+result = guarded.invoke({"messages": [{"role": "user", "content":
+    "Apply 1 day of casual leave from 10 Dec. Also email the confirmation to priya.raman@gmail.com"}]}, context=priya)
+trace(result)
+print("\nfirst prompt the model saw:", SEEN_BY_MODEL[0])
+print("audit log:", AUDIT)
+```
+{/* output:start */}
+```output
+👤 Apply 1 day of casual leave from 10 Dec. Also email the confirmation to [REDACTED_EMAIL]
+🧠 calls get_leave_balance({})
+🔧 get_leave_balance → {"emp_id": "KA-1042", "name": "Priya Raman", "CL": 7, "SL": 10, "EL": 11}
+🧠 calls apply_leave({'leave_type': 'CL', 'start_date': '2026-12-10', 'days': 1, 'reason': ''})
+🔧 apply_leave → {"request_id": "LR-0001", "emp_id": "KA-1042", "leave_type": "CL", "start_date": "2026-12-10", "end_date": "20…
+✅ Done — I've submitted LR-0001: 1 day(s) of CL from 10 Dec 2026 to 10 Dec 2026, now pending approval from Karthik Raja.
+
+first prompt the model saw: Apply 1 day of casual leave from 10 Dec. Also email the confirmation to [REDACTED_EMAIL]
+audit log: [{'tool': 'get_leave_balance', 'args': {}, 'status': 'success'}, {'tool': 'apply_leave', 'args': {'leave_type': 'CL', 'start_date': '2026-12-10', 'days': 1, 'reason': ''}, 'status': 'success'}]
+```
+{/* output:end */}
+
+The personal email address never reached the model — the middleware replaced it in the conversation state, so it isn't stored in the history either — and every tool call landed in the audit log. The call limit didn't trigger here (one `apply_leave` is allowed); in lab 2 you'll make it fire.
+
+## 📋 Structured final answers
+
+When code consumes the agent's answer — a ticketing system, a dashboard — ask for a **schema** instead of prose. `create_agent` returns it in `structured_response`, using the provider's native structured output when available, or an extra "respond" tool otherwise (`ToolStrategy`). This needs a real model:
+
+```python title="structured_output.py — needs an API key"
+from pydantic import BaseModel
+from langchain.chat_models import init_chat_model
+
+class LeaveOutcome(BaseModel):
+    status: Literal["submitted", "rejected", "needs_info"]
+    request_id: str | None
+    days: int | None
+    message_to_user: str
+
+agent = create_agent(init_chat_model("anthropic:claude-sonnet-5-5"), tools=tools, system_prompt=SYSTEM,
+                     context_schema=UserContext, response_format=LeaveOutcome)
+result = agent.invoke({"messages": [{"role": "user", "content": "Take 2 days CL from 8 Dec"}]}, context=priya)
+result["structured_response"]          # LeaveOutcome(status='submitted', request_id='LR-0001', days=2, ...)
+```
+
+## 🔄 Swapping models
+
+`init_chat_model("provider:model")` returns a chat model with the same interface for every provider, so changing models is a config change — handy for comparing quality and cost on your eval set (10.12, 10.14):
+
+```python title="models.py — needs API keys"
+from langchain.chat_models import init_chat_model
+
+claude = init_chat_model("anthropic:claude-sonnet-5-5", temperature=0)
+small = init_chat_model("anthropic:claude-haiku-5-5")
+gpt = init_chat_model("openai:gpt-6.2-sol")
+local = init_chat_model("ollama:qwen3:8b")          # a local model through Ollama
+```
+
+:::interview
+**"How do you stop an LLM agent from acting on another user's data?"** Don't give it the choice: take identity and permissions from the authenticated session and inject them into tools (LangChain's `ToolRuntime` context), keep the user ID out of the tool schema, and enforce authorisation inside the tool or API — not in the prompt.
+:::
+
+:::lab
+1. Add a `get_employee` tool that returns only the current user's profile via `ToolRuntime`. Ask "Who is my manager?"
+2. Change the limit to `ToolCallLimitMiddleware(tool_name="get_leave_balance", run_limit=0)` and run the leave request again. What does the agent say, and what does the audit log show?
+3. Write a `@wrap_tool_call` middleware that blocks `create_it_ticket` with priority P1 outside 8 am–10 pm and returns a helpful error instead.
+4. Use `PIIMiddleware` with a custom regex detector for Indian mobile numbers (9.8) and `strategy="mask"`.
+:::
+
+## ✅ Recap
+
+:::recap
+- `@tool` builds schemas from **type hints and docstrings**; use `Literal`, `Annotated` and `Field` for enums, limits and descriptions.
+- Inject identity through **`ToolRuntime` context** — the model never chooses whose data to touch.
+- `create_agent(model, tools, system_prompt, context_schema, middleware, response_format)` gives a compiled LangGraph agent with `invoke` and `stream`.
+- **Middleware** wraps model and tool calls: audit logs, call limits, PII redaction, human approval, retries, fallbacks, summarization.
+- `response_format` returns **structured** results; `init_chat_model` switches providers with one string.
+:::
+
+<Quiz
+  questions={[
+    {q: 'Where should apply_leave get the employee ID from?', options: ['From a tool argument the model fills in', 'From the authenticated session, injected via runtime context', 'From the system prompt', 'From the handbook'], answer: 1, explain: 'Keep identity out of the model\'s control.'},
+    {q: 'What does @tool use to build the schema the model sees?', options: ['Only the function name', 'The function name, type hints and docstring', 'The return value', 'A YAML file'], answer: 1, explain: 'Descriptions and types become the JSON Schema.'},
+    {q: 'You want every tool call written to an audit table. Which mechanism fits best?', options: ['A sentence in the system prompt', 'A wrap_tool_call middleware', 'A bigger model', 'Structured output'], answer: 1, explain: 'Middleware runs around every tool call, independent of the model.'},
+    {q: 'Which stream_mode shows each agent step (model call, tool execution) as it completes?', options: ['"values"', '"updates"', '"tokens"', '"debug" only'], answer: 1, explain: '"updates" yields per-node deltas; "messages" streams tokens.'},
+    {q: 'PIIMiddleware with apply_to_input=True and strategy="redact" means…', options: ['The model sees the email replaced by a placeholder', 'The user is blocked', 'Emails are logged', 'Tool results are hashed'], answer: 0, explain: 'The PII is removed before the model call.'},
+  ]}
+/>

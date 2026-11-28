@@ -1,0 +1,360 @@
+---
+title: "Multi-Agent Systems with CrewAI"
+sidebar_label: "10.5 · CrewAI"
+hide_title: true
+part: 10
+module: "10.5"
+level: Advanced
+time: "100 min"
+sources: [agentic, extra]
+description: "Role-based multi-agent systems with CrewAI: agents with roles, goals and tools; tasks with expected outputs, context passing and guardrails; sequential and hierarchical crews; event-driven Flows with state, routers and listeners that orchestrate crews; the YAML project layout; memory and knowledge; and when CrewAI fits better than LangGraph."
+goals:
+  - 'Model a team as **agents** (role, goal, backstory, tools) and **tasks**'
+  - 'Run **sequential** crews with **context** passing and **guardrails**'
+  - 'Know when to use a **hierarchical** process with a manager'
+  - 'Orchestrate crews and code with **Flows** — state, routers, listeners'
+  - 'Structure a CrewAI **project** with YAML configuration'
+---
+
+## 👥 Why multiple agents?
+
+One agent with twenty tools and a giant prompt gets confused. Splitting the work among **specialists** — each with a focused role, a short prompt and only the tools it needs — often makes each step more reliable and the system easier to reason about. It costs more calls and more latency, so use it when the specialisation pays for itself.
+
+**CrewAI** models this like a human team:
+
+| Concept | What it is | HR assistant example |
+|---|---|---|
+| **Agent** | an LLM with a `role`, `goal`, `backstory`, `tools` | Policy Researcher with `search_handbook` |
+| **Task** | a job with a `description`, `expected_output` and an assigned agent | "Find the rules for …" |
+| **Crew** | agents + tasks + a **process** (sequential or hierarchical) | researcher → writer |
+| **Flow** | event-driven orchestration in Python, with typed **state**, that can run crews, code and LLM calls | triage → IT ticket *or* policy crew |
+
+## 🧰 Tools and agents
+
+```python title="crew_setup.py" run
+import json, os, sys
+from pathlib import Path
+
+os.environ.update(CREWAI_DISABLE_TELEMETRY="true", OTEL_SDK_DISABLED="true", CREWAI_TRACING_ENABLED="false")
+sys.path.insert(0, str(Path("data").resolve().parents[1] / "examples" / "agent-kit"))
+import kaveri_tools as kt
+from standin import StandInCrewLLM
+
+from crewai import Agent, Crew, Process, Task
+from crewai.tools import tool
+
+@tool("search_handbook")
+def search_handbook(query: str) -> str:
+    """Search the Kaveri Analytics employee handbook and return the best matching sections with sources."""
+    return json.dumps(kt.search_handbook(query, k=2), ensure_ascii=False)
+
+llm = StandInCrewLLM(model="standin")      # production: from crewai import LLM; llm = LLM(model="anthropic/claude-sonnet-5-5")
+
+researcher = Agent(
+    role="Policy Researcher",
+    goal="Find the exact handbook rules that answer an employee's question, with sources",
+    backstory="You know Kaveri Analytics' HR policies inside out and never answer from memory.",
+    tools=[search_handbook], llm=llm, verbose=False,
+)
+writer = Agent(
+    role="Employee Communications Writer",
+    goal="Turn policy findings into a short, friendly, accurate reply",
+    backstory="You write clear HR replies for employees. You only state facts given to you, and cite the source.",
+    llm=llm, verbose=False,                 # no tools: it works only from the researcher's output
+)
+print(researcher.role, "| tools:", [t.name for t in researcher.tools])
+print(writer.role, "| tools:", [t.name for t in writer.tools])
+```
+{/* output:start */}
+```output
+Policy Researcher | tools: ['search_handbook']
+Employee Communications Writer | tools: []
+```
+{/* output:end */}
+
+:::note[What's real here]
+CrewAI itself runs here — agent prompts, the tool-use protocol, task sequencing, context passing, guardrails and Flows. The LLM is a rule-based stand-in (`StandInCrewLLM`) that speaks CrewAI's text protocol; replace it with `LLM(model="anthropic/claude-sonnet-5-5")` for real use.
+:::
+
+## 📋 Tasks and a sequential crew
+
+Each task says **what** to do and **what good output looks like**. `context=[...]` feeds earlier tasks' outputs into a later one — that's how the writer receives the research:
+
+```python title="sequential_crew.py" run
+research = Task(
+    description="Find the handbook rules for: {question}",
+    expected_output="A bullet list of the relevant rules, each followed by its [source].",
+    agent=researcher,
+)
+reply = Task(
+    description="Write a reply to the employee about: {question}",
+    expected_output="A short email (under 120 words) that states the rule and cites the source.",
+    agent=writer,
+    context=[research],                    # the researcher's output is given to the writer
+)
+crew = Crew(agents=[researcher, writer], tasks=[research, reply], process=Process.sequential, verbose=False)
+
+result = crew.kickoff(inputs={"question": "Can I carry forward casual leave?"})   # {question} is filled in
+for task_output in result.tasks_output:
+    print(f"── {task_output.agent} ──\n{task_output.raw}\n")
+```
+{/* output:start */}
+```output
+── Policy Researcher ──
+- Casual leave (CL): 12 days per calendar year, credited on 1 January. CL cannot be carried forward and lapses on 31 December. [Leave Policy › Leave types and entitlement]
+- Earned leave (EL): 18 days per year, accrued at 1.5 days per completed month of service. Up to 30 days of EL can be carried forward to the next year; anything above 30 days lapses. [Leave Policy › Leave types and entitlement]
+
+── Employee Communications Writer ──
+Hi,
+
+Thanks for your question. Casual leave (CL): 12 days per calendar year, credited on 1 January. CL cannot be carried forward and lapses on 31 December.
+
+Source: Leave Policy › Leave types and entitlement
+
+Best regards,
+Kaveri HR Assistant
+```
+{/* output:end */}
+
+Behind the scenes the researcher's prompt listed the tool's schema, the model replied with `Action: search_handbook` and a JSON input, CrewAI ran the tool and returned an `Observation`, and the model then wrote its `Final Answer`. The writer never saw the tool — only the researcher's findings.
+
+### Guardrails on task output
+
+A **guardrail** validates a task's output before it's accepted. Return `(True, output)` to accept or `(False, "feedback")` to make the agent retry with that feedback (up to `guardrail_max_retries`):
+
+```python title="guardrail.py" run
+def reply_guardrail(output):
+    text = output.raw
+    if "Source:" not in text:
+        return False, "Cite the handbook source on a line starting with 'Source:'."
+    if len(text.split()) > 120:
+        return False, f"Too long ({len(text.split())} words). Keep it under 120 words."
+    return True, text
+
+checked_reply = Task(
+    description="Write a reply to the employee about: {question}",
+    expected_output="A short email that states the rule and cites the source.",
+    agent=writer, context=[research], guardrail=reply_guardrail, guardrail_max_retries=2,
+)
+crew2 = Crew(agents=[researcher, writer], tasks=[research, checked_reply], process=Process.sequential, verbose=False)
+out = crew2.kickoff(inputs={"question": "How many days of paternity leave do I get?"})
+print(out.raw)
+print("\nguardrail passed:", reply_guardrail(out.tasks_output[-1])[0])
+```
+{/* output:start */}
+```output
+Hi,
+
+Thanks for your question. Paternity leave: 10 working days, to be taken within 3 months of the child's birth or adoption.
+
+Source: Leave Policy › Leave types and entitlement
+
+Best regards,
+Kaveri HR Assistant
+
+guardrail passed: True
+```
+{/* output:end */}
+
+Tasks can also return **typed data** with `output_pydantic=MyModel` (or `output_json`), so downstream code gets fields rather than prose.
+
+## 🏢 Hierarchical crews
+
+With `Process.hierarchical`, a **manager** agent receives the goal, decides which agent does what and in what order, delegates, and reviews the results. It suits open-ended work where the steps aren't known in advance — at the cost of more LLM calls and less predictability. It needs a capable manager model:
+
+```python title="hierarchical.py — needs an API key"
+from crewai import LLM
+
+crew = Crew(
+    agents=[researcher, writer, payroll_specialist],
+    tasks=[Task(description="Resolve this employee query end to end: {question}",
+                expected_output="A verified reply with sources")],
+    process=Process.hierarchical,
+    manager_llm=LLM(model="anthropic/claude-opus-5-5"),     # plans, delegates and checks the work
+)
+```
+
+## 🌊 Flows: orchestration you control
+
+Crews decide *how* to do a task; **Flows** decide *what happens when*. A Flow is a Python class with typed **state** and methods wired by decorators: `@start` runs first, `@listen(x)` runs after `x`, `@router` returns a label that picks the next branch. Steps can be plain code, a single LLM call or a whole crew — the same "workflow around agents" idea as LangGraph (10.3):
+
+```python title="triage_flow.py" run
+from pydantic import BaseModel
+from crewai.flow.flow import Flow, start, listen, router
+
+class TriageState(BaseModel):
+    request: str = ""
+    category: str = ""
+    answer: str = ""
+
+class EmployeeRequestFlow(Flow[TriageState]):
+    @start()
+    def classify(self):
+        q = self.state.request.lower()
+        self.state.category = "it" if any(w in q for w in ["vpn", "laptop", "password"]) else "policy"
+
+    @router(classify)
+    def choose_desk(self):
+        return self.state.category                       # the label selects which @listen runs
+
+    @listen("it")
+    def it_desk(self):                                   # plain code, no LLM needed
+        t = kt.create_it_ticket("KA-1042", "network", self.state.request[:80], "P2")
+        self.state.answer = f"Ticket {t['ticket_id']} raised ({t['priority']}); first response within {t['first_response']}."
+        return self.state.answer
+
+    @listen("policy")
+    def policy_desk(self):                               # a whole crew as one step
+        self.state.answer = crew.kickoff(inputs={"question": self.state.request}).raw
+        return self.state.answer
+
+kt.reset()
+for request in ["My VPN keeps disconnecting", "What is the notice period if I resign?"]:
+    flow = EmployeeRequestFlow(suppress_flow_events=True)
+    final = flow.kickoff(inputs={"request": request})
+    print(f"[{flow.state.category}] {request}\n{final}\n")
+```
+{/* output:start */}
+```output
+[it] My VPN keeps disconnecting
+Ticket IT-0001 raised (P2); first response within 2 hours.
+
+[policy] What is the notice period if I resign?
+Hi,
+
+Thanks for your question. Resignations are submitted in HRMS. The notice period is 60 days for grades G1–G5 and 90 days for G6 and above (15 days during probation). The notice period can be shortened at the manager's discretion, or bought out by paying basic salary for the remaining days.
+
+Source: Exit Policy › Resignation and notice period
+
+Best regards,
+Kaveri HR Assistant
+```
+{/* output:end */}
+
+Flows also offer `and_` / `or_` to wait for several steps, `@persist` to save state between runs, and human-feedback steps.
+
+## 🗂️ A real CrewAI project
+
+`crewai create crew hr_assistant` scaffolds a project where agents and tasks live in **YAML** — easy to review and change without touching code:
+
+<Tabs>
+<TabItem value="agents" label="config/agents.yaml">
+
+```yaml
+policy_researcher:
+  role: Policy Researcher
+  goal: Find the exact handbook rules that answer {question}, with sources
+  backstory: You know Kaveri Analytics' HR policies inside out and never answer from memory.
+  llm: anthropic/claude-sonnet-5-5
+
+writer:
+  role: Employee Communications Writer
+  goal: Turn policy findings into a short, friendly, accurate reply
+  backstory: You only state facts given to you, and you cite the source.
+  llm: anthropic/claude-haiku-5-5
+```
+
+</TabItem>
+<TabItem value="tasks" label="config/tasks.yaml">
+
+```yaml
+research_task:
+  description: Find the handbook rules for {question}
+  expected_output: A bullet list of the relevant rules, each with its source.
+  agent: policy_researcher
+
+reply_task:
+  description: Write a reply to the employee about {question}
+  expected_output: A short email that states the rule and cites the source.
+  agent: writer
+  context: [research_task]
+```
+
+</TabItem>
+<TabItem value="crew" label="crew.py">
+
+```python
+from crewai import Agent, Crew, Process, Task
+from crewai.project import CrewBase, agent, crew, task
+from hr_assistant.tools import search_handbook
+
+@CrewBase
+class HrAssistant:
+    agents_config = "config/agents.yaml"
+    tasks_config = "config/tasks.yaml"
+
+    @agent
+    def policy_researcher(self) -> Agent:
+        return Agent(config=self.agents_config["policy_researcher"], tools=[search_handbook])
+
+    @agent
+    def writer(self) -> Agent:
+        return Agent(config=self.agents_config["writer"])
+
+    @task
+    def research_task(self) -> Task:
+        return Task(config=self.tasks_config["research_task"])
+
+    @task
+    def reply_task(self) -> Task:
+        return Task(config=self.tasks_config["reply_task"])
+
+    @crew
+    def crew(self) -> Crew:
+        return Crew(agents=self.agents, tasks=self.tasks, process=Process.sequential)
+```
+
+</TabItem>
+</Tabs>
+
+Notice the per-agent model choice: a cheaper model for the writer, a stronger one for research — a common cost lever (10.14).
+
+| Feature | What it adds |
+|---|---|
+| `memory=True` on the Crew | short-term, long-term and entity memory across tasks and runs (needs an embedding model) |
+| `knowledge_sources=[...]` | documents agents can search, without writing a RAG tool yourself |
+| `planning=True` | an extra step that plans the tasks before execution |
+| MCP tools | use any MCP server's tools in an agent (10.10) |
+
+## ⚖️ CrewAI or LangGraph?
+
+| | CrewAI | LangGraph |
+|---|---|---|
+| Mental model | a **team**: roles, goals, tasks | a **state machine**: nodes, edges, state |
+| Fastest to | prototype role-based collaboration | build precise, auditable control flow |
+| Control | process + Flows | every edge and state update |
+| Human-in-the-loop & durability | flow persistence, human-feedback steps | first-class: interrupts, checkpointers, time travel |
+| Fits | content pipelines, research and analysis teams | transactional agents, approvals, long-running jobs |
+
+Many teams use both styles: deterministic orchestration on the outside, agent collaboration inside a step.
+
+:::interview
+**"When is a multi-agent system worth it over a single agent?"** When the work splits into specialisations with different tools, prompts or models; when one context would grow too large; or when parallel work speeds things up. It costs more tokens and latency and adds coordination failures, so measure it against a single well-tooled agent on the same eval set.
+:::
+
+:::lab
+1. Add a third agent, "Compliance Reviewer", whose task checks the writer's email against the researcher's findings and lists any unsupported claim.
+2. Give the reply task `output_pydantic` with fields `answer`, `source` and `confidence`, and print the parsed object.
+3. Extend the Flow with a `leave` route that checks the balance (code) and only then runs a crew.
+4. With an API key, run the hierarchical crew. How many LLM calls did it make compared with the sequential one (`result.token_usage`)?
+:::
+
+## ✅ Recap
+
+:::recap
+- **Agents** have a role, goal, backstory, tools and an LLM; **tasks** have a description, expected output and an agent.
+- **Sequential** crews pass outputs forward with `context`; **hierarchical** crews add a manager that delegates.
+- **Guardrails** validate task output and trigger retries with feedback; `output_pydantic` returns typed data.
+- **Flows** give event-driven, stateful orchestration (`@start`, `@listen`, `@router`) around crews and code.
+- Keep agents and tasks in **YAML**; choose models per agent; compare against a single agent before going multi-agent.
+:::
+
+<Quiz
+  questions={[
+    {q: 'Which CrewAI field passes an earlier task\'s output to a later task?', options: ['tools', 'context', 'backstory', 'memory'], answer: 1, explain: 'context=[earlier_task] injects its output.'},
+    {q: 'A task guardrail returns (False, "Cite the source."). What happens?', options: ['The crew crashes', 'The agent retries with that feedback, up to the retry limit', 'The output is accepted anyway', 'The task is skipped'], answer: 1, explain: 'Guardrails validate and give feedback for a retry.'},
+    {q: 'What does Process.hierarchical add?', options: ['Parallel tool calls', 'A manager agent that plans, delegates and reviews', 'YAML config', 'Memory'], answer: 1, explain: 'It needs a manager LLM or agent.'},
+    {q: 'In a Flow, which decorator chooses the next branch by returning a label?', options: ['@start', '@listen', '@router', '@task'], answer: 2, explain: 'Listeners subscribed to that label run next.'},
+    {q: 'Why give the writer agent no tools?', options: ['Tools are expensive', 'It should only use the researcher\'s verified findings — less room to drift', 'CrewAI forbids it', 'To save memory'], answer: 1, explain: 'Least privilege per role keeps behaviour focused.'},
+  ]}
+/>

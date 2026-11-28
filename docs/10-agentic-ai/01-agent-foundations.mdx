@@ -1,0 +1,363 @@
+---
+title: "Agent Foundations & Architectures"
+sidebar_label: "10.1 · Agent Foundations"
+hide_title: true
+part: 10
+module: "10.1"
+level: Advanced
+time: "120 min"
+sources: [agentic, extra]
+description: "What makes an LLM system an agent: the augmented LLM, the tool-calling loop built from scratch in the Claude Messages API format, parallel and dependent tool calls, feeding errors back, tool design, ReAct, workflow patterns (prompt chaining, routing, parallelization, orchestrator-workers, evaluator-optimizer) versus autonomous agents, memory, why reliability and token cost compound with every step, and when not to build an agent."
+goals:
+  - 'Explain what turns an LLM call into an **agent**: tools, a loop and a goal'
+  - 'Build the **tool-calling loop from scratch** in the Claude API format, with errors and step limits'
+  - 'Design **good tools**: names, schemas, useful errors, side effects'
+  - 'Choose between **workflow patterns** and **autonomous agents**'
+  - 'Quantify why **reliability and cost compound** with every step'
+---
+
+## 🤖 What is an agent?
+
+An **agent** is an LLM that runs in a **loop**, choosing **tools** to call and deciding from the results what to do next, until it reaches a **goal** or a limit. The building block is the *augmented LLM* — a model that can use retrieval, tools and memory:
+
+```mermaid
+flowchart LR
+  subgraph AUG["augmented LLM"]
+    LLM["🧠 LLM"]
+    R["🔎 retrieval"] --- LLM
+    T["🧰 tools"] --- LLM
+    MEM["🗂️ memory"] --- LLM
+  end
+  IN["goal / request"] --> AUG
+  AUG -- "act" --> ENV["🌍 environment<br/>APIs · files · databases"]
+  ENV -- "observe" --> AUG
+  AUG --> OUT["result"]
+```
+
+What you build sits somewhere on an **autonomy spectrum**:
+
+| Level | Who decides the steps? | Example |
+|---|---|---|
+| Single LLM call | you (one step) | summarise this policy |
+| Augmented LLM | you; the model may call one tool | RAG answer with citations (Part 9) |
+| **Workflow** | **your code** orchestrates several LLM calls along predefined paths | classify a ticket, then route it to a specialist prompt |
+| **Agent** | **the model** decides which tools to call, in what order, and when to stop | "sort out my leave for the wedding" |
+
+:::tip
+Anthropic's guidance on building agents makes this distinction explicitly: **workflows** follow paths you defined in code; **agents** direct their own process. Start with the simplest thing that works — a single call, then a workflow — and use an agent only when the steps genuinely can't be predicted in advance.
+:::
+
+## 🔁 The agent loop, from scratch
+
+Every agent framework wraps the same loop. With the Claude Messages API it goes like this:
+
+1. Send the conversation plus the **tool definitions** (name, description, JSON Schema).
+2. If the response's `stop_reason` is `"tool_use"`, it contains one or more `tool_use` blocks — run each tool.
+3. Append the results as `tool_result` blocks in a user message and call the model again.
+4. Stop when `stop_reason` is `"end_turn"` — or when a step limit is hit.
+
+Here are the tools (from `examples/agent-kit/`) in the exact format the API expects:
+
+```python title="tools.py" run
+import json, sys
+from pathlib import Path
+import pandas as pd
+
+sys.path.insert(0, str(Path("data").resolve().parents[1] / "examples" / "agent-kit"))
+import kaveri_tools as kt
+from standin import StandInAnthropic
+
+pd.DataFrame([{"tool": t["name"], "required arguments": ", ".join(t["input_schema"]["required"]),
+               "description": t["description"]} for t in kt.TOOL_SPECS])
+```
+{/* output:start */}
+<DataFrame data={{"kind": "DataFrame", "columns": ["tool", "required arguments", "description"], "index": ["0", "1", "2", "3", "4", "5"], "indexName": "", "rows": [["search_handbook", "query", "Search the Kaveri Analytics employee handbook. Returns the k best sections with their source."], ["get_employee", "emp_id", "Look up an employee's profile: name, department, grade, location and manager."], ["get_leave_balance", "emp_id", "Return an employee's remaining casual (CL), sick (SL) and earned (EL) leave days."], ["apply_leave", "emp_id, leave_type, start_date, days", "Submit a leave request (side effect!). leave_type is CL, SL or EL; start_date is YYYY-MM-DD."], ["create_it_ticket", "emp_id, category, summary", "Raise an IT helpdesk ticket (side effect!). priority is P1 (critical), P2 (high) or P3 (normal)."], ["calculate", "expression", "Evaluate an arithmetic expression such as '2500 * 3 + 1200'. Only numbers and + - * / ** ( ) are allowed."]], "shape": [6, 3], "truncated": false}} />
+{/* output:end */}
+
+And the loop — about 30 lines. The model client is the stand-in (same interface as `anthropic.Anthropic()`), so this runs offline; everything else is what you'd ship:
+
+```python title="agent_loop.py" run
+SYSTEM = """You are the HR & IT assistant for Kaveri Analytics. The user is employee KA-1042 and today is 2026-12-01.
+Use the tools to look things up and to act; never guess balances, dates or policy. Cite handbook sources.
+If a request is ambiguous, ask a clarifying question instead of acting."""
+
+client = StandInAnthropic()          # in production: client = anthropic.Anthropic()
+
+def run_agent(question, tools=kt.TOOL_SPECS, max_steps=8, verbose=True):
+    messages = [{"role": "user", "content": question}]
+    usage = []
+    for step in range(1, max_steps + 1):
+        response = client.messages.create(model="claude-sonnet-5-5", max_tokens=1024, system=SYSTEM,
+                                          tools=tools, messages=messages)
+        usage.append((response.usage.input_tokens, response.usage.output_tokens))
+        messages.append({"role": "assistant", "content": response.content})
+        if response.stop_reason != "tool_use":                          # "end_turn": the model is done
+            answer = "".join(b.text for b in response.content if b.type == "text")
+            if verbose:
+                print(f"✅ step {step} · answer: {answer}")
+            return answer, messages, usage
+        results = []
+        for block in response.content:                                  # may hold several tool calls
+            if block.type != "tool_use":
+                continue
+            try:
+                output = kt.TOOLS[block.name](**block.input)
+                results.append({"type": "tool_result", "tool_use_id": block.id,
+                                "content": json.dumps(output, ensure_ascii=False, default=str)})
+                status = "ok"
+            except Exception as exc:                                    # errors go back to the model
+                results.append({"type": "tool_result", "tool_use_id": block.id, "content": str(exc), "is_error": True})
+                status = f"error: {exc}"
+            if verbose:
+                print(f"🔧 step {step} · {block.name}({json.dumps(block.input, ensure_ascii=False)}) → {status}")
+        messages.append({"role": "user", "content": results})
+    raise RuntimeError(f"no answer after {max_steps} steps")              # a hard stop for runaway loops
+
+kt.reset()
+answer, messages, usage = run_agent("How many casual leaves do I have left, and can I carry them forward?")
+```
+{/* output:start */}
+```output
+🔧 step 1 · get_leave_balance({"emp_id": "KA-1042"}) → ok
+🔧 step 1 · search_handbook({"query": "How many casual leaves do I have left, and can I carry them forward?"}) → ok
+✅ step 2 · answer: You have 7 casual, 10 sick and 11 earned leave days left. Casual leave (CL): 12 days per calendar year, credited on 1 January. CL cannot be carried forward and lapses on 31 December. [Leave Policy › Leave types and entitlement]
+```
+{/* output:end */}
+
+The model asked for **two tools in one step** — they don't depend on each other, so a good agent requests them together (and you can run them in parallel, 10.14). Now a request where the second step depends on the first:
+
+```python title="dependent_steps.py" run
+answer, messages, usage = run_agent("Please apply 2 days of casual leave from 8 Dec for my sister's wedding.")
+print("\nside effects:", kt.LEDGER["leave_requests"])
+```
+{/* output:start */}
+```output
+🔧 step 1 · get_leave_balance({"emp_id": "KA-1042"}) → ok
+🔧 step 2 · apply_leave({"emp_id": "KA-1042", "leave_type": "CL", "start_date": "2026-12-08", "days": 2, "reason": "my sister's wedding"}) → ok
+✅ step 3 · answer: Done — I've submitted LR-0001: 2 day(s) of CL from 08 Dec 2026 to 09 Dec 2026, now pending approval from Karthik Raja.
+
+side effects: [{'request_id': 'LR-0001', 'emp_id': 'KA-1042', 'leave_type': 'CL', 'start_date': '2026-12-08', 'end_date': '2026-12-09', 'days': 2, 'reason': "my sister's wedding", 'status': 'pending manager approval', 'approver': 'Karthik Raja'}]
+```
+{/* output:end */}
+
+It checked the balance **before** acting, then filed the request — and the tool, not the model, recorded the side effect. One more: look up a rate, then compute with it:
+
+```python title="lookup_then_compute.py" run
+answer, messages, usage = run_agent("I travelled to Bengaluru for 3 days. What per diem can I claim?")
+```
+{/* output:start */}
+```output
+🔧 step 1 · search_handbook({"query": "I travelled to Bengaluru for 3 days. What per diem can I claim?"}) → ok
+🔧 step 2 · calculate({"expression": "2500 * 3"}) → ok
+✅ step 3 · answer: Your per diem is ₹2,500 × 3 days = ₹7,500, paid without bills.
+```
+{/* output:end */}
+
+:::note[What's real here]
+Tool execution, JSON Schemas, the message format, the loop, error handling and side effects are all real. Only the *decisions* come from the rule-based stand-in. A real model makes them by reading the tool descriptions — which is why those descriptions matter so much.
+:::
+
+### When a tool fails
+
+Tools should **raise clear errors**, and the loop should hand them back to the model as `is_error` results, so the model can correct itself or explain — instead of the program crashing:
+
+```python title="tool_errors.py" run
+for call in [lambda: kt.apply_leave("KA-1042", "CL", "2026-11-20", 1),
+             lambda: kt.apply_leave("KA-1042", "CL", "2026-12-15", 9),
+             lambda: kt.create_it_ticket("KA-9999", "network", "VPN down")]:
+    try:
+        call()
+    except ValueError as exc:
+        print("tool_result (is_error=True):", exc)
+```
+{/* output:start */}
+```output
+tool_result (is_error=True): start_date 2026-11-20 is in the past
+tool_result (is_error=True): insufficient CL balance (5 days left)
+tool_result (is_error=True): unknown employee id 'KA-9999'
+```
+{/* output:end */}
+
+Each message tells the model *what to fix*: a date in the past, not enough balance (with the number left), an unknown ID. "Error 500" would leave it guessing.
+
+## 🧰 Designing tools for agents
+
+The model sees only a tool's **name, description and schema** — they're its user interface. Anthropic calls this the agent-computer interface, and it deserves as much care as a human UI:
+
+| Principle | Example |
+|---|---|
+| **Clear, distinct names** | `get_leave_balance`, not `hr_query`; avoid two tools that overlap |
+| **Descriptions that say when to use it** | "Submit a leave request (side effect!) … start_date is YYYY-MM-DD" |
+| **Strict schemas** | enums for `leave_type` and `priority`, min/max for `days`, required fields |
+| **Useful errors** | "insufficient CL balance (5 days left)" |
+| **Return what the model needs** | IDs, statuses and the facts to cite — not 5,000-row dumps |
+| **Mark side effects** | read-only vs acting tools; acting tools get confirmation and approval (10.4, 10.13) |
+| **Idempotency** | a retried `apply_leave` shouldn't file two requests — use request keys |
+| **Fewer, higher-level tools** | `apply_leave` that validates and files beats five low-level HRMS calls |
+
+## 🧠 ReAct, thinking and memory
+
+**ReAct** (Reason + Act, 2022) prompted models to interleave a *Thought*, an *Action* and an *Observation* in plain text, and parsed the actions out with regexes. Native tool calling — structured `tool_use` blocks — replaced the parsing; extended or **adaptive thinking** (8.9) gives the model room to reason between tool calls. The idea is the same: reason → act → observe → repeat.
+
+Agents need two kinds of **memory**:
+
+| Memory | Holds | Implemented as |
+|---|---|---|
+| **Short-term** (working) | this conversation: messages, tool calls, results | the `messages` list — persisted by a checkpointer (10.4) |
+| **Long-term** | facts and preferences across sessions, past episodes, learned procedures | a store or database the agent reads and writes through tools (10.8) |
+
+## 🧩 Workflow patterns
+
+Before reaching for an autonomous agent, check whether one of these **workflows** — where your code fixes the control flow — solves the problem. They're cheaper, faster and far easier to test.
+
+<Tabs>
+<TabItem value="chain" label="Prompt chaining">
+
+```mermaid
+flowchart LR
+  I["input"] --> A["LLM 1<br/>extract facts"] --> G{"gate<br/>(code check)"} --> B["LLM 2<br/>draft reply"] --> C["LLM 3<br/>translate"] --> O["output"]
+```
+
+Fixed sequence of steps, each using the previous output; code checks between steps. **Use for:** tasks that decompose cleanly — outline → check → write.
+
+</TabItem>
+<TabItem value="route" label="Routing">
+
+```mermaid
+flowchart LR
+  I["input"] --> R{"LLM or classifier<br/>routes"}
+  R --> A["leave specialist"]
+  R --> B["IT specialist"]
+  R --> C["expenses specialist"]
+```
+
+Classify the input, then send it to a specialised prompt, tool set or model (even a cheaper model for easy cases). **Use for:** distinct categories handled better separately.
+
+</TabItem>
+<TabItem value="parallel" label="Parallelization">
+
+```mermaid
+flowchart LR
+  I["input"] --> A["LLM: check policy"] & B["LLM: check tone"] & C["LLM: check PII"]
+  A & B & C --> AG["aggregate (code)"] --> O["output"]
+```
+
+Run independent subtasks at once (**sectioning**) or the same task several times and vote (**voting**, like self-consistency in 8.5). **Use for:** speed, or several independent checks.
+
+</TabItem>
+<TabItem value="orch" label="Orchestrator-workers">
+
+```mermaid
+flowchart LR
+  I["input"] --> O["orchestrator LLM<br/>plans subtasks"] --> W1["worker 1"] & W2["worker 2"] & W3["worker n"]
+  W1 & W2 & W3 --> S["synthesiser"] --> OUT["output"]
+```
+
+An LLM breaks the task into subtasks *it decides at run time* and delegates them. **Use for:** tasks whose parts can't be predicted — research across sources, code changes across files.
+
+</TabItem>
+<TabItem value="eval" label="Evaluator-optimizer">
+
+```mermaid
+flowchart LR
+  I["input"] --> G["generator LLM"] --> E{"evaluator LLM<br/>good enough?"}
+  E -- "no: feedback" --> G
+  E -- "yes" --> O["output"]
+```
+
+One LLM drafts, another critiques against clear criteria, repeat. **Use for:** tasks with clear quality criteria where iteration helps — translation, policy-compliant replies (10.8).
+
+</TabItem>
+</Tabs>
+
+## 📉 Why reliability and cost compound
+
+If each step succeeds with probability $p$ and an agent needs $n$ steps, the whole task succeeds with roughly $p^n$ (assuming independent errors and no recovery):
+
+```python title="reliability.py" run caption="Task success falls fast with the number of steps: even 95%-reliable steps give only about 36% success over 20 steps"
+import numpy as np
+import matplotlib.pyplot as plt
+
+steps = np.arange(1, 31)
+fig, ax = plt.subplots(figsize=(8, 3.6))
+for p, color in [(0.99, "#16a34a"), (0.95, "#2563eb"), (0.90, "#f97316"), (0.80, "#dc2626")]:
+    ax.plot(steps, p ** steps, color=color, lw=2.5, label=f"{p:.0%} per step")
+ax.set(xlabel="steps in the task", ylabel="P(task succeeds)", ylim=(0, 1.02))
+ax.legend()
+plt.tight_layout()
+plt.show()
+print({n: f"{0.95 ** n:.0%}" for n in (5, 10, 20)})
+```
+{/* output:start */}
+```output
+{5: '77%', 10: '60%', 20: '36%'}
+```
+<Figure src="/img/generated/10-agentic-ai-01-agent-foundations/fig-01.png" caption="Task success falls fast with the number of steps: even 95%-reliable steps give only about 36% success over 20 steps" />
+{/* output:end */}
+
+Fewer steps, better tools (one validated `apply_leave` instead of five raw calls), checks that catch errors early and the ability to **recover** from errors all push the curve up.
+
+Cost compounds too: every call resends the **whole conversation plus the tool definitions**, so input tokens grow with each step:
+
+```python title="token_growth.py" run
+answer, messages, usage = run_agent("Please apply 2 days of sick leave from 14 Dec.", verbose=False)
+df = pd.DataFrame(usage, columns=["input tokens", "output tokens"], index=pd.RangeIndex(1, len(usage) + 1, name="model call"))
+df["cumulative input"] = df["input tokens"].cumsum()
+df
+```
+{/* output:start */}
+<DataFrame data={{"kind": "DataFrame", "columns": ["input tokens", "output tokens", "cumulative input"], "index": ["1", "2", "3"], "indexName": "model call", "rows": [["576", "25", "576"], ["656", "42", "1232"], ["793", "38", "2025"]], "shape": [3, 3], "truncated": false}} />
+{/* output:end */}
+
+Total input grows roughly with the **square** of the number of steps. That's why long-running agents rely on **prompt caching** of the stable prefix (system prompt and tools, 8.9), trim or summarise old tool results (10.8, 10.14), and limit steps.
+
+## 🚦 When (not) to build an agent
+
+| Build an agent when… | Prefer a workflow or a single call when… |
+|---|---|
+| the steps depend on what you find along the way | the steps are known in advance |
+| the task is valuable enough to justify more latency and cost | it must be fast, cheap and predictable |
+| errors are recoverable or caught (tests, approvals, checks) | a wrong action is expensive and hard to undo |
+| you can give it good tools and clear success criteria | you can't evaluate whether it did the job |
+
+## 🔌 The same loop with the real API
+
+```python title="real_claude.py — needs ANTHROPIC_API_KEY"
+import anthropic
+client = anthropic.Anthropic()       # the only change: run_agent(...) is identical
+answer, messages, usage = run_agent("How many casual leaves do I have left, and can I carry them forward?")
+```
+
+For production, keep the loop but add: a step and token **budget**, **parallel** tool execution, **retries** with backoff for transient errors (8.3), **approval** before side effects (10.4), **tracing** of every step (10.12), and **prompt caching** of the system prompt and tools.
+
+:::interview
+**"What's the difference between a workflow and an agent, and how do you choose?"** A workflow's control flow is fixed in code; an agent's is chosen by the model at run time. Choose the workflow when you can predict the steps — it's cheaper, faster and testable. Use an agent when the path depends on intermediate results, with step limits, good tools, evaluation and approvals for risky actions.
+:::
+
+:::lab
+1. Add a `get_holidays(year)` tool to the kit (return a few public holidays) and its JSON Schema. What would a good description say about *when* to use it?
+2. Make `run_agent` execute independent tool calls in parallel with `concurrent.futures.ThreadPoolExecutor`. Does the output change?
+3. Add a token budget: stop with a polite message when cumulative input tokens exceed 3,000.
+4. With an API key, run the three scenarios with Claude. Compare its tool calls with the stand-in's.
+:::
+
+## ✅ Recap
+
+:::recap
+- An **agent** = LLM + tools + a loop toward a goal; **workflows** fix the path in code, **agents** choose it.
+- The loop: send tools → run `tool_use` blocks → return `tool_result`s → repeat until `end_turn` or a **step limit**.
+- Request **independent** tool calls together; feed **errors back** with `is_error` so the model can recover.
+- Good tools: clear names and descriptions, strict schemas, useful errors, marked side effects, idempotency.
+- Five workflow patterns: **chaining, routing, parallelization, orchestrator-workers, evaluator-optimizer**.
+- Reliability compounds as $p^n$ and input tokens grow with every step — keep agents short, well-tooled and cached.
+:::
+
+<Quiz
+  questions={[
+    {q: 'What makes a system an agent rather than a workflow?', options: ['It uses an LLM', 'The model decides which tools to call and when to stop', 'It has more than one prompt', 'It uses Python'], answer: 1, explain: 'In a workflow, your code fixes the path; in an agent, the model chooses it.'},
+    {q: 'The model returns stop_reason "tool_use" with two tool_use blocks. What should the loop do?', options: ['Run only the first', 'Run both and return both results in one user message', 'Stop', 'Ask the user'], answer: 1, explain: 'Independent calls can run in parallel; each result references its tool_use_id.'},
+    {q: 'A tool raises "insufficient CL balance (5 days left)". Best handling?', options: ['Crash the program', 'Return it as a tool_result with is_error so the model can respond', 'Retry the same call forever', 'Hide it'], answer: 1, explain: 'Useful errors let the model recover or explain.'},
+    {q: 'Each step is 95% reliable. Roughly how reliable is a 10-step task?', options: ['95%', '86%', '60%', '10%'], answer: 2, explain: '0.95^10 ≈ 0.60.'},
+    {q: 'Which workflow pattern fits "draft a reply, have a second model check it against the policy, revise until it passes"?', options: ['Routing', 'Parallelization', 'Evaluator-optimizer', 'Prompt chaining'], answer: 2, explain: 'A generator and an evaluator iterate on clear criteria.'},
+  ]}
+/>

@@ -1,0 +1,437 @@
+---
+title: "Agentic RAG & GraphRAG"
+sidebar_label: "10.7 · Agentic RAG & GraphRAG"
+hide_title: true
+part: 10
+module: "10.7"
+level: Advanced
+time: "120 min"
+sources: [agentic, extra]
+description: "Retrieval that thinks: corrective RAG as a LangGraph loop that grades evidence, rewrites colloquial queries (WFH, F&F, PF, PIP, Hinglish) and abstains when the handbook has no answer — measured against plain RAG; multi-hop, personalised answers that combine the HR system with policy text; and GraphRAG — a knowledge graph of handbook sections and entities with networkx, aggregation questions that top-k retrieval can't cover, and community detection for global summaries."
+goals:
+  - 'Explain how **agentic RAG** differs from a fixed retrieve-then-generate pipeline'
+  - 'Build a **corrective RAG** loop: grade, rewrite, retry, abstain — and measure it'
+  - 'Answer **multi-hop, personalised** questions that need several sources'
+  - 'Build a **knowledge graph** from documents and use it for aggregation questions'
+  - 'Use **communities** for global questions, and know when GraphRAG is worth its cost'
+---
+
+## 🔎 From pipeline to agent
+
+The RAG systems in Part 9 were **pipelines**: every question gets one retrieval, then generation. **Agentic RAG** makes retrieval a decision the system takes — and can revisit:
+
+| Decision | Pipeline RAG | Agentic RAG |
+|---|---|---|
+| Retrieve at all? | always | only when the question needs documents |
+| Which source? | one index | handbook, HR system, ticket history, web… chosen per question |
+| What query? | the user's words | rewritten, expanded or split into sub-questions |
+| Good enough? | whatever came back | **grade** the evidence; retry or abstain |
+| Done? | after one pass | after enough evidence for every part of the question |
+
+Two well-known recipes: **corrective RAG** (grade retrieved documents; if weak, rewrite or search elsewhere) and **self-RAG** (the model critiques its own retrieval and answer). Both are loops — a natural fit for LangGraph.
+
+## 🔁 Corrective RAG: grade, rewrite, retry, abstain
+
+Employees don't write like policy documents. "Can I WFH next week?", "When will I get my F&F?", "PF contribution kitna hai?" share few words with the handbook text, so keyword *and* embedding retrieval can miss. A corrective loop grades the top result and, if it doesn't cover the question, **rewrites** the query and tries again — then **abstains** if the evidence is still weak.
+
+```mermaid
+flowchart LR
+  S(["question"]) --> R["retrieve"] --> G{"grade:<br/>does the top section<br/>cover the question?"}
+  G -- "yes" --> A["answer with citation"]
+  G -- "no, not rewritten yet" --> W["rewrite query"] --> R
+  G -- "no, already rewritten" --> X["abstain:<br/>ask HR"]
+```
+
+In production, the grader and the rewriter are LLM calls ("Is this passage relevant? yes/no", "Rewrite this question in the handbook's terms"). Here they are a word-coverage check and a **domain glossary** — a small, auditable stand-in that many real systems also keep alongside the LLM:
+
+```python title="corrective_rag.py" run
+import re, sys
+from pathlib import Path
+from typing import Literal, TypedDict
+
+import pandas as pd
+from langgraph.graph import StateGraph, START, END
+
+sys.path.insert(0, str(Path("data").resolve().parents[1] / "examples" / "agent-kit"))
+import kaveri_tools as kt
+
+GLOSSARY = {"wfh": "work from home", "quit": "resign", "serve": "serve the notice period",
+            "f&f": "full and final settlement", "pf": "provident fund", "pip": "performance improvement plan",
+            "chatgpt": "consumer AI chatbots", "hike": "salary increments", "pl": "earned leave",
+            "mediclaim": "health insurance", "bond": "retention clause (repay)"}
+FILLER = {"have", "long", "will", "there", "all", "next", "happens", "need", "give", "much", "many", "does",
+          "into", "about", "kitna", "hai", "take", "after"}
+
+def terms(text: str) -> set[str]:
+    """Content words, cut to 4-letter stems; slang from the glossary is kept whole (it never appears in policies)."""
+    out = set()
+    for w in re.findall(r"[a-z0-9₹]+(?:&[a-z0-9]+)*", text.lower()):
+        if w in GLOSSARY:
+            out.add(w)
+        elif len(w) >= 3 and w not in kt.STOP and w not in FILLER:
+            out.add(w[:4])
+    return out
+
+def coverage(question: str, hit: dict) -> float:
+    """Share of the question's content words that appear in the retrieved section."""
+    q = terms(question)
+    return len(q & terms(hit["source"] + " " + hit["text"])) / max(len(q), 1)
+
+def rewrite(question: str) -> str:
+    out = question
+    for slang, formal in GLOSSARY.items():
+        out = re.sub(rf"(?<![\w&]){re.escape(slang)}(?![\w&])", formal, out, flags=re.I)
+    return out
+
+class RagState(TypedDict):
+    question: str
+    query: str
+    hit: dict
+    rewrites: int
+    answer: str
+
+def retrieve(s: RagState) -> dict:
+    hits = kt.search_handbook(s["query"], k=1)
+    return {"hit": hits[0] if hits else {"source": "", "text": "", "score": 0}}
+
+def grade(s: RagState) -> Literal["answer", "rewrite_query", "abstain"]:
+    if coverage(s["query"], s["hit"]) >= 0.6:
+        return "answer"
+    return "rewrite_query" if s["rewrites"] == 0 else "abstain"
+
+def rewrite_query(s: RagState) -> dict:
+    return {"query": rewrite(s["question"]), "rewrites": s["rewrites"] + 1}
+
+def answer(s: RagState) -> dict:
+    return {"answer": s["hit"]["source"]}                     # with an LLM: a grounded answer citing this section
+
+def abstain(s: RagState) -> dict:
+    return {"answer": "ABSTAIN"}
+
+g = StateGraph(RagState)
+for node in [retrieve, rewrite_query, answer, abstain]:
+    g.add_node(node)
+g.add_edge(START, "retrieve")
+g.add_conditional_edges("retrieve", grade)
+g.add_edge("rewrite_query", "retrieve")
+g.add_edge("answer", END); g.add_edge("abstain", END)
+crag = g.compile()
+
+print(rewrite("How long do I have to serve if I quit?"))
+print(rewrite("PF contribution kitna hai?"))
+```
+{/* output:start */}
+```output
+How long do I have to serve the notice period if I resign?
+provident fund contribution kitna hai?
+```
+{/* output:end */}
+
+Now compare it with plain retrieve-then-answer on 12 colloquial questions and the 4 questions the handbook can't answer:
+
+```python title="evaluate_crag.py" run rows=16
+CASES = [
+    ("Can I WFH all of next week?", "Full-week work from home"),
+    ("How long do I have to serve if I quit?", "Resignation and notice period"),
+    ("When will I get my F&F?", "Full and final settlement"),
+    ("PF contribution kitna hai?", "Provident fund and gratuity"),
+    ("What happens in a PIP?", "Performance improvement plan"),
+    ("Can I paste client code into ChatGPT?", "Use of AI tools"),
+    ("When is my hike decided?", "Increments and promotions"),
+    ("Can I encash my PL?", "Leave encashment"),
+    ("Does mediclaim cover my parents?", "Health insurance"),
+    ("Is there a bond if the company pays for my AWS certification?", "Retention clause"),
+    ("Who do I complain to about harassment?", "Respectful workplace"),
+    ("Do I get money for a desk at home?", "Equipment and allowances"),
+] + [(q, None) for q in ["Does the company offer pet insurance?", "What is the dress code for client visits?",
+                         "How many sabbatical months can I take after five years?", "Is there a gym membership reimbursement?"]]
+
+rows = []
+for question, target in CASES:
+    plain = kt.search_handbook(question, k=1)
+    plain_src = plain[0]["source"] if plain else "ABSTAIN"
+    out = crag.invoke({"question": question, "query": question, "rewrites": 0})
+    ok = lambda src: (src == "ABSTAIN") if target is None else src.endswith(target)
+    rows.append({"question": question, "answerable": target is not None, "plain RAG ✓": ok(plain_src),
+                 "corrective ✓": ok(out["answer"]), "rewrites": out["rewrites"]})
+res = pd.DataFrame(rows)
+print(res.groupby("answerable")[["plain RAG ✓", "corrective ✓"]].mean().rename(index={True: "answerable (12)", False: "not in handbook (4)"}))
+res
+```
+{/* output:start */}
+```output
+                     plain RAG ✓  corrective ✓
+answerable                                    
+not in handbook (4)     0.000000           1.0
+answerable (12)         0.583333           1.0
+```
+<DataFrame data={{"kind": "DataFrame", "columns": ["question", "answerable", "plain RAG ✓", "corrective ✓", "rewrites"], "index": ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15"], "indexName": "", "rows": [["Can I WFH all of next week?", "True", "True", "True", "1"], ["How long do I have to serve if I quit?", "True", "False", "True", "1"], ["When will I get my F&F?", "True", "False", "True", "1"], ["PF contribution kitna hai?", "True", "True", "True", "1"], ["What happens in a PIP?", "True", "True", "True", "0"], ["Can I paste client code into ChatGPT?", "True", "False", "True", "1"], ["When is my hike decided?", "True", "False", "True", "1"], ["Can I encash my PL?", "True", "False", "True", "1"], ["Does mediclaim cover my parents?", "True", "True", "True", "0"], ["Is there a bond if the company pays for my AWS certification?", "True", "True", "True", "1"], ["Who do I complain to about harassment?", "True", "True", "True", "0"], ["Do I get money for a desk at home?", "True", "True", "True", "0"], ["Does the company offer pet insurance?", "False", "False", "True", "1"], ["What is the dress code for client visits?", "False", "False", "True", "1"], ["How many sabbatical months can I take after five years?", "False", "False", "True", "1"], ["Is there a gym membership reimbursement?", "False", "False", "True", "1"]], "shape": [16, 5], "truncated": false}} />
+{/* output:end */}
+
+Plain RAG found the right section for 7 of the 12 colloquial questions and never abstains, so it "answered" all four unanswerable ones with an unrelated section. The corrective loop found all 12 — rewriting only when the first retrieval looked weak — and abstained on all 4. The trade-off is extra retrieval calls (and, with LLM graders, extra latency and cost), which is why the loop rewrites only when the grade fails.
+
+:::tip
+Log every rewrite and abstention. Rewrites show you the vocabulary your users actually use (add it to the glossary, the prompt or the documents); abstentions show you **gaps in the documents** — the HR team learns that people ask about sabbaticals and pet insurance.
+:::
+
+## 🧩 Multi-hop: personalised answers
+
+"How many days' notice do I need to give?" has no single answer in the handbook — it depends on the employee's **grade**. A pipeline retrieves the policy and leaves the user to work it out. An agent looks up the **profile first**, then reads the policy for that grade — two hops across two sources:
+
+```python title="multi_hop.py" run
+from langgraph.types import Send
+
+class HopState(TypedDict):
+    emp_id: str
+    question: str
+    profile: dict
+    evidence: dict
+    answer: str
+
+GRADE_DEPENDENT = {"notice": "notice period resignation", "class": "travel class by grade"}
+
+def needs_profile(s: HopState) -> Literal["fetch_profile", "retrieve_policy"]:
+    return "fetch_profile" if any(k in s["question"].lower() for k in GRADE_DEPENDENT) else "retrieve_policy"
+
+def fetch_profile(s: HopState) -> dict:                   # hop 1: the HR system
+    return {"profile": kt.get_employee(s["emp_id"])}
+
+def retrieve_policy(s: HopState) -> dict:                 # hop 2: the handbook
+    topic = next((v for k, v in GRADE_DEPENDENT.items() if k in s["question"].lower()), s["question"])
+    return {"evidence": kt.search_handbook(topic, k=1)[0]}
+
+def in_range(grade: str, lo: str, hi: str | None) -> bool:
+    g = int(grade[1:])
+    return int(lo) <= g and (hi is None or g <= int(hi))
+
+def personalise(s: HopState) -> dict:
+    text, grade = s["evidence"]["text"], s["profile"].get("grade")
+    if "notice" in s["question"].lower():
+        for days, lo, hi in re.findall(r"(\d+) days for (?:grades )?G(\d)(?:–G(\d)| and above)", text):
+            if in_range(grade, lo, hi or None):
+                return {"answer": f"{days} days — you're grade {grade}. [{s['evidence']['source']}]"}
+    if "class" in s["question"].lower():
+        for lo, hi, air, train in re.findall(r"\| G(\d)(?:–G(\d)| and above) \| ([^|]+) \| ([^|]+) \|", text):
+            if in_range(grade, lo, hi or None):
+                mode = "train" if "train" in s["question"].lower() else "air"
+                return {"answer": f"{(train if mode == 'train' else air).strip()} — you're grade {grade}. [{s['evidence']['source']}]"}
+    return {"answer": "See " + s["evidence"]["source"]}
+
+g = StateGraph(HopState)
+for node in [fetch_profile, retrieve_policy, personalise]:
+    g.add_node(node)
+g.add_conditional_edges(START, needs_profile)
+g.add_edge("fetch_profile", "retrieve_policy")
+g.add_edge("retrieve_policy", "personalise")
+g.add_edge("personalise", END)
+hops = g.compile()
+
+print("Plain RAG:", kt.search_handbook("How many days' notice do I need to give?", k=1)[0]["text"][:150], "…\n")
+for emp, q in [("KA-1042", "How many days' notice do I need to give?"),
+               ("KA-1004", "How many days' notice do I need to give?"),
+               ("KA-1042", "Which train class can I book for my Bengaluru trip?"),
+               ("KA-1003", "Which travel class can I fly for a 5-hour flight?")]:
+    out = hops.invoke({"emp_id": emp, "question": q})
+    print(f"{out['profile']['name']:<17} ({out['profile']['grade']}) {q}\n   → {out['answer']}")
+```
+{/* output:start */}
+```output
+Plain RAG: Resignations are submitted in HRMS. The notice period is 60 days for grades G1–G5 and 90 days for G6 and above (15 days during probation). The notice  …
+
+Priya Raman       (G3) How many days' notice do I need to give?
+   → 60 days — you're grade G3. [Exit Policy › Resignation and notice period]
+Rajesh Iyer       (G6) How many days' notice do I need to give?
+   → 90 days — you're grade G6. [Exit Policy › Resignation and notice period]
+Priya Raman       (G3) Which train class can I book for my Bengaluru trip?
+   → 3AC — you're grade G3. [Travel and Expense Policy › Travel class by grade]
+Farah Siddiqui    (G7) Which travel class can I fly for a 5-hour flight?
+   → Business for flights over 4 hours, otherwise economy — you're grade G7. [Travel and Expense Policy › Travel class by grade]
+```
+{/* output:end */}
+
+The plain answer is correct but generic; the agentic one is correct **for this employee**, because it combined two sources in the right order. With an LLM, the planning step ("what do I need to know first?") and the final reading are model calls; the shape of the graph stays the same. (The last answer is deliberately incomplete: grade G7's rule depends on flight length, which this simple parser ignores — a real model would read the whole rule.)
+
+## 🕸️ GraphRAG: retrieval over a knowledge graph
+
+Top-k retrieval answers **local** questions well ("what is the hotel limit?"). It struggles with **aggregation** and **global** questions — "What can I do in HRMS?", "Which processes need the department head?", "What are the main themes of our policies?" — whose answers are spread over many sections. **GraphRAG** first turns the documents into a **knowledge graph** of entities and relationships, then answers by traversing and summarising the graph.
+
+```mermaid
+flowchart LR
+  D["documents"] --> E["extract entities<br/>& relations (LLM)"] --> KG[("knowledge graph")]
+  KG --> C["detect communities"] --> S["summarise each<br/>community (LLM)"]
+  Q["question"] --> L{"local or global?"}
+  L -- "local: about specific entities" --> N["entity neighbourhood<br/>+ linked text"]
+  L -- "global: themes, 'all X'" --> S
+  N & S --> A["answer"]
+  KG --> N
+```
+
+Here, entity extraction uses a **gazetteer** (a list of known names and patterns) — in GraphRAG an LLM extracts entities and relations from every chunk, which is accurate but costly. Nodes are handbook **sections** and **entities**; an edge means "this section mentions this entity":
+
+```python title="build_graph.py" run
+import networkx as nx
+
+ENTITIES = {
+    "role": {"reporting manager": r"reporting manager|\bmanager\b", "department head": r"department head",
+             "CFO": r"\bCFO\b", "HR": r"\bHR\b", "security team": r"security team", "Internal Committee": r"Internal Committee|\bIC\b",
+             "IT helpdesk": r"helpdesk"},
+    "system": {"HRMS": r"\bHRMS\b", "Travel portal": r"Travel portal", "Expense portal": r"Expense portal",
+               "approved AI assistant": r"approved AI assistant|enterprise AI tools"},
+    "leave": {"casual leave": r"casual leave|\bCL\b", "sick leave": r"sick leave|\bSL\b", "earned leave": r"earned leave|\bEL\b",
+              "maternity leave": r"maternity", "paternity leave": r"paternity"},
+    "money": {"salary": r"salary", "reimbursement": r"reimburs", "allowance": r"allowance", "insurance": r"insurance"},
+    "grade": {f"G{i}": None for i in range(1, 9)},
+}
+
+def grades_in(text):
+    found = set()
+    for lo, hi in re.findall(r"G(\d)\s*(?:–|-|to)\s*G(\d)", text):
+        found |= {f"G{i}" for i in range(int(lo), int(hi) + 1)}
+    for lo in re.findall(r"G(\d) and above", text):
+        found |= {f"G{i}" for i in range(int(lo), 9)}
+    return found
+
+KG = nx.Graph()
+for r in kt.CHUNKS.itertuples():
+    sec = f"{r.title} › {r.section}"
+    KG.add_node(sec, kind="section", doc=r.doc, text=r.text)
+    for kind, names in ENTITIES.items():
+        for name, pattern in names.items():
+            hit = (name in grades_in(r.text)) if kind == "grade" else re.search(pattern, r.text)
+            if hit:
+                KG.add_node(name, kind=kind)
+                KG.add_edge(sec, name)
+
+entities = [n for n, d in KG.nodes(data=True) if d["kind"] != "section"]
+print(f"{KG.number_of_nodes()} nodes ({len(entities)} entities, {KG.number_of_nodes() - len(entities)} sections), {KG.number_of_edges()} edges")
+pd.Series({e: KG.degree(e) for e in entities}).sort_values(ascending=False).head(8).rename("sections mentioning it").to_frame().T
+```
+{/* output:start */}
+```output
+69 nodes (26 entities, 43 sections), 85 edges
+```
+<DataFrame data={{"kind": "DataFrame", "columns": ["reporting manager", "HRMS", "salary", "reimbursement", "earned leave", "HR", "IT helpdesk", "G6"], "index": ["sections mentioning it"], "indexName": "", "rows": [["12", "11", "7", "6", "4", "4", "4", "3"]], "shape": [1, 8], "truncated": false}} />
+{/* output:end */}
+
+### Aggregation questions: graph vs top-k
+
+"What can I do in HRMS?" needs **every** section that mentions HRMS. Retrieval returns its top 3; the graph returns the entity's whole neighbourhood:
+
+```python title="aggregation.py" run
+def graph_answer(entity: str) -> list[str]:
+    return sorted(n for n in KG.neighbors(entity) if KG.nodes[n]["kind"] == "section")
+
+rows = []
+for entity, question in [("HRMS", "What can I do in HRMS?"),
+                         ("department head", "Which processes need the department head's approval?"),
+                         ("reporting manager", "What does my manager have to approve?")]:
+    relevant = set(graph_answer(entity))
+    top3 = {h["source"] for h in kt.search_handbook(question, k=3)}
+    rows.append({"question": question, "relevant sections": len(relevant),
+                 "top-3 retrieval found": len(top3 & relevant), "graph found": len(relevant)})
+display_df = pd.DataFrame(rows)
+print("\n".join(f"  • {s}" for s in graph_answer("HRMS")))
+display_df
+```
+{/* output:start */}
+```output
+  • Code of Conduct › Conflicts of interest
+  • Exit Policy › Resignation and notice period
+  • Hybrid Work and Work-from-Home Policy › Full-week work from home
+  • IT and Information Security Policy › Accounts and passwords
+  • Learning and Development Policy › Learning days
+  • Leave Policy › Applying for leave
+  • Leave Policy › Leave types and entitlement
+  • Onboarding Guide › Before day one
+  • Onboarding Guide › First week
+  • Payroll and Benefits › Salary payment
+  • Performance and Promotion Policy › Review cycles
+```
+<DataFrame data={{"kind": "DataFrame", "columns": ["question", "relevant sections", "top-3 retrieval found", "graph found"], "index": ["0", "1", "2"], "indexName": "", "rows": [["What can I do in HRMS?", "11", "3", "11"], ["Which processes need the department head's approval?", "3", "3", "3"], ["What does my manager have to approve?", "12", "3", "12"]], "shape": [3, 4], "truncated": false}} />
+{/* output:end */}
+
+Top-k is capped at k by design — it can never return all eleven HRMS sections — and its picks depend on wording. When only a few sections are relevant (the department head appears in three), top-k does fine. The graph lists them all, and an LLM would then summarise them ("In HRMS you apply for leave, upload medical certificates, submit resignations, …"). (Here the graph's sections are the ground truth by construction; with LLM extraction you'd also measure extraction quality.)
+
+### Communities for global questions
+
+For "What are the main areas of our HR policies?", GraphRAG groups the graph into **communities** of densely connected nodes, has an LLM write a summary of each, and answers global questions from those summaries. Louvain community detection on our graph:
+
+```python title="communities.py" run caption="The handbook as a knowledge graph: sections (small dots) linked to the entities they mention (labelled), coloured by Louvain community"
+import matplotlib.pyplot as plt
+from networkx.algorithms.community import louvain_communities
+
+KG.remove_nodes_from([n for n in list(KG) if KG.degree(n) == 0])      # sections that mention no known entity
+communities = sorted(louvain_communities(KG, seed=7, resolution=1.0), key=len, reverse=True)
+for i, com in enumerate(communities, 1):
+    ents = sorted((n for n in com if KG.nodes[n]["kind"] != "section"), key=KG.degree, reverse=True)[:5]
+    docs = pd.Series([KG.nodes[n]["doc"] for n in com if KG.nodes[n]["kind"] == "section"]).value_counts().index[:3].tolist()
+    print(f"community {i} ({len(com)} nodes) · entities: {', '.join(ents)} · mostly from: {', '.join(docs)}")
+
+palette = ["#2563eb", "#16a34a", "#f97316", "#a855f7", "#e11d48", "#0891b2", "#ca8a04", "#64748b"]
+color = {n: palette[i % len(palette)] for i, com in enumerate(communities) for n in com}
+pos = nx.spring_layout(KG, seed=3, k=0.35)
+fig, ax = plt.subplots(figsize=(10, 7))
+nx.draw_networkx_edges(KG, pos, alpha=0.15, ax=ax)
+sec = [n for n in KG if KG.nodes[n]["kind"] == "section"]
+ent = [n for n in KG if KG.nodes[n]["kind"] != "section"]
+nx.draw_networkx_nodes(KG, pos, nodelist=sec, node_size=25, node_color=[color[n] for n in sec], ax=ax)
+nx.draw_networkx_nodes(KG, pos, nodelist=ent, node_size=[60 + 25 * KG.degree(n) for n in ent],
+                       node_color=[color[n] for n in ent], edgecolors="white", ax=ax)
+nx.draw_networkx_labels(KG, pos, labels={n: n for n in ent}, font_size=8, ax=ax)
+ax.axis("off")
+plt.tight_layout()
+plt.show()
+```
+{/* output:start */}
+```output
+community 1 (11 nodes) · entities: salary, earned leave, casual leave, sick leave · mostly from: leave-policy, performance-review, exit-policy
+community 2 (11 nodes) · entities: G4, G8, G5, G7, G6 · mostly from: payroll-benefits, travel-expense, exit-policy
+community 3 (9 nodes) · entities: HRMS, HR · mostly from: onboarding, performance-review, payroll-benefits
+community 4 (9 nodes) · entities: reimbursement, IT helpdesk, allowance · mostly from: it-security, work-from-home, travel-expense
+community 5 (7 nodes) · entities: reporting manager, security team · mostly from: onboarding, exit-policy, it-helpdesk
+community 6 (7 nodes) · entities: department head, Expense portal, CFO, Travel portal · mostly from: travel-expense, work-from-home
+community 7 (2 nodes) · entities: Internal Committee · mostly from: code-of-conduct
+community 8 (2 nodes) · entities: approved AI assistant · mostly from: it-security
+community 9 (2 nodes) · entities: insurance · mostly from: payroll-benefits
+```
+<Figure src="/img/generated/10-agentic-ai-07-agentic-rag-graphrag/fig-01.png" caption="The handbook as a knowledge graph: sections (small dots) linked to the entities they mention (labelled), coloured by Louvain community" />
+{/* output:end */}
+
+The communities line up with recognisable themes — leave and pay, grade-based rules, HR processes in HRMS, IT and allowances, travel approvals (department head, CFO, travel and expense portals) — without anyone labelling them. In GraphRAG, each community's summary becomes the unit of retrieval for global questions.
+
+| Approach | Strength | Cost / caveat |
+|---|---|---|
+| Plain (vector/hybrid) RAG | fast, cheap, great for local facts | misses aggregation and multi-hop questions |
+| Agentic RAG (grade, rewrite, multi-hop) | robust to phrasing; combines sources; abstains | more calls and latency per question |
+| GraphRAG (Microsoft GraphRAG, LightRAG, Neo4j + LLM) | aggregation, relationships, global themes | expensive LLM extraction over the whole corpus; graph must be rebuilt as documents change |
+
+:::interview
+**"Your RAG bot answers simple lookups well but fails on 'list all…' and 'how does X relate to Y' questions. What would you change?"** Those are aggregation and multi-hop questions: top-k retrieval caps the evidence and can't follow relationships. Add query decomposition and iterative retrieval (agentic RAG) for multi-hop, and a knowledge graph — entities and relations extracted from the documents — for aggregation and relationship questions, with community summaries for global ones. Measure each on its own question type.
+:::
+
+:::lab
+1. Add five colloquial questions of your own (try Tanglish: "leave balance evlo irukku?") and grow the glossary until the corrective loop handles them. Which ones need an LLM rewrite instead?
+2. Make the grader check the **top 3** sections, not just the first. Does accuracy change?
+3. Extend the multi-hop graph with the employee's **location** for questions like "What's my hotel limit?" (metro vs non-metro, Travel and Expense Policy).
+4. Add relation types to the graph (e.g. `approves`, `submitted_in`) by matching patterns like "approval from the X" — and answer "Who approves international travel?" by following `approves` edges.
+:::
+
+## ✅ Recap
+
+:::recap
+- **Agentic RAG** decides whether, where and how to retrieve, grades the evidence, and loops or abstains.
+- **Corrective RAG** (grade → rewrite → retry → abstain) fixed 5 colloquial misses and all 4 unanswerable cases here.
+- **Multi-hop** agents combine sources in order — profile first, then policy — for personalised answers.
+- **GraphRAG** builds a knowledge graph; it answers **aggregation** and **relationship** questions that top-k can't, and uses **community summaries** for global questions.
+- Each step adds cost; route only the question types that need it.
+:::
+
+<Quiz
+  questions={[
+    {q: 'What does a corrective RAG loop do when the retrieved section doesn\'t cover the question?', options: ['Answers anyway', 'Rewrites the query and retrieves again, then abstains if still weak', 'Increases temperature', 'Fine-tunes the model'], answer: 1, explain: 'Grade, rewrite, retry, abstain.'},
+    {q: 'Why did plain RAG get the unanswerable questions wrong?', options: ['It was too slow', 'It always returns its top result, so it never abstains', 'The index was empty', 'BM25 can\'t read questions'], answer: 1, explain: 'Without a relevance check there is no way to say "not covered".'},
+    {q: '"How many days\' notice do I need to give?" needs the employee\'s grade. This makes it…', options: ['A local question', 'A multi-hop question across the HR system and the handbook', 'A global question', 'Unanswerable'], answer: 1, explain: 'First fetch the profile, then read the grade-specific rule.'},
+    {q: 'Which question benefits most from GraphRAG?', options: ['What is the hotel limit in Pune?', 'List every process that involves HRMS', 'What is the helpdesk extension?', 'When is salary paid?'], answer: 1, explain: 'Aggregation over many sections — top-k caps the evidence.'},
+    {q: 'What is the main cost of GraphRAG?', options: ['Vector storage', 'LLM-based entity and relation extraction over the whole corpus, redone as documents change', 'Slower keyword search', 'It needs GPUs to query'], answer: 1, explain: 'Indexing is expensive; querying is cheap.'},
+  ]}
+/>

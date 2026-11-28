@@ -1,0 +1,48 @@
+---
+title: "Building & Shipping LLM Applications"
+sidebar_label: "📍 Part 9 Overview"
+hide_title: true
+part: 9
+description: "From a model to a product: embeddings and semantic search, vector databases, retrieval-augmented generation (RAG) from basic to advanced, LangChain and LlamaIndex, multimodal models, end-to-end apps with Streamlit, Gradio and FastAPI, security and guardrails, evaluation, and fine-tuning with LoRA."
+---
+
+<PartOverview part={9} />
+
+## 🔎 Why retrieval is the heart of most LLM apps
+
+An LLM knows what was in its training data — not your HR policies, product catalogue, contracts or last week's tickets. **Retrieval-augmented generation (RAG)** fixes that: find the relevant passages in *your* documents, put them in the context, and have the model answer from them with citations. Most enterprise "chat with your data" assistants are RAG systems.
+
+```mermaid
+flowchart LR
+  subgraph OFF["Indexing (offline)"]
+    D["documents"] --> C["chunk"] --> E["embed"] --> V[("vector store<br/>+ keyword index")]
+  end
+  subgraph ON["Answering (per question)"]
+    Q["question"] --> R["retrieve<br/>hybrid search"] --> RR["rerank / filter"] --> P["prompt with<br/>cited passages"] --> L["LLM"] --> A["answer + citations"]
+  end
+  V --> R
+```
+
+<Flow
+  title="🗺️ The path through this part"
+  steps={[
+    {icon: '🧭', title: 'Embeddings', text: '9.1', detail: 'Sentence embeddings, similarity, and semantic vs keyword search measured on a real eval set.'},
+    {icon: '🗄️', title: 'Vector DBs', text: '9.2', detail: 'Exact vs approximate nearest-neighbour search (FAISS, HNSW), Chroma, Qdrant, pgvector.'},
+    {icon: '📚', title: 'RAG', text: '9.3', detail: 'Chunking, retrieval, grounded prompts with citations, and saying "I don\'t know".'},
+    {icon: '🚀', title: 'Advanced RAG', text: '9.4', detail: 'Hybrid search, reranking, query rewriting, contextual chunks, metadata filters.'},
+    {icon: '🦜', title: 'Frameworks', text: '9.5', detail: 'LangChain and LlamaIndex building blocks.'},
+    {icon: '🖼️', title: 'Multimodal', text: '9.6', detail: 'Images, PDFs, charts and audio with LLMs.'},
+    {icon: '🖥️', title: 'Apps', text: '9.7', detail: 'Streamlit, Gradio and FastAPI front ends and back ends.'},
+    {icon: '🛡️', title: 'Security', text: '9.8', detail: 'Prompt injection, data leakage, PII and guardrails.'},
+    {icon: '📏', title: 'Evaluation', text: '9.9', detail: 'Retrieval and answer metrics, faithfulness, RAG evaluation tools.'},
+    {icon: '🎯', title: 'Fine-tuning', text: '9.10', detail: 'When to fine-tune; LoRA built and trained from scratch; QLoRA and PEFT.'},
+  ]}
+/>
+
+## 📚 The running example: an employee handbook assistant
+
+Most modules use one realistic corpus: the **Kaveri Analytics Employee Handbook** — 11 policy documents (leave, hybrid work, travel and expenses, IT security, code of conduct, performance, payroll and benefits, learning, onboarding, exit, IT helpdesk) for an invented Chennai-based analytics company — plus an **evaluation set** of 34 employee questions with reference answers and source sections, including 4 questions the handbook **cannot** answer. Generate it with `python scripts/data/make_handbook.py`; the files are in `static/data/handbook/`.
+
+:::info[Running the code]
+Retrieval, indexing, chunking, evaluation, security filters and fine-tuning mechanics all run here with real outputs. Steps that call a hosted LLM or download a pretrained embedding model need internet and (for APIs) a key — they're shown as code for your machine. Where a runnable stand-in is used (for example, a small classic embedding model instead of a modern one), the page says so.
+:::

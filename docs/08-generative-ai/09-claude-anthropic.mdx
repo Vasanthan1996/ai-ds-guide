@@ -1,0 +1,239 @@
+---
+title: "Claude & the Anthropic Platform"
+sidebar_label: "8.9 · Claude & Anthropic"
+hide_title: true
+part: 8
+module: "8.9"
+level: Intermediate
+time: "100 min"
+sources: [agentic, extra]
+description: "A practical tour of Claude for builders: the current model family and how to choose, where Claude is available, the Messages API, adaptive thinking and the effort parameter, tool use with your own and Anthropic-run tools, structured outputs, prompt caching, the Batch API, documents and vision, Claude Code and agents, and Claude-specific prompting advice — checked against Anthropic's documentation in November 2026."
+goals:
+  - 'Choose between **Claude Fable, Opus, Sonnet and Haiku** for a workload'
+  - 'Call the **Messages API** with **adaptive thinking** and the right **effort** level'
+  - 'Use **tools** (your own and server tools), **structured outputs** and **prompt caching**'
+  - 'Cut costs with the **Batch API** and caching; handle documents and images'
+  - 'Know where **Claude Code**, the **Agent SDK** and cloud platforms fit'
+---
+
+:::info[Checked November 2026]
+Model names, prices and parameters on this page come from Anthropic's documentation at [platform.claude.com/docs](https://platform.claude.com/docs/en/models/overview) as of November 2026. Anthropic updates models regularly — confirm on the models and pricing pages before you deploy. The code needs an API key from the [Claude Console](https://platform.claude.com/) and isn't executed here.
+:::
+
+## 🟠 The Claude model family
+
+| | Claude Fable 5.2 | Claude Opus 5.5 | Claude Sonnet 5.5 | Claude Haiku 5.5 |
+|---|---|---|---|---|
+| Best for | demanding reasoning, long-horizon agentic work | most workloads; long-running agentic coding and knowledge work | the best combination of speed and intelligence | high-volume, latency-sensitive tasks: classification, extraction, routing |
+| API model ID | `claude-fable-5-2` | `claude-opus-5-5` | `claude-sonnet-5-5` | `claude-haiku-5-5` |
+| Price (per million input / output tokens) | $8 / $40 | $4 / $20 | $2 / $10 | from $0.10 / from $0.50 |
+| Latency | moderate | moderate | fast | fastest |
+| Context window · max output | 1M · 128K tokens | 1M · 128K tokens | 1M · 128K tokens | 1M · 128K tokens |
+| Default effort | high | medium | high | medium |
+
+All current models take text and images as input, handle many languages and support tool use; their reliable knowledge runs to mid-2026. Anthropic's own guidance: **start with Opus 5.5** if unsure, move to **Fable 5.2** when your evaluations show you need more, and use **Sonnet 5.5** or **Haiku 5.5** where speed and cost dominate. (A related model, Claude Mythos 5.2, is available only to verified organisations.)
+
+:::tip[Choose with your evals, not by name]
+Run your evaluation set (8.8) on two or three models at two effort levels and pick the cheapest combination that meets your quality bar. Many production systems mix models: Haiku for routing and extraction, Sonnet or Opus for the hard cases.
+:::
+
+## 🌐 Where Claude runs
+
+| Surface | For |
+|---|---|
+| **Claude apps** (web, desktop, mobile) | everyday work: chat, documents, research, projects |
+| **Claude API** + [Claude Console](https://platform.claude.com/) | developers: keys, usage, a prompt workbench, evaluations |
+| **Cloud platforms** — Amazon Bedrock, Google Cloud, Microsoft Foundry | using Claude inside your existing cloud account, billing and data controls |
+| **Claude Code** | agentic coding in the terminal, IDE and desktop (Part 13) |
+| **Claude Agent SDK** | building your own agents on the same harness that powers Claude Code (Part 10) |
+
+## 💬 The Messages API in one call
+
+```python title="claude_messages.py — pip install anthropic"
+import anthropic
+
+client = anthropic.Anthropic()                    # reads ANTHROPIC_API_KEY
+response = client.messages.create(
+    model="claude-opus-5-5",
+    max_tokens=4096,                              # hard cap on output, including thinking
+    system="You are a data-science tutor for working professionals in India. Use simple English and short examples.",
+    messages=[{"role": "user", "content": "When should I use median instead of mean? Give a salary example."}],
+)
+for block in response.content:
+    if block.type == "text":
+        print(block.text)
+print(response.stop_reason, response.usage)
+```
+
+## 🧠 Adaptive thinking and effort
+
+Current Claude models **think adaptively by default**: they decide when and how much to reason before answering. You steer this with the **effort** parameter — `low`, `medium`, `high`, `xhigh` or `max` — which affects all output tokens: thinking, text and tool calls.
+
+| Effort | Use for |
+|---|---|
+| `low` | simple, high-volume tasks; chat; sub-agents where speed matters |
+| `medium` | balanced default for many agentic tasks (default on Opus 5.5 and Haiku 5.5) |
+| `high` | complex reasoning, difficult coding (default on Fable 5.2 and Sonnet 5.5) |
+| `xhigh` | long-running agentic and coding tasks |
+| `max` | the hardest problems, when cost and time matter less |
+
+```python title="claude_effort_thinking.py"
+response = client.messages.create(
+    model="claude-opus-5-5",
+    max_tokens=16000,                                         # leave room: thinking counts towards max_tokens
+    output_config={"effort": "high"},
+    thinking={"type": "adaptive", "display": "summarized"},   # return a summary of the reasoning (hidden by default)
+    messages=[{"role": "user", "content": "A plan costs ₹799/month; a customer switches to ₹599 on day 18 of 30, "
+                                          "prorated daily. What do they pay this month?"}],
+)
+for block in response.content:
+    if block.type == "thinking":
+        print("Thinking summary:", block.thinking)
+    elif block.type == "text":
+        print("Answer:", block.text)
+```
+
+Practical notes from the documentation: set effort **explicitly** rather than relying on defaults; run an **effort sweep** on your evals (lower effort is often good enough and much cheaper); prompt for **response length** directly, since effort mainly changes how much the model thinks; and keep effort constant within a conversation that relies on prompt caching.
+
+## 🔧 Tools
+
+Claude supports three kinds of tools:
+
+| Kind | Who runs it | Examples |
+|---|---|---|
+| **Your own tools** | your code | `get_order`, `run_sql`, `send_email` — the loop from 8.7 |
+| **Anthropic-schema client tools** | your code, with a schema Claude was trained on | bash, text editor, memory, computer use |
+| **Server tools** | Anthropic's infrastructure | web search, web fetch, code execution, tool search, the MCP connector |
+
+Server tools need no handler code — Claude calls them and the results come back in the same response:
+
+```python title="claude_web_search.py"
+response = client.messages.create(
+    model="claude-opus-5-5",
+    max_tokens=4096,
+    tools=[{"type": "web_search_20260209", "name": "web_search"}],
+    messages=[{"role": "user", "content": "What changed in India's GST rates this year? Cite sources."}],
+)
+print(response.content)        # text blocks with citations to the pages found
+```
+
+For your own tools, add `"strict": True` to guarantee arguments match the schema, and consider the SDK's **tool runner**, which runs the call-execute-return loop for you. The **MCP connector** lets Claude use remote Model Context Protocol servers directly from the API (10.9).
+
+## 🧩 Structured outputs
+
+```python title="claude_structured_outputs.py"
+from pydantic import BaseModel
+
+class Lead(BaseModel):
+    name: str
+    email: str
+    course_interest: str
+    wants_demo: bool
+
+response = client.messages.parse(
+    model="claude-haiku-5-5",
+    max_tokens=1024,
+    messages=[{"role": "user", "content": "Extract the lead: 'Hi, I'm Priya (priya.r@example.com). "
+                                          "Interested in your data analytics batch — can I attend a demo class on Saturday?'"}],
+    output_format=Lead,
+)
+print(response.parsed_output)            # Lead(name='Priya', ...) — validated against the schema
+```
+
+Without the SDK helper, pass a JSON Schema in `output_config={"format": {"type": "json_schema", "schema": ...}}` to `messages.create` and parse the text yourself. Some schema features (numeric ranges, string lengths, recursive schemas) aren't enforced by the decoder — the SDK moves them into descriptions and still validates them — so keep Pydantic checks in place (8.7).
+
+## ⚡ Prompt caching
+
+Mark a stable prefix for caching and later requests that start with the same content are cheaper and faster:
+
+```python title="claude_prompt_caching.py"
+policy_handbook = open("hr_policies.md").read()        # e.g. 30,000 tokens reused on every question
+
+response = client.messages.create(
+    model="claude-sonnet-5-5",
+    max_tokens=1024,
+    system=[
+        {"type": "text", "text": "Answer employees' HR questions using only the handbook. Cite the section."},
+        {"type": "text", "text": policy_handbook, "cache_control": {"type": "ephemeral"}},   # cache up to here
+    ],
+    messages=[{"role": "user", "content": "How many casual leaves do I get in my first year?"}],
+)
+print(response.usage)        # cache_creation_input_tokens on the first call, cache_read_input_tokens afterwards
+```
+
+| Caching detail (Nov 2026) | Value |
+|---|---|
+| Lifetime | 5 minutes by default, refreshed on each use; optional 1-hour cache (`"ttl": "1h"`) |
+| Cache write price | 1.25× the input price (5-minute) or 2× (1-hour) |
+| Cache read price | 0.1× the input price in general; 0.05× on Opus 5.5 and Sonnet 5.5; 0.025× on Fable 5.2 |
+| Minimum cacheable prefix | 512 tokens on the current models |
+| Simpler option | a single top-level `cache_control` lets the API place the breakpoint automatically |
+
+## 📦 Batches, documents and more
+
+**Message Batches** process large volumes asynchronously (results within 24 hours, often much sooner) at **50% of the normal price** — ideal for nightly classification, extraction or evaluation runs:
+
+```python title="claude_batch.py"
+batch = client.messages.batches.create(requests=[
+    {"custom_id": f"ticket-{i}",
+     "params": {"model": "claude-haiku-5-5", "max_tokens": 50,
+                "messages": [{"role": "user", "content": f"Route this ticket to billing, delivery, technical, account or refund. "
+                                                         f"Answer with one word.\n<ticket>{t}</ticket>"}]}}
+    for i, t in enumerate(tickets)
+])
+print(batch.id, batch.processing_status)     # poll later, then fetch results by custom_id
+```
+
+| Capability | What it gives you |
+|---|---|
+| **PDFs and images** | read invoices, scanned forms, charts and screenshots directly in messages |
+| **Files API** | upload a document once and reference it across requests |
+| **Citations** | answers that point to the exact passages of the documents you supplied |
+| **Token counting** | `client.messages.count_tokens(...)` before sending |
+| **Streaming** | `client.messages.stream(...)` for responsive interfaces |
+| **Models API** | list models with their limits and capabilities programmatically |
+
+## 🤖 Claude for agents and coding
+
+- **Claude Code** is Anthropic's agentic coding tool: it reads a repository, edits files, runs commands and tests, and works through multi-step tasks — in a terminal, IDEs, the desktop app or the web. Project instructions live in a `CLAUDE.md` file (context engineering in practice, 8.6). Part 13 covers AI-assisted development.
+- The **Claude Agent SDK** exposes the same agent harness — tools, context management, permissions — for building your own agents in Python or TypeScript (Part 10).
+- **Claude Managed Agents** provide a built-in toolset that Claude uses autonomously within a session — an alternative to writing your own agent loop.
+
+## ✍️ Prompting Claude well
+
+Anthropic's [prompting best practices](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices) echo 8.4–8.6:
+
+1. **Be explicit and give context** — explain the purpose and the audience; Claude follows instructions precisely, so ask for what you actually want.
+2. **Use XML tags** to separate instructions, documents and examples.
+3. **Give examples** that match the output you want — models pay close attention to their details.
+4. **Long documents first**, question last; ask Claude to quote relevant passages before answering.
+5. **Control depth with effort** rather than "think step by step"; prompt for **length and format** directly.
+6. For agents, describe tools clearly and say when to use them — "use the tools to investigate before answering" encourages tool use; "use your judgement" keeps it conservative.
+
+:::lab
+1. Create a Console account and API key; run `claude_messages.py` with each model on the same three questions. Compare answers, latency and `usage`.
+2. Run your 8.8 eval set on Haiku 5.5 at `low` and `medium` effort and on Sonnet 5.5 at `medium`. Which is cheapest above your quality bar?
+3. Cache a long document and ask five questions; confirm from `usage` that later calls read from the cache.
+4. Submit 100 tickets through the Batch API and compare the cost with synchronous calls.
+:::
+
+## ✅ Recap
+
+:::recap
+- Current family (Nov 2026): **Fable 5.2** (hardest work), **Opus 5.5** (default choice), **Sonnet 5.5** (speed + intelligence), **Haiku 5.5** (high volume); 1M-token context, 128K output.
+- Claude is available in the apps, the **API/Console**, major **cloud platforms**, **Claude Code** and the **Agent SDK**.
+- **Adaptive thinking** is on by default; steer depth and cost with **effort** (low → max) and leave room in `max_tokens`.
+- Tools: your own (with `strict`), Anthropic-schema client tools, and **server tools** like web search and code execution; **MCP connector** for remote servers.
+- **Structured outputs** via `output_config` / `messages.parse`; **prompt caching** cuts cost and latency; **batches** halve the price.
+- Prompt with explicit context, XML tags, examples, documents first — and evaluate every choice.
+:::
+
+<Quiz
+  questions={[
+    {q: 'Which Claude model does Anthropic suggest starting with if you are unsure?', options: ['Claude Haiku 5.5', 'Claude Opus 5.5', 'Claude Fable 5.2', 'Any legacy model'], answer: 1, explain: 'Opus 5.5 for most workloads; Fable 5.2 when evals show you need more; Sonnet/Haiku for speed and cost.'},
+    {q: 'What is the effort parameter mainly for?', options: ['Choosing the language', 'Trading thoroughness (thinking, tool calls, detail) against speed and cost', 'Setting the context window', 'Enabling images'], answer: 1, explain: 'Effort affects all output tokens, including thinking.'},
+    {q: 'Why leave a large max_tokens when using higher effort?', options: ['It is free', 'Thinking tokens count towards max_tokens', 'It speeds up responses', 'It enables caching'], answer: 1, explain: 'A low cap can cut off the answer after long thinking.'},
+    {q: 'Server tools such as web search differ from your own tools because…', options: ['They need no handler code — Anthropic runs them', 'They are free', 'They only work in the Claude app', 'They cannot return citations'], answer: 0, explain: 'Results come back in the same response.'},
+    {q: 'A nightly job classifies 200,000 tickets; results are needed by morning. Cheapest suitable approach?', options: ['Synchronous calls with the largest model', 'The Message Batches API (50% off) with a small model', 'Streaming responses', 'Raising effort to max'], answer: 1, explain: 'Batches are asynchronous and half price; Haiku suits routing.'},
+  ]}
+/>

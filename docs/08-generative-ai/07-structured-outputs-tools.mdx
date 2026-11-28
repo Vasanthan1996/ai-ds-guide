@@ -1,0 +1,426 @@
+---
+title: "Structured Outputs & Function Calling"
+sidebar_label: "8.7 · Structured Outputs & Tools"
+hide_title: true
+part: 8
+module: "8.7"
+level: Intermediate
+time: "120 min"
+sources: [agentic, extra]
+description: "Getting machine-usable output from LLMs: JSON Schema and Pydantic models, validating and repairing model output, provider-enforced structured outputs, and function calling — the tool-use loop built and tested end to end with a scripted stand-in model, then the real Claude and OpenAI code — plus tool-design guidelines and security."
+goals:
+  - 'Define output contracts with **Pydantic** and **JSON Schema**'
+  - 'Validate model output, extract JSON robustly and build a **repair loop**'
+  - 'Use provider **structured outputs** that guarantee schema-valid JSON'
+  - 'Implement the **function-calling loop**: tool definitions, tool calls, tool results'
+  - 'Design **safe, well-described tools** and test the loop without an API key'
+---
+
+## 🧩 Why structure matters
+
+Free text is fine for people; programs need **predictable structure**. Extracting invoice fields, routing a ticket, filling a database row or deciding which API to call all require output your code can parse and trust. There are three levels of guarantee:
+
+| Approach | Guarantee |
+|---|---|
+| "Respond in JSON with keys …" in the prompt | usually works; sometimes extra text, missing keys or wrong types |
+| Prompt **+ validation + retry** in your code | invalid outputs are caught and repaired or rejected |
+| Provider **structured outputs** (constrained decoding) | the response is **guaranteed** to match your JSON Schema — you still validate business rules |
+
+## 📐 Contracts with Pydantic
+
+**Pydantic** models describe the data you expect; they generate a **JSON Schema** for the model and validate what comes back:
+
+```python title="invoice_model.py" run
+import json
+from datetime import date
+from typing import Literal, Optional
+from pydantic import BaseModel, Field, ValidationError
+
+class LineItem(BaseModel):
+    description: str
+    quantity: int = Field(ge=1)
+    unit_price: float = Field(ge=0)
+
+class Invoice(BaseModel):
+    vendor_name: str
+    invoice_number: str
+    invoice_date: date                                  # 'YYYY-MM-DD' strings are converted to dates
+    currency: Literal["INR", "USD", "EUR"]
+    gstin: Optional[str] = Field(default=None, description="15-character GST number if present")
+    line_items: list[LineItem]
+    total_amount: float = Field(ge=0)
+
+schema = Invoice.model_json_schema()
+print(json.dumps(schema, indent=1)[:900], "…")
+```
+{/* output:start */}
+```output
+{
+ "$defs": {
+  "LineItem": {
+   "properties": {
+    "description": {
+     "title": "Description",
+     "type": "string"
+    },
+    "quantity": {
+     "minimum": 1,
+     "title": "Quantity",
+     "type": "integer"
+    },
+    "unit_price": {
+     "minimum": 0,
+     "title": "Unit Price",
+     "type": "number"
+    }
+   },
+   "required": [
+    "description",
+    "quantity",
+    "unit_price"
+   ],
+   "title": "LineItem",
+   "type": "object"
+  }
+ },
+ "properties": {
+  "vendor_name": {
+   "title": "Vendor Name",
+   "type": "string"
+  },
+  "invoice_number": {
+   "title": "Invoice Number",
+   "type": "string"
+  },
+  "invoice_date": {
+   "format": "date",
+   "title": "Invoice Date",
+   "type": "string"
+  },
+  "currency": {
+   "enum": [
+    "INR",
+    "USD",
+    "EUR"
+   ],
+   "title": "Currency",
+   "type": "string"
+  },
+  "gstin": {
+   "anyOf": [
+    {
+     "type": "string"
+    },
+    {
+     "ty …
+```
+{/* output:end */}
+
+The schema (names, types, required fields, descriptions) is what you give the model — in the prompt, as a structured-output format, or as a tool's input schema.
+
+## ✅ Validate, extract, repair
+
+Even with good prompts, raw model text can arrive wrapped in prose, with wrong types or missing fields. Validation turns those into precise, fixable errors:
+
+```python title="validate_outputs.py" run
+import re
+
+samples = {
+    "valid": '{"vendor_name": "Kaveri Traders", "invoice_number": "KT/26/0412", "invoice_date": "2026-11-03", '
+             '"currency": "INR", "gstin": null, "line_items": [{"description": "Copper wire 2.5mm", "quantity": 4, '
+             '"unit_price": 1850}], "total_amount": 7400}',
+    "wrapped in prose": 'Here is the extracted data:\n```json\n{"vendor_name": "Kaveri Traders", "invoice_number": "KT/26/0412", '
+                        '"invoice_date": "2026-11-03", "currency": "INR", "line_items": [], "total_amount": 7400}\n```\nLet me know!',
+    "bad types": '{"vendor_name": "Kaveri Traders", "invoice_number": "KT/26/0412", "invoice_date": "3rd Nov", '
+                 '"currency": "Rs", "line_items": [{"description": "wire", "quantity": 0, "unit_price": 1850}], "total_amount": "7,400"}',
+}
+
+def extract_json(text: str) -> str:
+    """Pull the first {...} block out of a response (handles ```json fences and chatter)."""
+    match = re.search(r"\{.*\}", text, flags=re.DOTALL)
+    if not match:
+        raise ValueError("no JSON object found")
+    return match.group(0)
+
+for name, raw in samples.items():
+    try:
+        invoice = Invoice.model_validate_json(extract_json(raw))
+        print(f"✅ {name}: {invoice.vendor_name}, {invoice.invoice_date:%d %b %Y}, ₹{invoice.total_amount:,.0f}")
+    except ValidationError as err:
+        print(f"❌ {name}: {err.error_count()} problems")
+        for e in err.errors():
+            print(f"     {'.'.join(map(str, e['loc']))}: {e['msg']}")
+```
+{/* output:start */}
+```output
+✅ valid: Kaveri Traders, 03 Nov 2026, ₹7,400
+✅ wrapped in prose: Kaveri Traders, 03 Nov 2026, ₹7,400
+❌ bad types: 4 problems
+     invoice_date: Input should be a valid date or datetime, input is too short
+     currency: Input should be 'INR', 'USD' or 'EUR'
+     line_items.0.quantity: Input should be greater than or equal to 1
+     total_amount: Input should be a valid number, unable to parse string as a number
+```
+{/* output:end */}
+
+Each error names the field and the problem — exactly what a model needs to fix its answer. A **repair loop** sends the errors back:
+
+```python title="repair_prompt.py" run
+def repair_prompt(original_prompt: str, bad_output: str, err: ValidationError) -> str:
+    problems = "\n".join(f"- {'.'.join(map(str, e['loc']))}: {e['msg']}" for e in err.errors())
+    return (f"{original_prompt}\n\nYour previous answer was:\n<previous_answer>{bad_output}</previous_answer>\n\n"
+            f"It failed validation:\n{problems}\n\nReturn corrected JSON only. "
+            "If a value is genuinely not in the invoice, use null where allowed rather than guessing.")
+
+try:
+    Invoice.model_validate_json(extract_json(samples["bad types"]))
+except ValidationError as err:
+    print(repair_prompt("Extract the invoice fields as JSON matching the schema.", samples["bad types"], err)[-420:])
+```
+{/* output:start */}
+```output
+>
+
+It failed validation:
+- invoice_date: Input should be a valid date or datetime, input is too short
+- currency: Input should be 'INR', 'USD' or 'EUR'
+- line_items.0.quantity: Input should be greater than or equal to 1
+- total_amount: Input should be a valid number, unable to parse string as a number
+
+Return corrected JSON only. If a value is genuinely not in the invoice, use null where allowed rather than guessing.
+```
+{/* output:end */}
+
+Limit repairs to one or two attempts, then route the document to a person — and log failures, because they reveal prompt or schema problems.
+
+## 🔒 Provider-enforced structured outputs
+
+Modern APIs can **constrain decoding** so the output always matches a JSON Schema. With Claude you pass the schema in `output_config`, or let the SDK convert a Pydantic model; with OpenAI you pass a Pydantic model to `responses.parse` (needs an API key — run on your machine):
+
+```python title="claude_structured.py"
+import anthropic
+
+client = anthropic.Anthropic()
+response = client.messages.parse(
+    model="claude-sonnet-5-5",
+    max_tokens=2000,
+    messages=[{"role": "user", "content": f"Extract the invoice fields.\n<invoice>{invoice_text}</invoice>"}],
+    output_format=Invoice,                     # SDK sends it as output_config.format (a JSON Schema)
+)
+invoice = response.parsed_output              # an Invoice instance, already validated
+```
+
+```python title="openai_structured.py"
+from openai import OpenAI
+
+client = OpenAI()
+response = client.responses.parse(
+    model="gpt-6.2-sol",
+    input=f"Extract the invoice fields.\n<invoice>{invoice_text}</invoice>",
+    text_format=Invoice,
+)
+invoice = response.output_parsed
+```
+
+:::warning[Schema-valid is not the same as correct]
+Constrained decoding guarantees the **shape**, not the **truth**: a total that doesn't match the line items, or a date taken from the wrong field, is still possible. Keep business-rule checks in code (does the total equal the sum of line items? is the GSTIN format valid?) and design the schema to allow "not found" (nullable fields) so the model isn't forced to invent values. Some schema features (for example numeric ranges or recursive schemas) aren't supported by every provider's constrained decoding — check the docs and keep validating with Pydantic.
+:::
+
+## 🔧 Function calling (tool use)
+
+**Function calling** lets the model ask your code to do things it can't do alone: look up an order, query a database, call an API, run a calculation. The model never executes anything itself — it returns a **structured request**, your code runs it and sends back the **result**:
+
+```mermaid
+sequenceDiagram
+  participant U as User
+  participant A as Your app
+  participant M as LLM
+  participant T as Your tool (function / API)
+  U->>A: "Can I still return order SK-48213?"
+  A->>M: messages + tool definitions
+  M-->>A: tool call: get_order(order_id="SK-48213")
+  A->>T: run get_order("SK-48213")
+  T-->>A: {status: delivered, delivered_on: 2026-11-20, price: 2499}
+  A->>M: tool result
+  M-->>A: tool call: return_eligibility(delivered_on="2026-11-20")
+  A->>T: run it
+  T-->>A: {eligible: true, days_left: 1}
+  A->>M: tool result
+  M-->>A: final text answer
+  A->>U: "Yes — you have 1 day left to start a return…"
+```
+
+A **tool definition** has a name, a description (the model decides when to call based on it) and a JSON Schema for its inputs. Here are two tools with Pydantic-validated arguments and a dispatcher that **never trusts** the model's arguments blindly:
+
+```python title="tools.py" run
+from datetime import date
+
+ORDERS = {"SK-48213": {"status": "delivered", "delivered_on": "2026-11-20", "price": 2499, "product": "Bluetooth speaker"},
+          "SK-50077": {"status": "in transit", "delivered_on": None, "price": 15999, "product": "Smartwatch"}}
+TODAY = date(2026, 11, 26)
+
+class GetOrderArgs(BaseModel):
+    order_id: str = Field(pattern=r"^SK-\d{5}$", description="ShopKart order ID, e.g. SK-48213")
+
+class ReturnEligibilityArgs(BaseModel):
+    delivered_on: date = Field(description="Delivery date, YYYY-MM-DD")
+
+def get_order(args: GetOrderArgs):
+    order = ORDERS.get(args.order_id)
+    return order if order else {"error": f"order {args.order_id} not found"}
+
+def return_eligibility(args: ReturnEligibilityArgs, window_days=7):
+    days = (TODAY - args.delivered_on).days
+    return {"eligible": 0 <= days <= window_days, "days_since_delivery": days, "days_left": max(0, window_days - days)}
+
+TOOLS = {   # name → (argument model, function, description)
+    "get_order": (GetOrderArgs, get_order, "Look up an order's status, delivery date, price and product by order ID."),
+    "return_eligibility": (ReturnEligibilityArgs, return_eligibility, "Check whether a delivered order is still inside the 7-day return window."),
+}
+tool_definitions = [{"name": n, "description": d, "input_schema": m.model_json_schema()} for n, (m, _, d) in TOOLS.items()]
+print(json.dumps(tool_definitions[0], indent=1))
+
+def run_tool(name: str, raw_args: dict) -> dict:
+    """Validate arguments, run the tool, and always return something the model can read."""
+    if name not in TOOLS:
+        return {"error": f"unknown tool {name!r}"}
+    model, fn, _ = TOOLS[name]
+    try:
+        return fn(model.model_validate(raw_args))
+    except ValidationError as err:
+        return {"error": "invalid arguments", "details": [e["msg"] for e in err.errors()]}
+```
+{/* output:start */}
+```output
+{
+ "name": "get_order",
+ "description": "Look up an order's status, delivery date, price and product by order ID.",
+ "input_schema": {
+  "properties": {
+   "order_id": {
+    "description": "ShopKart order ID, e.g. SK-48213",
+    "pattern": "^SK-\\d{5}$",
+    "title": "Order Id",
+    "type": "string"
+   }
+  },
+  "required": [
+   "order_id"
+  ],
+  "title": "GetOrderArgs",
+  "type": "object"
+ }
+}
+```
+{/* output:end */}
+
+Now the **loop**. To test it without an API key we plug in a **scripted stand-in** for the LLM that returns a fixed sequence of responses in the same shape as Claude's API — the standard way to unit-test LLM applications. Swap in the real client and the loop is unchanged:
+
+```python title="tool_loop.py" run
+class ScriptedModel:
+    """Test double: replays canned responses shaped like Messages API replies (no AI involved)."""
+    def __init__(self, script):
+        self.script = list(script)
+    def create(self, messages, tools):
+        return self.script.pop(0)
+
+script = [
+    {"stop_reason": "tool_use", "content": [{"type": "tool_use", "id": "call_1", "name": "get_order", "input": {"order_id": "SK-48213"}}]},
+    {"stop_reason": "tool_use", "content": [{"type": "tool_use", "id": "call_2", "name": "return_eligibility", "input": {"delivered_on": "2026-11-20"}}]},
+    {"stop_reason": "end_turn", "content": [{"type": "text", "text": "<final answer written by the model from the tool results>"}]},
+]
+
+def agent_loop(model, user_message, max_steps=5):
+    messages = [{"role": "user", "content": user_message}]
+    for step in range(1, max_steps + 1):
+        reply = model.create(messages=messages, tools=tool_definitions)
+        messages.append({"role": "assistant", "content": reply["content"]})
+        if reply["stop_reason"] != "tool_use":
+            return next(b["text"] for b in reply["content"] if b["type"] == "text"), messages
+        results = []
+        for block in reply["content"]:
+            if block["type"] == "tool_use":
+                output = run_tool(block["name"], block["input"])
+                print(f"step {step}: {block['name']}({block['input']}) → {output}")
+                results.append({"type": "tool_result", "tool_use_id": block["id"], "content": json.dumps(output, default=str)})
+        messages.append({"role": "user", "content": results})
+    raise RuntimeError("too many steps")                       # always cap the loop
+
+answer, transcript = agent_loop(ScriptedModel(script), "Can I still return order SK-48213?")
+print("\nfinal:", answer, f"\nmessages exchanged: {len(transcript)}")
+print("\nbad arguments are caught, not executed:", run_tool("get_order", {"order_id": "DROP TABLE orders"}))
+```
+{/* output:start */}
+```output
+step 1: get_order({'order_id': 'SK-48213'}) → {'status': 'delivered', 'delivered_on': '2026-11-20', 'price': 2499, 'product': 'Bluetooth speaker'}
+step 2: return_eligibility({'delivered_on': '2026-11-20'}) → {'eligible': True, 'days_since_delivery': 6, 'days_left': 1}
+
+final: <final answer written by the model from the tool results> 
+messages exchanged: 6
+
+bad arguments are caught, not executed: {'error': 'invalid arguments', 'details': ["String should match pattern '^SK-\\d{5}$'"]}
+```
+{/* output:end */}
+
+The same loop with the real API (needs a key; the Anthropic SDK also offers a **tool runner** helper that runs this loop for you):
+
+```python title="claude_tool_loop.py"
+import anthropic
+
+client = anthropic.Anthropic()
+messages = [{"role": "user", "content": "Can I still return order SK-48213?"}]
+while True:
+    reply = client.messages.create(model="claude-sonnet-5-5", max_tokens=2000, tools=tool_definitions, messages=messages)
+    messages.append({"role": "assistant", "content": reply.content})
+    if reply.stop_reason != "tool_use":
+        print(next(b.text for b in reply.content if b.type == "text"))
+        break
+    results = [{"type": "tool_result", "tool_use_id": b.id, "content": json.dumps(run_tool(b.name, b.input), default=str)}
+               for b in reply.content if b.type == "tool_use"]
+    messages.append({"role": "user", "content": results})
+```
+
+Other variations you'll meet: **parallel tool calls** (several `tool_use` blocks in one reply — run them, return all results), `tool_choice` to force or forbid tool use, **strict** tool schemas (guaranteed-valid arguments), and **server-side tools** the provider runs for you, such as web search and code execution (8.9).
+
+## 🛠️ Designing good tools
+
+| Guideline | Why |
+|---|---|
+| **Clear names and descriptions** — say what it does, when to use it, what it returns | the model chooses tools from descriptions alone |
+| **Few, purposeful tools** rather than dozens of near-duplicates | less confusion, smaller context (8.6) |
+| **Typed, constrained inputs** (enums, patterns, formats) | fewer invalid calls; validate anyway |
+| **Return compact, relevant results** | big raw API responses flood the context |
+| **Errors as readable results** ("order not found", "date must be YYYY-MM-DD") | the model can recover instead of crashing |
+| **Idempotent, side-effect-aware design** | retries shouldn't double-charge or double-send |
+
+:::danger[Tools are where the risk is]
+A model with tools can take real actions. Give each tool the **least privilege** it needs (read-only where possible), validate every argument in code, require **human confirmation** for consequential actions (payments, emails, deletions), and never let tool inputs flow into SQL or shell commands without parameterisation. Treat tool *results* from the web or documents as untrusted data that may contain injected instructions (9.8).
+:::
+
+:::lab
+1. Add a business rule to `Invoice`: the total must equal the sum of quantity × unit price (Pydantic `model_validator`). Test it on the samples.
+2. Add a `cancel_order` tool that refuses orders already delivered and requires a `confirm: true` flag. Extend the script to call it.
+3. Make the stand-in model return an unknown tool name and invalid arguments. Does the loop recover gracefully?
+4. With an API key, run the real loop and compare the model's tool calls with the script.
+:::
+
+## ✅ Recap
+
+:::recap
+- Programs need **structured output**: define it with **Pydantic / JSON Schema**.
+- Always **validate**; extract JSON robustly; **repair** with the validation errors, then escalate to a person.
+- **Structured outputs** (constrained decoding) guarantee the shape — still check business rules and allow nulls.
+- **Function calling**: the model returns tool calls, your code runs them and returns results, in a **capped loop**.
+- Test LLM loops with **scripted stand-ins**; design tools with clear descriptions, typed inputs, compact results and readable errors.
+- Tools carry risk: **least privilege, argument validation, human confirmation**, untrusted results.
+:::
+
+<Quiz
+  questions={[
+    {q: 'With provider-enforced structured outputs, what is still your job?', options: ['Nothing — the output is always correct', 'Checking business rules and correctness, since only the shape is guaranteed', 'Parsing free text', 'Choosing the temperature'], answer: 1, explain: 'Schema-valid data can still be wrong.'},
+    {q: 'In function calling, who executes the function?', options: ['The LLM provider always', 'Your application code (for your own tools)', 'The user', 'Nobody — it is simulated'], answer: 1, explain: 'The model returns a structured request; your code runs it and returns the result.'},
+    {q: 'A tool receives invalid arguments from the model. Best behaviour?', options: ['Crash the app', 'Return a readable error result so the model can correct itself', 'Run it anyway', 'Silently ignore the call'], answer: 1, explain: 'Readable errors let the model recover.'},
+    {q: 'Why cap the number of steps in a tool-use loop?', options: ['APIs require it', 'To prevent runaway loops that waste money or repeat actions', 'To improve accuracy', 'To make JSON valid'], answer: 1, explain: 'Always bound loops in agentic code.'},
+    {q: 'What decides whether the model calls a tool?', options: ['The tool\'s Python code', 'Mainly the tool\'s name and description (plus tool_choice settings)', 'Random chance', 'The temperature only'], answer: 1, explain: 'Write descriptions that say what the tool does and when to use it.'},
+  ]}
+/>

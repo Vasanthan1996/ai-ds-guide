@@ -1,0 +1,303 @@
+---
+title: "No-Code Agents with Flowise (and After Flowise)"
+sidebar_label: "11.3 · Flowise & Visual Builders"
+hide_title: true
+part: 11
+module: "11.3"
+level: Intermediate
+time: "80 min"
+sources: [agentic, extra]
+description: "Visual agent builders through Flowise: chatflows and Agentflow V2 nodes (LLM, agent, retriever, condition, loop, human input, tools), real screenshots of a corrective agentic-RAG flow and a human-in-the-loop email flow, how they map to the LangGraph graphs of Part 10, Flowise's 2026 sunset and what it teaches about choosing tools, and migrating a flow to code — parsing the exported JSON, generating a LangGraph skeleton and running it."
+goals:
+  - 'Read a visual **agentflow** and map it to the agent patterns of Part 10'
+  - 'Understand Flowise''s **2026 sunset** and its consequences for users'
+  - 'Evaluate low-code AI tools for **maintenance, security and exit**'
+  - '**Migrate** a visual flow to code by parsing its JSON into a LangGraph graph'
+---
+
+## 🧱 Visual agent builders
+
+Visual builders put the graphs of Part 10 on a canvas: drag an **LLM** node, an **Agent** node with tools, a **Retriever**, a **Condition**, a **Loop** and a **Human Input** node; connect them; chat with the result in a side panel; deploy it as an API or an embeddable chat widget. **Flowise** (Node.js, built on LangChain.js), **Langflow** (Python) and **Dify** are the best-known open-source examples; n8n's AI nodes (11.1) cover similar ground inside a general automation tool.
+
+| Flowise node (Agentflow V2) | Part 10 equivalent |
+|---|---|
+| **Start** | graph input / `START` (10.3) |
+| **LLM** | a single model call node |
+| **Agent** (with tools, knowledge, memory) | `create_agent` / tool-calling loop (10.1–10.2) |
+| **Condition** / **Condition Agent** | conditional edge with code / with an LLM classifier (10.3) |
+| **Loop** | cycle back to an earlier node with a max count (10.4) |
+| **Human Input** | `interrupt()` with proceed / reject (10.4) |
+| **Retriever** | vector-store retrieval (9.2–9.4) |
+| **Iteration**, **Execute Flow** | `Send` map-reduce, sub-graphs |
+
+## 📸 Two agentflows
+
+Flowise ships templates for common patterns. Loaded into Flowise 3.1.4 (the warning badges mean "add credentials" — no API keys were configured):
+
+<Figure src="/img/screenshots/flowise-agentic-rag.png" caption="Flowise's 'Agentic RAG' agentflow (real screenshot): a condition agent checks whether the query is in scope, the query is rewritten, documents are retrieved and graded, and if they're not relevant the question is regenerated and the flow loops back — corrective RAG from 10.7." />
+
+<Figure src="/img/screenshots/flowise-human-in-the-loop.png" caption="The 'Human In The Loop' agentflow (real screenshot): an agent drafts an email reply, a Human Input node lets a person proceed or reject, rejection loops back to the agent with feedback, and approval leads to the Send Email tool — 10.4's approval pattern." />
+
+The templates use an OpenAI model by default; every LLM, Agent and Condition Agent node has a model selector where you can choose Anthropic's Claude models instead.
+
+## 🌅 Flowise's sunset
+
+<Figure src="/img/screenshots/flowise-agentflows-list.png" caption="Flowise 3.1.4 with its own 'We're sunsetting Flowise' banner (real screenshot)." />
+
+Flowise was one of the most popular open-source AI builders (about 55,000 GitHub stars) and was acquired by Workday in August 2025. On **29 July 2026** the team announced its wind-down:
+
+| Date | What happened |
+|---|---|
+| 29 July 2026 | announcement and **code freeze** — no new features, no pull requests reviewed; 3.1.4 is the final release |
+| 10 August 2026 | GitHub repository **archived** (read-only); npm packages and Docker images marked deprecated |
+| 31 August 2026 | **end of life** — the core team's presence on GitHub and Discord ended |
+
+The stated reason: developers increasingly use **coding agents** (the announcement names Claude Code) for complex work, and rigid low-code workflows hit their limits as complexity grows. The code remains available under the **Apache 2.0** licence, so self-hosted instances keep running and can be forked — but nobody fixes new bugs or **security vulnerabilities** any more. That matters: Flowise had critical issues before the sunset (for example CVE-2025-59528, a CVSS 10.0 code-injection flaw in its Custom MCP node), and an unmaintained, internet-facing AI builder holding API keys is an attractive target.
+
+:::warning[Lessons for choosing AI tools]
+1. **Check maintenance and ownership**, not just features: release cadence, who funds it, how fast security issues are fixed.
+2. **Prefer portable formats**: can you export flows as readable JSON or code? Are prompts and tools yours?
+3. **Keep the hard parts in code you own** — business rules, retrieval, evaluation — and let the visual tool orchestrate.
+4. **Plan the exit on day one**: if the tool disappears, what do you rebuild, and how long would it take?
+:::
+
+## 🔄 Migrating a flow to code
+
+An exported flow is JSON: **nodes** (type, label, settings such as model and instructions) and **edges** (source, target and a branch label). That's enough to rebuild the structure in LangGraph mechanically and then fill in each node's logic. First, read the Agentic RAG flow:
+
+```python title="read_flow.py" run
+import json, re
+from pathlib import Path
+import pandas as pd
+
+flow = json.loads(Path("data/flowise/agentic-rag-agentflow.json").read_text())
+strip = lambda html: re.sub(r"<[^>]+>", " ", html or "").replace("&nbsp;", " ").strip()
+
+nodes = {}
+for n in flow["nodes"]:
+    d = n["data"]
+    if d["name"] == "stickyNoteAgentflow":
+        continue
+    inputs = d.get("inputs", {})
+    model = next((v.get("modelName") for k, v in inputs.items() if k.endswith("ModelConfig") and isinstance(v, dict)), None)
+    text_of = lambda v: " ".join(text_of(x.get("content", "")) for x in v) if isinstance(v, list) else strip(v) if isinstance(v, str) else ""
+    instructions = next((text_of(v) for k, v in inputs.items() if k.endswith(("Instructions", "Messages")) and v), "")
+    nodes[n["id"]] = {"label": d["label"], "kind": d["name"].replace("Agentflow", ""), "model": model,
+                      "instructions": instructions[:70],
+                      "loop_to": inputs.get("loopBackToNode", "").split("-")[0] or None,     # Loop nodes name their target
+                      "max_loops": inputs.get("maxLoopCount")}
+edges = [(e["source"], e["target"], e["data"].get("edgeLabel", "")) for e in flow["edges"]]
+
+print(f"{len(nodes)} nodes, {len(edges)} edges")
+pd.DataFrame(nodes).T[["label", "kind", "model", "instructions"]]
+```
+{/* output:start */}
+```output
+9 nodes, 8 edges
+```
+<DataFrame data={{"kind": "DataFrame", "columns": ["label", "kind", "model", "instructions"], "index": ["startAgentflow_0", "conditionAgentAgentflow_0", "llmAgentflow_0", "llmAgentflow_1", "retrieverAgentflow_0", "conditionAgentAgentflow_1", "llmAgentflow_2", "llmAgentflow_3", "loopAgentflow_0"], "indexName": "", "rows": [["Start", "start", "NaN", ""], ["Check if query valid", "conditionAgent", "gpt-4o-mini", "Check if user is asking about AI related topic, or just general query"], ["Generate Query", "llm", "gpt-4o-mini", "Given the user question and history, construct a short string that can"], ["General Answer", "llm", "gpt-4o-mini", ""], ["Retriever Vector DB", "retriever", "NaN", ""], ["Check if docs relevant", "conditionAgent", "gpt-4o-mini", "Determine if the document is relevant to user question. User question "], ["Generate Response", "llm", "gpt-4o-mini", ""], ["Regenerate Question", "llm", "gpt-4o-mini", "You are a helpful assistant that can transform the query to produce a "], ["Loop back to Retriever", "loop", "None", ""]], "shape": [9, 4], "truncated": false}} />
+{/* output:end */}
+
+```python title="edges.py" run
+for src, dst, label in edges:
+    print(f"{nodes[src]['label']:22} {'—[' + label + ']→' if label else '→':8} {nodes[dst]['label']}")
+```
+{/* output:start */}
+```output
+Check if query valid   —[0]→    Generate Query
+Check if query valid   —[1]→    General Answer
+Start                  →        Check if query valid
+Generate Query         →        Retriever Vector DB
+Retriever Vector DB    →        Check if docs relevant
+Regenerate Question    →        Loop back to Retriever
+Check if docs relevant —[1]→    Regenerate Question
+Check if docs relevant —[0]→    Generate Response
+```
+{/* output:end */}
+
+The condition nodes have numbered outputs (`0`, `1`), and the **Loop** node points back to the retriever. Now generate a LangGraph skeleton from this structure — one function stub per node, conditional edges for conditions, the loop as an edge back:
+
+```python title="generate_langgraph.py" run
+def ident(label):
+    return re.sub(r"\W+", "_", label.lower()).strip("_")
+
+def generate(nodes, edges):
+    lines = ["from typing import TypedDict", "from langgraph.graph import StateGraph, START, END", "",
+             "class FlowState(TypedDict, total=False):", "    question: str", "    query: str", "    documents: list",
+             "    answer: str", "    loops: int", "    route: str", ""]
+    real = {nid: n for nid, n in nodes.items() if n["kind"] not in ("start", "loop")}
+    for n in real.values():
+        lines += [f"def {ident(n['label'])}(state: FlowState) -> dict:",
+                  f"    \"\"\"{n['kind']} — {n['instructions'] or 'see flow'} (model: {n['model']})\"\"\"",
+                  "    return {}  # TODO: port the prompt / retrieval / logic", ""]
+    lines.append("g = StateGraph(FlowState)")
+    lines += [f"g.add_node({ident(n['label'])!r}, {ident(n['label'])})" for n in real.values()]
+    target = lambda nid: ident(nodes[nodes[nid]["loop_to"]]["label"]) if nodes[nid]["kind"] == "loop" else ident(nodes[nid]["label"])
+    by_src = {}
+    for src, dst, label in edges:
+        by_src.setdefault(src, []).append((dst, label))
+    for src, outs in by_src.items():
+        if nodes[src]["kind"] == "start":
+            lines.append(f"g.add_edge(START, {target(outs[0][0])!r})")
+        elif nodes[src]["kind"].startswith("condition"):            # numbered outputs → conditional edges
+            mapping = {label or str(i): target(dst) for i, (dst, label) in enumerate(outs)}
+            lines.append(f"g.add_conditional_edges({ident(nodes[src]['label'])!r}, lambda s: s.get('route', '0'), {mapping!r})")
+        else:                                                         # an edge into a Loop node becomes a back-edge
+            lines += [f"g.add_edge({ident(nodes[src]['label'])!r}, {target(dst)!r})" for dst, _ in outs]
+    lines += [f"g.add_edge({ident(n['label'])!r}, END)" for nid, n in real.items() if nid not in by_src]
+    lines.append("graph = g.compile()")
+    return "\n".join(lines)
+
+code = generate(nodes, edges)
+print(code)
+```
+{/* output:start */}
+```output
+from typing import TypedDict
+from langgraph.graph import StateGraph, START, END
+
+class FlowState(TypedDict, total=False):
+    question: str
+    query: str
+    documents: list
+    answer: str
+    loops: int
+    route: str
+
+def check_if_query_valid(state: FlowState) -> dict:
+    """conditionAgent — Check if user is asking about AI related topic, or just general query (model: gpt-4o-mini)"""
+    return {}  # TODO: port the prompt / retrieval / logic
+
+def generate_query(state: FlowState) -> dict:
+    """llm — Given the user question and history, construct a short string that can (model: gpt-4o-mini)"""
+    return {}  # TODO: port the prompt / retrieval / logic
+
+def general_answer(state: FlowState) -> dict:
+    """llm — see flow (model: gpt-4o-mini)"""
+    return {}  # TODO: port the prompt / retrieval / logic
+
+def retriever_vector_db(state: FlowState) -> dict:
+    """retriever — see flow (model: None)"""
+    return {}  # TODO: port the prompt / retrieval / logic
+
+def check_if_docs_relevant(state: FlowState) -> dict:
+    """conditionAgent — Determine if the document is relevant to user question. User question  (model: gpt-4o-mini)"""
+    return {}  # TODO: port the prompt / retrieval / logic
+
+def generate_response(state: FlowState) -> dict:
+    """llm — see flow (model: gpt-4o-mini)"""
+    return {}  # TODO: port the prompt / retrieval / logic
+
+def regenerate_question(state: FlowState) -> dict:
+    """llm — You are a helpful assistant that can transform the query to produce a  (model: gpt-4o-mini)"""
+    return {}  # TODO: port the prompt / retrieval / logic
+
+g = StateGraph(FlowState)
+g.add_node('check_if_query_valid', check_if_query_valid)
+g.add_node('generate_query', generate_query)
+g.add_node('general_answer', general_answer)
+g.add_node('retriever_vector_db', retriever_vector_db)
+g.add_node('check_if_docs_relevant', check_if_docs_relevant)
+g.add_node('generate_response', generate_response)
+g.add_node('regenerate_question', regenerate_question)
+g.add_conditional_edges('check_if_query_valid', lambda s: s.get('route', '0'), {'0': 'generate_query', '1': 'general_answer'})
+g.add_edge(START, 'check_if_query_valid')
+g.add_edge('generate_query', 'retriever_vector_db')
+g.add_edge('retriever_vector_db', 'check_if_docs_relevant')
+g.add_edge('regenerate_question', 'retriever_vector_db')
+g.add_conditional_edges('check_if_docs_relevant', lambda s: s.get('route', '0'), {'1': 'regenerate_question', '0': 'generate_response'})
+g.add_edge('general_answer', END)
+g.add_edge('generate_response', END)
+graph = g.compile()
+```
+{/* output:end */}
+
+The skeleton compiles and runs — with stub nodes, a "router" that sends the first check down branch 0, and a loop limit, it traces the same path a user would see in Flowise:
+
+```python title="run_skeleton.py" run
+namespace = {}
+exec(code, namespace)                                               # the generated skeleton compiles as is
+print("compiled:", type(namespace["graph"]).__name__)
+
+visited = []
+def instrumented(name):                                             # stand-in logic to trace one path
+    def fn(state):
+        visited.append(name)
+        if name == "check_if_docs_relevant":                         # not relevant on the first pass, relevant after a rewrite
+            return {"route": "0" if state.get("loops", 0) >= 1 else "1"}
+        if name == "regenerate_question":
+            return {"loops": state.get("loops", 0) + 1}
+        return {"route": "0"} if name.startswith("check") else {}
+    return fn
+
+rebuilt = namespace["StateGraph"](namespace["FlowState"])
+for name in namespace["graph"].builder.nodes:
+    rebuilt.add_node(name, instrumented(name))
+for line in code.splitlines():                                       # re-apply the generated edges
+    if line.startswith(("g.add_edge", "g.add_conditional_edges")):
+        exec(line.replace("g.", "rebuilt.", 1), {**namespace, "rebuilt": rebuilt})
+rebuilt.compile().invoke({"question": "What is LangGraph?", "loops": 0})
+print(" → ".join(visited))
+```
+{/* output:start */}
+```output
+compiled: CompiledStateGraph
+check_if_query_valid → generate_query → retriever_vector_db → check_if_docs_relevant → regenerate_question → retriever_vector_db → check_if_docs_relevant → generate_response
+```
+{/* output:end */}
+
+From here, each stub gets its real logic — the prompts are in the exported JSON, the retriever becomes your vector store (9.2), the condition agents become structured-output classifiers (8.7) — and the flow becomes testable with the evaluation tools of 10.12. A coding agent can do much of this porting for you, which is exactly the shift Flowise's announcement describes.
+
+## 🔌 Using an existing Flowise deployment from code
+
+If you still run Flowise flows, call them through the prediction API — and plan their migration:
+
+```python title="flowise_prediction.py — needs a running Flowise instance"
+import requests
+
+r = requests.post("https://flowise.internal.example/api/v1/prediction/<flow-id>",
+                  headers={"Authorization": "Bearer <flowise-api-key>"},
+                  json={"question": "Can I carry forward casual leave?", "overrideConfig": {"sessionId": "KA-1042"}},
+                  timeout=60)
+print(r.json()["text"])
+```
+
+## 🧭 Where to build instead
+
+| Option | Good for | Check |
+|---|---|---|
+| **n8n AI nodes** (11.1) | agents inside business automations, self-hosted | patch cadence (2026 CVEs), licence terms |
+| **Langflow**, **Dify** (open source) | visual agent and RAG apps | project activity, ownership, security advisories, export formats |
+| **Zapier / Make agents** (11.2) | SaaS-heavy automations without infrastructure | data location, per-call costs, action controls |
+| **Code** — LangGraph, Agent Framework, CrewAI (Part 10) | complex logic, testing, evaluation, scale | team skills; coding agents (Part 13) make this faster than before |
+
+:::interview
+**"Your team built ten assistants in a low-code tool that has just been discontinued. What's your plan?"** First reduce risk: take instances off the public internet, rotate the API keys they hold, and freeze changes. Then inventory the flows by business value, export them, and migrate the important ones — to a maintained tool or to code — rebuilding the structure from the exported JSON, porting prompts and tools, and verifying behaviour with an evaluation set before switching traffic.
+:::
+
+:::lab
+1. Run the same parser on `human-in-the-loop-agentflow.json`. Which node types appear, and how would you map the Human Input node to `interrupt()`?
+2. Improve `generate()` so it reads each Loop node's target from its settings instead of assuming the retriever.
+3. Port one stub for real: make `check_if_query_valid` a keyword classifier and `retriever_vector_db` call `kt.search_handbook` (Part 10's kit).
+4. Write a one-page "exit plan" for one tool your team depends on: what you'd export, rebuild and test, and how long it would take.
+:::
+
+## ✅ Recap
+
+:::recap
+- Visual builders (Flowise, Langflow, Dify) draw the agent graphs of Part 10: LLM, agent, retriever, condition, loop and human-input nodes.
+- Flowise's templates map directly to **corrective RAG** (10.7) and **human-in-the-loop** (10.4).
+- **Flowise was sunset in 2026** (code freeze 29 July, archived 10 August, end of life 31 August); the Apache-2.0 code remains, but security fixes have stopped.
+- Choose tools on **maintenance, security response, portability and exit cost**, not features alone.
+- Exported flow JSON can be **converted to LangGraph** mechanically; then port node logic and verify with evaluations.
+:::
+
+<Quiz
+  questions={[
+    {q: 'Which Flowise node corresponds to LangGraph\'s interrupt() for approval?', options: ['Condition', 'Human Input', 'Retriever', 'Start'], answer: 1, explain: 'It pauses the flow for a person to proceed or reject.'},
+    {q: 'What did Flowise\'s sunset mean for self-hosted users?', options: ['Instances stopped working on 31 August', 'The code stays available under Apache 2.0, but no further fixes, including security fixes', 'Automatic migration to Workday', 'Nothing changed'], answer: 1, explain: 'Unmaintained software accumulates unpatched vulnerabilities.'},
+    {q: 'Which reason did the Flowise team give for winding down?', options: ['Lack of users', 'Developers moving to coding agents and low-code limits for complex work', 'Licensing issues', 'Hardware costs'], answer: 1, explain: 'The announcement names coding agents such as Claude Code.'},
+    {q: 'What makes migrating a visual flow to code feasible?', options: ['Screenshots', 'Exported JSON with nodes, settings and edges', 'The chat history', 'The node colours'], answer: 1, explain: 'Structure and prompts can be parsed and regenerated.'},
+    {q: 'Which question matters most when adopting a low-code AI tool for production?', options: ['How many node types it has', 'Who maintains it, how fast security issues are fixed, and how you would exit', 'Its theme', 'Its logo'], answer: 1, explain: 'Plan the exit on day one.'},
+  ]}
+/>

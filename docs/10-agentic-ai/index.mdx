@@ -1,0 +1,57 @@
+---
+title: "Agentic AI & Multi-Agent Systems"
+sidebar_label: "📍 Part 10 Overview"
+hide_title: true
+part: 10
+description: "From chatbots to agents: the agent loop and design patterns, LangChain agents and middleware, LangGraph state machines with human approval and persistence, multi-agent teams with CrewAI and AutoGen, agentic RAG and GraphRAG, deep agents with planning and memory, the Model Context Protocol (MCP) and A2A interoperability, tracing and evaluation with LangSmith, guardrails, and making agents fast and affordable."
+---
+
+<PartOverview part={10} />
+
+## 🕹️ From answering to acting
+
+Parts 8 and 9 built systems that **answer**. An **agent** also **acts**: it decides which tools to call, looks at the results, and keeps going until the job is done — checking a leave balance, filing the request, raising an IT ticket, querying a database, opening a pull request. That autonomy is what makes agents useful, and what makes them harder to build, test and secure.
+
+```mermaid
+flowchart LR
+  U["👤 request"] --> M["🧠 model decides"]
+  M -- "tool call(s)" --> T["🧰 tools act<br/>search · DB · APIs · code"]
+  T -- "results" --> M
+  M -- "done" --> A["✅ answer + actions taken"]
+  H["🙋 human approval"] -. "for risky actions" .- T
+```
+
+<Flow
+  title="🗺️ The path through this part"
+  steps={[
+    {icon: '🔁', title: 'Foundations', text: '10.1', detail: 'The agent loop built from scratch, workflows vs agents, design patterns, why reliability compounds.'},
+    {icon: '🦜', title: 'LangChain', text: '10.2', detail: 'Tools, create_agent, middleware, structured output.'},
+    {icon: '🕸️', title: 'LangGraph', text: '10.3–10.4', detail: 'State, reducers, routing, parallel branches, cycles, human-in-the-loop, checkpoints and time travel.'},
+    {icon: '👥', title: 'Multi-agent', text: '10.5–10.6', detail: 'CrewAI crews and flows; AutoGen teams and Microsoft Agent Framework workflows.'},
+    {icon: '🔎', title: 'Agentic RAG', text: '10.7', detail: 'Agents that decide what to retrieve; GraphRAG with a knowledge graph.'},
+    {icon: '🧠', title: 'Deep agents', text: '10.8', detail: 'Planning, sub-agents, reflection, short- and long-term memory.'},
+    {icon: '🔌', title: 'MCP', text: '10.9–10.10', detail: 'Build an MCP server and client; connect MCP tools to agents and apps.'},
+    {icon: '🤝', title: 'A2A', text: '10.11', detail: 'Agent-to-agent protocols: A2A, ACP and ANP.'},
+    {icon: '🔭', title: 'LangSmith', text: '10.12', detail: 'Tracing, datasets and trajectory evaluation.'},
+    {icon: '🛡️', title: 'Guardrails', text: '10.13', detail: 'Least privilege, approvals, budgets and defences against injected instructions.'},
+    {icon: '⚡', title: 'Optimization', text: '10.14', detail: 'Parallel tools, caching, model routing, cost and latency.'},
+  ]}
+/>
+
+## 🧰 The running example: an HR & IT assistant that acts
+
+Part 9's handbook assistant could only answer. In this part it becomes an **agent** for Kaveri Analytics employees, with real tools from `examples/agent-kit/`:
+
+| Tool | Does | Side effect? |
+|---|---|---|
+| `search_handbook(query)` | BM25 search over the 11 policy documents (Part 9) | no |
+| `get_employee(emp_id)`, `get_leave_balance(emp_id)` | read the HR system (`hrms_employees.csv`, 24 employees) | no |
+| `apply_leave(emp_id, leave_type, start_date, days)` | submit a leave request, deduct the balance | **yes** |
+| `create_it_ticket(emp_id, category, summary, priority)` | raise a helpdesk ticket | **yes** |
+| `calculate(expression)` | safe arithmetic (per diem, totals) | no |
+
+Our user is **Priya Raman (KA-1042)**, a data scientist in Chennai, and "today" is fixed at **1 December 2026** so every run gives the same output.
+
+:::info[Running the code]
+The tools, loops, graphs, checkpoints, protocols (MCP, A2A) and evaluations all run here with real outputs. The **model's decisions** come from a deterministic, rule-based stand-in (`examples/agent-kit/standin.py`) with the same interface as the Claude API and a LangChain chat model — swap in a real model with one line, as each page shows. The stand-in understands only a few request types; a real model handles open-ended phrasing, which is exactly why its behaviour must be traced, tested and guarded (10.12–10.13).
+:::

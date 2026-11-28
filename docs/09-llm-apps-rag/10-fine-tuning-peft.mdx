@@ -1,0 +1,588 @@
+---
+title: "Fine-Tuning & PEFT"
+sidebar_label: "9.10 · Fine-Tuning & PEFT"
+hide_title: true
+part: 9
+module: "9.10"
+level: Advanced
+time: "150 min"
+sources: [agentic, notes, extra]
+description: "When to fine-tune instead of prompting or RAG; the kinds of fine-tuning (continued pretraining, SFT, preference tuning, RL, distillation); GPU memory for full fine-tuning vs LoRA vs QLoRA; LoRA's low-rank maths and parameter counts for an 8B model; LoRA built from scratch and compared with full fine-tuning on a mini-GPT (adaptation vs forgetting, rank, merging); the same with Hugging Face PEFT; preparing chat-format training data; SFT with TRL, QLoRA and DPO; and evaluating fine-tuned models."
+goals:
+  - 'Decide **when fine-tuning beats prompting or RAG** — and when it does not'
+  - 'Estimate **GPU memory** for full fine-tuning, LoRA and QLoRA'
+  - 'Explain **LoRA** — low-rank updates, rank, alpha, merging — and build it from scratch'
+  - 'Measure the **adaptation vs forgetting** trade-off on a real model'
+  - 'Fine-tune with **PEFT and TRL** (SFT, QLoRA, DPO) and prepare **chat-format data**'
+---
+
+## 🎯 Prompt, RAG or fine-tune?
+
+Fine-tuning changes the model's **weights** by training it further on your examples. It's powerful but slower to iterate and harder to undo than a prompt change, so treat it as the third tool, not the first:
+
+```mermaid
+flowchart TD
+  S["Quality not good enough?"] --> P{"Better prompt + few-shot<br/>examples fix it?"}
+  P -- yes --> D1["✅ ship the prompt"]
+  P -- no --> K{"Is the model missing<br/>knowledge or fresh facts?"}
+  K -- yes --> R["🔎 RAG (9.3)"]
+  K -- no --> B{"Need consistent behaviour, format, tone,<br/>or a smaller, cheaper, faster model?"}
+  B -- yes --> F["🧪 fine-tune (PEFT) + evaluate"]
+  B -- no --> E["revisit the task and the eval set"]
+```
+
+| Goal | Best first tool | Why |
+|---|---|---|
+| Answer from company documents that change | **RAG** | facts stay current and citable; no retraining when a policy changes |
+| Follow a strict output format or house style every time | prompt + examples → **fine-tune** | fine-tuning bakes in behaviour that long prompts only request |
+| A narrow task at high volume (classify, extract, route) | **fine-tune a small model** | a tuned small model can match a large one at a fraction of the cost and latency |
+| Teach a model your domain's language (legal, medical, Tamil) | **continued pretraining**, then SFT | needs lots of unlabelled domain text |
+| Copy a big model's quality into a small one | **distillation** | train the small model on the big model's outputs |
+
+:::analogy
+RAG is an **open-book exam** — the facts are on the desk. Fine-tuning is **practice** — it changes habits: how to answer, in what format, in what tone. Many production systems use both: a fine-tuned model that is good at reading the retrieved pages.
+:::
+
+## 🧬 Kinds of fine-tuning
+
+<CardGrid
+  cards={[
+    {icon: '📚', title: 'Continued pretraining', text: 'Next-token training on raw domain text. Adds vocabulary and style; needs a lot of data.', color: '#0ea5e9'},
+    {icon: '🧑‍🏫', title: 'Supervised fine-tuning (SFT)', text: 'Train on prompt → ideal response pairs (instruction tuning). The workhorse.', color: '#16a34a'},
+    {icon: '⚖️', title: 'Preference tuning (DPO)', text: 'Learn from pairs of a better and a worse answer — no reward model needed.', color: '#a855f7'},
+    {icon: '🎯', title: 'RL fine-tuning (GRPO, PPO)', text: 'Optimise a reward, e.g. verifiable correctness for maths or code.', color: '#f97316'},
+    {icon: '🧪', title: 'Distillation', text: 'A small student learns from a large teacher\'s outputs.', color: '#e11d48'},
+  ]}
+/>
+
+## 💾 Why full fine-tuning is expensive
+
+Training needs much more memory than inference. With the AdamW optimizer and mixed precision, every **trainable** parameter costs about 16 bytes (bf16 weight 2 + gradient 2 + fp32 master copy 4 + Adam's two moments 8). Freeze most weights and that cost applies only to the small trainable part:
+
+```python title="training_memory.py" run
+import pandas as pd
+
+def training_memory_gb(params_billion, method, trainable_fraction=0.005):
+    """Rough GPU memory for weights, gradients and optimizer states (activations and KV cache excluded)."""
+    n = params_billion * 1e9
+    per_trainable = 2 + 2 + 4 + 8                         # bf16 weight + bf16 grad + fp32 master + Adam m, v
+    if method == "full fine-tuning":
+        total = n * per_trainable                        # every weight is trained
+    elif method == "LoRA (bf16 base)":
+        total = n * 2 + n * trainable_fraction * per_trainable
+    else:                                                # QLoRA: NF4 ≈ 4.1 bits per weight incl. double-quantized constants
+        total = n * 0.52 + n * trainable_fraction * per_trainable
+    return round(total / 1e9, 1)
+
+methods = ["full fine-tuning", "LoRA (bf16 base)", "QLoRA (4-bit base)"]
+pd.DataFrame({m: [training_memory_gb(b, m) for b in (1, 8, 70)] for m in methods},
+             index=["1B model", "8B model", "70B model"]).rename_axis("GB (approx.)")
+```
+{/* output:start */}
+<DataFrame data={{"kind": "DataFrame", "columns": ["full fine-tuning", "LoRA (bf16 base)", "QLoRA (4-bit base)"], "index": ["1B model", "8B model", "70B model"], "indexName": "GB (approx.)", "rows": [["16", "2.1", "0.6"], ["128", "16.6", "4.8"], ["1120", "145.6", "42.0"]], "shape": [3, 3], "truncated": false}} />
+{/* output:end */}
+
+Full fine-tuning an 8B model needs a multi-GPU node; **LoRA** fits it on one large GPU, and **QLoRA** (4-bit base weights) on a single consumer card. Add memory for activations — it grows with batch size × sequence length (gradient checkpointing trades compute to cut it).
+
+## 🧩 LoRA: learn a small low-rank update
+
+Full fine-tuning learns an update $\Delta W$ for every weight matrix $W \in \mathbb{R}^{d \times k}$. **LoRA** (Low-Rank Adaptation) freezes $W$ and learns the update as a product of two thin matrices:
+
+$$h = Wx + \frac{\alpha}{r}\,B A x \qquad A \in \mathbb{R}^{r \times k},\; B \in \mathbb{R}^{d \times r},\; r \ll \min(d, k)$$
+
+- Only $A$ and $B$ train: $r(d + k)$ parameters instead of $dk$. For a 4096 × 4096 matrix at $r = 16$ that's 131k instead of 16.8M (0.8%).
+- $B$ starts at **zero**, so training starts exactly from the base model.
+- $\alpha / r$ scales the update; a common default is $\alpha = 2r$.
+- After training, **merge** $W' = W + \frac{\alpha}{r} BA$: no extra inference cost. Or keep adapters separate and swap them per customer or task on one shared base model.
+
+:::fromnotes
+Your notes on transfer learning (p69) freeze the pretrained base (`base_model.trainable = False`) and train a new classifier head. LoRA applies the same idea to LLMs, with one difference: the small trainable part sits **inside every layer** (next to the attention and MLP weights) instead of only on top, so it can change how the model processes text, not just how it labels the final features.
+:::
+
+How many parameters does LoRA train on a real model? Count it for a Llama-3-8B-style configuration (hidden size 4096, 32 layers, grouped-query attention with 8 KV heads, MLP size 14336):
+
+```python title="lora_param_count.py" run
+cfg = dict(hidden=4096, layers=32, heads=32, kv_heads=8, mlp=14336, vocab=128_256)
+kv = cfg["kv_heads"] * cfg["hidden"] // cfg["heads"]          # K and V are smaller with grouped-query attention
+shapes = {"q_proj": (4096, 4096), "k_proj": (4096, kv), "v_proj": (4096, kv), "o_proj": (4096, 4096),
+          "gate_proj": (4096, cfg["mlp"]), "up_proj": (4096, cfg["mlp"]), "down_proj": (cfg["mlp"], 4096)}
+total = cfg["layers"] * sum(i * o for i, o in shapes.values()) + 2 * cfg["vocab"] * cfg["hidden"]
+print(f"base model ≈ {total / 1e9:.2f}B parameters")
+
+targets = {"q, v": ["q_proj", "v_proj"], "attention (q, k, v, o)": ["q_proj", "k_proj", "v_proj", "o_proj"],
+           "all linear layers": list(shapes)}
+rows = []
+for name, mods in targets.items():
+    for r in (8, 16, 64):
+        lora = cfg["layers"] * sum(r * sum(shapes[m]) for m in mods)
+        rows.append({"targets": name, "rank": r, "LoRA params (M)": round(lora / 1e6, 1),
+                     "% of model": round(100 * lora / total, 2), "adapter file (MB, bf16)": round(lora * 2 / 1e6)})
+pd.DataFrame(rows)
+```
+{/* output:start */}
+```output
+base model ≈ 8.03B parameters
+```
+<DataFrame data={{"kind": "DataFrame", "columns": ["targets", "rank", "LoRA params (M)", "% of model", "adapter file (MB, bf16)"], "index": ["0", "1", "2", "3", "4", "5", "6", "7", "8"], "indexName": "", "rows": [["q, v", "8", "3.4", "0.04", "7"], ["q, v", "16", "6.8", "0.08", "14"], ["q, v", "64", "27.3", "0.34", "55"], ["attention (q, k, v, o)", "8", "6.8", "0.08", "14"], ["attention (q, k, v, o)", "16", "13.6", "0.17", "27"], ["attention (q, k, v, o)", "64", "54.5", "0.68", "109"], ["all linear layers", "8", "21.0", "0.26", "42"], ["all linear layers", "16", "41.9", "0.52", "84"], ["all linear layers", "64", "167.8", "2.09", "336"]], "shape": [9, 5], "truncated": false}} />
+{/* output:end */}
+
+Even "all linear layers at rank 64" trains about 2% of the model, and the adapter file is a few MB to a few hundred MB instead of 16 GB. Targeting all linear layers usually works better than attention-only at the same parameter budget.
+
+## 🛠️ Hands-on: LoRA vs full fine-tuning on a mini-GPT
+
+To see adaptation and forgetting for real, we pretrain a small character-level GPT (as in 7.6) on **Shakespeare**, then fine-tune it on **Jane Austen** two ways — full fine-tuning and LoRA — and track the loss on *both* authors. Both corpora come from NLTK's Gutenberg collection. Pretraining takes 2–3 minutes on a laptop CPU.
+
+```python title="pretrain_mini_gpt.py" run
+import copy, tempfile
+from pathlib import Path
+import torch
+import torch.nn.functional as F
+from torch import nn
+from nltk.corpus import gutenberg
+
+shakespeare = "\n".join(gutenberg.raw(f) for f in ["shakespeare-caesar.txt", "shakespeare-hamlet.txt", "shakespeare-macbeth.txt"])
+austen = "\n".join(gutenberg.raw(f) for f in ["austen-emma.txt", "austen-persuasion.txt"])
+chars = sorted(set(shakespeare) | set(austen))
+stoi = {c: i for i, c in enumerate(chars)}
+encode = lambda s: torch.tensor([stoi[c] for c in s])
+S, A = encode(shakespeare), encode(austen)
+s_train, s_val = S[: int(0.9 * len(S))], S[int(0.9 * len(S)):]
+a_train, a_val = A[:200_000], A[-100_000:]          # a small fine-tuning set, and held-out Austen text
+T, D, H, L = 128, 128, 4, 4                         # context, width, heads, layers
+
+def batch(data, bs=32, generator=None):
+    ix = torch.randint(len(data) - T - 1, (bs,), generator=generator)
+    return torch.stack([data[i:i + T] for i in ix]), torch.stack([data[i + 1:i + T + 1] for i in ix])
+
+class Block(nn.Module):
+    def __init__(self):
+        super().__init__()
+        self.ln1, self.ln2 = nn.LayerNorm(D), nn.LayerNorm(D)
+        self.qkv, self.proj = nn.Linear(D, 3 * D), nn.Linear(D, D)
+        self.fc1, self.fc2 = nn.Linear(D, 4 * D), nn.Linear(4 * D, D)
+    def forward(self, x):
+        b, t, _ = x.shape
+        q, k, v = (z.view(b, t, H, D // H).transpose(1, 2) for z in self.qkv(self.ln1(x)).split(D, dim=2))
+        x = x + self.proj(F.scaled_dot_product_attention(q, k, v, is_causal=True).transpose(1, 2).reshape(b, t, D))
+        return x + self.fc2(F.gelu(self.fc1(self.ln2(x))))
+
+class MiniGPT(nn.Module):
+    def __init__(self):
+        super().__init__()
+        self.tok, self.pos = nn.Embedding(len(chars), D), nn.Embedding(T, D)
+        self.blocks = nn.Sequential(*[Block() for _ in range(L)])
+        self.ln, self.head = nn.LayerNorm(D), nn.Linear(D, len(chars))
+    def forward(self, idx):
+        return self.head(self.ln(self.blocks(self.tok(idx) + self.pos(torch.arange(idx.size(1))))))
+
+gen = torch.Generator().manual_seed(123)            # fixed evaluation batches, same for every model
+EVAL = {"shakespeare": [batch(s_val, generator=gen) for _ in range(16)],
+        "austen": [batch(a_val, generator=gen) for _ in range(16)]}
+
+@torch.no_grad()
+def val(model, domain):
+    model.eval()
+    loss = sum(F.cross_entropy(model(x).view(-1, len(chars)), y.view(-1)).item() for x, y in EVAL[domain]) / 16
+    model.train()
+    return round(loss, 3)
+
+def train(model, data, steps, lr, every=None):
+    params = [p for p in model.parameters() if p.requires_grad]       # only what isn't frozen
+    opt = torch.optim.AdamW(params, lr=lr, weight_decay=0.0)
+    curve = []
+    for step in range(steps + 1):
+        if every and step % every == 0:
+            curve.append({"step": step, "austen": val(model, "austen"), "shakespeare": val(model, "shakespeare")})
+        if step == steps:
+            break
+        x, y = batch(data)
+        loss = F.cross_entropy(model(x).view(-1, len(chars)), y.view(-1))
+        opt.zero_grad(); loss.backward(); opt.step()
+    return pd.DataFrame(curve)
+
+torch.manual_seed(0)
+base = MiniGPT()
+train(base, s_train, steps=800, lr=2e-3)
+print(f"{sum(p.numel() for p in base.parameters()):,} parameters")
+print(f"base model val loss — Shakespeare: {val(base, 'shakespeare')} | Austen: {val(base, 'austen')}")
+```
+{/* output:start */}
+```output
+830,545 parameters
+base model val loss — Shakespeare: 1.68 | Austen: 2.16
+```
+{/* output:end */}
+
+The base model knows Shakespeare (low loss) and finds Austen's prose surprising (higher loss) — different vocabulary, names and sentence style. Now LoRA, in a few lines:
+
+```python title="lora_from_scratch.py" run
+class LoRALinear(nn.Module):
+    """y = W x + b  +  (alpha / r) · B A x, with W and b frozen."""
+    def __init__(self, base_layer: nn.Linear, r=8, alpha=16):
+        super().__init__()
+        self.base = base_layer.requires_grad_(False)                          # freeze the pretrained weights
+        self.A = nn.Parameter(torch.randn(r, base_layer.in_features) * 0.01)   # small random
+        self.B = nn.Parameter(torch.zeros(base_layer.out_features, r))         # zero → starts as the base model
+        self.scale = alpha / r
+    def forward(self, x):
+        return self.base(x) + (x @ self.A.T @ self.B.T) * self.scale
+
+TARGETS = ["qkv", "proj", "fc1", "fc2"]
+
+def add_lora(model, r=8, alpha=16):
+    model = copy.deepcopy(model).requires_grad_(False)                       # freeze everything…
+    for block in model.blocks:
+        for name in TARGETS:                                                  # …then wrap the target layers
+            setattr(block, name, LoRALinear(getattr(block, name), r, alpha))
+    return model
+
+lora_model = add_lora(base)
+trainable = sum(p.numel() for p in lora_model.parameters() if p.requires_grad)
+total = sum(p.numel() for p in lora_model.parameters())
+x, _ = batch(a_val)
+with torch.no_grad():
+    same = torch.allclose(lora_model(x), base(x))
+print(f"trainable: {trainable:,} of {total:,} ({trainable / total:.1%}) | identical to base before training: {same}")
+```
+{/* output:start */}
+```output
+trainable: 65,536 of 896,081 (7.3%) | identical to base before training: True
+```
+{/* output:end */}
+
+Fine-tune both versions on the same 300 batches of Austen and watch both losses:
+
+```python title="full_vs_lora.py" run caption="Fine-tuning on Austen: full fine-tuning adapts a little more but forgets more Shakespeare; LoRA trains 7% of the weights and forgets less"
+import matplotlib.pyplot as plt
+
+full_model = copy.deepcopy(base)
+torch.manual_seed(1)
+full_curve = train(full_model, a_train, steps=300, lr=1e-3, every=50)
+torch.manual_seed(1)                                                          # same batches for a fair comparison
+lora_curve = train(lora_model, a_train, steps=300, lr=3e-3, every=50)        # LoRA usually wants a higher LR
+
+fig, axes = plt.subplots(1, 2, figsize=(10, 3.6), sharex=True)
+for curve, label, color in [(full_curve, "full fine-tuning", "#e11d48"), (lora_curve, "LoRA r=8", "#2563eb")]:
+    axes[0].plot(curve.step, curve.austen, marker="o", color=color, label=label)
+    axes[1].plot(curve.step, curve.shakespeare, marker="o", color=color, label=label)
+axes[0].set(title="Austen (target) — lower is better", xlabel="fine-tuning step", ylabel="val loss")
+axes[1].set(title="Shakespeare (forgetting) — lower is better", xlabel="fine-tuning step")
+axes[0].legend()
+plt.tight_layout()
+plt.show()
+
+summary = pd.DataFrame({
+    "trainable params": [sum(p.numel() for p in full_model.parameters()), trainable],
+    "Austen loss": [full_curve.austen.iloc[-1], lora_curve.austen.iloc[-1]],
+    "Shakespeare loss": [full_curve.shakespeare.iloc[-1], lora_curve.shakespeare.iloc[-1]],
+    "saved update (KB, fp32)": [sum(p.numel() for p in full_model.parameters()) * 4 // 1024, trainable * 4 // 1024],
+}, index=["full fine-tuning", "LoRA r=8"])
+summary
+```
+{/* output:start */}
+<DataFrame data={{"kind": "DataFrame", "columns": ["trainable params", "Austen loss", "Shakespeare loss", "saved update (KB, fp32)"], "index": ["full fine-tuning", "LoRA r=8"], "indexName": "", "rows": [["830545", "1.556", "2.288", "3244"], ["65536", "1.637", "2.176", "256"]], "shape": [2, 4], "truncated": false}} />
+<Figure src="/img/generated/09-llm-apps-rag-10-fine-tuning-peft/fig-01.png" caption="Fine-tuning on Austen: full fine-tuning adapts a little more but forgets more Shakespeare; LoRA trains 7% of the weights and forgets less" />
+{/* output:end */}
+
+The pattern matches published results ("LoRA learns less and forgets less"): full fine-tuning moves the model further toward the new data but damages more of what it knew; LoRA's constrained update keeps more of the base model's skills. Neither is immune, though — the Shakespeare loss rises steeply for both, which is why real projects mix some general data back in (lab 2) and track regressions. On a tiny model like this LoRA isn't faster — gradients still flow back through every frozen layer — its wins are **memory** (no gradients or optimizer state for frozen weights) and a **tiny saved update**. Both grow dramatically with model size.
+
+Same prompt, same random seed, three models:
+
+```python title="generate_samples.py" run
+@torch.no_grad()
+def generate(model, prompt, n=220, temperature=0.8, seed=7):
+    torch.manual_seed(seed); model.eval()
+    idx = encode(prompt)[None]
+    for _ in range(n):
+        probs = F.softmax(model(idx[:, -T:])[:, -1] / temperature, dim=-1)
+        idx = torch.cat([idx, torch.multinomial(probs, 1)], dim=1)
+    model.train()
+    return "".join(chars[i] for i in idx[0])
+
+for name, model in [("base (Shakespeare)", base), ("full fine-tuning", full_model), ("LoRA", lora_model)]:
+    print(f"── {name} ──\n{generate(model, 'She was ')}\n")
+```
+{/* output:start */}
+```output
+── base (Shakespeare) ──
+She was to moue,
+Nor Brutus it in the wastricke Statie trus of was about deat,
+And more loue a atch; and should to please,
+When or Iet we a Bennane, as you no
+
+   Lie. O Hamlet. Where on haue Isame,
+And the Cicellectlius, shall 
+
+── full fine-tuning ──
+She was to more from them after her attachment."
+
+Mriss Taylor.  He betwas time.  A felcome of a charade of his and
+informost.  Harriet to get.  My saytor partably it.  They were as seemed for Isabella,
+if he consecultances at a
+
+── LoRA ──
+She was to most be say," said the wast, striked that sames
+on twanties of presion; and she was at was no should both."
+
+Emma the very cercommens of so My mony
+contone.  He she could as have sure excellent the ceason's and so thi
+```
+{/* output:end */}
+
+The base model writes stage-play Shakespeare, complete with the old spellings of these Gutenberg editions (*loue*, *haue*). After only 300 steps both fine-tuned models have moved into Austen's world — Emma, Harriet, Miss Taylor, quoted dialogue — though a model this small is far from fluent.
+
+### Does the rank matter?
+
+```python title="rank_sweep.py" run
+rows = [{"rank": 8, "trainable": trainable, "Austen loss": lora_curve.austen.iloc[-1], "Shakespeare loss": lora_curve.shakespeare.iloc[-1]}]
+for r in (1, 32):
+    m = add_lora(base, r=r, alpha=2 * r)                                      # keep alpha / r = 2
+    torch.manual_seed(1)
+    train(m, a_train, steps=300, lr=3e-3)
+    rows.append({"rank": r, "trainable": sum(p.numel() for p in m.parameters() if p.requires_grad),
+                 "Austen loss": val(m, "austen"), "Shakespeare loss": val(m, "shakespeare")})
+pd.DataFrame(rows).sort_values("rank").set_index("rank")
+```
+{/* output:start */}
+<DataFrame data={{"kind": "DataFrame", "columns": ["trainable", "Austen loss", "Shakespeare loss"], "index": ["1", "8", "32"], "indexName": "rank", "rows": [["8192", "1.779", "1.970"], ["65536", "1.637", "2.176"], ["262144", "1.585", "2.261"]], "shape": [3, 3], "truncated": false}} />
+{/* output:end */}
+
+A higher rank gives the update more freedom — it adapts more and forgets more. Even rank 1 captures a large share of the improvement: fine-tuning updates tend to be **low-rank**, which is exactly LoRA's bet. Ranks of 8–64 are typical; increase the rank when the new task is far from what the base model knows.
+
+### Merging the adapter
+
+```python title="merge_lora.py" run
+merged = copy.deepcopy(lora_model)
+for block in merged.blocks:
+    for name in TARGETS:
+        layer = getattr(block, name)
+        layer.base.weight.data += layer.scale * (layer.B @ layer.A)          # W' = W + (alpha/r)·B·A
+        setattr(block, name, layer.base)                                      # back to a plain nn.Linear
+x, _ = batch(a_val)
+with torch.no_grad():
+    diff = (lora_model.eval()(x) - merged.eval()(x)).abs().max().item()
+lora_model.train()
+print(f"max |logit difference| after merging: {diff:.1e} | merged parameters: {sum(p.numel() for p in merged.parameters()):,}")
+```
+{/* output:start */}
+```output
+max |logit difference| after merging: 1.3e-05 | merged parameters: 830,545
+```
+{/* output:end */}
+
+The merged model is a normal model of the original size with the same outputs (up to floating-point rounding) — no adapter overhead at inference.
+
+## 📦 The same with Hugging Face PEFT
+
+In practice you use the **PEFT** library: it wraps the target layers for you, works with any PyTorch model (including our custom one), and saves just the adapter:
+
+```python title="peft_lora.py" run
+from peft import LoraConfig, get_peft_model
+
+config = LoraConfig(r=8, lora_alpha=16, lora_dropout=0.0, target_modules=TARGETS)   # module names to adapt
+peft_model = get_peft_model(copy.deepcopy(base), config)
+peft_model.print_trainable_parameters()
+
+torch.manual_seed(1)
+train(peft_model, a_train, steps=150, lr=3e-3)
+with peft_model.disable_adapter():                                            # the frozen base is still inside
+    off = val(peft_model, "austen")
+print(f"Austen val loss — adapter off: {off} | adapter on: {val(peft_model, 'austen')}")
+
+out = Path(tempfile.mkdtemp()) / "austen-lora"
+peft_model.save_pretrained(out)                                                # adapter weights + config only
+for f in sorted(out.iterdir()):
+    print(f"  {f.name:28s} {f.stat().st_size / 1024:7.1f} KB")
+plain = peft_model.merge_and_unload()                                         # fold the update into the weights
+print("after merge_and_unload:", type(plain).__name__)
+```
+{/* output:start */}
+```output
+trainable params: 65,536 || all params: 896,081 || trainable%: 7.3136
+Austen val loss — adapter off: 2.16 | adapter on: 1.676
+  README.md                        5.0 KB
+  adapter_config.json              1.2 KB
+  adapter_model.safetensors      259.4 KB
+after merge_and_unload: MiniGPT
+```
+{/* output:end */}
+
+`disable_adapter()` shows that one base model can serve many adapters — load one per task or customer (`PeftModel.from_pretrained`, `load_adapter`, `set_adapter`). Serving engines such as vLLM can batch requests for different LoRA adapters on the same base.
+
+| PEFT option | What it does |
+|---|---|
+| `r`, `lora_alpha` | rank and scale of the update |
+| `target_modules` | which layers get adapters — a list of names, or `"all-linear"` for transformers models |
+| `lora_dropout` | dropout on the adapter input; regularises small datasets |
+| `use_rslora` | rank-stabilised scaling (alpha divided by the square root of r); helps at high ranks |
+| `use_dora` | DoRA: splits weights into magnitude and direction; often a little better than LoRA, a bit slower |
+| `task_type` | e.g. `"CAUSAL_LM"` for transformers language models (enables generation helpers) |
+
+## 🗂️ Preparing fine-tuning data
+
+SFT data is a set of conversations showing the *ideal* behaviour. The common format is JSON Lines with a `messages` list — the same roles you use with chat APIs. Build it from the handbook Q&A, including **refusals** for questions the handbook doesn't cover:
+
+```python title="prepare_sft_data.py" run
+import json
+
+evalset = pd.read_csv("data/handbook_eval.csv")
+SYSTEM = "You are Kaveri Analytics' HR assistant. Answer briefly from the employee handbook; if it isn't covered, say so."
+REFUSAL = "The handbook doesn't cover this. Please contact HR at hr@kaveri-analytics.example."
+records = [{"messages": [{"role": "system", "content": SYSTEM},
+                         {"role": "user", "content": q.question},
+                         {"role": "assistant", "content": q.reference_answer if q.answerable else REFUSAL}],
+            "doc": q.doc_id if q.answerable else "not-covered"}
+           for q in evalset.itertuples()]
+
+# split by document, so validation questions are about policies the model never saw in training
+val_docs = {"exit-policy", "it-helpdesk", "onboarding"}
+train_set = [r for r in records if r["doc"] not in val_docs]
+val_set = [r for r in records if r["doc"] in val_docs]
+dupes = len(records) - len({r["messages"][1]["content"].lower() for r in records})
+approx_tokens = sum(len(json.dumps(r["messages"])) for r in train_set) // 4       # ~4 characters per token
+print(f"train: {len(train_set)} | val: {len(val_set)} | duplicate questions: {dupes} | ≈{approx_tokens:,} training tokens per epoch")
+
+folder = Path(tempfile.mkdtemp())
+for name, rows in [("train.jsonl", train_set), ("val.jsonl", val_set)]:
+    with open(folder / name, "w", encoding="utf-8") as f:
+        for r in rows:
+            f.write(json.dumps({"messages": r["messages"]}, ensure_ascii=False) + "\n")
+print((folder / "train.jsonl").read_text(encoding="utf-8").splitlines()[0])
+```
+{/* output:start */}
+```output
+train: 30 | val: 4 | duplicate questions: 0 | ≈2,415 training tokens per epoch
+{"messages": [{"role": "system", "content": "You are Kaveri Analytics' HR assistant. Answer briefly from the employee handbook; if it isn't covered, say so."}, {"role": "user", "content": "How many casual leaves do I get in a year?"}, {"role": "assistant", "content": "12 days of casual leave per calendar year, credited on 1 January."}]}
+```
+{/* output:end */}
+
+This is a demo-sized set. Real SFT sets have **hundreds to thousands** of examples. A common way to get there is to have a strong model draft question–answer pairs from the documents, then have people review them.
+
+| Data rule | Why |
+|---|---|
+| **Quality over quantity** | a few hundred clean, consistent examples beat thousands of noisy ones |
+| **Cover the real distribution** | phrasing variety, Hinglish/Tanglish, typos, multi-turn, edge cases |
+| **Include refusals and clarifications** | otherwise the model learns to always answer |
+| **Hold out by topic or source** | random splits leak near-duplicates and inflate scores |
+| **Remove PII and secrets** | models can memorise and repeat training data (9.8) |
+| **Train on the answers only** | compute the loss on assistant tokens, not on the system prompt and questions |
+
+:::warning
+Don't fine-tune to teach **facts that change** — a policy update would mean retraining, and the model can't cite sources. Here fine-tuning would teach the *behaviour* (brief answers, refusals, tone) while RAG supplies the facts.
+:::
+
+## 🚀 SFT with TRL, with LoRA or QLoRA
+
+Hugging Face **TRL** wraps tokenization with the model's chat template, loss masking, packing and the training loop. This needs a GPU and a model download, so it's shown un-run (checked against TRL 1.19 and PEFT 0.22):
+
+```python title="sft_qlora.py — needs a GPU"
+import torch
+from datasets import load_dataset
+from peft import LoraConfig
+from transformers import BitsAndBytesConfig
+from trl import SFTConfig, SFTTrainer
+
+data = load_dataset("json", data_files={"train": "train.jsonl", "validation": "val.jsonl"})
+
+peft_config = LoraConfig(r=16, lora_alpha=32, lora_dropout=0.05, target_modules="all-linear", task_type="CAUSAL_LM")
+quantization = BitsAndBytesConfig(            # QLoRA: 4-bit NF4 base weights, bf16 compute
+    load_in_4bit=True, bnb_4bit_quant_type="nf4", bnb_4bit_use_double_quant=True, bnb_4bit_compute_dtype=torch.bfloat16)
+
+args = SFTConfig(
+    output_dir="hr-assistant-lora",
+    num_train_epochs=3,
+    learning_rate=2e-4,                       # LoRA learning rates are ~10x full fine-tuning's
+    per_device_train_batch_size=8,
+    gradient_accumulation_steps=2,
+    max_length=1024,
+    assistant_only_loss=True,                 # loss on assistant tokens only
+    gradient_checkpointing=True,
+    eval_strategy="epoch",
+    model_init_kwargs={"dtype": torch.bfloat16},
+)
+trainer = SFTTrainer(
+    model="Qwen/Qwen3-0.6B",                  # any chat model from the Hub
+    args=args,
+    train_dataset=data["train"],
+    eval_dataset=data["validation"],
+    peft_config=peft_config,
+    quantization_config=quantization,         # drop this line for plain LoRA
+)
+trainer.train()
+trainer.save_model()                          # saves the adapter
+```
+
+QLoRA's tricks: base weights stored in 4-bit **NF4** (a data type designed for normally distributed weights), **double quantization** of the scaling constants, and paged optimizers to survive memory spikes. Computation still happens in bf16 and only the LoRA weights train, so quality stays close to 16-bit LoRA.
+
+## ⚖️ Preference tuning with DPO
+
+When it's easier to say "this answer is better than that one" than to write the perfect answer, use **Direct Preference Optimization**. The data has a prompt plus a chosen and a rejected response; DPO raises the probability of the chosen answer relative to the rejected one, while a reference copy of the model keeps it from drifting too far (`beta` sets how far):
+
+```python title="dpo.py — needs a GPU"
+from datasets import Dataset
+from trl import DPOConfig, DPOTrainer
+
+pairs = Dataset.from_list([
+    {"prompt": [{"role": "user", "content": "Can I carry forward my casual leave?"}],
+     "chosen": [{"role": "assistant", "content": "No. Casual leave lapses on 31 December and can't be carried forward."}],
+     "rejected": [{"role": "assistant", "content": "Yes, unused leave usually carries over to next year."}]},
+    # … hundreds more, e.g. from 👍/👎 feedback or reviewers comparing two drafts
+])
+trainer = DPOTrainer(model="hr-assistant-sft-merged",      # the SFT model with its adapter merged
+                     args=DPOConfig(output_dir="hr-assistant-dpo", beta=0.1),
+                     train_dataset=pairs, peft_config=peft_config)
+trainer.train()
+```
+
+For tasks with checkable answers (maths, code that must pass tests, extraction that must match a schema), **RL with verifiable rewards** — TRL's `GRPOTrainer` — optimises the reward directly.
+
+## ☁️ Hosted fine-tuning
+
+Several providers fine-tune selected models for you: you upload JSONL, start a job and get a private model ID — no GPUs to manage. Supported models, methods (SFT, preference, reinforcement) and prices change often, so check each provider's current documentation. Trade-offs:
+
+| | Hosted fine-tuning | Open-weight model + PEFT |
+|---|---|---|
+| Setup | upload data, call an API | GPUs, libraries, serving |
+| Control | provider's knobs only | everything: method, data mix, quantization |
+| Where it runs | provider's cloud | your cloud or on-premises — data stays with you |
+| Portability | tied to that provider | you own the adapter and can serve it anywhere |
+
+## 📏 Evaluating a fine-tuned model
+
+- Compare against the **strongest prompt-only baseline**, on the same held-out eval set — fine-tuning must beat it to be worth maintaining.
+- Check **regressions**, as we measured with Shakespeare: general skills, other languages, instruction following, and **safety behaviour**, which fine-tuning can weaken.
+- Inspect **outputs**, not just loss: the format, refusals, tone (9.9's metrics and judges apply unchanged).
+- Version the **data, config, base model and adapter** together (12.x), so any result can be reproduced or rolled back.
+
+:::interview
+**"Your fine-tuned model got worse at everything except the new task. What happened and what would you try?"** Catastrophic forgetting from too much training or too high a learning rate on narrow data. Try: LoRA or a lower rank, fewer epochs and a lower learning rate, mixing some general instruction data into the training set, and evaluating general benchmarks during training to stop early.
+:::
+
+:::lab
+1. Re-run the full vs LoRA comparison with 600 steps. Does LoRA close the gap on Austen? What happens to Shakespeare?
+2. Mix 20% Shakespeare batches into the full fine-tuning data. How much forgetting does that prevent?
+3. Train LoRA on attention layers only (`["qkv", "proj"]`) vs MLP only (`["fc1", "fc2"]`) with the same rank. Which matters more here?
+4. Write 10 extra training conversations for the handbook in Tanglish or Hinglish and add them to `train.jsonl`.
+:::
+
+## ✅ Recap
+
+:::recap
+- Try **prompting, then RAG**, before fine-tuning; fine-tune for **behaviour, format, cost and latency**, not for changing facts.
+- Kinds: **continued pretraining, SFT, DPO, RL (GRPO), distillation**.
+- Full fine-tuning costs ~16 bytes per parameter; **LoRA** trains well under 1% of an 8B model; **QLoRA** adds a 4-bit base for a single GPU.
+- LoRA learns $W + \frac{\alpha}{r}BA$ with B starting at zero; **merge** it for free inference or swap adapters per task.
+- Measured: **full fine-tuning adapts more but forgets more**; higher rank behaves more like full fine-tuning.
+- Use **PEFT + TRL**, chat-format JSONL, loss on answers only, held-out splits — and evaluate regressions as well as gains.
+:::
+
+<Quiz
+  questions={[
+    {q: 'Your HR policies change every quarter. What should supply the policy facts to the assistant?', options: ['Fine-tuning every quarter', 'RAG over the current documents', 'A higher temperature', 'A larger context window only'], answer: 1, explain: 'RAG keeps facts current and citable; fine-tuning is for behaviour.'},
+    {q: 'Why is B initialised to zero in LoRA?', options: ['To save memory', 'So the adapted model starts exactly equal to the base model', 'To make training faster', 'Because A is random'], answer: 1, explain: 'B·A = 0 at the start, so training begins from the pretrained behaviour.'},
+    {q: 'How many trainable parameters does LoRA add to one 4096 × 4096 matrix at rank 16?', options: ['16', '65,536', '131,072', '16.8 million'], answer: 2, explain: 'r(d + k) = 16 × 8192 = 131,072.'},
+    {q: 'What does QLoRA add on top of LoRA?', options: ['More adapters', 'A 4-bit quantized frozen base model', 'Reinforcement learning', 'A reward model'], answer: 1, explain: 'NF4 base weights cut memory roughly 4x versus bf16.'},
+    {q: 'In our experiment, compared with LoRA, full fine-tuning…', options: ['adapted less and forgot less', 'adapted more and forgot more', 'was identical', 'could not learn Austen'], answer: 1, explain: 'Full fine-tuning moved further toward Austen and lost more Shakespeare.'},
+    {q: 'DPO training data consists of…', options: ['Raw text only', 'A prompt with a chosen and a rejected response', 'Images', 'Reward model scores only'], answer: 1, explain: 'DPO learns directly from preference pairs.'},
+  ]}
+/>

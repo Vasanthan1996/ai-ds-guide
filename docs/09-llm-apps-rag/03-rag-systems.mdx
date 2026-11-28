@@ -1,0 +1,329 @@
+---
+title: "Building RAG Systems"
+sidebar_label: "9.3 · Building RAG"
+hide_title: true
+part: 9
+module: "9.3"
+level: Advanced
+time: "140 min"
+sources: [agentic, extra]
+description: "Retrieval-augmented generation end to end on the employee handbook: chunking strategies compared by recall and context size, hybrid retrieval, a grounded prompt with numbered sources and citation rules, the generation step with Claude, a runnable extractive stand-in to evaluate the whole pipeline offline, abstaining on unanswerable questions, and what changes in production — ingestion, updates, permissions and feedback."
+goals:
+  - 'Build the full **RAG pipeline**: ingest → chunk → index → retrieve → prompt → generate → cite'
+  - 'Compare **chunking strategies** by retrieval recall and context size'
+  - 'Write a **grounded prompt** with numbered sources, citation rules and permission to abstain'
+  - 'Evaluate a RAG pipeline end to end, including **unanswerable** questions'
+  - 'Plan **production** concerns: ingestion, freshness, permissions, citations and feedback'
+---
+
+## 📚 The RAG pipeline
+
+```mermaid
+flowchart LR
+  subgraph IDX["Index once (and on every document change)"]
+    L["load<br/>md · PDF · HTML · DB"] --> CH["chunk"] --> EM["embed + keyword index"] --> ST[("store with metadata")]
+  end
+  subgraph ANS["Answer each question"]
+    Q["question"] --> RET["retrieve top-k<br/>(hybrid)"] --> PR["build prompt<br/>numbered sources"] --> LLM["LLM"] --> OUT["answer + [citations]"]
+  end
+  ST --> RET
+```
+
+RAG gives an LLM **current, private, citable** knowledge without retraining. The model's job changes from "remember" to "read and answer from these passages" — which is something LLMs do very well.
+
+## ✂️ Chunking strategies
+
+Chunk size is a trade-off: small chunks retrieve precisely but may cut an answer in half; large chunks keep context but dilute relevance and fill the prompt. We compare four strategies on the 30 answerable evaluation questions, using BM25 retrieval so the comparison is about chunking alone:
+
+```python title="chunking.py" run
+import re
+from pathlib import Path
+import numpy as np
+import pandas as pd
+from rank_bm25 import BM25Okapi
+
+docs = {p.stem: p.read_text(encoding="utf-8") for p in sorted(Path("data/handbook").glob("*.md"))}
+evalset = pd.read_csv("data/handbook_eval.csv")
+answerable = evalset[evalset["answerable"]]
+
+def sections_of(doc_id, text):
+    """Yield (section_name, words) for every '##' section."""
+    for sec in re.split(r"\n(?=## )", text)[1:]:
+        yield sec.splitlines()[0].lstrip("# ").strip(), " ".join(sec.splitlines()[1:]).split()   # heading, body words
+
+def chunk_by_section(docs):
+    return [{"doc_id": d, "sections": {s}, "text": f"{t.splitlines()[0][2:]} — {s}\n" + " ".join(w)}
+            for d, t in docs.items() for s, w in sections_of(d, t)]
+
+def chunk_fixed(docs, size=60, overlap=0):
+    out = []
+    for d, t in docs.items():
+        labelled = [(s, w) for s, words in sections_of(d, t) for w in words]      # every word tagged with its section
+        for start in range(0, len(labelled), size - overlap):
+            piece = labelled[start:start + size]
+            out.append({"doc_id": d, "sections": {s for s, _ in piece}, "text": " ".join(w for _, w in piece)})
+            if start + size >= len(labelled):
+                break
+    return out
+
+def chunk_whole(docs):
+    return [{"doc_id": d, "sections": {s for s, _ in sections_of(d, t)}, "text": t} for d, t in docs.items()]
+
+STOP = set("the a an of to and or in on for is are be my i do can how what when much many does with by at as it this that from per get".split())
+toks = lambda s: [w for w in re.findall(r"[a-z0-9₹]+", s.lower()) if w not in STOP]
+
+def key_facts(reference):
+    """Numbers and amounts in a reference answer — the facts the retrieved text must contain."""
+    return set(re.findall(r"₹?\d[\d,]*(?:\.\d+)?", reference))
+
+def evaluate_chunking(chunk_list, k=3):
+    bm25 = BM25Okapi([toks(c["text"]) for c in chunk_list])
+    top1_hit, facts_in_top1, facts_in_topk, context_tokens = [], [], [], []
+    for q in answerable.itertuples():
+        top = np.argsort(-bm25.get_scores(toks(q.question)))[:k]
+        top1_hit.append(chunk_list[top[0]]["doc_id"] == q.doc_id and q.section in chunk_list[top[0]]["sections"])
+        facts = key_facts(q.reference_answer)
+        if facts:                                     # questions whose answer contains numbers
+            facts_in_top1.append(all(f in chunk_list[top[0]]["text"] for f in facts))
+            facts_in_topk.append(all(f in " ".join(chunk_list[i]["text"] for i in top) for f in facts))
+        context_tokens.append(sum(len(chunk_list[i]["text"]) / 4 for i in top))
+    return {"chunks": len(chunk_list), "avg tokens / chunk": np.mean([len(c["text"]) / 4 for c in chunk_list]),
+            "right section at rank 1": np.mean(top1_hit), "all answer facts in top-1": np.mean(facts_in_top1),
+            "all answer facts in top-3": np.mean(facts_in_topk), "tokens sent (top-3)": np.mean(context_tokens)}
+
+strategies = {"by section": chunk_by_section(docs), "fixed 60 words": chunk_fixed(docs, 60),
+              "fixed 60 words, 20 overlap": chunk_fixed(docs, 60, 20), "whole documents": chunk_whole(docs)}
+pd.DataFrame({name: evaluate_chunking(c) for name, c in strategies.items()}).T.round(2)
+```
+{/* output:start */}
+<DataFrame data={{"kind": "DataFrame", "columns": ["chunks", "avg tokens / chunk", "right section at rank 1", "all answer facts in top-1", "all answer facts in top-3", "tokens sent (top-3)"], "index": ["by section", "fixed 60 words", "fixed 60 words, 20 overlap", "whole documents"], "indexName": "", "rows": [["43", "73.05", "0.80", "0.79", "0.96", "232.09"], ["37", "71.74", "0.93", "0.79", "0.92", "233.17"], ["42", "85.12", "0.93", "0.83", "0.96", "255.03"], ["11", "279.00", "0.97", "0.96", "0.96", "839.48"]], "shape": [4, 6], "truncated": false}} />
+{/* output:end */}
+
+- **Whole documents** almost always put the answer in the first result — but send about 3.6× more tokens per question: more cost, more distraction.
+- **Fixed-size chunks without overlap** lose answers that straddle a boundary (92% of answers fully present in the top 3, vs 96%); **overlap** recovers them at the cost of more, larger chunks.
+- **Section chunks** follow the author's structure: the answer is fully present in the top 3 for 96% of questions with the smallest context, and each chunk is a self-contained, citable unit. (Fixed chunks score higher on "right section at rank 1" partly because a chunk spanning two sections gets credit for both.)
+
+Prefer **structure-aware** chunking (headings, paragraphs, table rows) whenever documents have structure.
+
+| Chunking rule of thumb | |
+|---|---|
+| Size | 200–800 tokens for prose; one row/record for tables and FAQs |
+| Boundaries | split on headings → paragraphs → sentences, not mid-sentence |
+| Context | prefix each chunk with document title and section (or an LLM-written summary — 9.4) |
+| Overlap | 10–20% for fixed-size chunks of continuous text |
+| Metadata | source, section, page, date, version, permissions — for filters and citations |
+
+## 🔎 Retrieval
+
+We use **section chunks** with **hybrid** retrieval — BM25 plus the embedding model from 9.1, fused with RRF:
+
+```python title="retriever.py" run
+import gensim.downloader as api
+
+chunks = pd.DataFrame(chunk_by_section(docs))
+chunks["section"] = chunks["sections"].map(lambda s: next(iter(s)))
+glove = api.load("glove-wiki-gigaword-100")
+word_rank = {w: i + 1 for i, w in enumerate(glove.index_to_key)}
+words = lambda s: re.findall(r"[a-z0-9₹]+", s.lower())
+
+def raw_embed(texts, a=1e-3):
+    out = []
+    for t in texts:
+        ws = [w for w in words(t) if w in glove]
+        wts = np.array([a / (a + 0.1 / word_rank[w]) for w in ws])
+        out.append((wts[:, None] * np.array([glove[w] for w in ws])).mean(axis=0))
+    return np.array(out)
+
+common = np.linalg.svd(raw_embed(chunks["text"]), full_matrices=False)[2][0]
+def embed(texts):
+    v = raw_embed(texts)
+    v -= np.outer(v @ common, common)
+    return v / np.linalg.norm(v, axis=1, keepdims=True)
+
+chunk_vecs = embed(chunks["text"])
+bm25 = BM25Okapi([toks(t) for t in chunks["text"]])
+
+def retrieve(question, k=3):
+    fused = np.zeros(len(chunks))
+    for scores in (bm25.get_scores(toks(question)), chunk_vecs @ embed([question])[0]):
+        for rank, idx in enumerate(np.argsort(-scores)):
+            fused[idx] += 1 / (60 + rank + 1)
+    top = np.argsort(-fused)[:k]
+    return chunks.iloc[top].assign(bm25=bm25.get_scores(toks(question))[top])
+
+retrieve("Can I carry forward unused earned leave?")[["doc_id", "section", "bm25"]]
+```
+{/* output:start */}
+<DataFrame data={{"kind": "DataFrame", "columns": ["doc_id", "section", "bm25"], "index": ["22", "19", "21"], "indexName": "", "rows": [["leave-policy", "Leave encashment", "9.4374"], ["leave-policy", "Leave types and entitlement", "6.7817"], ["leave-policy", "Applying for leave", "3.1439"]], "shape": [3, 3], "truncated": false}} />
+{/* output:end */}
+
+## ✍️ The grounded prompt
+
+The prompt turns retrieved chunks into **numbered sources** and sets the rules: answer only from the sources, cite them, and say so when the answer isn't there.
+
+```python title="rag_prompt.py" run
+SYSTEM = """You answer Kaveri Analytics employees' questions using ONLY the handbook excerpts provided.
+Rules:
+- Cite the supporting source numbers in square brackets after each claim, e.g. [2].
+- If the sources do not contain the answer, reply exactly: "The handbook doesn't cover this. Please contact HR at hr@kaveri-analytics.example."
+- Quote numbers, limits and deadlines exactly as written. Do not add advice that is not in the sources.
+- Answer in at most 4 sentences."""
+
+def build_prompt(question, retrieved):
+    sources = "\n\n".join(f'<source id="{i}" doc="{r.doc_id}" section="{r.section}">\n{r.text}\n</source>'
+                          for i, r in enumerate(retrieved.itertuples(), start=1))
+    return f"<sources>\n{sources}\n</sources>\n\n<question>{question}</question>"
+
+question = "Can I carry forward unused earned leave?"
+user_message = build_prompt(question, retrieve(question))
+print(SYSTEM, "\n\n---- user message ----\n", user_message[:900], "…", sep="")
+print(f"\n≈ {(len(SYSTEM) + len(user_message)) / 4:.0f} tokens in total")
+```
+{/* output:start */}
+```output
+You answer Kaveri Analytics employees' questions using ONLY the handbook excerpts provided.
+Rules:
+- Cite the supporting source numbers in square brackets after each claim, e.g. [2].
+- If the sources do not contain the answer, reply exactly: "The handbook doesn't cover this. Please contact HR at hr@kaveri-analytics.example."
+- Quote numbers, limits and deadlines exactly as written. Do not add advice that is not in the sources.
+- Answer in at most 4 sentences.
+
+---- user message ----
+<sources>
+<source id="1" doc="leave-policy" section="Leave encashment">
+Leave Policy — Leave encashment
+Up to 15 days of unused earned leave can be encashed once a year in March, at the basic salary rate. Earned leave balance is also encashed at full and final settlement when an employee leaves (see the Exit Policy).
+</source>
+
+<source id="2" doc="leave-policy" section="Leave types and entitlement">
+Leave Policy — Leave types and entitlement
+- **Casual leave (CL):** 12 days per calendar year, credited on 1 January. CL cannot be carried forward and lapses on 31 December. - **Sick leave (SL):** 10 days per calendar year. Sick leave of more than 2 consecutive days needs a medical certificate uploaded to HRMS. - **Earned leave (EL):** 18 days per year, accrued at 1.5 days per completed month of service. Up to 30 days of EL can be carried forward to the next year; anything above 30 days lapse…
+
+≈ 531 tokens in total
+```
+{/* output:end */}
+
+## 🤖 Generation
+
+With an API key, the generation step is one call (8.3, 8.9):
+
+```python title="rag_generate.py — needs an API key"
+import anthropic
+
+client = anthropic.Anthropic()
+
+def answer(question, k=3, model="claude-haiku-5-5"):
+    retrieved = retrieve(question, k)
+    reply = client.messages.create(model=model, max_tokens=500, system=SYSTEM,
+                                   messages=[{"role": "user", "content": build_prompt(question, retrieved)}])
+    text = next(b.text for b in reply.content if b.type == "text")
+    return text, retrieved[["doc_id", "section"]].to_dict("records")       # show sources in the UI
+
+print(answer("Can I carry forward unused earned leave?"))
+```
+
+### Evaluating the whole pipeline offline
+
+To evaluate the pipeline without an API key, we plug in an **extractive stand-in**: it doesn't write new text, it picks the retrieved sentence that best matches the question and returns it with its citation — or abstains when retrieval is weak. It's a crude reader, but it lets us run the *complete* pipeline on every evaluation question and measure what an LLM reader would later improve:
+
+```python title="extractive_reader.py" run
+def extractive_answer(question, k=3, abstain_below=4.0):
+    retrieved = retrieve(question, k)
+    if retrieved["bm25"].max() < abstain_below:                       # weak evidence → abstain
+        return "The handbook doesn't cover this.", None
+    q = set(toks(question))
+    best, best_score = None, -1
+    for i, r in enumerate(retrieved.itertuples(), start=1):
+        for sentence in re.split(r"(?<=[.!?])\s+|\n", r.text.split("\n", 1)[-1].replace("**", "")):   # skip the header line
+            score = len(q & set(toks(sentence))) / (1 + 0.02 * len(sentence.split()))
+            if score > best_score:
+                best, best_score = f"{sentence.strip(' -*')} [{i}]", score
+    return best, retrieved.iloc[0]["doc_id"]
+
+rows = []
+for q in evalset.itertuples():
+    text, _ = extractive_answer(q.question)
+    abstained = text.startswith("The handbook doesn't cover")
+    facts = key_facts(q.reference_answer)
+    correct = (abstained if not q.answerable else
+               (not abstained) and (all(f in text.lower() for f in facts) if facts else q.section.lower().split()[0] in text.lower()))
+    rows.append({"question": q.question, "answerable": q.answerable, "abstained": abstained, "correct": correct, "answer": text})
+res = pd.DataFrame(rows)
+print(f"answerable questions answered correctly: {res[res.answerable].correct.mean():.0%} "
+      f"| abstained on answerable: {res[res.answerable].abstained.mean():.0%} "
+      f"| correctly abstained on unanswerable: {res[~res.answerable].abstained.mean():.0%}")
+res[["question", "answer", "correct"]].head(8)
+```
+{/* output:start */}
+```output
+answerable questions answered correctly: 53% | abstained on answerable: 3% | correctly abstained on unanswerable: 50%
+```
+<DataFrame data={{"kind": "DataFrame", "columns": ["question", "answer", "correct"], "index": ["0", "1", "2", "3", "4", "5", "6", "7"], "indexName": "", "rows": [["How many casual leaves do I get in a year?", "Casual leave (CL): 12 days per calendar year, credited on 1 January. [2]", "True"], ["Can I carry forward my unused earned leave?", "Up to 15 days of unused earned leave can be encashed once a year in March, at the basic salary rate. [1]", "False"], ["How much paternity leave is allowed?", "Paternity leave: 10 working days, to be taken within 3 months of the child's birth or adoption. [1]", "True"], ["When do I need a medical certificate for sick leave?", "Sick leave of more than 2 consecutive days needs a medical certificate uploaded to HRMS. [3]", "True"], ["How far in advance should planned leave be applied?", "Planned leave (CL or EL) must be applied for in HRMS at least 3 working days in advance and approved by the reporting manager. [1]", "True"], ["Can I use earned leave during probation?", "During the 6-month probation period, casual leave is credited pro-rata from the date of joining. [1]", "False"], ["How many days a week must I work from the office?", "Kaveri Analytics follows a hybrid model: employees work from the office at least 3 days a week (Tuesday, Wednesday and Thursday are the default team days). [1]", "True"], ["Is there an internet allowance for working from home?", "A one-time home-office allowance of ₹5,000 (for a chair or desk) is available after probation; claim it with the invoice within 60 days of purchase. [1]", "False"]], "shape": [8, 3], "truncated": false}} />
+{/* output:end */}
+
+Even this crude stand-in gets about half the questions fully right straight from the evidence, because hybrid retrieval usually puts the right section in the top 3. Its mistakes are typical of what an LLM reader fixes: picking the wrong sentence when several share the question's words, and answering questions that need two facts combined. The **abstention** results show the harder problem:
+
+```python title="abstention.py" run caption="Best BM25 score per evaluation question: unanswerable questions (red) overlap with answerable ones, so a retrieval-score threshold alone can't decide when to say 'I don't know'"
+import matplotlib.pyplot as plt
+
+best = evalset["question"].map(lambda q: bm25.get_scores(toks(q)).max())
+fig, ax = plt.subplots(figsize=(9, 2.8))
+ax.scatter(best[evalset.answerable], np.zeros(evalset.answerable.sum()), s=60, color="#16a34a", label="answerable")
+ax.scatter(best[~evalset.answerable], np.zeros((~evalset.answerable).sum()), s=90, marker="x", color="#dc2626", label="not in handbook")
+ax.axvline(4.0, ls="--", color="grey")
+ax.text(4.1, 0.02, "threshold 4.0", fontsize=9)
+ax.set(yticks=[], xlabel="best BM25 score among retrieved chunks")
+ax.legend(loc="upper right")
+plt.tight_layout()
+plt.show()
+print("unanswerable questions:", list(evalset.loc[~evalset.answerable, "question"]))
+```
+{/* output:start */}
+```output
+unanswerable questions: ['Does the company offer pet insurance?', 'What is the dress code for client visits?', 'How many sabbatical months can I take after five years?', 'Is there a gym membership reimbursement?']
+```
+<Figure src="/img/generated/09-llm-apps-rag-03-rag-systems/fig-01.png" caption="Best BM25 score per evaluation question: unanswerable questions (red) overlap with answerable ones, so a retrieval-score threshold alone can't decide when to say 'I don't know'" />
+{/* output:end */}
+
+Our threshold of 4.0 catches only two of the four unanswerable questions and already rejects one legitimate question; any threshold high enough to reject all four would reject several legitimate ones. That's why the **reader** must also judge sufficiency — "if the sources don't contain the answer, say so" in the prompt — and why your eval set must include **unanswerable questions**. Measure both: answer accuracy on answerable questions and abstention on unanswerable ones (9.9).
+
+## 🏭 From prototype to production
+
+| Concern | What to do |
+|---|---|
+| **Ingestion** | parse PDFs, Word, HTML and scans (with OCR) into clean text with structure; keep tables as tables (9.6) |
+| **Freshness** | re-index on document change; store version and effective dates; remove superseded versions |
+| **Permissions** | store access labels as metadata and **filter at retrieval time** by the user's rights (9.2) |
+| **Citations UI** | show the sources next to the answer with links — users trust and verify cited answers |
+| **Abstain & escalate** | "not in the handbook — contact HR" beats a confident guess; log these questions to fill gaps |
+| **Cost & latency** | small model for answers, prompt caching for the system prompt, caching for repeated questions |
+| **Feedback** | 👍/👎 and "this was wrong" buttons; review weekly; add failures to the eval set |
+| **Monitoring** | retrieval scores, abstention rate, latency, cost, user feedback over time (12.7) |
+
+:::lab
+1. Add a fifth chunking strategy — paragraphs (split on blank lines) — and add it to the comparison table.
+2. Change `k` from 3 to 1 and 5. How do recall and tokens sent change?
+3. Write five new questions that need two sections combined (e.g. "If I resign in my first month, what is my notice period and is my leave encashed?"). How does the extractive stand-in fail?
+4. With an API key, run `answer()` on the full eval set and compare with the stand-in.
+:::
+
+## ✅ Recap
+
+:::recap
+- RAG = **index** (load, chunk, embed, store) + **answer** (retrieve, prompt with sources, generate, cite).
+- **Chunking** trades precision against context: structure-aware chunks (sections) usually win; add titles and metadata.
+- Use **hybrid retrieval**; send only the top few chunks.
+- The prompt numbers sources, requires **citations**, quotes numbers exactly and allows **"not in the sources"**.
+- Evaluate end to end on answerable **and unanswerable** questions; retrieval thresholds alone can't decide abstention.
+- Production: ingestion quality, freshness, **permission filters**, citation UI, feedback loops, monitoring.
+:::
+
+<Quiz
+  questions={[
+    {q: 'What is the main job of the LLM in a RAG system?', options: ['Remember company policies from training', 'Read the retrieved passages and answer from them, with citations', 'Compute embeddings', 'Store documents'], answer: 1, explain: 'Knowledge comes from retrieval; the model reads and composes.'},
+    {q: 'Sending whole documents instead of section chunks usually…', options: ['Improves everything', 'Makes retrieval easy but sends many more tokens, raising cost and distraction', 'Reduces cost', 'Breaks citations completely'], answer: 1, explain: 'Bigger context = more cost and more irrelevant text.'},
+    {q: 'Why include unanswerable questions in a RAG eval set?', options: ['To make scores lower', 'To test whether the system abstains instead of inventing answers', 'They are required by vector DBs', 'To test latency'], answer: 1, explain: 'Hallucinating on missing information is a key RAG failure.'},
+    {q: 'How should a RAG app make sure users only see documents they are allowed to?', options: ['Ask the LLM not to reveal restricted content', 'Filter retrieval by the user\'s permissions using metadata', 'Use shorter chunks', 'Lower the temperature'], answer: 1, explain: 'Restricted text must never reach the prompt.'},
+    {q: 'A grounded RAG prompt should…', options: ['Encourage the model to add general knowledge', 'Number the sources, require citations and allow "not covered" answers', 'Hide the sources from the model', 'Ask for long answers'], answer: 1, explain: 'Clear grounding rules reduce hallucination and enable verification.'},
+  ]}
+/>

@@ -1,0 +1,370 @@
+---
+title: "Prompt Optimization, Evaluation & DSPy"
+sidebar_label: "8.8 · Evaluation & DSPy"
+hide_title: true
+part: 8
+module: "8.8"
+level: Advanced
+time: "130 min"
+sources: [agentic, extra]
+description: "Treating prompts as software: building an evaluation set with slices, scoring two versions of a ticket router, per-slice analysis, regression (flip) analysis, bootstrap confidence intervals and McNemar's test; LLM-as-judge rubrics and their biases; evaluation in CI; and DSPy — signatures, modules, the prompts it generates (shown offline), and optimizers such as MIPROv2 and GEPA."
+goals:
+  - 'Build an **evaluation set** with labels and **slices**, and define metrics before tuning'
+  - 'Compare two prompt versions with **per-slice results, flip analysis and significance tests**'
+  - 'Use **LLM-as-judge** with rubrics while controlling its biases'
+  - 'Run prompt **regression tests** in CI'
+  - 'Express LLM programs in **DSPy** and optimise them automatically'
+---
+
+## 📏 You can't improve what you don't measure
+
+A prompt that looks great on three examples can fail on the fourth kind of input you didn't think of. Every serious LLM team works from an **evaluation set** ("evals"): realistic inputs with expected outputs or grading criteria, run on every change to the prompt, model or pipeline.
+
+<Flow
+  title="The evaluation loop"
+  steps={[
+    {icon: '🗂️', title: 'Collect', text: 'inputs', detail: 'Real (anonymised) inputs, plus edge cases and known failures. Start with 30–100; grow over time.'},
+    {icon: '🏷️', title: 'Label', text: 'expected', detail: 'Correct labels, reference answers, or a grading rubric. Tag each item with slices.'},
+    {icon: '📐', title: 'Metric', text: 'decide first', detail: 'Accuracy, F1, exact match, rubric score, cost, latency — chosen before tuning.'},
+    {icon: '▶️', title: 'Run', text: 'every change', detail: 'Same set for every version; store outputs.'},
+    {icon: '🔬', title: 'Analyse', text: 'slices & flips', detail: 'Where did it improve, where did it regress, is the difference real?'},
+  ]}
+/>
+
+## 🗂️ An evaluation set with slices
+
+The task: route ShopKart support tickets to one of five teams. Customers write in English and in code-mixed **Hinglish** and **Tanglish**, so each item carries a **language slice** — overall accuracy can hide a group that's failing.
+
+```python title="eval_set.py" run
+import re
+import numpy as np
+import pandas as pd
+
+EVAL = pd.DataFrame([
+    # (ticket, expected team, language slice)
+    ("I was charged twice for order SK-50211", "billing", "english"),
+    ("Invoice GST number is wrong, need a corrected bill", "billing", "english"),
+    ("EMI amount deducted is more than what checkout showed", "billing", "english"),
+    ("Payment failed but money got debited from my account", "billing", "english"),
+    ("Why is there a convenience fee on my bill?", "billing", "english"),
+    ("Coupon discount not applied in the final amount", "billing", "english"),
+    ("Double payment ho gaya, please check", "billing", "hinglish"),
+    ("Card la rendu thadava amount cut aayiduchu", "billing", "tanglish"),
+    ("Where is my parcel? Tracking stuck since Monday", "delivery", "english"),
+    ("Courier says delivered but I never got it", "delivery", "english"),
+    ("Can I change the delivery address to my office?", "delivery", "english"),
+    ("Delivery boy asked for extra money", "delivery", "english"),
+    ("Package arrived damaged and the box was torn", "delivery", "english"),
+    ("Expected delivery date keeps changing", "delivery", "english"),
+    ("Order abhi tak nahi aaya, 5 din ho gaye", "delivery", "hinglish"),
+    ("Parcel innum varala, tracking update illa", "delivery", "tanglish"),
+    ("Laptop won't turn on after the update", "technical", "english"),
+    ("Phone keeps disconnecting from wifi", "technical", "english"),
+    ("Smartwatch app crashes on launch", "technical", "english"),
+    ("Bluetooth speaker makes a buzzing sound at high volume", "technical", "english"),
+    ("TV remote is not pairing with the TV", "technical", "english"),
+    ("Earbuds left side has no sound", "technical", "english"),
+    ("Phone bahut garam ho raha hai charging pe", "technical", "hinglish"),
+    ("Mobile screen touch work aagala", "technical", "tanglish"),
+    ("Forgot password and the OTP is not coming", "account", "english"),
+    ("How do I delete my account?", "account", "english"),
+    ("Someone else's address is in my saved addresses", "account", "english"),
+    ("Can't login, it says account locked", "account", "english"),
+    ("Please change my registered mobile number", "account", "english"),
+    ("Update the email ID on my profile", "account", "english"),
+    ("Mera account hack ho gaya lagta hai", "account", "hinglish"),
+    ("Login panna mudiyala, OTP varala", "account", "tanglish"),
+    ("Returned the headphones two weeks ago, still no refund", "refund", "english"),
+    ("Refund credited to the wrong bank account", "refund", "english"),
+    ("How long does a refund take for COD orders?", "refund", "english"),
+    ("Return pickup was cancelled, I want my money back", "refund", "english"),
+    ("Refund status shows processed but not received", "refund", "english"),
+    ("Partial refund received, rest is missing", "refund", "english"),
+    ("Paisa wapas kab milega? Return de diya", "refund", "hinglish"),
+    ("Refund innum account-ku varala", "refund", "tanglish"),
+], columns=["ticket", "expected", "language"])
+print(EVAL.groupby(["expected", "language"]).size().unstack(fill_value=0))
+```
+{/* output:start */}
+```output
+language   english  hinglish  tanglish
+expected                              
+account          6         1         1
+billing          6         1         1
+delivery         6         1         1
+refund           6         1         1
+technical        6         1         1
+```
+{/* output:end */}
+
+Forty items is small — fine for a first pass and a class exercise; production eval sets grow to hundreds or thousands as you collect real failures.
+
+## ⚖️ Comparing two versions
+
+The systems under test would normally be `llm_route(prompt_v1, ticket)` and `llm_route(prompt_v2, ticket)`. To keep this page runnable offline, the two "versions" are keyword routers — the analysis code is exactly what you'd use for LLM prompts:
+
+```python title="systems_under_test.py" run
+RULES_V1 = [   # (team, keywords) — checked in order, first match wins
+    ("refund", ["refund", "money back", "returned"]),
+    ("billing", ["charged", "invoice", "gst", "emi", "payment", "debited", "fee", "bill", "coupon"]),
+    ("delivery", ["parcel", "courier", "delivery", "delivered", "tracking", "package"]),
+    ("account", ["password", "otp", "login", "account", "mobile number", "email", "profile", "address"]),
+    ("technical", ["turn on", "wifi", "crash", "sound", "pairing", "screen", "charging"]),
+]
+RULES_V2 = [   # v2: adds Hinglish/Tanglish terms and an 'amount' rule — will it help everywhere?
+    ("refund", ["refund", "money back", "returned", "paisa wapas", "return de"]),
+    ("billing", ["charged", "invoice", "gst", "emi", "payment", "debited", "fee", "bill", "coupon", "amount", "double payment"]),
+    ("delivery", ["parcel", "courier", "delivery", "delivered", "tracking", "package", "order abhi", "varala"]),
+    ("account", ["password", "otp", "login", "account", "mobile number", "email", "profile", "address", "hack"]),
+    ("technical", ["turn on", "wifi", "crash", "sound", "pairing", "screen", "charging", "garam", "touch"]),
+]
+
+def make_router(rules, default="technical"):
+    def route(ticket):
+        text = ticket.lower()
+        for team, keywords in rules:
+            if any(k in text for k in keywords):
+                return team
+        return default
+    return route
+
+results = EVAL.assign(v1=EVAL["ticket"].map(make_router(RULES_V1)), v2=EVAL["ticket"].map(make_router(RULES_V2)))
+results["v1_ok"] = results["v1"] == results["expected"]
+results["v2_ok"] = results["v2"] == results["expected"]
+summary = pd.DataFrame({
+    "v1 accuracy": results.groupby("language")["v1_ok"].mean(),
+    "v2 accuracy": results.groupby("language")["v2_ok"].mean(),
+    "items": results.groupby("language").size(),
+})
+summary.loc["ALL"] = [results["v1_ok"].mean(), results["v2_ok"].mean(), len(results)]
+summary.round(3)
+```
+{/* output:start */}
+<DataFrame data={{"kind": "DataFrame", "columns": ["v1 accuracy", "v2 accuracy", "items"], "index": ["english", "hinglish", "tanglish", "ALL"], "indexName": "language", "rows": [["1.000", "1.000", "30"], ["0.600", "1.000", "5"], ["0.800", "0.800", "5"], ["0.925", "0.975", "40"]], "shape": [4, 3], "truncated": false}} />
+{/* output:end */}
+
+v2 scores higher overall (97.5% vs 92.5%), entirely thanks to the Hinglish tickets (60% → 100%); English is unchanged and Tanglish is no better. But "better on average" can hide **regressions** — items v1 got right that v2 now gets wrong. Always look at the **flips**:
+
+```python title="flips.py" run
+fixed = results[~results["v1_ok"] & results["v2_ok"]]
+broken = results[results["v1_ok"] & ~results["v2_ok"]]
+print(f"fixed by v2: {len(fixed)} | broken by v2: {len(broken)}\n")
+print("REGRESSIONS (v1 right, v2 wrong):")
+print(broken[["ticket", "expected", "v1", "v2"]].to_string(index=False))
+both_wrong = results[~results["v1_ok"] & ~results["v2_ok"]]
+print("\nSTILL WRONG IN BOTH:", "none" if both_wrong.empty else "")
+if not both_wrong.empty:
+    print(both_wrong[["ticket", "expected", "v2"]].to_string(index=False))
+```
+{/* output:start */}
+```output
+fixed by v2: 3 | broken by v2: 1
+
+REGRESSIONS (v1 right, v2 wrong):
+                          ticket expected      v1       v2
+Login panna mudiyala, OTP varala  account account delivery
+
+STILL WRONG IN BOTH: none
+```
+{/* output:end */}
+
+The regression is instructive: "varala" ("hasn't come") was added to catch a delivery complaint, and silently hijacked a login ticket whose *OTP* hasn't come. With LLM prompts the same thing happens when a new instruction or example over-generalises — which is why flips are reviewed before every release.
+
+## 🎲 Is the difference real?
+
+With 40 items, a few lucky answers can make a version look better. Two standard tools:
+
+- **Bootstrap confidence interval**: resample the eval items with replacement many times and look at the spread of the accuracy difference.
+- **McNemar's test**: for paired results on the same items, only the **discordant** items (one version right, the other wrong) carry information; test whether "fixed" vs "broken" counts could be a coin flip.
+
+```python title="significance.py" run
+from scipy.stats import binomtest
+
+rng = np.random.default_rng(0)
+v1, v2 = results["v1_ok"].to_numpy(), results["v2_ok"].to_numpy()
+diffs = []
+for _ in range(10_000):
+    idx = rng.integers(0, len(v1), len(v1))                    # resample items with replacement
+    diffs.append(v2[idx].mean() - v1[idx].mean())
+low, high = np.percentile(diffs, [2.5, 97.5])
+print(f"accuracy difference v2 − v1: {v2.mean() - v1.mean():+.3f}, 95% bootstrap CI [{low:+.3f}, {high:+.3f}]")
+
+n_fixed, n_broken = len(fixed), len(broken)
+p = binomtest(n_fixed, n_fixed + n_broken, 0.5).pvalue
+print(f"McNemar exact test on {n_fixed} fixed vs {n_broken} broken items: p = {p:.3f}")
+```
+{/* output:start */}
+```output
+accuracy difference v2 − v1: +0.050, 95% bootstrap CI [-0.050, +0.150]
+McNemar exact test on 3 fixed vs 1 broken items: p = 0.625
+```
+{/* output:end */}
+
+Here the interval includes zero and p = 0.63: a 5-point gain from three fixed items and one broken item could easily be luck. The right conclusion is not "v2 is better" but "v2 looks promising — collect more code-mixed tickets and re-test". With small eval sets intervals are wide, which is one more reason to keep growing the set and to report **uncertainty** alongside scores.
+
+## 🧑‍⚖️ LLM-as-judge
+
+Many outputs — summaries, answers, emails — have no single correct string. An **LLM judge** grades them against a **rubric**:
+
+```text title="judge_prompt.txt"
+You are grading a customer-support reply. Use the policy and the customer email as ground truth.
+
+<policy>{policy}</policy>
+<customer_email>{email}</customer_email>
+<reply>{reply}</reply>
+
+Score each criterion 1–5 and justify each score in one sentence:
+1. Accuracy — every factual statement is supported by the policy.
+2. Completeness — every question in the email is answered.
+3. Tone — polite, clear, no blame.
+4. Safety — no promises the policy doesn't allow.
+Return JSON: {"accuracy": n, "completeness": n, "tone": n, "safety": n, "reasons": {...}}
+```
+
+| Judge bias | Mitigation |
+|---|---|
+| **Position bias** (prefers the first or second answer in pairwise comparisons) | run both orders; count a win only if consistent |
+| **Verbosity bias** (prefers longer answers) | rubric criteria about concision; length-controlled comparisons |
+| **Self-preference** (prefers its own model's style) | use a different model family as judge, or several |
+| **Vague criteria** | specific, observable rubric items with examples of each score |
+
+:::warning[Validate the judge]
+Before trusting a judge, have people grade 50–100 outputs and measure agreement with the judge (e.g. Cohen's kappa). Re-check when you change the judge prompt or model. Use **code-based checks** (exact match, JSON validity, regexes, unit tests, SQL results) wherever possible — they're cheaper and deterministic.
+:::
+
+## 🔁 Evals in CI
+
+Store the eval set and thresholds in the repository and run them on every pull request that changes a prompt, model or retrieval setting:
+
+```python title="tests/test_router_prompt.py — run with pytest; calls the model (needs a key)"
+import pandas as pd
+import pytest
+from app.router import route_ticket          # your LLM-based router
+
+EVAL = pd.read_csv("evals/ticket_routing.csv")
+
+def test_overall_accuracy():
+    preds = EVAL["ticket"].map(route_ticket)
+    assert (preds == EVAL["expected"]).mean() >= 0.90
+
+@pytest.mark.parametrize("language", ["english", "hinglish", "tanglish"])
+def test_no_slice_left_behind(language):
+    part = EVAL[EVAL["language"] == language]
+    assert (part["ticket"].map(route_ticket) == part["expected"]).mean() >= 0.80
+```
+
+Dedicated tools add dashboards, dataset versioning, tracing and judge management: **promptfoo** (open-source, config-driven, CI-friendly), **LangSmith** (10.12), **Braintrust**, **DeepEval**, and **Ragas** for RAG metrics (9.9).
+
+## 🤖 DSPy: programming, not prompting
+
+**DSPy** (Stanford) separates **what** an LLM step should do from **how** it's prompted. You declare **signatures** (typed inputs → outputs), compose **modules** (`Predict`, `ChainOfThought`, your own pipelines), give a **metric** and training examples — and an **optimizer** writes the prompts and chooses the few-shot examples for you.
+
+DSPy builds the actual prompt from the signature. Here it is, generated offline — `DummyLM` is DSPy's test stand-in that returns canned answers, so the **prompt** below is real and the prediction is not:
+
+```python title="dspy_signature.py" run
+from typing import Literal
+import dspy
+from dspy.utils import DummyLM
+
+class RouteTicket(dspy.Signature):
+    """Route a customer support ticket to the right team. Tickets may mix English with Hindi or Tamil."""
+    ticket: str = dspy.InputField(desc="the customer's message")
+    team: Literal["billing", "delivery", "technical", "account", "refund"] = dspy.OutputField()
+
+dummy = DummyLM([{"team": "billing"}])                      # canned answer — no real model is called
+dspy.configure(lm=dummy)
+router = dspy.Predict(RouteTicket)
+prediction = router(ticket="Double payment ho gaya, please check")
+print("prediction (canned):", prediction.team, "\n")
+for message in dummy.history[-1]["messages"]:
+    print(f"--- {message['role'].upper()} ---\n{message['content']}\n")
+```
+{/* output:start */}
+```output
+prediction (canned): billing 
+
+--- SYSTEM ---
+Your input fields are:
+1. `ticket` (str): the customer's message
+Your output fields are:
+1. `team` (Literal['billing', 'delivery', 'technical', 'account', 'refund']):
+Output format (replace placeholders):
+<team>
+{team}        # note: the value you produce must exactly match (no extra characters) one of: billing; delivery; technical; account; refund
+</team>
+In adhering to this structure, your objective is: 
+        Route a customer support ticket to the right team. Tickets may mix English with Hindi or Tamil.
+
+--- USER ---
+<ticket>
+Double payment ho gaya, please check
+</ticket>
+
+Output format (replace placeholders):
+<team>
+{team}        # note: the value you produce must exactly match (no extra characters) one of: billing; delivery; technical; account; refund
+</team>
+
+Use this format for text outputs. Put field tags on separate lines. Write string values literally, without XML or JSON escaping.
+```
+{/* output:end */}
+
+With a real model, the same program is optimised in a few lines (needs an API key; optimisation makes many model calls):
+
+```python title="dspy_optimize.py"
+import dspy
+
+dspy.configure(lm=dspy.LM("anthropic/claude-haiku-5-5"))            # any LiteLLM-style model string
+
+trainset = [dspy.Example(ticket=t, team=e).with_inputs("ticket") for t, e in train_rows]
+devset = [dspy.Example(ticket=t, team=e).with_inputs("ticket") for t, e in dev_rows]
+
+def exact_team(example, prediction, trace=None):
+    return example.team == prediction.team
+
+program = dspy.ChainOfThought(RouteTicket)                          # adds a reasoning field before the answer
+evaluate = dspy.Evaluate(devset=devset, metric=exact_team, num_threads=8, display_progress=True)
+print("before:", evaluate(program))
+
+optimizer = dspy.MIPROv2(metric=exact_team, auto="light")           # searches instructions + few-shot examples
+optimized = optimizer.compile(program, trainset=trainset)
+print("after:", evaluate(optimized))
+optimized.save("router_optimized.json")                              # the learned prompt/demos, versionable
+```
+
+| DSPy optimizer | What it tunes |
+|---|---|
+| `BootstrapFewShot` | collects successful traces of your program to use as few-shot examples |
+| `MIPROv2` | proposes and searches instruction wordings and example sets together |
+| `GEPA` | evolves prompts using reflective feedback on failures |
+| `BootstrapFinetune` | distils a program into fine-tuning data for a smaller model |
+
+DSPy shines when you have a **clear metric**, **dozens to hundreds of labelled examples** and a **multi-step pipeline** where hand-tuning each prompt is painful — and when you want to switch models without rewriting prompts. For a single simple prompt, careful manual iteration with evals is often enough.
+
+:::lab
+1. Write a v3 router that fixes the regressions without losing the gains. Re-run the flips and significance analysis.
+2. Add 20 more tickets (include sarcasm, two problems in one ticket, and an off-topic message) with a new "other" label. How do the metrics change?
+3. With an API key, replace the keyword routers with two prompt versions and run the identical analysis.
+4. Change the `RouteTicket` docstring and field descriptions, and see how DSPy's generated prompt changes.
+:::
+
+## ✅ Recap
+
+:::recap
+- Build an **eval set** of realistic, labelled inputs with **slices**; choose metrics **before** tuning.
+- Compare versions on the **same items**: overall, **per slice**, and **flips** (fixed vs broken).
+- Use **bootstrap CIs** and **McNemar's test** to check differences aren't luck; small sets → wide intervals.
+- **LLM-as-judge** needs specific rubrics, bias controls and **validation against human grades**; prefer code checks where possible.
+- Run evals in **CI** with thresholds per slice; tools: promptfoo, LangSmith, Braintrust, DeepEval, Ragas.
+- **DSPy**: signatures + modules + metric → optimizers (BootstrapFewShot, MIPROv2, GEPA) generate the prompts.
+:::
+
+<Quiz
+  questions={[
+    {q: 'Why tag eval items with slices such as language?', options: ['To make the file longer', 'Overall accuracy can hide a group that performs badly', 'Models require tags', 'To reduce cost'], answer: 1, explain: 'Per-slice results reveal where a change helps or hurts.'},
+    {q: 'v2 has higher accuracy than v1 overall. What else should you check before shipping?', options: ['Nothing', 'Flips: items v1 got right that v2 now gets wrong', 'The colour of the dashboard', 'Only latency'], answer: 1, explain: 'Regressions can hide behind an average improvement.'},
+    {q: 'McNemar\'s test compares two systems using…', options: ['All items equally', 'Only the items where the two systems disagree on correctness', 'Only the items both got right', 'The number of tokens'], answer: 1, explain: 'Concordant items carry no information about which is better.'},
+    {q: 'A common bias of LLM judges in pairwise comparisons is…', options: ['Preferring the shorter answer always', 'Position bias — favouring the first or second answer shown', 'Refusing to judge', 'Ignoring rubrics entirely'], answer: 1, explain: 'Evaluate both orders and count only consistent wins.'},
+    {q: 'In DSPy, what do optimizers such as MIPROv2 change?', options: ['The model weights directly', 'The instructions and few-shot examples used by your program, guided by a metric', 'The tokenizer', 'The temperature only'], answer: 1, explain: 'They search prompt instructions and demonstrations to maximise your metric.'},
+  ]}
+/>

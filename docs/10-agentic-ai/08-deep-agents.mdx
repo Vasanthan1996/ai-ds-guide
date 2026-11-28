@@ -1,0 +1,362 @@
+---
+title: "Deep Agents: Planning, Reflection & Memory"
+sidebar_label: "10.8 · Deep Agents"
+hide_title: true
+part: 10
+module: "10.8"
+level: Advanced
+time: "120 min"
+sources: [agentic, extra]
+description: "Agents for long, multi-step work: the ingredients of deep agents (a strong system prompt, a planning to-do list, sub-agents for context isolation, files and memory); a plan-and-execute LangGraph that prepares a new joiner's welcome pack; research sub-agents that return compact summaries and cut the main context; a reflection loop that checks every number in a draft against the evidence and revises; long-term memory across threads with a store; context compaction; and the deepagents library."
+goals:
+  - 'Name the ingredients of a **deep agent** and why each helps on long tasks'
+  - 'Build a **plan-and-execute** agent with a visible to-do list'
+  - 'Use **sub-agents** to keep the main context small'
+  - 'Add a **reflection** loop that verifies a draft against evidence'
+  - 'Give agents **long-term memory** across conversations — and manage it responsibly'
+---
+
+## 🧠 What makes an agent "deep"?
+
+A simple tool-calling loop works for 2–5 steps. Long tasks — research a topic, prepare a report, change code across a project — break it: the model loses track of the goal, the context fills with tool output, and early mistakes compound (10.1). Agents that handle long tasks well, such as coding agents and deep-research agents, share four ingredients:
+
+<CardGrid
+  cards={[
+    {icon: '📜', title: 'A detailed system prompt', text: 'How to work, when to plan, how to use each tool, what "done" means — often pages long.', color: '#2563eb'},
+    {icon: '✅', title: 'Planning', text: 'An explicit to-do list the agent writes, updates and checks off — keeps it on track.', color: '#16a34a'},
+    {icon: '🧑‍🤝‍🧑', title: 'Sub-agents', text: 'Delegate a sub-task to a fresh agent with its own context; get back a short result.', color: '#a855f7'},
+    {icon: '🗂️', title: 'Files & memory', text: 'Write notes and drafts outside the context window; remember across sessions.', color: '#f97316'},
+  ]}
+/>
+
+Add **reflection** — checking work before handing it over — and you have the shape of most capable agents today.
+
+## ✅ Planning: plan-and-execute
+
+Instead of deciding one tool call at a time, the agent first writes a **plan** (a to-do list), then executes it step by step, updating each item's status — and re-plans if a step fails. The task: Karthik Raja, a team lead, asks the assistant to prepare a **welcome pack** for Deepa, a new joiner starting on 7 December.
+
+```python title="planner.py" run
+import json, re, sys
+from pathlib import Path
+from typing import Literal, TypedDict
+
+import pandas as pd
+from langgraph.graph import StateGraph, START, END
+
+sys.path.insert(0, str(Path("data").resolve().parents[1] / "examples" / "agent-kit"))
+import kaveri_tools as kt
+
+REQUEST = ("Deepa joins my team on 7 Dec. Prepare a short welcome note covering what happens in her first week, "
+           "her probation terms and how leave works during probation — and raise an IT ticket for her laptop "
+           "and a second monitor.")
+
+def plan(request: str) -> list[dict]:
+    """Stand-in for an LLM planning call (with a real model: structured output → list of steps)."""
+    r = request.lower()
+    todos = []
+    for phrase, question in [("first week", "What happens in a new joiner's first week?"),
+                             ("probation terms", "What are the probation terms?"),
+                             ("leave works during probation", "How does leave work for new joiners during probation?")]:
+        if phrase in r:
+            todos.append({"task": question, "kind": "research"})
+    if "it ticket" in r:
+        todos.append({"task": "Raise IT ticket: laptop + second monitor for Deepa (starts 7 Dec)", "kind": "action"})
+    todos += [{"task": "Draft the welcome note", "kind": "draft"}, {"task": "Check the draft against the evidence", "kind": "review"}]
+    return [{"id": i, **t, "status": "pending"} for i, t in enumerate(todos, 1)]
+
+pd.DataFrame(plan(REQUEST)).set_index("id")
+```
+{/* output:start */}
+<DataFrame data={{"kind": "DataFrame", "columns": ["task", "kind", "status"], "index": ["1", "2", "3", "4", "5", "6"], "indexName": "id", "rows": [["What happens in a new joiner's first week?", "research", "pending"], ["What are the probation terms?", "research", "pending"], ["How does leave work for new joiners during probation?", "research", "pending"], ["Raise IT ticket: laptop + second monitor for Deepa (starts 7 Dec)", "action", "pending"], ["Draft the welcome note", "draft", "pending"], ["Check the draft against the evidence", "review", "pending"]], "shape": [6, 3], "truncated": false}} />
+{/* output:end */}
+
+A visible plan is useful twice: the model re-reads it every step (so it doesn't forget items), and the user can see progress — or correct the plan before work starts.
+
+## 🧑‍🤝‍🧑 Sub-agents keep the main context small
+
+Each research item goes to a **sub-agent**: it searches, reads several full sections and returns only a **short, sourced summary**. The main agent never sees the raw sections — the same reason a manager asks a colleague for a two-line answer instead of the whole file.
+
+```python title="subagent.py" run
+def research_subagent(question: str) -> dict:
+    """Runs in its own context: search, read, distil. Returns a compact note with its source."""
+    hits = kt.search_handbook(question, k=3)                 # reads three full sections…
+    sentences = re.split(r"(?<=[.!?])\s+|\n", hits[0]["text"])
+    summary = ""
+    for s in (s.strip(" -*") for s in sentences):            # …keeps the key sentences of the best one
+        if s and len(summary) + len(s) < 300:
+            summary += s + " "
+    return {"summary": summary.strip(), "sources": [hits[0]["source"]],
+            "raw_chars": sum(len(h["text"]) for h in hits)}
+
+note = research_subagent("How does leave work for new joiners during probation?")
+print(json.dumps({k: note[k] for k in ("summary", "sources")}, indent=1, ensure_ascii=False))
+print(f"\nthe sub-agent read {note['raw_chars']:,} characters and returned {len(note['summary']):,}")
+```
+{/* output:start */}
+```output
+{
+ "summary": "During the 6-month probation period, casual leave is credited pro-rata from the date of joining. Earned leave accrues from the first month but can be used only after probation is completed.",
+ "sources": [
+  "Leave Policy › New joiners and probation"
+ ]
+}
+
+the sub-agent read 584 characters and returned 189
+```
+{/* output:end */}
+
+## 🪞 Reflection: check the work before handing it over
+
+A **reflection** step reviews the draft against explicit criteria and sends it back for revision if it fails — the evaluator-optimizer pattern. The most valuable check for an HR assistant is **groundedness**: *every number in the note must appear in the evidence*. The stand-in drafter deliberately makes a classic mistake — it quotes the full-year casual-leave entitlement, which doesn't apply during probation — so we can watch the check catch it.
+
+```python title="deep_agent.py" run
+class PackState(TypedDict):
+    request: str
+    todos: list[dict]
+    notes: dict
+    draft: str
+    issues: list[str]
+    revisions: int
+    log: list[str]
+
+def planner(s: PackState) -> dict:
+    return {"todos": plan(s["request"]), "notes": {}, "revisions": 0, "log": ["planner: wrote 6 to-dos"]}
+
+def executor(s: PackState) -> dict:
+    todos, notes, log = [dict(t) for t in s["todos"]], dict(s["notes"]), list(s["log"])
+    for t in todos:
+        if t["status"] == "pending" and t["kind"] in ("research", "action"):
+            if t["kind"] == "research":
+                notes[t["task"]] = research_subagent(t["task"])
+                t["result"] = notes[t["task"]]["summary"][:60] + "…"
+            else:
+                ticket = kt.create_it_ticket("KA-1011", "hardware", t["task"], "P3")
+                notes["ticket"] = ticket
+                t["result"] = f"{ticket['ticket_id']} ({ticket['priority']})"
+            t["status"] = "done"
+            log.append(f"executor: {t['task'][:45]} → done")
+            break                                    # one step per visit: the graph loops back
+    return {"todos": todos, "notes": notes, "log": log}
+
+def next_step(s: PackState) -> Literal["executor", "drafter"]:
+    pending = [t for t in s["todos"] if t["status"] == "pending" and t["kind"] in ("research", "action")]
+    return "executor" if pending else "drafter"
+
+def drafter(s: PackState) -> dict:
+    """Stand-in for the drafting LLM call — includes a typical unsupported claim (12 days of CL)."""
+    n = list(s["notes"].values())
+    draft = (f"Welcome to Kaveri Analytics, Deepa! Your first week: {n[0]['summary']} "
+             f"Probation: {n[1]['summary']} You get 12 days of casual leave this year. "
+             f"Your laptop and second monitor are requested (ticket {s['notes']['ticket']['ticket_id']}).")
+    return {"draft": draft, "todos": [{**t, "status": "done"} if t["kind"] == "draft" else t for t in s["todos"]],
+            "log": s["log"] + ["drafter: wrote v1"]}
+
+def reviewer(s: PackState) -> dict:
+    evidence = " ".join(v["summary"] for k, v in s["notes"].items() if k != "ticket") + json.dumps(s["notes"]["ticket"])
+    issues = []
+    for sentence in re.split(r"(?<=[.!?])\s+", s["draft"]):
+        for number in re.findall(r"\b\d+\b", sentence):
+            if number not in evidence:
+                issues.append(f"unsupported number {number} in: {sentence!r}")
+    if "probation" not in s["draft"].lower():
+        issues.append("probation terms missing")
+    todos = [{**t, "status": "done" if not issues else "revise"} if t["kind"] == "review" else t for t in s["todos"]]
+    return {"issues": issues, "todos": todos, "log": s["log"] + [f"reviewer: v{s['revisions'] + 1} → {len(issues)} issue(s)"]}
+
+def after_review(s: PackState) -> Literal["reviser", "__end__"]:
+    return "reviser" if s["issues"] and s["revisions"] < 2 else END
+
+def reviser(s: PackState) -> dict:
+    """Stand-in for 'revise the draft to fix these issues using only the evidence'."""
+    draft = s["draft"]
+    for issue in s["issues"]:
+        bad = issue.split(" in: ", 1)[1].strip("'\"")
+        leave_note = s["notes"]["How does leave work for new joiners during probation?"]["summary"]
+        draft = draft.replace(bad, leave_note)
+    return {"draft": draft, "revisions": s["revisions"] + 1, "log": s["log"] + ["reviser: fixed unsupported claims"]}
+
+g = StateGraph(PackState)
+for node in [planner, executor, drafter, reviewer, reviser]:
+    g.add_node(node)
+g.add_edge(START, "planner")
+g.add_conditional_edges("planner", next_step)
+g.add_conditional_edges("executor", next_step)
+g.add_edge("drafter", "reviewer")
+g.add_conditional_edges("reviewer", after_review)
+g.add_edge("reviser", "reviewer")
+deep = g.compile()
+
+kt.reset()
+out = deep.invoke({"request": REQUEST, "draft": "", "issues": [], "log": [], "todos": [], "notes": {}, "revisions": 0})
+print("\n".join(out["log"]))
+print("\n📨 FINAL NOTE\n" + out["draft"])
+```
+{/* output:start */}
+```output
+planner: wrote 6 to-dos
+executor: What happens in a new joiner's first week? → done
+executor: What are the probation terms? → done
+executor: How does leave work for new joiners during pr → done
+executor: Raise IT ticket: laptop + second monitor for  → done
+drafter: wrote v1
+reviewer: v1 → 1 issue(s)
+reviser: fixed unsupported claims
+reviewer: v2 → 0 issue(s)
+
+📨 FINAL NOTE
+Welcome to Kaveri Analytics, Deepa! Your first week: Day 1: laptop handover and IT security induction (mandatory), access to email, Teams and HRMS. Day 2: HR induction covering policies, benefits and the code of conduct. Every new joiner is assigned an onboarding buddy from their team for the first 30 days. Probation: The probation period is 6 months. Confirmation depends on a review by the reporting manager; probation can be extended once by up to 3 months. The notice period during probation is 15 days. During the 6-month probation period, casual leave is credited pro-rata from the date of joining. Earned leave accrues from the first month but can be used only after probation is completed. Your laptop and second monitor are requested (ticket IT-0001).
+```
+{/* output:end */}
+
+The reviewer caught the unsupported "12 days" (the handbook says casual leave is credited **pro rata** during probation) and the reviser replaced it with the sourced rule; the second review passed. Two design choices matter: the check is **concrete** (numbers must appear in the evidence) rather than "is this good?", and the loop has a **revision limit**.
+
+How much context did the sub-agents save?
+
+```python title="context_savings.py" run
+raw = sum(v["raw_chars"] for k, v in out["notes"].items() if k != "ticket")
+compact = sum(len(v["summary"]) for k, v in out["notes"].items() if k != "ticket")
+print(f"main agent would have read ≈{raw // 4:,} tokens of raw sections; with sub-agents it read ≈{compact // 4:,} tokens "
+      f"({1 - compact / raw:.0%} less)")
+pd.DataFrame(out["todos"]).set_index("id")[["kind", "task", "status", "result"]].fillna("")
+```
+{/* output:start */}
+```output
+main agent would have read ≈509 tokens of raw sections; with sub-agents it read ≈158 tokens (69% less)
+```
+<DataFrame data={{"kind": "DataFrame", "columns": ["kind", "task", "status", "result"], "index": ["1", "2", "3", "4", "5", "6"], "indexName": "id", "rows": [["research", "What happens in a new joiner's first week?", "done", "Day 1: laptop handover and IT security induction (mandatory)…"], ["research", "What are the probation terms?", "done", "The probation period is 6 months. Confirmation depends on a …"], ["research", "How does leave work for new joiners during probation?", "done", "During the 6-month probation period, casual leave is credite…"], ["action", "Raise IT ticket: laptop + second monitor for Deepa (starts 7 Dec)", "done", "IT-0001 (P3)"], ["draft", "Draft the welcome note", "done", ""], ["review", "Check the draft against the evidence", "done", ""]], "shape": [6, 4], "truncated": false}} />
+{/* output:end */}
+
+## 🗃️ Memory across conversations
+
+The checkpointer (10.4) gives **short-term memory** within a thread. **Long-term memory** lives in a **store** shared across threads, organised by namespace (for example `("memories", emp_id)`):
+
+| Memory type | Holds | Example |
+|---|---|---|
+| **Semantic** | facts and preferences | "Priya's manager is on leave until 15 Dec — route approvals to Arvind" |
+| **Episodic** | past interactions and outcomes | "last month her expense claim was rejected for missing receipts" |
+| **Procedural** | how to behave — learned instructions | "for this user, always give the leave balance before applying" |
+
+Below, Priya tells the assistant something in one conversation; a **different** conversation later uses it. (Deciding *what* to remember is an LLM call in production; here a rule detects "remember …".)
+
+```python title="long_term_memory.py" run
+from langgraph.checkpoint.memory import InMemorySaver
+from langgraph.runtime import Runtime
+from langgraph.store.memory import InMemoryStore
+
+class ChatState(TypedDict):
+    emp_id: str
+    message: str
+    reply: str
+
+def assistant(s: ChatState, runtime: Runtime) -> dict:
+    ns = ("memories", s["emp_id"])
+    m = re.match(r"remember (?:that )?(.*)", s["message"], flags=re.I)
+    if m:                                                    # write memory
+        key = f"fact-{len(runtime.store.search(ns)) + 1}"
+        runtime.store.put(ns, key, {"text": m.group(1)})
+        return {"reply": f"Noted — I'll remember: {m.group(1)}"}
+    memories = [item.value["text"] for item in runtime.store.search(ns)]   # read memory
+    if "apply" in s["message"].lower():
+        request = kt.apply_leave(s["emp_id"], "CL", "2026-12-10", 1, "personal")
+        approver = request["approver"]
+        cover = next((re.search(r"route approvals to ([A-Z][a-z]+ [A-Z][a-z]+)", t) for t in memories
+                      if "route approvals" in t), None)
+        if cover:
+            approver = f"{cover.group(1)} (covering for {approver})"
+        return {"reply": f"Submitted {request['request_id']} — pending approval from {approver}."}
+    return {"reply": "OK."}
+
+g = StateGraph(ChatState)
+g.add_node(assistant)
+g.add_edge(START, "assistant"); g.add_edge("assistant", END)
+store = InMemoryStore()                    # production: a Postgres store (optionally with semantic search)
+app = g.compile(checkpointer=InMemorySaver(), store=store)
+
+kt.reset()
+say = lambda thread, msg: print(f"[{thread}] 👤 {msg}\n[{thread}] 🤖 " +
+                                app.invoke({"emp_id": "KA-1042", "message": msg}, {"configurable": {"thread_id": thread}})["reply"])
+say("monday", "Remember that Karthik is on leave until 15 Dec, so route approvals to Arvind Krishnan.")
+say("tuesday", "Please apply 1 day of casual leave on 10 Dec.")
+print("\nstored:", [(i.key, i.value) for i in store.search(("memories", "KA-1042"))])
+```
+{/* output:start */}
+```output
+[monday] 👤 Remember that Karthik is on leave until 15 Dec, so route approvals to Arvind Krishnan.
+[monday] 🤖 Noted — I'll remember: Karthik is on leave until 15 Dec, so route approvals to Arvind Krishnan.
+[tuesday] 👤 Please apply 1 day of casual leave on 10 Dec.
+[tuesday] 🤖 Submitted LR-0001 — pending approval from Arvind Krishnan (covering for Karthik Raja).
+
+stored: [('fact-1', {'text': 'Karthik is on leave until 15 Dec, so route approvals to Arvind Krishnan.'})]
+```
+{/* output:end */}
+
+:::warning[Memory is personal data]
+Long-term memory stores things people said about themselves and others. Decide **what** may be stored (preferences and work facts — not health, finances or other sensitive details), give users a way to **see and delete** it, set **expiry** for facts that go stale ("on leave until 15 Dec"), and keep each user's namespace separate. A memory written from an injected document (9.8) is a persistent attack — validate what gets saved.
+:::
+
+## 🧹 Context engineering for long tasks
+
+| Technique | What it does | In LangChain / LangGraph |
+|---|---|---|
+| **Summarise** old turns | replace early history with a summary when the context grows | `SummarizationMiddleware` |
+| **Clear** old tool results | drop bulky tool outputs once they've been used | `ContextEditingMiddleware` |
+| **Offload to files** | write notes and drafts to a (virtual) file system; read back what's needed | deepagents' filesystem tools |
+| **Sub-agents** | isolate exploratory work; return summaries | deepagents' `task` tool |
+| **Cache the prefix** | keep system prompt and tools identical so prompt caching applies (8.9) | provider prompt caching |
+
+## 🚀 The deepagents library
+
+LangChain's `deepagents` packages these ingredients: a planning tool (`write_todos`), a virtual file system (`ls`, `read_file`, `write_file`, `edit_file`), a `task` tool to spawn sub-agents, and summarisation — on top of `create_agent`:
+
+```python title="deep_agent_library.py — needs an API key"
+from deepagents import create_deep_agent
+
+policy_researcher = {
+    "name": "policy-researcher",
+    "description": "Researches one HR policy question in the handbook and returns a short, sourced summary.",
+    "system_prompt": "Search the handbook, read the relevant sections and reply in at most 3 sentences with sources.",
+    "tools": [search_handbook],
+}
+agent = create_deep_agent(
+    model="anthropic:claude-sonnet-5-5",
+    tools=[search_handbook, create_it_ticket],
+    system_prompt="You prepare onboarding material for Kaveri Analytics managers. Plan first, research each topic "
+                  "with the policy-researcher sub-agent, write the note to /welcome.md, then check every number "
+                  "against your notes before finishing.",
+    subagents=[policy_researcher],
+    interrupt_on={"create_it_ticket": True},       # human approval for the side effect
+)
+result = agent.invoke({"messages": [{"role": "user", "content": REQUEST}]})
+print(result["files"]["/welcome.md"])
+```
+
+:::interview
+**"An agent does well on short tasks but drifts on long ones. What would you change?"** Make the plan explicit (a to-do list it updates), isolate sub-tasks in sub-agents that return summaries, keep large artefacts in files rather than the context, add a concrete verification step before finishing, and compact or clear old context. Then measure on long tasks specifically — success rate, steps and tokens.
+:::
+
+:::lab
+1. Add a fourth research topic to the request ("her learning budget") and check that the planner, executor and note pick it up.
+2. Make the reviewer also flag any **date** not found in the evidence or the request.
+3. Give memories an expiry: store `{"text": ..., "expires": "2026-12-15"}` and ignore expired ones (`kt.TODAY` is 1 Dec 2026; try with a fake date of 20 Dec).
+4. With an API key, run `create_deep_agent` on the same request and compare its plan and files with ours.
+:::
+
+## ✅ Recap
+
+:::recap
+- Deep agents = **detailed prompt + planning + sub-agents + files/memory**, usually with **reflection**.
+- **Plan-and-execute** keeps long tasks on track and shows progress.
+- **Sub-agents** read a lot and return a little — here they cut the main context by about 70% — more with longer documents.
+- **Reflection** works best with concrete checks (every number grounded in evidence) and a revision limit.
+- **Long-term memory** (a store with namespaces) carries facts across threads — store responsibly, with expiry and user control.
+:::
+
+<Quiz
+  questions={[
+    {q: 'Why give an agent an explicit to-do list?', options: ['It makes the model faster', 'It keeps long tasks on track and makes progress visible', 'It replaces tools', 'It reduces cost to zero'], answer: 1, explain: 'The plan is re-read every step and can be corrected by the user.'},
+    {q: 'What is the main benefit of a research sub-agent?', options: ['It uses a bigger model', 'It reads lots of material in its own context and returns only a short summary', 'It avoids tools', 'It stores memories'], answer: 1, explain: 'Context isolation keeps the main agent focused and cheaper.'},
+    {q: 'Which reflection check is most useful for an HR assistant\'s draft?', options: ['"Is this good?"', 'Every number and rule must appear in the retrieved evidence', 'Word count only', 'Spelling only'], answer: 1, explain: 'Concrete, checkable criteria catch real errors.'},
+    {q: 'Where does long-term memory that spans conversations live?', options: ['In the thread\'s messages', 'In a store, under a namespace such as ("memories", user_id)', 'In the system prompt only', 'In the model weights'], answer: 1, explain: 'Checkpointers hold per-thread state; stores hold cross-thread memory.'},
+    {q: 'A memory says "manager on leave until 15 Dec". What should happen on 20 Dec?', options: ['Keep using it forever', 'It should expire or be re-verified', 'Delete all memories', 'Ask the model to guess'], answer: 1, explain: 'Time-bound facts need expiry.'},
+  ]}
+/>

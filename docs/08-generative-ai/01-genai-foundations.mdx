@@ -1,0 +1,254 @@
+---
+title: "Generative AI & LLM Foundations"
+sidebar_label: "8.1 · GenAI Foundations"
+hide_title: true
+part: 8
+module: "8.1"
+level: Beginner
+time: "90 min"
+sources: [agentic, pg, extra]
+description: "What generative AI is and how it differs from predictive ML; foundation models and how a base model becomes an assistant; a language model built from word counts to show the core idea of next-token prediction; the key vocabulary; what LLMs are good and bad at; the closed and open-weight model landscape; use cases; risks; and the prompt → RAG → fine-tune ladder."
+goals:
+  - 'Explain generative AI and **foundation models** in plain language'
+  - 'Show that a language model is a **next-token predictor** — and what scale adds'
+  - 'Use the core vocabulary: **tokens, context window, parameters, temperature, hallucination, RAG, agents**'
+  - 'Judge where LLMs help, where they fail, and which **risks** to manage'
+  - 'Choose between **prompting, RAG, fine-tuning** and training from scratch'
+---
+
+## 🌍 What is generative AI?
+
+**Generative AI** creates new content — text, code, images, audio, video — rather than only predicting a label or a number. Parts 5–7 were mostly **predictive**: "Will this customer churn?", "Is this review positive?". Generative models answer "Write the retention email", "Summarise these reviews", "Draft the SQL".
+
+| | Predictive ML (Parts 5–7) | Generative AI (Parts 8–10) |
+|---|---|---|
+| Output | a label, score or number | new text, code, images, audio |
+| Typical model | trained for one task on your labelled data | one huge pretrained model, steered by instructions |
+| How you adapt it | collect labels, train, tune | write prompts, add context, connect tools; fine-tune only if needed |
+| Main risk | wrong predictions | fluent but wrong content (**hallucination**), misuse, data leakage |
+
+<CardGrid
+  min={190}
+  cards={[
+    {icon: '💬', title: 'Text', text: 'Chat, writing, summarising, translating, extracting, classifying — with large language models (LLMs).', color: '#7c3aed'},
+    {icon: '💻', title: 'Code', text: 'Generate, explain, test and refactor code; coding agents that edit whole repositories (Part 13).', color: '#2563eb'},
+    {icon: '🖼️', title: 'Images', text: 'Text-to-image and image editing with diffusion and related models (6.10).', color: '#db2777'},
+    {icon: '🎙️', title: 'Audio & voice', text: 'Speech recognition, natural text-to-speech, real-time voice assistants, music.', color: '#16a34a'},
+    {icon: '🎬', title: 'Video', text: 'Short clips from text or images; editing and animation.', color: '#d97706'},
+    {icon: '👁️', title: 'Multimodal understanding', text: 'Read charts, invoices, screenshots, PDFs and photos alongside text.', color: '#0891b2'},
+  ]}
+/>
+
+## 🧱 Foundation models
+
+A **foundation model** is trained once on a broad, enormous dataset and then adapted to many tasks. For LLMs the life cycle looks like this:
+
+```mermaid
+flowchart LR
+  D["trillions of tokens<br/>web, books, code"] --> P["Pretraining<br/>predict the next token"]
+  P --> B["Base model<br/>completes text, follows no instructions"]
+  B --> S["Post-training<br/>instruction tuning + preference training"]
+  S --> A["Assistant model<br/>helpful, follows instructions, refuses harmful requests"]
+  A --> U1["Chat apps"]
+  A --> U2["APIs"]
+  A --> U3["Agents & tools"]
+```
+
+A **base model** asked "What is the capital of France?" might continue with more quiz questions; the **assistant model** answers it. 8.2 opens up each stage.
+
+## 🔮 A language model is a next-token predictor
+
+At its core, an LLM does one thing: given the text so far, it outputs a **probability for every possible next token**, picks one, appends it, and repeats. You can build a (very weak) language model from word counts in a few lines — a **bigram model** that predicts the next word from the current word only:
+
+```python title="bigram_lm.py" run
+import re
+import random
+from collections import Counter, defaultdict
+import pandas as pd
+from nltk.corpus import reuters
+
+words = [w.lower() for w in reuters.words() if re.fullmatch(r"[a-zA-Z]+|[.,]", w)]
+next_counts = defaultdict(Counter)
+for current, nxt in zip(words, words[1:]):
+    next_counts[current][nxt] += 1                            # how often does `nxt` follow `current`?
+print(f"trained on {len(words):,} words of Reuters news")
+
+def next_word_distribution(word, k=6):
+    counts = next_counts[word]
+    total = sum(counts.values())
+    return [(w, round(n / total, 3)) for w, n in counts.most_common(k)]
+
+pd.DataFrame({w: [f"{nw} ({p})" for nw, p in next_word_distribution(w)] for w in ["oil", "interest", "the"]})
+```
+{/* output:start */}
+```output
+trained on 1,494,187 words of Reuters news
+```
+<DataFrame data={{"kind": "DataFrame", "columns": ["oil", "interest", "the"], "index": ["0", "1", "2", "3", "4", "5"], "indexName": "", "rows": [["and (0.112)", "rates (0.308)", "company (0.045)"], ["prices (0.096)", "in (0.207)", "u (0.033)"], [", (0.039)", "rate (0.131)", "dollar (0.014)"], ["industry (0.03)", "payments (0.046)", "bank (0.014)"], ["company (0.026)", ". (0.037)", "first (0.012)"], ["companies (0.023)", ", (0.02)", "government (0.011)"]], "shape": [6, 3], "truncated": false}} />
+{/* output:end */}
+
+Each column is the model's prediction for the word that follows. Now **generate** by sampling one word at a time:
+
+```python title="generate.py" run
+def generate(start, n_words=25, seed=0):
+    rng = random.Random(seed)
+    out = [start]
+    for _ in range(n_words):
+        options = next_counts[out[-1]]
+        if not options:
+            break
+        choices, weights = zip(*options.items())
+        out.append(rng.choices(choices, weights=weights)[0])   # sample in proportion to the counts
+    return " ".join(out)
+
+for seed, start in enumerate(["oil", "the", "shares"]):
+    print("•", generate(start, seed=seed))
+```
+{/* output:start */}
+```output
+• oil platform british and , , after baker told a proposed cancelling its chairman jacques delors said thomas lau said lt masco . september to one
+• the week after revlon group headed by iran leader in the aide to manage u . cts vs mln bushels , a wide ban , with
+• shares jumped a year , mcdonnell douglas , he added that west german exports , shares while three month to . s . dlrs in january
+```
+{/* output:end */}
+
+Every word pair is plausible, but the sentences wander off after a few words: the model remembers **one** word of context and has no idea what it's talking about. Modern LLMs keep the same generate-one-token-at-a-time loop and change everything else:
+
+| | Our bigram model | A modern LLM |
+|---|---|---|
+| Context used | 1 previous word | up to hundreds of thousands to millions of tokens |
+| How it predicts | look up a count table | a Transformer with billions of learned parameters (7.6) |
+| Training data | 1.5 million words of news | trillions of tokens of text and code |
+| Post-training | none | instruction tuning and preference training (8.2) |
+| Result | locally plausible gibberish | fluent, knowledgeable, instruction-following text |
+
+## 🕰️ How we got here
+
+<Timeline
+  items={[
+    {year: '2017', icon: '⚡', title: 'The Transformer', text: 'Attention-only architecture that scales on GPUs (7.6).'},
+    {year: '2018', icon: '🧱', title: 'GPT-1 and BERT', text: 'Pretrain on unlabelled text, then fine-tune for tasks.'},
+    {year: '2020', icon: '📈', title: 'GPT-3', text: '175 billion parameters; tasks solved from a few examples in the prompt (few-shot learning).'},
+    {year: '2022', icon: '💬', title: 'Instruction tuning & ChatGPT', text: 'Preference training turns base models into assistants; chat goes mainstream.'},
+    {year: '2023', icon: '🌐', title: 'Frontier & open models', text: 'GPT-4, Claude and Gemini; open-weight Llama and Mistral models spark a local-model ecosystem.'},
+    {year: '2024', icon: '🧠', title: 'Multimodal, long context, reasoning', text: 'Models read images and very long documents; "reasoning" models think before answering.'},
+    {year: '2025–26', icon: '🤖', title: 'Agents', text: 'Models use tools, write and run code, and complete multi-step tasks (Part 10).'},
+  ]}
+/>
+
+## 📖 Core vocabulary
+
+| Term | Meaning |
+|---|---|
+| **Token** | the unit a model reads and writes — a word piece; roughly ¾ of an English word on average (7.3) |
+| **Context window** | the maximum number of tokens (prompt + response) the model can handle in one request |
+| **Parameters** | the learned weights; model size is quoted in parameters (e.g. 8B = 8 billion) |
+| **Pretraining** | learning next-token prediction on huge text corpora |
+| **Fine-tuning** | further training on narrower data for a task, style or domain |
+| **Instruction tuning / RLHF** | post-training that makes a base model follow instructions and match human preferences |
+| **Inference** | running the trained model to generate output |
+| **Temperature** | randomness of sampling: low = focused and repeatable, high = varied |
+| **Hallucination** | confident output that is false or unsupported by the provided sources |
+| **Grounding / RAG** | supplying trusted documents in the context so answers are based on them (Part 9) |
+| **Tool use** | the model calls functions — search, databases, calculators — that your code runs (8.7) |
+| **Agent** | a model running in a loop: plan, use tools, observe results, continue (Part 10) |
+| **Open-weight model** | weights published for download and self-hosting (licence terms vary) |
+| **Reasoning / thinking** | the model generates internal reasoning before its final answer, trading tokens and time for accuracy |
+
+## ✅ Strengths and ⚠️ weaknesses
+
+| LLMs are strong at… | LLMs struggle with… |
+|---|---|
+| drafting, rewriting, summarising, translating | facts not in training data or context (recent events, your company's data) |
+| extracting fields from messy text and documents | exact arithmetic and counting over long inputs — use tools |
+| classifying text with no training data | guaranteed correctness: outputs can be fluent and wrong |
+| explaining code and concepts at any level | consistency across runs unless constrained |
+| writing and fixing code, with tests | very long multi-step tasks without structure and checks |
+| following detailed formatting instructions | knowing what they don't know — they rarely say "I'm not sure" unprompted |
+
+:::tip[The practical rule]
+Use LLMs where a **fast, good first draft** is valuable and **checking is cheaper than creating** — and design the checks in: give the model your documents, ask for citations, validate structured output, run generated code against tests, and keep a human in the loop for consequential decisions.
+:::
+
+## 🏭 Where companies use it
+
+<CardGrid
+  min={210}
+  cards={[
+    {icon: '🎧', title: 'Customer support', text: 'Draft replies grounded in help articles, triage and route tickets, summarise long threads for agents.', color: '#2563eb'},
+    {icon: '📄', title: 'Document processing', text: 'Extract fields from invoices, contracts and forms; compare versions; flag risky clauses for review.', color: '#7c3aed'},
+    {icon: '💻', title: 'Software engineering', text: 'Code generation and review, test writing, documentation, migration of legacy code.', color: '#0891b2'},
+    {icon: '📊', title: 'Analytics', text: 'Natural-language questions over data (text-to-SQL), report drafting, explaining dashboards.', color: '#16a34a'},
+    {icon: '🎓', title: 'Training & education', text: 'Personalised explanations, quiz and exercise generation, feedback on student work.', color: '#d97706'},
+    {icon: '🧑‍💼', title: 'HR & operations', text: 'Policy Q&A assistants, job-description drafts, meeting notes and action items.', color: '#db2777'},
+  ]}
+/>
+
+## 🏪 The model landscape
+
+| | Closed / hosted models | Open-weight models |
+|---|---|---|
+| Examples | Anthropic Claude, OpenAI GPT, Google Gemini | Qwen, DeepSeek, Llama, Mistral, Gemma, OpenAI gpt-oss |
+| Access | API or chat app; provider runs the hardware | download weights; run on your own GPUs or a cloud host |
+| Strengths | strongest capabilities, no infrastructure, managed safety and updates | data stays on your hardware, full control, fine-tuning, no per-token fees |
+| Costs | pay per token | GPUs, engineering and operations |
+| Watch out for | data-handling terms, vendor lock-in, model retirements | licence terms (some restrict commercial use or scale), security patches, serving complexity |
+
+Most teams start with a hosted API to validate the use case, then consider open-weight models for cost, privacy or customisation once they know what quality they need. 8.3 shows both.
+
+## 🛡️ Risks and responsible use
+
+| Risk | Example | Mitigation |
+|---|---|---|
+| **Hallucination** | invents a policy clause or a citation | ground answers in retrieved documents, require citations, verify (Part 9) |
+| **Data leakage** | staff paste customer data into a personal chatbot | approved enterprise tools, data-handling agreements, redaction, clear policy |
+| **Prompt injection** | a web page tells your agent to email files elsewhere | treat retrieved content as data, limit tool permissions, require confirmations (9.8) |
+| **Bias** | uneven quality or tone across groups and languages | test across groups, human review for decisions about people |
+| **Over-reliance** | unreviewed generated code or advice goes to production | tests, review checklists, human sign-off for consequential actions |
+| **IP & licensing** | generated content too close to protected work; model licence limits | content filters, provenance checks, legal review of licences |
+
+## 🪜 Prompt, retrieve, fine-tune — or train?
+
+Climb only as far as you need:
+
+<Flow
+  title="The adaptation ladder"
+  steps={[
+    {icon: '✍️', title: 'Prompting', text: 'hours', detail: 'Clear instructions, examples and output formats (8.4–8.5). Solves most problems; always try first.'},
+    {icon: '📚', title: 'RAG', text: 'days', detail: 'Retrieve your documents into the context for up-to-date, citable answers (Part 9).'},
+    {icon: '🧰', title: 'Tools & agents', text: 'days–weeks', detail: 'Let the model query databases, call APIs and act (8.7, Part 10).'},
+    {icon: '🎯', title: 'Fine-tuning', text: 'weeks', detail: 'Teach a consistent style, format or narrow skill from hundreds to thousands of examples (9.10).'},
+    {icon: '🏗️', title: 'Pretraining', text: 'months, $$$$', detail: 'Only for new languages, domains or a model business of your own.'},
+  ]}
+/>
+
+:::mistake[Fine-tuning to add knowledge]
+Fine-tuning teaches **behaviour** (format, tone, task patterns) far better than it teaches **facts**. To make a model answer from your company's documents — which also change — use retrieval (RAG), not fine-tuning.
+:::
+
+:::lab
+1. Turn the bigram model into a **trigram** model (predict from the previous two words). Are the generated sentences better? What happens to the number of distinct contexts?
+2. Pick a process from your own work (reports, emails, tickets). Write down: the input, the desired output, how you would check it, and which rung of the ladder it needs.
+3. Find the data-handling terms of one hosted LLM provider: is API data used for training by default? How long is it retained?
+:::
+
+## ✅ Recap
+
+:::recap
+- **Generative AI** creates content; **foundation models** are pretrained once and adapted to many tasks.
+- An LLM is a **next-token predictor** run in a loop; scale, Transformers and post-training turn that into a capable assistant.
+- Key terms: **tokens, context window, parameters, temperature, hallucination, RAG, tool use, agents**.
+- LLMs excel at drafting, extraction and explanation; they need **grounding, tools and checks** for facts, maths and consequential work.
+- **Closed** models: strongest and simplest; **open-weight**: control and privacy. Manage hallucination, leakage, injection, bias and over-reliance.
+- Adapt with the cheapest rung that works: **prompting → RAG → tools → fine-tuning → pretraining**.
+:::
+
+<Quiz
+  questions={[
+    {q: 'What does a language model fundamentally output at each step?', options: ['A full paragraph at once', 'A probability distribution over the next token', 'A database query', 'A class label for the whole text'], answer: 1, explain: 'Generation repeats: predict a distribution, pick a token, append, repeat.'},
+    {q: 'A base model differs from an assistant model mainly because the assistant…', options: ['Has more parameters', 'Went through post-training to follow instructions and preferences', 'Uses a different tokenizer', 'Cannot generate code'], answer: 1, explain: 'Instruction tuning and preference training turn a text completer into an assistant.'},
+    {q: 'Your chatbot must answer from HR policies that change every quarter. Best first approach?', options: ['Fine-tune on the policies', 'Retrieval-augmented generation over the current policy documents', 'Pretrain a new model', 'Raise the temperature'], answer: 1, explain: 'RAG keeps answers grounded in up-to-date documents and allows citations.'},
+    {q: 'Which is a typical weakness of LLMs?', options: ['Rewriting text in a different tone', 'Summarising a document', 'Exact arithmetic over long inputs without tools', 'Explaining code'], answer: 2, explain: 'Use a calculator or code tool for exact computation.'},
+    {q: 'A key advantage of open-weight models is…', options: ['They are always more capable', 'You can run them on your own infrastructure and keep data in-house', 'They never need GPUs', 'They have no licences'], answer: 1, explain: 'Control and privacy; licences still apply.'},
+  ]}
+/>

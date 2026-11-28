@@ -1,0 +1,260 @@
+---
+title: "End-to-End GenAI Applications"
+sidebar_label: "9.7 · End-to-End Apps"
+hide_title: true
+part: 9
+module: "9.7"
+level: Intermediate
+time: "120 min"
+sources: [agentic, pg, extra]
+description: "Turning a RAG pipeline into an application: the layers of a GenAI app, a complete HR-assistant project in the repository (retrieval core, FastAPI back end with validation, caching and feedback, Streamlit chat front end with sources), the API exercised with FastAPI's test client, streaming LLM responses, a Gradio alternative, and a production checklist covering auth, limits, logging, evaluation gates and deployment."
+goals:
+  - 'Design the **layers** of a GenAI application'
+  - 'Build a **FastAPI** back end with validation, caching and **feedback** capture — and test it'
+  - 'Build a **Streamlit** chat front end that shows **sources**'
+  - '**Stream** LLM output to users and know the Gradio alternative'
+  - 'Apply a **production checklist** before launch'
+---
+
+## 🏗️ The layers of a GenAI app
+
+```mermaid
+flowchart LR
+  U["👩‍💼 user"] --> UI["Front end<br/>Streamlit · Gradio · React · Teams/Slack bot"]
+  UI --> API["Back end API<br/>FastAPI: auth, validation, rate limits"]
+  API --> RAG["RAG core<br/>retrieve · prompt · generate"]
+  RAG --> VS[("vector / keyword index")]
+  RAG --> LLM["LLM provider<br/>(Claude, OpenAI, local)"]
+  API --> C[("cache")]
+  API --> DB[("logs · feedback · usage")]
+  API --> OBS["tracing & monitoring"]
+```
+
+| Layer | Responsibility | Typical tools |
+|---|---|---|
+| **Front end** | chat UI, sources, feedback buttons, file upload | Streamlit or Gradio (internal tools, demos), React/Next.js (products), Teams/Slack bots |
+| **API** | authentication, input validation, rate limits, streaming, versioning | FastAPI (Part 1.9), behind an API gateway |
+| **RAG core** | retrieval, prompt templates, model calls, output checks | your code ± LangChain/LlamaIndex (9.5) |
+| **Data** | document index, cache, conversation and feedback store | vector DB (9.2), Redis, PostgreSQL / SQL Server |
+| **Operations** | logs, traces, cost, evaluations, alerts | LangSmith/Langfuse (10.12), cloud monitoring (12.7) |
+
+Keep the **RAG core independent of the UI and the API** — then the same logic serves a Streamlit demo, a REST API, a Teams bot and your evaluation scripts.
+
+## 📁 The example project
+
+The repository contains a complete, small assistant in `examples/hr-assistant/`:
+
+```text title="examples/hr-assistant/"
+rag_core.py        ← retrieval + generation (Claude if ANTHROPIC_API_KEY is set, else an offline extractive answerer)
+api.py             ← FastAPI back end: /health, /ask, /feedback
+app.py             ← Streamlit chat UI with sources
+requirements.txt
+README.md          ← run instructions
+```
+
+The core exposes one method, `HandbookRAG.ask(question) → Answer(text, sources, generator, latency_ms)`. Its essentials (see the file for the rest):
+
+```python title="rag_core.py (excerpt)"
+class HandbookRAG:
+    def __init__(self, folder=HANDBOOK, min_score=4.0):
+        self.chunks = load_chunks(folder)                              # handbook sections (9.3)
+        self.index = BM25Okapi([tokens(c.text) for c in self.chunks])
+        self.client = anthropic.Anthropic() if os.getenv("ANTHROPIC_API_KEY") else None
+
+    def ask(self, question, k=3):
+        hits = self.retrieve(question, k)
+        sources = [{"id": i, "doc_id": c.doc_id, "section": c.section, "score": round(s, 2), "text": c.body}
+                   for i, (c, s) in enumerate(hits, start=1)]
+        if not hits or hits[0][1] < self.min_score:
+            text, generator = NOT_COVERED, "abstain"                       # weak evidence → don't guess
+        elif self.client:
+            text, generator = self._generate(question, hits), MODEL       # grounded prompt with citations (9.3)
+        else:
+            text, generator = self._extract(question, hits), "extractive"
+        return Answer(question, text, sources, generator, latency_ms)
+```
+
+## 🔌 The API
+
+`api.py` wraps the core in FastAPI with **validated** request models, a simple **cache** for repeated questions and a **feedback** endpoint that stores 👍/👎 in SQLite:
+
+```python title="api.py (excerpt)"
+class AskRequest(BaseModel):
+    question: str = Field(min_length=3, max_length=500)
+    k: int = Field(default=3, ge=1, le=8)
+
+@app.post("/ask")
+def ask(req: AskRequest):
+    key = f"{req.question.strip().lower()}|{req.k}"
+    if key in _cache:
+        return {**_cache[key], "cached": True}
+    answer = rag.ask(req.question, req.k)
+    result = {"answer": answer.text, "sources": answer.sources, "generator": answer.generator,
+              "latency_ms": answer.latency_ms, "cached": False}
+    _cache[key] = result
+    return result
+```
+
+FastAPI's **test client** calls the app in-process — no server needed — which is also how you test it in CI:
+
+```python title="test_api.py" run
+import sys
+import json
+from pathlib import Path
+from fastapi.testclient import TestClient
+
+APP_DIR = Path("data").resolve().parents[1] / "examples" / "hr-assistant"     # the example project in this repo
+sys.path.insert(0, str(APP_DIR))
+import api                                                                       # builds the index on import
+
+client = TestClient(api.app)
+print("GET /health →", client.get("/health").json())
+
+for question in ["What is the hotel limit per night in Pune?", "What is the hotel limit per night in Pune?"]:
+    r = client.post("/ask", json={"question": question})
+    body = r.json()
+    print(f"\nPOST /ask → {r.status_code} | cached={body['cached']} | generator={body['generator']}")
+    print("   answer :", body["answer"])
+    print("   sources:", [f"[{s['id']}] {s['doc_id']} › {s['section']}" for s in body["sources"]])
+
+r = client.post("/ask", json={"question": "Is there a gym membership reimbursement?"})
+print("\nunanswerable →", r.json()["answer"], f"({r.json()['generator']})")
+
+r = client.post("/ask", json={"question": "hi"})                                # too short → rejected by validation
+print("\ninvalid input →", r.status_code, r.json()["detail"][0]["msg"])
+
+r = client.post("/feedback", json={"question": "hotel limit Pune", "answer": body["answer"], "helpful": True})
+print("POST /feedback →", r.json())
+```
+{/* output:start */}
+```output
+GET /health → {'status': 'ok', 'chunks': 43, 'generator': 'extractive'}
+
+POST /ask → 200 | cached=False | generator=extractive
+   answer : Hotel limits per night: ₹7,000 in metro cities (Mumbai, Delhi NCR, Bengaluru, Chennai, Hyderabad, Kolkata, Pune) and ₹4,500 elsewhere. [1]
+   sources: ['[1] travel-expense › Hotels and per diem']
+
+POST /ask → 200 | cached=True | generator=extractive
+   answer : Hotel limits per night: ₹7,000 in metro cities (Mumbai, Delhi NCR, Bengaluru, Chennai, Hyderabad, Kolkata, Pune) and ₹4,500 elsewhere. [1]
+   sources: ['[1] travel-expense › Hotels and per diem']
+
+unanswerable → The handbook doesn't cover this. Please contact HR at hr@kaveri-analytics.example. (abstain)
+
+invalid input → 422 String should have at least 3 characters
+POST /feedback → {'saved': True}
+```
+{/* output:end */}
+
+The second identical question comes from the cache, the unanswerable question is declined, and invalid input is rejected with a clear message before it reaches retrieval or a paid model.
+
+## 💬 The Streamlit front end
+
+`app.py` is a chat UI that calls the same core and shows the sources under each answer (Streamlit basics are in Part 1.10):
+
+```python title="app.py (excerpt)"
+@st.cache_resource                                   # build the index once per server process
+def get_rag():
+    return HandbookRAG()
+
+for turn in st.session_state.history:
+    with st.chat_message("user"):
+        st.markdown(turn["question"])
+    with st.chat_message("assistant"):
+        st.markdown(turn["answer"])
+        with st.expander(f"Sources ({len(turn['sources'])})"):
+            for s in turn["sources"]:
+                st.markdown(f"**[{s['id']}] {s['doc_id']} › {s['section']}** — score {s['score']}")
+                st.caption(s["text"][:300])
+
+if question := st.chat_input("Ask about leave, travel, IT security, payroll…"):
+    answer = get_rag().ask(question)
+    st.session_state.history.append({"question": question, "answer": answer.text, "sources": answer.sources})
+    st.rerun()
+```
+
+<Figure src="/img/screenshots/streamlit-hr-assistant.png" caption="The HR assistant running in Streamlit with the offline extractive answerer (real screenshot). The second answer is right and cited; the first is wrong — see below." />
+
+Look closely at the first answer: asked about carrying forward **earned leave**, the assistant quoted the **learning budget** rule ("Unused budget does not carry forward"). Keyword retrieval matched *unused / carry / forward* exactly, while the leave policy says "carried forward" — without **stemming**, "carry" ≠ "carried". The sources panel makes this kind of mistake visible to users and to you, the evaluation set (9.9) catches it before launch, and the fixes are known: stemming or lemmatisation in the tokenizer (7.1), hybrid retrieval with embeddings (9.1), reranking (9.4) and an LLM reader that judges relevance.
+
+## 🌊 Streaming LLM answers
+
+Users perceive streamed answers as much faster. With an LLM, stream from the provider through FastAPI to the browser:
+
+```python title="api_streaming.py — needs an API key"
+from fastapi.responses import StreamingResponse
+import anthropic
+
+client = anthropic.Anthropic()
+
+@app.post("/ask/stream")
+def ask_stream(req: AskRequest):
+    hits = rag.retrieve(req.question, req.k)
+    prompt = build_prompt(req.question, hits)                       # grounded prompt with numbered sources (9.3)
+
+    def tokens():
+        with client.messages.stream(model="claude-haiku-5-5", max_tokens=500, system=SYSTEM,
+                                    messages=[{"role": "user", "content": prompt}]) as stream:
+            for text in stream.text_stream:
+                yield text                                          # forwarded to the client as it arrives
+
+    return StreamingResponse(tokens(), media_type="text/plain")
+
+# In Streamlit, st.write_stream(...) renders a generator token by token (Part 1.10).
+```
+
+A **Gradio** front end is a few lines too — handy for demos and Hugging Face Spaces:
+
+```python title="gradio_app.py"
+import gradio as gr
+from rag_core import HandbookRAG
+
+rag = HandbookRAG()
+
+def respond(message, history):
+    a = rag.ask(message)
+    cites = "\n".join(f"[{s['id']}] {s['doc_id']} › {s['section']}" for s in a.sources)
+    return f"{a.text}\n\n**Sources**\n{cites}"
+
+gr.ChatInterface(respond, title="Kaveri HR Assistant").launch()
+```
+
+## ✅ Production checklist
+
+| Area | Before launch |
+|---|---|
+| **Access** | SSO / OAuth login; per-user permissions applied as retrieval filters (9.2) |
+| **Limits** | rate limits per user, max question length, max tokens, daily cost budget with alerts |
+| **Safety** | input/output guardrails, prompt-injection defences, PII redaction in logs (9.8) |
+| **Quality** | evaluation set passes thresholds (9.9); human review of a sample; feedback loop live |
+| **Observability** | log question, retrieved sources, prompt version, model, tokens, latency, cost, feedback (12.7) |
+| **Reliability** | timeouts, retries with backoff, fallback model, graceful "try again" messages (8.3) |
+| **Freshness** | re-indexing job on document changes; version shown with answers |
+| **Deployment** | containerise (Docker, 12.4), CI/CD with eval gates (12.5), secrets in a vault (12.6) |
+| **Users** | clear scope ("answers come from the handbook"), sources shown, easy path to a human |
+
+:::lab
+1. Run the example locally: `streamlit run app.py` and `uvicorn api:app --reload`; open `http://localhost:8000/docs` and try `/ask` from the Swagger UI.
+2. Fix the "carry forward" mistake: add a stemmer (NLTK's `SnowballStemmer`) to `tokens()` in `rag_core.py`, then re-ask. Does anything else change?
+3. Add a "👍 / 👎" pair of buttons under each answer in `app.py` that calls the `/feedback` endpoint (or writes to SQLite directly).
+4. With an API key, compare the extractive and Claude answers on ten evaluation questions in the UI.
+:::
+
+## ✅ Recap
+
+:::recap
+- A GenAI app = **front end + API + RAG core + data stores + operations**; keep the core independent of UI and API.
+- **FastAPI** gives validation, documentation and testing (`TestClient`); add caching and **feedback** capture from day one.
+- **Streamlit/Gradio** build chat UIs quickly; always **show sources** — they expose mistakes and build trust.
+- **Stream** LLM responses for perceived speed.
+- Launch only after the **production checklist**: auth, limits, safety, evals, observability, reliability, freshness, deployment.
+:::
+
+<Quiz
+  questions={[
+    {q: 'Why keep the RAG core separate from the UI and API code?', options: ['It runs faster', 'The same logic can serve the UI, the API, bots and evaluation scripts', 'Streamlit requires it', 'To avoid using Python'], answer: 1, explain: 'One tested core, many front ends.'},
+    {q: 'What does FastAPI\'s TestClient let you do?', options: ['Deploy to production', 'Call your API in-process in tests without running a server', 'Generate embeddings', 'Stream tokens'], answer: 1, explain: 'Ideal for unit and CI tests.'},
+    {q: 'Why show sources under every answer?', options: ['Decoration', 'Users can verify answers and mistakes become visible', 'It reduces tokens', 'It is required by Streamlit'], answer: 1, explain: 'Citations build trust and expose retrieval errors.'},
+    {q: 'A user asks a question identical to one asked a minute ago. A cheap optimisation is…', options: ['Raise temperature', 'Serve the cached answer', 'Retrain the model', 'Increase k'], answer: 1, explain: 'Caching saves cost and latency for repeated questions.'},
+    {q: 'Which belongs on a pre-launch checklist for an internal HR assistant?', options: ['Only a nice logo', 'SSO, permission filters, rate limits, eval thresholds and logging with PII redaction', 'Removing citations', 'Disabling feedback'], answer: 1, explain: 'Access, safety, quality and observability come first.'},
+  ]}
+/>

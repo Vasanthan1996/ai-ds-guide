@@ -1,0 +1,396 @@
+---
+title: "Multi-Agent Systems with AutoGen & Microsoft Agent Framework"
+sidebar_label: "10.6 · AutoGen & Agent Framework"
+hide_title: true
+part: 10
+module: "10.6"
+level: Advanced
+time: "100 min"
+sources: [agentic, extra]
+description: "Conversation-driven multi-agent systems with AutoGen AgentChat: tool-using AssistantAgents, round-robin and selector group chats, termination conditions, a human in the loop with UserProxyAgent, and Swarm handoffs — plus AutoGen's move to maintenance mode and its successor, Microsoft Agent Framework, with typed graph workflows (switch-case routing, fan-out and fan-in) and ready-made orchestrations."
+goals:
+  - 'Build tool-using **AssistantAgents** and inspect their events'
+  - 'Run **group chats** — round-robin and selector — with **termination conditions**'
+  - 'Add a **human** to a team with UserProxyAgent; know **Swarm** handoffs'
+  - 'Explain AutoGen''s status and **Microsoft Agent Framework**, its successor'
+  - 'Build **typed workflows** with switch-case routing and fan-out/fan-in'
+---
+
+## 💬 Agents that talk to each other
+
+AutoGen popularised a simple idea: model a multi-agent system as a **conversation**. Agents post messages to a shared thread; a team decides who speaks next; a termination condition ends the chat. Writers and critics, planners and coders, specialists and a router — all become participants in a group chat.
+
+:::warning[AutoGen's status (2026)]
+AutoGen is now in **maintenance mode** — bug and security fixes only; its last feature release was python-v0.7.5 (September 2025). Microsoft's successor is **Microsoft Agent Framework**, which combines AutoGen's agent abstractions with Semantic Kernel's enterprise features and reached 1.0 in April 2026. AutoGen's patterns (group chats, selector, swarm, Magentic-One) remain widely used and are what Agent Framework's orchestrations are built on — so we learn them in AutoGen, then build workflows in Agent Framework. **For new projects, start with Agent Framework.**
+:::
+
+| Layer | AutoGen 0.4–0.7 | Microsoft Agent Framework |
+|---|---|---|
+| Single agent | `AssistantAgent` | `Agent(client, instructions, tools)` |
+| Multi-agent patterns | `RoundRobinGroupChat`, `SelectorGroupChat`, `Swarm`, `MagenticOneGroupChat` | orchestrations: sequential, concurrent, group chat, handoff, Magentic |
+| Explicit control flow | Core runtime / GraphFlow | **Workflows**: typed executors, edges, checkpoints, human input |
+| Interop & ops | MCP tools, AutoGen Studio | MCP, A2A, AG-UI, OpenTelemetry, Azure AI Foundry integration |
+
+## 🤖 A tool-using AssistantAgent
+
+Plain Python functions become tools (AutoGen reads the type hints and docstring). `max_tool_iterations` lets the agent call tools several times in a row; `reflect_on_tool_use=True` makes it write a final answer from the results:
+
+```python title="assistant_agent.py" run
+import asyncio, sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path("data").resolve().parents[1] / "examples" / "agent-kit"))
+import kaveri_tools as kt
+from standin import StandInAutoGenClient
+
+from autogen_agentchat.agents import AssistantAgent
+
+def get_leave_balance(emp_id: str) -> dict:
+    """Return the employee's remaining casual (CL), sick (SL) and earned (EL) leave days."""
+    return kt.get_leave_balance(emp_id)
+
+def apply_leave(emp_id: str, leave_type: str, start_date: str, days: int, reason: str = "") -> dict:
+    """Submit a leave request. leave_type is CL, SL or EL; start_date is YYYY-MM-DD."""
+    return kt.apply_leave(emp_id, leave_type, start_date, days, reason)
+
+def search_handbook(query: str) -> list:
+    """Search the employee handbook for policies."""
+    return kt.search_handbook(query, k=2)
+
+client = StandInAutoGenClient()          # production: AnthropicChatCompletionClient(model="claude-sonnet-5-5")
+hr_assistant = AssistantAgent(
+    "hr_assistant", model_client=client,
+    tools=[get_leave_balance, apply_leave, search_handbook],
+    system_message="You are Kaveri Analytics' HR assistant. The user is KA-1042. Use tools; never guess.",
+    max_tool_iterations=5, reflect_on_tool_use=True,
+)
+
+async def show(task, agent_or_team):
+    result = await agent_or_team.run(task=task)
+    for m in result.messages:
+        print(f"{type(m).__name__:<24} {m.source:<16} {str(m.content)[:105]}")
+    return result
+
+kt.reset()
+result = asyncio.run(show("Please apply 2 days of casual leave from 8 Dec for my sister's wedding.", hr_assistant))
+```
+{/* output:start */}
+```output
+TextMessage              user             Please apply 2 days of casual leave from 8 Dec for my sister's wedding.
+ToolCallRequestEvent     hr_assistant     [FunctionCall(id='call_001', arguments='{"emp_id": "KA-1042"}', name='get_leave_balance')]
+ToolCallExecutionEvent   hr_assistant     [FunctionExecutionResult(content="{'emp_id': 'KA-1042', 'name': 'Priya Raman', 'CL': 7, 'SL': 10, 'EL': 1
+ToolCallRequestEvent     hr_assistant     [FunctionCall(id='call_002', arguments='{"emp_id": "KA-1042", "leave_type": "CL", "start_date": "2026-12-
+ToolCallExecutionEvent   hr_assistant     [FunctionExecutionResult(content='{\'request_id\': \'LR-0001\', \'emp_id\': \'KA-1042\', \'leave_type\': 
+TextMessage              hr_assistant     Done — I've submitted LR-0001: 2 day(s) of CL from 08 Dec 2026 to 09 Dec 2026, now pending approval from
+```
+{/* output:end */}
+
+Every step is an **event** in the result — tool-call requests, executions and the final `TextMessage` — which is what AutoGen's console and AutoGen Studio display.
+
+:::note[What's real here]
+AutoGen's agents, teams, tool execution, termination logic and message passing run for real. Model outputs come from stand-ins: `StandInAutoGenClient` (rule-based, adapts to tool results) and AutoGen's own `ReplayChatCompletionClient`, which replays scripted replies — the test double AutoGen ships for exactly this purpose.
+:::
+
+## 🔁 Round-robin teams and termination
+
+A **writer** drafts, a **critic** reviews, they take turns until the critic says `APPROVE` or a message limit is reached. Termination conditions combine with `|` (or) and `&` (and):
+
+```python title="round_robin.py" run
+from autogen_agentchat.teams import RoundRobinGroupChat
+from autogen_agentchat.conditions import TextMentionTermination, MaxMessageTermination
+from autogen_ext.models.replay import ReplayChatCompletionClient
+
+writer = AssistantAgent("writer", system_message="Draft announcements for employees.",
+    model_client=ReplayChatCompletionClient([
+        "Draft: The office is closed on 25 Dec. Enjoy!",
+        "Draft v2: The Chennai, Bengaluru, Coimbatore and Puducherry offices are closed on Friday 25 December 2026 "
+        "for Christmas. Urgent IT issues: call helpdesk extension 4357.",
+    ]))
+critic = AssistantAgent("critic", system_message="Check announcements: specific date, which offices, who to contact. "
+                        "Say APPROVE when all are present.",
+    model_client=ReplayChatCompletionClient([
+        "Missing: which offices, the weekday, and who to contact for urgent issues.",
+        "All three present. APPROVE",
+    ]))
+team = RoundRobinGroupChat([writer, critic],
+                           termination_condition=TextMentionTermination("APPROVE") | MaxMessageTermination(8))
+result = asyncio.run(show("Write a short announcement about the Christmas office closure.", team))
+print("stop reason:", result.stop_reason)
+```
+{/* output:start */}
+```output
+TextMessage              user             Write a short announcement about the Christmas office closure.
+TextMessage              writer           Draft: The office is closed on 25 Dec. Enjoy!
+TextMessage              critic           Missing: which offices, the weekday, and who to contact for urgent issues.
+TextMessage              writer           Draft v2: The Chennai, Bengaluru, Coimbatore and Puducherry offices are closed on Friday 25 December 2026
+TextMessage              critic           All three present. APPROVE
+stop reason: Text 'APPROVE' mentioned
+```
+{/* output:end */}
+
+This is the **evaluator-optimizer** pattern from 10.1 as a conversation. Always pair a content-based stop (`APPROVE`) with a hard limit (`MaxMessageTermination`, `TokenUsageTermination`, `TimeoutTermination`) — critics don't always approve.
+
+## 🎯 Selector group chat: who speaks next?
+
+`SelectorGroupChat` picks the next speaker each turn — by default an LLM reads the conversation and the participants' descriptions and chooses. You can also pass a `selector_func` with your own rules (return a name, or `None` to fall back to the model). Here: a router sends leave questions to a leave specialist and IT problems to an IT specialist, each with **only its own tools**:
+
+```python title="selector.py" run
+from autogen_agentchat.teams import SelectorGroupChat
+from autogen_agentchat.conditions import SourceMatchTermination
+
+def create_it_ticket(emp_id: str, category: str, summary: str, priority: str = "P3") -> dict:
+    """Raise an IT helpdesk ticket. category: network, hardware, access or software; priority P1–P3."""
+    return kt.create_it_ticket(emp_id, category, summary, priority)
+
+leave_specialist = AssistantAgent("leave_specialist", model_client=StandInAutoGenClient(),
+                                  description="Handles leave balances, leave applications and leave policy.",
+                                  tools=[get_leave_balance, apply_leave, search_handbook], max_tool_iterations=5,
+                                  reflect_on_tool_use=True)
+it_specialist = AssistantAgent("it_specialist", model_client=StandInAutoGenClient(),
+                               description="Handles laptops, VPN, passwords and software requests.",
+                               tools=[create_it_ticket, search_handbook], max_tool_iterations=5, reflect_on_tool_use=True)
+
+def route(messages):
+    task = messages[0].content.lower()
+    return "it_specialist" if any(w in task for w in ["vpn", "laptop", "password"]) else "leave_specialist"
+
+team = SelectorGroupChat([leave_specialist, it_specialist], model_client=StandInAutoGenClient(),
+                         selector_func=route,
+                         termination_condition=SourceMatchTermination(["leave_specialist", "it_specialist"]))
+async def ask_all(tasks):
+    for task in tasks:                                     # one event loop for the whole conversation set
+        await team.reset()
+        result = await team.run(task=task)
+        print(f"▶ {task}\n  answered by {result.messages[-1].source} → {result.messages[-1].content[:110]}")
+asyncio.run(ask_all(["My VPN keeps disconnecting since this morning.", "How many casual leaves do I have left?"]))
+```
+{/* output:start */}
+```output
+▶ My VPN keeps disconnecting since this morning.
+  answered by it_specialist → I've raised ticket IT-0001 (P2, network): expect a first response within 2 hours and resolution within 1 worki
+▶ How many casual leaves do I have left?
+  answered by leave_specialist → You have 5 casual, 10 sick and 11 earned leave days left.
+```
+{/* output:end */}
+
+Giving each specialist a **small toolset** is a form of least privilege: the IT specialist simply can't file leave.
+
+## 🙋 A human in the team
+
+`UserProxyAgent` is a participant whose "replies" come from a person — via `input()` in a terminal, or any function you provide (a web form, a Slack approval). Here the input function is scripted so the page runs unattended:
+
+```python title="user_proxy.py" run
+from autogen_agentchat.agents import UserProxyAgent
+
+drafter = AssistantAgent("drafter", model_client=ReplayChatCompletionClient([
+    "Proposed reply to Priya: 'Your 2-day CL request from 8 Dec is filed and pending Karthik Raja's approval.' "
+    "Shall I send it?"]))
+manager = UserProxyAgent("hr_manager", input_func=lambda prompt: "APPROVE — send it.")   # a real UI goes here
+team = RoundRobinGroupChat([drafter, manager], termination_condition=TextMentionTermination("APPROVE"))
+result = asyncio.run(show("Draft a confirmation message for Priya's leave request.", team))
+```
+{/* output:start */}
+```output
+TextMessage              user             Draft a confirmation message for Priya's leave request.
+TextMessage              drafter          Proposed reply to Priya: 'Your 2-day CL request from 8 Dec is filed and pending Karthik Raja's approval.'
+UserInputRequestedEvent  hr_manager       
+TextMessage              hr_manager       APPROVE — send it.
+```
+{/* output:end */}
+
+### Swarm: agents hand off to each other
+
+In a **Swarm**, each agent can transfer the conversation to another by calling a generated `transfer_to_<agent>` tool, like a support desk passing a ticket. It needs a model that decides when to hand off:
+
+```python title="swarm.py — needs an API key"
+from autogen_agentchat.teams import Swarm
+from autogen_agentchat.conditions import HandoffTermination
+from autogen_ext.models.anthropic import AnthropicChatCompletionClient
+
+model = AnthropicChatCompletionClient(model="claude-sonnet-5-5")
+triage = AssistantAgent("triage", model_client=model, handoffs=["leave_specialist", "it_specialist", "user"],
+                        system_message="Work out what the employee needs and hand off to the right specialist.")
+leave = AssistantAgent("leave_specialist", model_client=model, tools=[get_leave_balance, apply_leave],
+                       handoffs=["triage"], system_message="Handle leave. Hand back to triage when done.")
+it = AssistantAgent("it_specialist", model_client=model, tools=[create_it_ticket], handoffs=["triage"])
+swarm = Swarm([triage, leave, it], termination_condition=HandoffTermination(target="user") | MaxMessageTermination(20))
+```
+
+## 🏗️ Microsoft Agent Framework: workflows
+
+Agent Framework separates **agents** (an LLM with instructions and tools) from **workflows** — typed graphs of **executors** connected by **edges**. Executors can be agents, functions or human-input steps; messages flow along edges; outputs are *yielded*. Workflows support checkpointing and human-in-the-loop requests — the same ideas as LangGraph (10.3–10.4) in Microsoft's ecosystem.
+
+The triage router as a workflow with **switch-case** edges (plain functions, so it runs here):
+
+```python title="maf_switch_case.py" run
+from dataclasses import dataclass
+from typing_extensions import Never
+from agent_framework import WorkflowBuilder, Executor, WorkflowContext, handler, executor, Case, Default
+
+@dataclass
+class EmployeeRequest:
+    emp_id: str
+    text: str
+    category: str = ""
+
+class Classifier(Executor):
+    @handler
+    async def classify(self, req: EmployeeRequest, ctx: WorkflowContext[EmployeeRequest]) -> None:
+        q = req.text.lower()
+        req.category = "it" if any(w in q for w in ["vpn", "laptop"]) else "leave" if "leave" in q else "other"
+        await ctx.send_message(req)                       # forward along the matching edge
+
+@executor(id="it_desk")
+async def it_desk(req: EmployeeRequest, ctx: WorkflowContext[Never, str]) -> None:
+    t = kt.create_it_ticket(req.emp_id, "network", req.text, "P2")
+    await ctx.yield_output(f"IT ticket {t['ticket_id']} ({t['priority']})")
+
+@executor(id="leave_desk")
+async def leave_desk(req: EmployeeRequest, ctx: WorkflowContext[Never, str]) -> None:
+    b = kt.get_leave_balance(req.emp_id)
+    await ctx.yield_output(f"{b['name']}: CL {b['CL']} · SL {b['SL']} · EL {b['EL']}")
+
+@executor(id="hr_handoff")
+async def hr_handoff(req: EmployeeRequest, ctx: WorkflowContext[Never, str]) -> None:
+    await ctx.yield_output("Forwarded to the HR team")
+
+classifier = Classifier(id="classifier")
+workflow = (WorkflowBuilder(start_executor=classifier)
+            .add_switch_case_edge_group(classifier, [
+                Case(condition=lambda r: r.category == "it", target=it_desk),
+                Case(condition=lambda r: r.category == "leave", target=leave_desk),
+                Default(target=hr_handoff)])
+            .build())
+
+async def run_all():
+    for text in ["VPN drops every hour", "What's my leave balance?", "Can I bring my dog to the office?"]:
+        result = await workflow.run(EmployeeRequest("KA-1042", text))
+        print(f"{text:36} → {result.get_outputs()}")
+kt.reset()
+asyncio.run(run_all())
+```
+{/* output:start */}
+```output
+VPN drops every hour                 → ['IT ticket IT-0001 (P2)']
+What's my leave balance?             → ['Priya Raman: CL 7 · SL 10 · EL 11']
+Can I bring my dog to the office?    → ['Forwarded to the HR team']
+```
+{/* output:end */}
+
+Because messages are **typed** (`EmployeeRequest` in, `str` out), the builder can check at build time that every edge connects compatible executors.
+
+### Fan-out and fan-in
+
+Before sending a reply to an employee, run three independent checks **concurrently** and combine them — the parallelization pattern:
+
+```python title="maf_fan_out_in.py" run
+import re
+
+@dataclass
+class Review:
+    check: str
+    passed: bool
+    note: str
+
+class Dispatcher(Executor):
+    @handler
+    async def start(self, draft: str, ctx: WorkflowContext[str]) -> None:
+        await ctx.send_message(draft)                      # the same draft goes to every reviewer
+
+@executor(id="cites_source")
+async def cites_source(draft: str, ctx: WorkflowContext[Review]) -> None:
+    await ctx.send_message(Review("cites a source", "[" in draft and "›" in draft, "needs a [Policy › Section] citation"))
+
+@executor(id="no_pii")
+async def no_pii(draft: str, ctx: WorkflowContext[Review]) -> None:
+    leaked = re.findall(r"[\w.]+@[\w.]+|\b[6-9]\d{9}\b", draft)
+    await ctx.send_message(Review("no personal data", not leaked, f"remove {leaked}" if leaked else ""))
+
+@executor(id="length_ok")
+async def length_ok(draft: str, ctx: WorkflowContext[Review]) -> None:
+    n = len(draft.split())
+    await ctx.send_message(Review("under 60 words", n <= 60, f"{n} words"))
+
+@executor(id="aggregate")
+async def aggregate(reviews: list[Review], ctx: WorkflowContext[Never, str]) -> None:
+    failed = [f"{r.check}: {r.note}" for r in reviews if not r.passed]
+    await ctx.yield_output("✅ ready to send" if not failed else "❌ " + "; ".join(sorted(failed)))
+
+dispatcher = Dispatcher(id="dispatcher")
+checks = [cites_source, no_pii, length_ok]
+review_flow = (WorkflowBuilder(start_executor=dispatcher)
+               .add_fan_out_edges(dispatcher, checks)        # run the three checks concurrently
+               .add_fan_in_edges(checks, aggregate)          # aggregate receives a list of all three results
+               .build())
+
+drafts = ["CL cannot be carried forward and lapses on 31 December. [Leave Policy › Leave types and entitlement]",
+          "Sure! Casual leave lapses at year end. Ping me on 9876543210 or priya.raman@gmail.com if unclear."]
+async def review_all():
+    for d in drafts:
+        print((await review_flow.run(d)).get_outputs()[0])
+asyncio.run(review_all())
+```
+{/* output:start */}
+```output
+✅ ready to send
+❌ cites a source: needs a [Policy › Section] citation; no personal data: remove ['9876543210', 'priya.raman@gmail.com']
+```
+{/* output:end */}
+
+### Agents and orchestrations
+
+With a model client installed, agents plug into workflows as executors, and ready-made **orchestrations** (`SequentialBuilder`, `ConcurrentBuilder`, `GroupChatBuilder`, `HandoffBuilder`, `MagenticBuilder` in `agent_framework.orchestrations`) build common multi-agent patterns for you:
+
+```python title="maf_agents.py — needs a model client and API key"
+from agent_framework import Agent
+from agent_framework.anthropic import AnthropicClient            # pip install --pre agent-framework-anthropic
+from agent_framework.orchestrations import SequentialBuilder
+
+client = AnthropicClient(model="claude-sonnet-5-5")
+researcher = Agent(client, instructions="Find the handbook rules for the question.", name="researcher",
+                   tools=[search_handbook])
+writer = Agent(client, instructions="Write a short, friendly reply that cites the source.", name="writer")
+
+print((await researcher.run("Can I carry forward casual leave?")).text)      # a single agent
+pipeline = SequentialBuilder(participants=[researcher, writer]).build()     # researcher → writer
+result = await pipeline.run("Can I carry forward casual leave?")
+```
+
+| Migrating from AutoGen | Agent Framework equivalent |
+|---|---|
+| `AssistantAgent(model_client=…, tools=…)` | `Agent(client, instructions=…, tools=…)` |
+| `RoundRobinGroupChat`, `SelectorGroupChat` | `GroupChatBuilder` orchestration |
+| `Swarm` with handoffs | `HandoffBuilder` orchestration |
+| `MagenticOneGroupChat` | `MagenticBuilder` orchestration |
+| `GraphFlow` / Core runtime | `WorkflowBuilder` with executors and edges |
+
+:::interview
+**"Selector group chat vs a graph workflow — when would you use each?"** A selector chat lets a model choose the next speaker dynamically, which suits open-ended collaboration but is harder to predict and test. A graph workflow fixes the transitions in code with typed messages, which suits business processes that need auditability, checkpoints and approvals. Many systems use a workflow outside and a group chat inside one step.
+:::
+
+:::lab
+1. Add a third participant, "fact_checker", to the round-robin team with a replay script, and require both critic and fact-checker approval (hint: combine termination conditions).
+2. Change the selector's `route` to return `None` for requests mentioning both leave and laptops. What does `SelectorGroupChat` need in that case?
+3. Add a fourth reviewer to the fan-out workflow that checks the reply contains no dates in the past (use `kt.TODAY`).
+4. Wrap the switch-case workflow so that IT tickets with priority P1 go through a human-approval executor.
+:::
+
+## ✅ Recap
+
+:::recap
+- AutoGen models multi-agent systems as **conversations**: agents, teams and **termination conditions**.
+- `RoundRobinGroupChat` takes turns; `SelectorGroupChat` picks the next speaker (model or `selector_func`); `Swarm` uses **handoffs**; `UserProxyAgent` adds a human.
+- Always combine content-based stops with **hard limits** (messages, tokens, time).
+- AutoGen is in **maintenance mode**; **Microsoft Agent Framework** is the successor — agents, orchestrations and typed **workflows**.
+- Workflows connect executors with **edges**: switch-case for routing, **fan-out/fan-in** for parallel checks.
+:::
+
+<Quiz
+  questions={[
+    {q: 'A writer-critic team should stop when the critic says APPROVE, but never run forever. Which termination fits?', options: ['TextMentionTermination("APPROVE") only', 'MaxMessageTermination(8) only', 'TextMentionTermination("APPROVE") | MaxMessageTermination(8)', 'No termination'], answer: 2, explain: 'Pair a content-based stop with a hard limit.'},
+    {q: 'In SelectorGroupChat, what does a selector_func returning None do?', options: ['Ends the chat', 'Falls back to model-based speaker selection', 'Picks the first agent', 'Raises an error'], answer: 1, explain: 'Custom rules first, the model as a fallback.'},
+    {q: 'What is AutoGen\'s status in 2026?', options: ['Actively adding features', 'Maintenance mode; Microsoft Agent Framework is the successor', 'Deprecated and removed from PyPI', 'Merged into LangChain'], answer: 1, explain: 'Bug and security fixes only; new projects should use Agent Framework.'},
+    {q: 'In an Agent Framework workflow, how does an executor produce a final result?', options: ['return value', 'ctx.yield_output(...)', 'print', 'raise'], answer: 1, explain: 'send_message forwards along edges; yield_output emits workflow output.'},
+    {q: 'Fan-in edges deliver to the aggregator…', options: ['Only the first result', 'A list with the results of all source executors', 'Nothing', 'A random result'], answer: 1, explain: 'It waits for all branches and receives their messages together.'},
+  ]}
+/>

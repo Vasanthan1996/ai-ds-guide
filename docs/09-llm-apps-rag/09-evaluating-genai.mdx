@@ -1,0 +1,279 @@
+---
+title: "Evaluating GenAI Applications"
+sidebar_label: "9.9 · Evaluating GenAI"
+hide_title: true
+part: 9
+module: "9.9"
+level: Advanced
+time: "120 min"
+sources: [agentic, extra]
+description: "Measuring RAG and GenAI quality: retrieval metrics (recall, precision, MRR, nDCG), answer metrics from exact match to token F1, key-fact recall and groundedness, abstention precision and recall, component-level error analysis that tells you which stage to fix, the RAG triad and LLM-as-judge with Ragas-style metrics, and online evaluation with feedback, A/B tests and monitoring."
+goals:
+  - 'Evaluate **retrieval** with recall@k, precision@k, MRR and nDCG'
+  - 'Choose **answer metrics** — and see why exact match fails for generated text'
+  - 'Measure **groundedness** and **abstention** on unanswerable questions'
+  - 'Run a **component-level error analysis** to find the stage to fix'
+  - 'Plan **offline and online** evaluation with judges, feedback and A/B tests'
+---
+
+## 📏 What to measure in a RAG system
+
+A RAG answer can fail at several stages, so evaluate **each stage** as well as the end result:
+
+```mermaid
+flowchart LR
+  Q["question"] --> R["retrieval"] --> G["generation"] --> A["answer"]
+  R -. "context relevance<br/>recall@k · MRR · nDCG" .- M1(("📐"))
+  G -. "groundedness<br/>is every claim supported?" .- M2(("📐"))
+  A -. "answer correctness & relevance<br/>vs reference · abstention" .- M3(("📐"))
+```
+
+| Level | Question it answers | Typical metrics |
+|---|---|---|
+| **Retrieval** | did we fetch the evidence? | recall@k, precision@k, MRR, nDCG |
+| **Groundedness** (faithfulness) | is every claim supported by the retrieved context? | share of supported claims (judge or heuristic) |
+| **Answer correctness** | does it match the reference facts? | key-fact recall, token F1, semantic similarity, LLM judge |
+| **Answer relevance** | does it address the question? | LLM judge, user feedback |
+| **Abstention** | does it decline when the answer isn't available? | abstention precision / recall on unanswerable questions |
+| **Operational** | is it fast and affordable? | latency percentiles, tokens, cost per answer |
+
+## 🔎 Retrieval metrics
+
+```python title="setup_and_retrieval_metrics.py" run
+import re
+from pathlib import Path
+import numpy as np
+import pandas as pd
+from rank_bm25 import BM25Okapi
+
+rows = []
+for path in sorted(Path("data/handbook").glob("*.md")):
+    text = path.read_text(encoding="utf-8")
+    title = text.splitlines()[0].lstrip("# ").strip()
+    for sec in re.split(r"\n(?=## )", text)[1:]:
+        head = sec.splitlines()[0].lstrip("# ").strip()
+        rows.append({"doc_id": path.stem, "section": head,
+                     "text": f"{title} — {head}\n" + "\n".join(sec.splitlines()[1:]).strip().replace("**", "")})
+chunks = pd.DataFrame(rows)
+evalset = pd.read_csv("data/handbook_eval.csv")
+STOP = set("the a an of to and or in on for is are be my i do can how what when much many does with by at as it this that from per get".split())
+toks = lambda s: [w for w in re.findall(r"[a-z0-9₹]+", s.lower()) if w not in STOP]
+bm25 = BM25Okapi([toks(t) for t in chunks["text"]])
+keys = list(zip(chunks["doc_id"], chunks["section"]))
+
+def retrieval_metrics(k=5):
+    out = []
+    for q in evalset[evalset["answerable"]].itertuples():
+        order = np.argsort(-bm25.get_scores(toks(q.question)))
+        relevant = np.array([keys[i] == (q.doc_id, q.section) for i in order])     # one relevant chunk per question
+        rank = np.argmax(relevant) + 1
+        gains = relevant[:k] / np.log2(np.arange(2, k + 2))                         # discounted cumulative gain
+        out.append({"recall@1": rank <= 1, "recall@3": rank <= 3, f"recall@{k}": rank <= k,
+                    "precision@3": relevant[:3].sum() / 3, "MRR": 1 / rank, f"nDCG@{k}": gains.sum() / 1.0})
+    return pd.DataFrame(out).mean()
+
+retrieval_metrics().round(3).to_frame("BM25 retrieval")
+```
+{/* output:start */}
+<DataFrame data={{"kind": "DataFrame", "columns": ["BM25 retrieval"], "index": ["recall@1", "recall@3", "recall@5", "precision@3", "MRR", "nDCG@5"], "indexName": "", "rows": [["0.800"], ["1.000"], ["1.000"], ["0.333"], ["0.894"], ["0.922"]], "shape": [6, 1], "truncated": false}} />
+{/* output:end */}
+
+| Metric | Reads as |
+|---|---|
+| **recall@k** | how often the evidence is in the top *k* — the ceiling for the generator |
+| **precision@k** | how much of what we send is relevant (with one relevant chunk per question, at most 1/k) |
+| **MRR** | how high the first relevant chunk ranks |
+| **nDCG@k** | like MRR but credits *every* relevant result, discounted by position — needed when several chunks are relevant |
+
+## ✍️ Answer metrics
+
+Generated answers rarely match a reference word for word. Compare four metrics on the outputs of the extractive pipeline from 9.3:
+
+```python title="answer_metrics.py" run
+def extractive_answer(question, k=3, abstain_below=4.0):
+    scores = bm25.get_scores(toks(question))
+    top = np.argsort(-scores)[:k]
+    if scores[top[0]] < abstain_below:
+        return "The handbook doesn't cover this.", top
+    q = set(toks(question))
+    best, best_score = "", -1.0
+    for rank, i in enumerate(top, start=1):
+        for sentence in re.split(r"(?<=[.!?])\s+|\n", chunks.loc[i, "text"].split("\n", 1)[-1]):   # skip the header line
+            score = len(q & set(toks(sentence))) / (1 + 0.02 * len(sentence.split()))
+            if score > best_score:
+                best, best_score = f"{sentence.strip(' -*')} [{rank}]", score
+    return best, top
+
+def exact_match(pred, ref):
+    norm = lambda s: " ".join(re.findall(r"[a-z0-9₹]+", s.lower()))
+    return float(norm(pred) == norm(ref))
+
+def token_f1(pred, ref):
+    p, r = toks(pred), toks(ref)
+    overlap = len(set(p) & set(r))
+    if not p or not r or overlap == 0:
+        return 0.0
+    precision, recall = overlap / len(set(p)), overlap / len(set(r))
+    return 2 * precision * recall / (precision + recall)
+
+def key_fact_recall(pred, ref):
+    facts = set(re.findall(r"₹?\d[\d,]*(?:\.\d+)?", ref))
+    return np.mean([f in pred for f in facts]) if facts else np.nan
+
+def groundedness(pred, context):
+    """Share of the answer's content words that appear in the retrieved context (a cheap proxy)."""
+    words = [w for w in toks(pred) if not w.isdigit() or len(w) > 1]
+    return np.mean([w in set(toks(context)) for w in words]) if words else np.nan
+
+records = []
+for q in evalset.itertuples():
+    pred, top = extractive_answer(q.question)
+    context = " ".join(chunks.loc[top, "text"])
+    retrieved_ok = q.answerable and any(keys[i] == (q.doc_id, q.section) for i in top)
+    records.append({"question": q.question, "answerable": q.answerable, "prediction": pred, "retrieved_ok": retrieved_ok,
+                    "abstained": pred.startswith("The handbook doesn't cover"),
+                    "exact_match": exact_match(pred, q.reference_answer), "token_F1": token_f1(pred, q.reference_answer),
+                    "key_fact_recall": key_fact_recall(pred, q.reference_answer), "groundedness": groundedness(pred, context)})
+res = pd.DataFrame(records)
+res[res.answerable][["exact_match", "token_F1", "key_fact_recall", "groundedness"]].mean().round(3).to_frame("mean over answerable")
+```
+{/* output:start */}
+<DataFrame data={{"kind": "DataFrame", "columns": ["mean over answerable"], "index": ["exact_match", "token_F1", "key_fact_recall", "groundedness"], "indexName": "", "rows": [["0.000"], ["0.448"], ["0.688"], ["1.000"]], "shape": [4, 1], "truncated": false}} />
+{/* output:end */}
+
+- **Exact match** is zero here, even for answers that are right — wording always differs. Useless for free text (fine for labels, numbers, SQL results).
+- **Token F1** gives partial credit for word overlap but rewards copying words, not being right.
+- **Key-fact recall** checks the facts that matter (numbers, limits, dates) — a cheap, strong signal for policy questions.
+- **Groundedness** here is a crude proxy (are the answer's words in the context?). An extractive answer is grounded by construction; for generated answers, use an **LLM judge** that checks each claim against the sources.
+
+## 🙅 Abstention
+
+```python title="abstention_metrics.py" run
+should_abstain = ~res["answerable"]
+did_abstain = res["abstained"]
+tp = (should_abstain & did_abstain).sum()
+precision = tp / max(did_abstain.sum(), 1)
+recall = tp / should_abstain.sum()
+print(f"abstention recall (declined the unanswerable): {recall:.0%} | abstention precision (declines that were right): {precision:.0%}")
+print(res.loc[should_abstain, ["question", "prediction"]].to_string(index=False))
+```
+{/* output:start */}
+```output
+abstention recall (declined the unanswerable): 25% | abstention precision (declines that were right): 100%
+                                               question                                                                                       prediction
+                  Does the company offer pet insurance?                                         Only company-managed laptops may access client data. [2]
+              What is the dress code for client visits?                     Day 2: HR induction covering policies, benefits and the code of conduct. [3]
+How many sabbatical months can I take after five years? Gratuity is payable after 5 years of continuous service, as per the Payment of Gratuity Act. [1]
+               Is there a gym membership reimbursement?                                                                 The handbook doesn't cover this.
+```
+{/* output:end */}
+
+Every decline was right (precision 100%), but only one of the four unanswerable questions was declined (9.3's hybrid pipeline caught two). The others were answered with a confident-sounding but irrelevant sentence — the RAG version of a hallucination: "dress code" shares the word *code* with the Code of Conduct, so the retrieval score looks healthy. Word overlap is not answerability, which is why the reader itself must judge whether the sources contain the answer. Track both numbers: high recall with low precision means an assistant that refuses too often; the reverse means one that makes things up.
+
+## 🔬 Error analysis: which stage failed?
+
+Aggregate scores say *how much* is wrong; **error analysis** says *where*. Classify every question by the first stage that failed:
+
+```python title="error_analysis.py" run caption="Where the pipeline fails: each evaluation question classified by the first failing stage"
+import matplotlib.pyplot as plt
+
+def outcome(r):
+    if not r.answerable:
+        return "✓ abstained correctly" if r.abstained else "✗ answered an unanswerable question"
+    if r.abstained:
+        return "✗ abstained wrongly"
+    if not r.retrieved_ok:
+        return "✗ retrieval miss"
+    facts_ok = r.key_fact_recall == 1 if not np.isnan(r.key_fact_recall) else r.token_F1 >= 0.3
+    return "✓ correct" if facts_ok else "✗ reader error (evidence retrieved, wrong sentence)"
+
+res["outcome"] = res.apply(outcome, axis=1)
+counts = res["outcome"].value_counts()
+print(counts.to_string())
+fig, ax = plt.subplots(figsize=(9, 3.4))
+colors = ["#16a34a" if label.startswith("✓") else "#dc2626" for label in counts.index]
+ax.barh(counts.index.str[2:], counts.values, color=colors)
+ax.invert_yaxis()
+ax.set(xlabel="questions")
+plt.tight_layout()
+plt.show()
+```
+{/* output:start */}
+```output
+outcome
+✓ correct                                              19
+✗ reader error (evidence retrieved, wrong sentence)    11
+✗ answered an unanswerable question                     3
+✓ abstained correctly                                   1
+```
+<Figure src="/img/generated/09-llm-apps-rag-09-evaluating-genai/fig-01.png" caption="Where the pipeline fails: each evaluation question classified by the first failing stage" />
+{/* output:end */}
+
+This breakdown drives the roadmap. (Its correctness rule is a little more lenient than 9.3's, so 19 of 30 count as correct here.) Every one of the 11 errors on answerable questions happened **after** retrieval succeeded — the evidence was in the top 3 but the reader picked the wrong sentence — so a better reader (an LLM, 9.3) would help far more than a fancier vector database. If retrieval misses dominated, you'd work on 9.4's techniques instead.
+
+## 🧑‍⚖️ The RAG triad with LLM judges
+
+For generated answers, an LLM judge scores the three core relations:
+
+| Metric | Judge question |
+|---|---|
+| **Context relevance** | Is each retrieved chunk relevant to the question? |
+| **Groundedness** | Is every claim in the answer supported by the retrieved chunks? (list unsupported claims) |
+| **Answer relevance** | Does the answer address the question asked? |
+
+```python title="judge_groundedness.py — needs an API key"
+import anthropic, json
+client = anthropic.Anthropic()
+
+def judge_groundedness(question, context, answer):
+    prompt = f"""<context>{context}</context>
+<question>{question}</question>
+<answer>{answer}</answer>
+List every factual claim in the answer. For each, say whether the context supports it.
+Return JSON: {{"claims": [{{"claim": str, "supported": bool}}], "grounded_fraction": float}}"""
+    r = client.messages.create(model="claude-sonnet-5-5", max_tokens=1000, messages=[{"role": "user", "content": prompt}])
+    return json.loads(next(b.text for b in r.content if b.type == "text"))
+```
+
+Libraries package these metrics and the judging prompts: **Ragas** (faithfulness, answer relevancy, context precision and recall), **DeepEval**, **TruLens**, **promptfoo**, **LangSmith** and **Braintrust**. Their APIs evolve quickly — check the current docs — and, as in 8.8, **validate the judge against human labels** on a sample before trusting it.
+
+## 🌐 Online evaluation
+
+Offline evals on a fixed set are necessary but not sufficient — real users ask different questions. In production, measure:
+
+| Signal | How |
+|---|---|
+| **Explicit feedback** | 👍/👎 and "report a problem" rates per topic and over time |
+| **Implicit feedback** | rephrased questions, escalations to HR, copy/click on sources, session abandonment |
+| **Sampled review** | a weekly sample of conversations graded by people or a validated judge |
+| **A/B tests** | route a share of traffic to a new prompt/model/retriever; compare feedback, escalations, cost |
+| **Drift & coverage** | new question topics, rising abstention rate, documents never retrieved (12.8) |
+
+Feed every confirmed failure back into the offline eval set — the set should grow with the product.
+
+:::lab
+1. Add a second relevant chunk for questions whose answer spans two sections and recompute nDCG.
+2. Replace `extractive_answer` with the hybrid + small-to-big retriever from 9.4. How does the error-analysis chart change?
+3. With an API key, generate answers with Claude, then score them with key-fact recall and the groundedness judge. Spot-check 10 judge decisions yourself.
+:::
+
+## ✅ Recap
+
+:::recap
+- Evaluate **retrieval, groundedness, answer correctness/relevance, abstention and operations** — not just the final answer.
+- Retrieval: **recall@k, precision@k, MRR, nDCG**.
+- Free-text answers need **key-fact recall, semantic metrics or LLM judges**; exact match fails.
+- Include **unanswerable questions** and track abstention precision and recall.
+- **Error analysis** by first failing stage tells you what to fix next.
+- Use validated **LLM judges** (RAG triad) and libraries like Ragas; add **online** signals, A/B tests and a growing eval set.
+:::
+
+<Quiz
+  questions={[
+    {q: 'Why is exact match a poor metric for generated answers?', options: ['It is slow', 'Correct answers are almost always worded differently from the reference', 'It ignores numbers', 'It needs a GPU'], answer: 1, explain: 'Use key facts, semantic similarity or a judge instead.'},
+    {q: 'Groundedness (faithfulness) measures…', options: ['How fast the model answers', 'Whether every claim in the answer is supported by the retrieved context', 'How many chunks were retrieved', 'Grammar quality'], answer: 1, explain: 'An answer can be correct but ungrounded, or grounded but irrelevant.'},
+    {q: 'Error analysis shows most failures happen after the right chunk was retrieved. What should you improve first?', options: ['The vector database', 'The reader/generation step (prompt or model)', 'Chunk overlap', 'Nothing'], answer: 1, explain: 'Fix the stage where failures occur.'},
+    {q: 'High abstention recall with low abstention precision means the assistant…', options: ['Hallucinates often', 'Declines too many questions it could have answered', 'Is perfect', 'Never declines'], answer: 1, explain: 'It catches unanswerable questions but also refuses answerable ones.'},
+    {q: 'Which is an online evaluation signal?', options: ['Recall@5 on a fixed set', 'Thumbs-down rate and escalations from real users', 'Token F1 on references', 'Chunk count'], answer: 1, explain: 'Online signals come from real traffic.'},
+  ]}
+/>

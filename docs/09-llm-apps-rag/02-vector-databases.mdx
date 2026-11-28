@@ -1,0 +1,288 @@
+---
+title: "Vector Databases"
+sidebar_label: "9.2 · Vector Databases"
+hide_title: true
+part: 9
+module: "9.2"
+level: Intermediate
+time: "110 min"
+sources: [agentic, extra]
+description: "Storing and searching embeddings at scale: exact vs approximate nearest-neighbour search, FAISS Flat, IVF and HNSW indexes benchmarked on 400,000 vectors (recall vs speed), Chroma and Qdrant with metadata filters, vectors inside SQL databases (pgvector and SQL Server 2025), and how to choose a vector store."
+goals:
+  - 'Explain why vector search needs **approximate nearest-neighbour (ANN)** indexes'
+  - 'Build and tune **FAISS** Flat, IVF and HNSW indexes and measure **recall vs latency**'
+  - 'Store vectors with **metadata** and query with **filters** in Chroma and Qdrant'
+  - 'Use vectors inside **PostgreSQL (pgvector)** and **SQL Server 2025**'
+  - 'Choose a vector store for a project'
+---
+
+## 🗄️ Why a special database?
+
+Our handbook has 43 chunks — a NumPy dot product searches them instantly. A real knowledge base has millions: every product description, ticket, contract clause and wiki page, each as a 384–3,072-dimensional vector. Comparing a query with **every** vector (exact or "brute-force" search) costs *N × d* multiplications per query. **Approximate nearest-neighbour (ANN)** indexes trade a little accuracy for speed-ups of 10–1,000×, and **vector databases** wrap those indexes with what applications need: persistence, metadata filters, updates and deletes, access control, replication and hybrid search.
+
+| Index family | Idea | Trade-offs |
+|---|---|---|
+| **Flat** (brute force) | compare with every vector | exact; slow at scale; no training |
+| **IVF** (inverted file) | cluster vectors (k-means); search only the `nprobe` nearest clusters | needs training; tune `nprobe` for recall vs speed |
+| **HNSW** (graph) | navigable small-world graph; greedy search through layers | excellent recall/speed; more memory; slower to build |
+| **PQ / quantisation** | compress vectors into short codes | huge memory savings; some accuracy loss; often combined with IVF |
+
+## ⚡ Benchmark: exact vs approximate search
+
+To feel the trade-off we need many vectors. The 400,000 GloVe word vectors from 7.3 (100 dimensions) stand in for a large collection of embedded chunks; 1,000 of them serve as queries. **FAISS** (Meta's similarity-search library) provides all the index types:
+
+```python title="faiss_benchmark.py" run caption="Recall@10 against query time for 1,000 queries over 400,000 vectors: approximate indexes are far faster for a small recall loss"
+import time
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+import faiss
+import gensim.downloader as api
+
+X = api.load("glove-wiki-gigaword-100").vectors.astype("float32")
+X /= np.linalg.norm(X, axis=1, keepdims=True)                    # unit vectors: inner product = cosine
+queries = X[np.random.default_rng(0).choice(len(X), 1000, replace=False)]
+faiss.omp_set_num_threads(2)
+
+flat = faiss.IndexFlatIP(X.shape[1])
+flat.add(X)
+start = time.perf_counter()
+_, exact = flat.search(queries, 11)
+flat_time = time.perf_counter() - start
+truth = exact[:, 1:]                                              # the 10 true neighbours (skip the query itself)
+
+def recall_at_10(ids):
+    return np.mean([len(set(row[1:]) & set(t)) / 10 for row, t in zip(ids, truth)])
+
+rows = [{"index": "Flat (exact)", "setting": "-", "recall@10": 1.0, "query time (s)": flat_time}]
+start = time.perf_counter()
+ivf = faiss.IndexIVFFlat(faiss.IndexFlatIP(X.shape[1]), X.shape[1], 1024, faiss.METRIC_INNER_PRODUCT)
+ivf.train(X)
+ivf.add(X)
+print(f"IVF build (k-means into 1,024 clusters + add): {time.perf_counter() - start:.0f} s")
+for nprobe in [1, 4, 16, 64]:
+    ivf.nprobe = nprobe
+    start = time.perf_counter()
+    _, ids = ivf.search(queries, 11)
+    rows.append({"index": "IVF", "setting": f"nprobe={nprobe}", "recall@10": recall_at_10(ids), "query time (s)": time.perf_counter() - start})
+
+start = time.perf_counter()
+hnsw = faiss.IndexHNSWFlat(X.shape[1], 32, faiss.METRIC_INNER_PRODUCT)   # 32 graph links per node
+hnsw.hnsw.efConstruction = 80
+hnsw.add(X)
+print(f"HNSW build (graph over 400,000 vectors): {time.perf_counter() - start:.0f} s")
+for ef in [16, 64, 256]:
+    hnsw.hnsw.efSearch = ef
+    start = time.perf_counter()
+    _, ids = hnsw.search(queries, 11)
+    rows.append({"index": "HNSW", "setting": f"efSearch={ef}", "recall@10": recall_at_10(ids), "query time (s)": time.perf_counter() - start})
+
+bench = pd.DataFrame(rows)
+bench["speed-up vs exact"] = (flat_time / bench["query time (s)"]).round(0)
+print(bench.round(3).to_string(index=False))
+
+fig, ax = plt.subplots(figsize=(8.5, 4))
+for name, color in [("IVF", "#0891b2"), ("HNSW", "#7c3aed")]:
+    part = bench[bench["index"] == name]
+    ax.plot(part["query time (s)"], part["recall@10"], marker="o", lw=2, color=color, label=name)
+    for _, r in part.iterrows():
+        ax.annotate(r["setting"], (r["query time (s)"], r["recall@10"]), xytext=(5, -12), textcoords="offset points", fontsize=8)
+ax.scatter([flat_time], [1.0], color="#dc2626", s=60, zorder=3, label="Flat (exact)")
+ax.set(xscale="log", xlabel="time for 1,000 queries (s, log scale)", ylabel="recall@10")
+ax.legend()
+plt.tight_layout()
+plt.show()
+```
+{/* output:start */}
+```output
+IVF build (k-means into 1,024 clusters + add): 17 s
+HNSW build (graph over 400,000 vectors): 40 s
+       index      setting  recall@10  query time (s)  speed-up vs exact
+Flat (exact)            -      1.000           9.318                1.0
+         IVF     nprobe=1      0.428           0.022              414.0
+         IVF     nprobe=4      0.697           0.060              156.0
+         IVF    nprobe=16      0.895           0.193               48.0
+         IVF    nprobe=64      0.982           0.560               17.0
+        HNSW  efSearch=16      0.816           0.031              304.0
+        HNSW  efSearch=64      0.908           0.083              112.0
+        HNSW efSearch=256      0.966           0.303               31.0
+```
+<Figure src="/img/generated/09-llm-apps-rag-02-vector-databases/fig-01.png" caption="Recall@10 against query time for 1,000 queries over 400,000 vectors: approximate indexes are far faster for a small recall loss" />
+{/* output:end */}
+
+Read the curve: raising `nprobe` or `efSearch` buys recall with time. On this machine the exact search takes seconds per thousand queries, while IVF and HNSW answer in a fraction of that at 90–98% recall — and the gap widens as collections grow to millions. In RAG, a recall@10 of 0.95 from the index barely matters when you then rerank the top results (9.4); for de-duplication or legal discovery you may want exact search.
+
+## 🧺 Chroma: embeddings + documents + metadata
+
+**Chroma** is a popular open-source vector store for prototypes and small-to-medium apps (embedded in Python or as a server). We store the handbook chunks with **our own embeddings** (from 9.1) and metadata, then query with a **filter**:
+
+```python title="chroma_store.py" run
+import re
+from pathlib import Path
+import chromadb
+
+def load_handbook_chunks(folder="data/handbook"):
+    rows = []
+    for path in sorted(Path(folder).glob("*.md")):
+        text = path.read_text(encoding="utf-8")
+        title = text.splitlines()[0].lstrip("# ").strip()
+        for section in re.split(r"\n(?=## )", text)[1:]:
+            heading = section.splitlines()[0].lstrip("# ").strip()
+            rows.append({"doc_id": path.stem, "section": heading,
+                         "text": f"{title} — {heading}\n" + "\n".join(section.splitlines()[1:]).strip()})
+    return pd.DataFrame(rows)
+
+chunks = load_handbook_chunks()
+glove = api.load("glove-wiki-gigaword-100")
+word_rank = {w: i + 1 for i, w in enumerate(glove.index_to_key)}
+tokenize = lambda s: re.findall(r"[a-z0-9₹]+", s.lower())
+
+def raw_embed(texts, a=1e-3):                    # the SIF embedding model from 9.1
+    out = []
+    for t in texts:
+        ws = [w for w in tokenize(t) if w in glove]
+        wts = np.array([a / (a + 0.1 / word_rank[w]) for w in ws])
+        out.append((wts[:, None] * np.array([glove[w] for w in ws])).mean(axis=0))
+    return np.array(out)
+
+common = np.linalg.svd(raw_embed(chunks["text"]), full_matrices=False)[2][0]
+def embed(texts):
+    v = raw_embed(texts)
+    v -= np.outer(v @ common, common)
+    return v / np.linalg.norm(v, axis=1, keepdims=True)
+
+client = chromadb.EphemeralClient()                               # in-memory; PersistentClient(path=...) saves to disk
+collection = client.create_collection("handbook", embedding_function=None,   # we supply our own vectors
+                                      configuration={"hnsw": {"space": "cosine"}})
+collection.add(ids=[f"chunk-{i}" for i in range(len(chunks))],
+               embeddings=embed(chunks["text"]).tolist(),
+               documents=chunks["text"].tolist(),
+               metadatas=chunks[["doc_id", "section"]].to_dict("records"))
+
+question = "How much can I spend on a hotel?"
+for where in [None, {"doc_id": "travel-expense"}]:
+    res = collection.query(query_embeddings=embed([question]).tolist(), n_results=3, where=where)
+    print(f"filter={where}")
+    for meta, dist in zip(res["metadatas"][0], res["distances"][0]):
+        print(f"   distance {dist:.3f}  {meta['doc_id']} › {meta['section']}")
+```
+{/* output:start */}
+```output
+filter=None
+   distance 0.617  leave-policy › Applying for leave
+   distance 0.696  learning-development › Learning days
+   distance 0.725  leave-policy › Leave encashment
+filter={'doc_id': 'travel-expense'}
+   distance 0.812  travel-expense › Hotels and per diem
+   distance 0.855  travel-expense › Travel class by grade
+   distance 0.899  travel-expense › Not reimbursable
+```
+{/* output:end */}
+
+Without a filter, our weak embedding model drifts to leave-policy sections; restricted to the travel policy, the hotel-limit section ranks first. **Metadata filters** are how real systems scope search: only this department's documents, only the current policy version, only documents the user is allowed to see (**access control must be enforced in the filter, never by asking the model to ignore results**).
+
+## 🎯 Qdrant: the same, production-grade
+
+**Qdrant** (Rust) is designed for production: payload indexes, filtering during graph search, quantisation, replication, and a local in-memory mode for development:
+
+```python title="qdrant_store.py" run
+from qdrant_client import QdrantClient, models
+
+qdrant = QdrantClient(":memory:")                                # same API as a Qdrant server or Qdrant Cloud
+qdrant.create_collection("handbook", vectors_config=models.VectorParams(size=100, distance=models.Distance.COSINE))
+qdrant.upsert("handbook", points=[
+    models.PointStruct(id=i, vector=v.tolist(), payload={"doc_id": r.doc_id, "section": r.section, "text": r.text})
+    for i, (v, r) in enumerate(zip(embed(chunks["text"]), chunks.itertuples()))
+])
+hits = qdrant.query_points("handbook", query=embed(["Who do I tell if my laptop is stolen?"])[0].tolist(), limit=3,
+                           query_filter=models.Filter(must_not=[models.FieldCondition(key="doc_id", match=models.MatchValue(value="it-helpdesk"))]))
+for p in hits.points:
+    print(f"score {p.score:.3f}  {p.payload['doc_id']} › {p.payload['section']}")
+```
+{/* output:start */}
+```output
+score 0.392  it-security › Devices
+score 0.354  it-security › Accounts and passwords
+score 0.268  it-security › Use of AI tools
+```
+{/* output:end */}
+
+## 🐘 Vectors inside your SQL database
+
+If your data already lives in a relational database, keeping vectors next to it avoids syncing two systems and lets you combine vector search with ordinary SQL filters and joins.
+
+```sql title="pgvector.sql — PostgreSQL with the pgvector extension"
+CREATE EXTENSION IF NOT EXISTS vector;
+CREATE TABLE handbook_chunks (
+    id        bigserial PRIMARY KEY,
+    doc_id    text NOT NULL,
+    section   text NOT NULL,
+    body      text NOT NULL,
+    embedding vector(1024) NOT NULL
+);
+CREATE INDEX ON handbook_chunks USING hnsw (embedding vector_cosine_ops);   -- ANN index
+
+-- $1 = query embedding computed by the application
+SELECT doc_id, section, 1 - (embedding <=> $1) AS cosine_similarity
+FROM handbook_chunks
+WHERE doc_id <> 'it-helpdesk'
+ORDER BY embedding <=> $1          -- <=> is cosine distance
+LIMIT 5;
+```
+
+**SQL Server 2025** (and Azure SQL) added a native `VECTOR` data type and `VECTOR_DISTANCE` function (generally available), with approximate vector indexes in preview — handy if your team already works in SSMS (Part 2):
+
+```sql title="sqlserver_vectors.sql — SQL Server 2025"
+CREATE TABLE dbo.HandbookChunks (
+    ChunkId   INT IDENTITY PRIMARY KEY,
+    DocId     NVARCHAR(50)  NOT NULL,
+    Section   NVARCHAR(200) NOT NULL,
+    Body      NVARCHAR(MAX) NOT NULL,
+    Embedding VECTOR(1024)  NOT NULL            -- float32 by default
+);
+
+DECLARE @q VECTOR(1024) = @QueryEmbeddingJson;   -- e.g. '[0.013, -0.021, …]' passed from the application
+SELECT TOP (5) DocId, Section,
+       VECTOR_DISTANCE('cosine', Embedding, @q) AS CosineDistance
+FROM dbo.HandbookChunks
+WHERE DocId <> N'it-helpdesk'
+ORDER BY CosineDistance;                         -- exact search; fine for tens of thousands of rows
+```
+
+## 🧭 Choosing a vector store
+
+| Option | Good for | Notes |
+|---|---|---|
+| **NumPy / FAISS in memory** | up to ~1M vectors, batch jobs, research | fastest to start; you handle persistence and filters |
+| **Chroma** | prototypes, small apps, notebooks | simple API, embedded or server mode |
+| **Qdrant, Weaviate, Milvus** | production self-hosted or cloud | filtering, hybrid search, scaling, replication |
+| **pgvector / SQL Server 2025 / Azure SQL** | data already in a relational DB | SQL joins + filters, one system to secure and back up |
+| **Managed services** (Pinecone, MongoDB Atlas Vector Search, Azure AI Search, OpenSearch, Elasticsearch) | teams who don't want to run infrastructure | built-in hybrid search on several; cost scales with data |
+
+For most first projects the deciding factors are **where your data already lives**, **filtering and access-control needs**, and **operations** — not raw benchmark speed.
+
+:::lab
+1. Add `faiss.IndexIVFPQ` (product quantisation, e.g. 20 sub-vectors × 8 bits) to the benchmark. How much memory does it save, and what happens to recall?
+2. In Chroma, add a `version` field to the metadata and store two versions of the leave policy; query only the latest.
+3. Write the SQL Server query for "top 3 chunks from documents updated after 1 April 2026", assuming an `UpdatedOn` column.
+:::
+
+## ✅ Recap
+
+:::recap
+- Exact search costs *N × d* per query; **ANN indexes** (IVF, HNSW, PQ) trade a little recall for big speed-ups.
+- Tune **nprobe** (IVF) or **efSearch** (HNSW) and measure **recall@k vs latency** on your data.
+- Vector stores add persistence, **metadata filters**, updates and scaling; enforce **access control in filters**.
+- **Chroma** for prototypes; **Qdrant/Weaviate/Milvus** for production; **pgvector / SQL Server 2025** to keep vectors with relational data.
+- Choose by where the data lives, filtering needs and operations.
+:::
+
+<Quiz
+  questions={[
+    {q: 'Why use an approximate nearest-neighbour index?', options: ['It is always more accurate', 'It avoids comparing the query with every vector, giving large speed-ups for a small recall loss', 'It removes the need for embeddings', 'It compresses text'], answer: 1, explain: 'Exact search scales linearly with the collection size.'},
+    {q: 'In an IVF index, increasing nprobe…', options: ['Reduces recall and time', 'Searches more clusters: higher recall, slower queries', 'Changes the embedding model', 'Deletes vectors'], answer: 1, explain: 'More probed clusters = more candidates checked.'},
+    {q: 'How should a RAG system restrict results to documents a user may see?', options: ['Tell the model to ignore restricted text', 'Apply a metadata filter in the vector query', 'Use a higher temperature', 'Shorter chunks'], answer: 1, explain: 'Enforce permissions in retrieval, before content reaches the model.'},
+    {q: 'An advantage of pgvector or SQL Server 2025 vectors is…', options: ['They are the fastest at any scale', 'Vectors live next to relational data, so SQL filters and joins work directly', 'They need no indexes', 'They generate embeddings for free'], answer: 1, explain: 'One system to query, secure and back up.'},
+    {q: 'HNSW indexes are known for…', options: ['Tiny memory use', 'Excellent recall/speed trade-offs at the cost of memory and build time', 'Exact results only', 'Requiring GPUs'], answer: 1, explain: 'Graph-based search is fast and accurate but heavier to build.'},
+  ]}
+/>

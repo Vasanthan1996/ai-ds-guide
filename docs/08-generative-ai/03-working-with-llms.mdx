@@ -1,0 +1,318 @@
+---
+title: "Working with LLM APIs & Open-Source Models"
+sidebar_label: "8.3 · LLM APIs & Open Models"
+hide_title: true
+part: 8
+module: "8.3"
+level: Intermediate
+time: "120 min"
+sources: [agentic, extra]
+description: "Calling LLMs from code: the anatomy of a chat API request and response, API keys done safely, working examples for Claude (Messages API), OpenAI (Responses API) and Google Gemini, running open-weight models locally with Ollama, vLLM and Hugging Face, choosing and routing models, estimating cost with real prices, and making calls reliable with retries, backoff, fallbacks and logging."
+goals:
+  - 'Read and write a **chat API request**: roles, parameters, response, stop reason and **usage**'
+  - 'Manage **API keys** safely'
+  - 'Call **Claude, OpenAI and Gemini**, and run **open-weight models** locally'
+  - 'Estimate **cost** per request and per month, including caching and batch discounts'
+  - 'Make LLM calls **reliable** with retries, exponential backoff, fallbacks and logging'
+---
+
+## 🔌 Anatomy of an LLM API call
+
+Every major provider uses the same basic shape — a list of **messages** in, generated content out:
+
+```mermaid
+sequenceDiagram
+  participant App as Your app
+  participant API as LLM API
+  App->>API: model, system instructions, messages [user, assistant, user…], max_tokens, tools…
+  API-->>App: content (text / tool calls), stop_reason, usage {input_tokens, output_tokens}
+```
+
+| Concept | What it is |
+|---|---|
+| **system** (or developer / instructions) | standing instructions: role, rules, format — applies to the whole conversation |
+| **user / assistant messages** | the conversation so far; the API is **stateless**, so you resend history every call |
+| **model** | the exact model ID (pin it in production; aliases can move) |
+| **max_tokens** | hard cap on generated tokens (including thinking on reasoning models) |
+| **temperature / top_p** | sampling controls (8.2); some newer models fix or ignore them |
+| **stop sequences** | strings that end generation early |
+| **tools** | functions the model may call (8.7) |
+| **stream** | receive tokens as they're generated — essential for chat UX |
+| **stop_reason** | why it stopped: finished, hit max_tokens, wants a tool, hit a stop sequence |
+| **usage** | input/output (and cached) token counts — the basis of your bill |
+
+## 🔐 API keys, safely
+
+```bash title=".env  (never commit this file — add it to .gitignore)"
+ANTHROPIC_API_KEY=sk-ant-...
+OPENAI_API_KEY=sk-...
+GEMINI_API_KEY=...
+```
+
+```python title="load_keys.py"
+from dotenv import load_dotenv      # pip install python-dotenv
+load_dotenv()                       # copies .env entries into environment variables
+# The official SDKs read ANTHROPIC_API_KEY / OPENAI_API_KEY / GEMINI_API_KEY from the environment automatically.
+```
+
+:::danger[Key hygiene]
+Never paste keys into code, notebooks you share, or front-end JavaScript. Use separate keys per project and environment, set **spending limits** in the provider console, rotate keys that may have leaked, and in production load them from a secrets manager (AWS Secrets Manager, Azure Key Vault, GitHub Actions secrets).
+:::
+
+## 🟠 Claude — the Messages API
+
+The examples in this section call hosted models, so they need an API key and internet access; run them on your own machine. Model IDs and parameters were checked against the providers' documentation in November 2026.
+
+```python title="claude_basic.py — pip install anthropic"
+import anthropic
+
+client = anthropic.Anthropic()                       # reads ANTHROPIC_API_KEY
+
+response = client.messages.create(
+    model="claude-sonnet-5-5",
+    max_tokens=1024,
+    system="You are a concise assistant for a retail analytics team. Answer in at most three sentences.",
+    messages=[{"role": "user", "content": "Why might weekend sales spike before Diwali?"}],
+)
+print(response.content[0].text)
+print(response.stop_reason, response.usage.input_tokens, response.usage.output_tokens)
+```
+
+A conversation is just a growing list — append the assistant's reply and the next user turn:
+
+```python title="claude_multiturn.py"
+history = [{"role": "user", "content": "Suggest a name for a Chennai cafe that serves filter coffee."}]
+reply = client.messages.create(model="claude-sonnet-5-5", max_tokens=300, messages=history)
+history += [{"role": "assistant", "content": reply.content},
+            {"role": "user", "content": "Make it sound more modern."}]
+reply = client.messages.create(model="claude-sonnet-5-5", max_tokens=300, messages=history)
+```
+
+Stream tokens as they arrive, and count tokens before sending:
+
+```python title="claude_stream.py"
+with client.messages.stream(
+    model="claude-sonnet-5-5", max_tokens=1024,
+    messages=[{"role": "user", "content": "Explain gradient descent to a school student."}],
+) as stream:
+    for text in stream.text_stream:
+        print(text, end="", flush=True)
+
+count = client.messages.count_tokens(model="claude-sonnet-5-5",
+                                     messages=[{"role": "user", "content": "How many tokens is this?"}])
+print(count.input_tokens)
+```
+
+## 🟢 OpenAI — the Responses API
+
+```python title="openai_basic.py — pip install openai"
+from openai import OpenAI
+
+client = OpenAI()                                    # reads OPENAI_API_KEY
+response = client.responses.create(
+    model="gpt-6.2-sol",                             # check the models page for current IDs
+    instructions="You are a concise assistant for a retail analytics team.",
+    input="Why might weekend sales spike before Diwali?",
+)
+print(response.output_text)
+print(response.usage)
+```
+
+## 🔵 Google Gemini — the Gen AI SDK
+
+```python title="gemini_basic.py — pip install google-genai"
+from google import genai
+
+client = genai.Client()                              # reads GEMINI_API_KEY
+interaction = client.interactions.create(
+    model="gemini-3.8-flash",                        # check the models page for current IDs
+    input="Why might weekend sales spike before Diwali?",
+)
+print(interaction.output_text)
+```
+
+The three APIs differ in names (`messages` vs `input`, `system` vs `instructions`) but not in concepts. Libraries such as **LiteLLM** and gateways such as **OpenRouter** put many providers behind one interface, which makes switching and fallbacks easier.
+
+## 🦙 Open-weight models on your own machine
+
+**Ollama** is the easiest way to run open-weight models locally (Windows, macOS, Linux). It downloads quantised models and serves them over a local API:
+
+```bash title="terminal"
+ollama pull llama3.2                 # a ~3B instruct model, ~2 GB download; see ollama.com/library for others
+ollama run llama3.2 "Give me three names for a filter-coffee cafe."
+```
+
+```python title="ollama_chat.py — pip install ollama"
+import ollama
+
+reply = ollama.chat(model="llama3.2", messages=[{"role": "user", "content": "Explain overfitting in two lines."}])
+print(reply["message"]["content"])
+```
+
+Ollama — like **vLLM**, the standard high-throughput GPU server (`vllm serve <model>`) — also exposes an **OpenAI-compatible endpoint**, so the same client code can talk to a hosted or a local model just by changing the base URL:
+
+```python title="openai_compatible.py"
+from openai import OpenAI
+
+local = OpenAI(base_url="http://localhost:11434/v1", api_key="ollama")    # Ollama; vLLM default: http://localhost:8000/v1
+chat = local.chat.completions.create(model="llama3.2",
+                                     messages=[{"role": "user", "content": "Summarise: LLMs predict the next token."}])
+print(chat.choices[0].message.content)
+```
+
+Inside Python, **Hugging Face transformers** runs models directly (a GPU helps; small models run on a CPU):
+
+```python title="hf_local.py — downloads ~3 GB on first run"
+from transformers import pipeline
+
+chat = pipeline("text-generation", model="Qwen/Qwen2.5-1.5B-Instruct", device_map="auto")
+out = chat([{"role": "user", "content": "Give two tips for writing clear SQL."}], max_new_tokens=150)
+print(out[0]["generated_text"][-1]["content"])          # the assistant's reply
+```
+
+| Option | Best for | Notes |
+|---|---|---|
+| **Ollama** | laptops, prototypes, offline demos | one-command install; quantised models; OpenAI-compatible API |
+| **llama.cpp / LM Studio** | CPU or Apple-silicon inference, desktop GUI | GGUF quantised files |
+| **vLLM / SGLang / TGI** | production GPU serving, many concurrent users | continuous batching, paged KV cache (8.2) |
+| **transformers** | research, fine-tuning, custom pipelines | full control, heavier setup |
+
+## 🧭 Choosing a model
+
+| Criterion | Questions to ask |
+|---|---|
+| **Quality** | does it pass *your* evaluation set (8.8)? Public leaderboards are only a starting point |
+| **Latency** | time to first token and total time — fine for batch jobs, critical for chat and voice |
+| **Cost** | price per million input/output tokens × your volumes (calculator below) |
+| **Context & modality** | long documents? images, PDFs, audio? |
+| **Privacy & residency** | where is data processed and stored; retention; regional endpoints; self-hosting needs |
+| **Licence & terms** | commercial use, output ownership, open-weight licence limits |
+| **Operations** | rate limits, uptime, model retirement schedule, support |
+
+A common production pattern is **routing**: send easy requests to a small, cheap model and escalate hard ones (or failed validations) to a larger model.
+
+## 💰 Estimating cost
+
+Cost = input tokens × input price + output tokens × output price, with discounts for **cached** input and **batch** processing. Example: a support assistant handling 10,000 conversations a day, each sending 3,000 input tokens — 2,000 of them a shared system prompt and help-article prefix that can be **cached** — and generating 400 output tokens. Prices below are Claude's published per-million-token rates as of November 2026:
+
+```python title="cost_calculator.py" run
+import pandas as pd
+
+PRICES = {   # USD per million tokens: (input, output, cache-read multiplier) — Anthropic pricing page, Nov 2026
+    "claude-fable-5-2": (8.00, 40.00, 0.025),
+    "claude-opus-5-5": (4.00, 20.00, 0.05),
+    "claude-sonnet-5-5": (2.00, 10.00, 0.05),
+    "claude-haiku-5-5 (lowest tier)": (0.10, 0.50, 0.10),
+}
+CONVERSATIONS_PER_DAY, INPUT_TOKENS, CACHED_PREFIX, OUTPUT_TOKENS = 10_000, 3_000, 2_000, 400
+
+rows = {}
+for model, (p_in, p_out, cache_mult) in PRICES.items():
+    base = (INPUT_TOKENS * p_in + OUTPUT_TOKENS * p_out) / 1e6
+    cached = ((INPUT_TOKENS - CACHED_PREFIX) * p_in + CACHED_PREFIX * p_in * cache_mult + OUTPUT_TOKENS * p_out) / 1e6
+    rows[model] = {"$ per conversation": round(base, 4),
+                   "$ per month": round(base * CONVERSATIONS_PER_DAY * 30),
+                   "$ per month with caching": round(cached * CONVERSATIONS_PER_DAY * 30),
+                   "$ per month, batch (50% off, no caching)": round(base * 0.5 * CONVERSATIONS_PER_DAY * 30)}
+pd.DataFrame(rows).T
+```
+{/* output:start */}
+<DataFrame data={{"kind": "DataFrame", "columns": ["$ per conversation", "$ per month", "$ per month with caching", "$ per month, batch (50% off, no caching)"], "index": ["claude-fable-5-2", "claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5 (lowest tier)"], "indexName": "", "rows": [["0.0400", "12000", "7320", "6000"], ["0.0200", "6000", "3720", "3000"], ["0.0100", "3000", "1860", "1500"], ["0.0005", "150", "96", "75"]], "shape": [4, 4], "truncated": false}} />
+{/* output:end */}
+
+Three lessons: model choice moves the bill by **orders of magnitude**; output tokens are expensive, so ask for concise answers; and **caching** a long, stable prefix cuts input cost sharply (cache writes cost a little extra the first time — 1.25× for the 5-minute cache — which this estimate ignores). Overnight, non-urgent work (classifying a backlog, summarising yesterday's tickets) should use the **batch** API at half price.
+
+:::tip[Estimate tokens before you build]
+For English, 1 token ≈ 4 characters ≈ ¾ of a word; code and non-Latin scripts use more tokens per character (7.3). For real numbers, run 50 representative requests and read the `usage` field — or use the provider's token-counting endpoint.
+:::
+
+## 🔁 Making calls reliable
+
+LLM APIs fail in predictable ways: **rate limits** (HTTP 429), temporary **overload** (5xx), **timeouts**, and responses that are **cut off** (`stop_reason` = max tokens) or **invalid** (bad JSON). The standard defence is **retry with exponential backoff and jitter** — wait 1 s, 2 s, 4 s… plus a random bit, so thousands of clients don't retry in lockstep. Here is the logic, tested against a simulated flaky API (no network needed):
+
+```python title="retry_backoff.py" run
+import random
+
+class RateLimitError(Exception): ...
+class ServerError(Exception): ...
+
+def with_retries(call, max_attempts=6, base_delay=1.0, max_delay=30.0, rng=random.Random(0), sleep=None):
+    """Retry transient errors with exponential backoff + full jitter. Returns (result, log)."""
+    log, waited = [], 0.0
+    for attempt in range(1, max_attempts + 1):
+        try:
+            return call(), log + [f"attempt {attempt}: success after {waited:.1f}s of waiting"]
+        except (RateLimitError, ServerError) as err:
+            if attempt == max_attempts:
+                raise
+            delay = rng.uniform(0, min(max_delay, base_delay * 2 ** (attempt - 1)))   # full jitter
+            log.append(f"attempt {attempt}: {type(err).__name__} → wait {delay:.2f}s")
+            waited += delay
+            (sleep or (lambda s: None))(delay)            # pass time.sleep in real code
+
+def flaky_api(failures):
+    """A fake API that fails `failures` times before answering."""
+    state = {"n": 0}
+    def call():
+        state["n"] += 1
+        if state["n"] <= failures:
+            raise random.choice([RateLimitError, ServerError])("temporary problem")
+        return "OK: model response"
+    return call
+
+random.seed(1)
+result, log = with_retries(flaky_api(failures=3))
+print("\n".join(log), "\n→", result)
+```
+{/* output:start */}
+```output
+attempt 1: RateLimitError → wait 0.84s
+attempt 2: RateLimitError → wait 1.52s
+attempt 3: ServerError → wait 1.68s
+attempt 4: success after 4.0s of waiting 
+→ OK: model response
+```
+{/* output:end */}
+
+:::info[What the SDKs already do]
+The official Anthropic and OpenAI Python SDKs retry connection errors, 429s and 5xx responses automatically with backoff (configurable with `max_retries=` and `timeout=` on the client). Add your own layer for **application-level** failures: invalid JSON, failed validation, empty answers — and a **fallback** model or provider when the primary keeps failing.
+:::
+
+| Practice | Why |
+|---|---|
+| Set **timeouts** and **max_tokens** | no request hangs or runs away |
+| Check **stop_reason** | a reply cut off at max_tokens is incomplete — retry with more room or ask for less |
+| **Validate** outputs | parse JSON against a schema; retry with the error message (8.7) |
+| **Fallbacks** | secondary model or provider; degrade gracefully ("I'll get back to you") |
+| **Cache** identical requests | repeated questions shouldn't cost twice |
+| **Log** model, prompt version, tokens, latency, cost, errors | debugging, cost control and evaluation (12.7) — redact personal data first |
+| **Queue & rate-limit** yourself | smooth bursts below your account limits |
+
+:::lab
+1. With your own key, call two providers with the same prompt and compare latency, token counts and answers.
+2. Install Ollama, pull a small model, and call it through the OpenAI-compatible endpoint with the same code you used for a hosted model.
+3. Change the cost calculator to your use case (requests/day, tokens) and find the cheapest model that passes a 20-question test you write.
+4. Extend `with_retries` so it does **not** retry errors that will never succeed (e.g. an invalid-request error) and logs the total time spent.
+:::
+
+## ✅ Recap
+
+:::recap
+- Chat APIs take **system instructions + message history** and return content, a **stop reason** and **token usage**; they're stateless — resend history.
+- Keep keys in **environment variables / secret managers**, never in code; set spending limits.
+- Claude (`messages.create`), OpenAI (`responses.create`) and Gemini (`interactions.create`) share the same concepts.
+- Run open-weight models with **Ollama** (local), **vLLM** (GPU serving) or **transformers**; OpenAI-compatible endpoints make swapping easy.
+- Choose models on **your evals**, latency, cost, context, privacy and licence; **route** easy requests to cheap models.
+- Cost = tokens × prices; use concise outputs, **prompt caching** and the **batch API**.
+- Reliability: **retries with exponential backoff + jitter**, timeouts, output validation, fallbacks, logging.
+:::
+
+<Quiz
+  questions={[
+    {q: 'Chat-completion APIs are stateless. What does that mean for a multi-turn chat?', options: ['The provider remembers everything', 'Your app must resend the conversation history with each request', 'Only the last message matters', 'You must use streaming'], answer: 1, explain: 'Each request carries the messages the model should consider.'},
+    {q: 'A response has stop_reason indicating max tokens. What happened?', options: ['The answer finished normally', 'The output was cut off by the max_tokens limit', 'A tool was called', 'The request failed'], answer: 1, explain: 'Increase max_tokens or ask for a shorter answer.'},
+    {q: 'Why add random jitter to exponential backoff?', options: ['To make retries faster', 'So many clients do not retry at the same moments and overload the service again', 'To encrypt requests', 'It is required by HTTP'], answer: 1, explain: 'Jitter spreads retries out over time.'},
+    {q: 'Which change usually cuts the bill most for a high-volume assistant with a long fixed system prompt?', options: ['Raising temperature', 'Prompt caching the stable prefix (and choosing an appropriately sized model)', 'Streaming', 'Longer answers'], answer: 1, explain: 'Cached input tokens are charged at a small fraction of the normal price.'},
+    {q: 'What makes Ollama and vLLM easy to swap in for a hosted model in existing code?', options: ['They use the same weights', 'They expose an OpenAI-compatible API endpoint', 'They need no hardware', 'They are free cloud services'], answer: 1, explain: 'Change the base URL and model name; the client code stays the same.'},
+  ]}
+/>

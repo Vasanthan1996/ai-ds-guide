@@ -1,0 +1,332 @@
+---
+title: "Agent Performance Optimization"
+sidebar_label: "10.14 · Agent Optimization"
+hide_title: true
+part: 10
+module: "10.14"
+level: Advanced
+time: "100 min"
+sources: [agentic, extra]
+description: "Making agents fast and affordable without losing quality: where latency and cost come from; running independent tool calls in parallel; prompt caching of the stable prefix; caching tool results with a time to live; returning compact tool results; routing easy requests to a smaller model; fewer, better tools; streaming and batch processing — each measured on the HR assistant with current Claude prices, and an optimisation loop that re-runs the eval set after every change."
+goals:
+  - 'Break agent **latency and cost** into their parts'
+  - 'Speed up with **parallel tool calls** and **streaming**'
+  - 'Cut cost with **prompt caching**, **compact tool results** and **model routing**'
+  - 'Use **tool-result caches** safely (time to live, scope)'
+  - 'Optimise in a loop that **re-checks quality** after every change'
+---
+
+## ⏱️ Where the time and money go
+
+For a tool-calling agent:
+
+$$\text{latency} \approx \sum_{\text{model calls}} (\text{time to first token} + \text{generation time}) + \sum_{\text{tool rounds}} \max(\text{tool latencies in the round})$$
+
+$$\text{cost} \approx \sum_{\text{model calls}} \big(\text{input tokens} \times p_{in} + \text{output tokens} \times p_{out}\big)$$
+
+Every model call resends the system prompt, the tool definitions and the growing history (10.1), so **input tokens dominate** cost, and **sequential model calls dominate** latency. The levers follow directly:
+
+| Lever | Cuts | Typical saving |
+|---|---|---|
+| Parallel tool calls | latency of tool rounds | the slowest tool instead of the sum |
+| Prompt caching | price of the repeated prefix | large on long, multi-step runs |
+| Compact tool results | input tokens in later calls | proportional to what you trim |
+| Tool-result caching | tool latency and load | depends on repetition |
+| Model routing | price per call for easy requests | big when most traffic is simple |
+| Fewer steps (better tools, planning) | everything | each step removed |
+| Streaming | *perceived* latency | first words appear sooner |
+| Batch API | price of offline work | 50% |
+
+## 🔀 Parallel tool calls
+
+When the model requests several independent tools in one turn (10.1), run them concurrently. Simulated tool latencies — HRMS 300 ms, handbook search 500 ms, profile lookup 200 ms:
+
+```python title="parallel_tools.py" run
+import asyncio, json, sys, time
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+sys.path.insert(0, str(Path("data").resolve().parents[1] / "examples" / "agent-kit"))
+import kaveri_tools as kt
+
+LATENCY = {"get_leave_balance": 0.3, "search_handbook": 0.5, "get_employee": 0.2}
+
+async def call_tool(name, **args):
+    await asyncio.sleep(LATENCY[name])                       # network / database time
+    return kt.TOOLS[name](**args)
+
+calls = [("get_leave_balance", {"emp_id": "KA-1042"}), ("search_handbook", {"query": "carry forward casual leave"}),
+         ("get_employee", {"emp_id": "KA-1042"})]
+
+async def sequential():
+    return [await call_tool(n, **a) for n, a in calls]
+
+async def parallel():
+    return await asyncio.gather(*(call_tool(n, **a) for n, a in calls))
+
+for label, fn in [("sequential", sequential), ("parallel", parallel)]:
+    t0 = time.perf_counter()
+    asyncio.run(fn())
+    print(f"{label:>10}: {time.perf_counter() - t0:.1f} s")
+```
+{/* output:start */}
+```output
+sequential: 1.0 s
+  parallel: 0.5 s
+```
+{/* output:end */}
+
+The round now takes as long as its **slowest** tool. LangGraph's `ToolNode` already runs a message's tool calls concurrently; in your own loop, use `asyncio.gather` or a thread pool — and make sure the tools are safe to run concurrently (no two writes to the same record).
+
+## 💰 Prices and a cost model
+
+We price runs with the Claude prices from Part 8 (per million tokens, checked November 2026 — always check the current price list):
+
+```python title="prices.py" run
+PRICES = {  # $ per million tokens: input, output; cache write = 1.25× input; cache read multiplier
+    "claude-haiku-5-5": {"in": 0.10, "out": 0.50, "cache_read": 0.10},
+    "claude-sonnet-5-5": {"in": 2.00, "out": 10.00, "cache_read": 0.05},
+    "claude-opus-5-5": {"in": 4.00, "out": 20.00, "cache_read": 0.05},
+}
+
+def run_cost(model, usage, prefix_tokens=0, cache=False):
+    """usage: list of (input_tokens, output_tokens) per model call; prefix: identical leading tokens in every call."""
+    p = PRICES[model]
+    total = 0.0
+    for i, (inp, out) in enumerate(usage):
+        if cache and prefix_tokens:
+            prefix_price = 1.25 if i == 0 else p["cache_read"]          # first call writes the cache, later calls read it
+            total += prefix_tokens * p["in"] * prefix_price + (inp - prefix_tokens) * p["in"]
+        else:
+            total += inp * p["in"]
+        total += out * p["out"]
+    return total / 1e6
+
+pd.DataFrame(PRICES).T
+```
+{/* output:start */}
+<DataFrame data={{"kind": "DataFrame", "columns": ["in", "out", "cache_read"], "index": ["claude-haiku-5-5", "claude-sonnet-5-5", "claude-opus-5-5"], "indexName": "", "rows": [["0.1", "0.5", "0.10"], ["2.0", "10.0", "0.05"], ["4.0", "20.0", "0.05"]], "shape": [3, 3], "truncated": false}} />
+{/* output:end */}
+
+## 📦 Prompt caching the stable prefix
+
+A realistic production agent has a long system prompt (policies, tone, examples) and many tools. Here: a 3,000-token system prompt plus 12 tools at ~150 tokens each = **4,800 prefix tokens**, identical in every call. Take a 6-call run whose history grows by ~400 tokens per step:
+
+```python title="prompt_caching.py" run
+PREFIX = 3_000 + 12 * 150
+scenario = [(PREFIX + 120 + 400 * i, 150) for i in range(6)]       # (input, output) per model call
+rows = []
+for model in PRICES:
+    plain, cached = run_cost(model, scenario), run_cost(model, scenario, PREFIX, cache=True)
+    rows.append({"model": model, "per run (no cache)": f"${plain:.4f}", "per run (cached)": f"${cached:.4f}",
+                 "saving": f"{1 - cached / plain:.0%}", "per 100k runs (cached)": f"${cached * 1e5:,.0f}"})
+pd.DataFrame(rows).set_index("model")
+```
+{/* output:start */}
+<DataFrame data={{"kind": "DataFrame", "columns": ["per run (no cache)", "per run (cached)", "saving", "per 100k runs (cached)"], "index": ["claude-haiku-5-5", "claude-sonnet-5-5", "claude-opus-5-5"], "indexName": "model", "rows": [["$0.0040", "$0.0020", "51%", "$196"], ["$0.0800", "$0.0368", "54%", "$3,684"], ["$0.1601", "$0.0737", "54%", "$7,368"]], "shape": [3, 4], "truncated": false}} />
+{/* output:end */}
+
+Caching only helps if the prefix is **byte-for-byte identical**: keep the system prompt and tool list stable, put variable content (user name, date, retrieved documents) *after* the cached part, and don't reorder tools between calls. Mark the breakpoint with `cache_control` (8.9); the cache lasts minutes (longer with a 1-hour TTL), which suits multi-step runs and busy assistants.
+
+## ✂️ Compact tool results
+
+Every tool result stays in the history and is re-sent with **every later call**. Our `search_handbook` returns up to 1,200 characters per section; does the agent need all of it? Compare a run with full results against one where the tool returns a compact version — the top two sentences of each section, with the source:
+
+```python title="compact_results.py" run
+import re
+from langchain.agents import create_agent
+from langchain_core.tools import tool
+from standin import StandInChatModel
+
+def compact_search(query: str, k: int = 3) -> list[dict]:
+    """Search the handbook; returns the two most relevant sentences of each section, with its source."""
+    out = []
+    for h in kt.search_handbook(query, k):
+        sents = re.split(r"(?<=[.!?])\s+|\n", h["text"])
+        q = {w[:4] for w in kt.toks(query)}
+        best = sorted(sents, key=lambda s: -len(q & {w[:4] for w in kt.toks(s)}))[:2]
+        out.append({"source": h["source"], "text": " ".join(s.strip(" -*") for s in best)})
+    return out
+compact_search.__name__ = "search_handbook"                       # same tool name for the model
+
+def usage_of(search_fn, question):
+    tools = [tool(search_fn), tool(kt.get_leave_balance), tool(kt.calculate)]
+    out = create_agent(StandInChatModel(), tools).invoke({"messages": [("user", question)]})
+    return [(m.usage_metadata["input_tokens"], m.usage_metadata["output_tokens"]) for m in out["messages"] if m.type == "ai"], out
+
+question = "I travelled to Pune for 4 days. What per diem can I claim?"
+full, out_full = usage_of(kt.search_handbook, question)
+compact, out_compact = usage_of(compact_search, question)
+print("same answer:", out_full["messages"][-1].content == out_compact["messages"][-1].content)
+print("answer:", out_compact["messages"][-1].content)
+pd.DataFrame({"full results": [sum(i for i, _ in full)], "compact results": [sum(i for i, _ in compact)]},
+             index=["input tokens for the run"])
+```
+{/* output:start */}
+```output
+same answer: True
+answer: Your per diem is ₹2,500 × 4 days = ₹10,000, paid without bills.
+```
+<DataFrame data={{"kind": "DataFrame", "columns": ["full results", "compact results"], "index": ["input tokens for the run"], "indexName": "", "rows": [["1293", "1037"]], "shape": [1, 2], "truncated": false}} />
+{/* output:end */}
+
+The answer is unchanged — the agent only needed the key sentences — while input tokens fell. Trim tool outputs to what the model needs: IDs, statuses, the relevant facts and a source; let it call a "get details" tool when it wants more.
+
+## 🗃️ Caching tool results
+
+Many requests repeat: the same policy questions all day, the same employee's profile several times in one conversation. A cache in front of **read-only** tools saves latency and load. Simulate a working day of 2,000 handbook searches whose questions follow a skewed (Zipf-like) popularity:
+
+```python title="tool_cache.py" run
+import functools
+
+rng = np.random.default_rng(7)
+POPULAR = ["casual leave carry forward", "per diem metro", "notice period", "work from home days", "health insurance parents",
+           "learning budget", "probation period", "expense claim deadline", "vpn not connecting", "salary date"] + \
+          [f"rare question {i}" for i in range(190)]
+weights = 1 / np.arange(1, len(POPULAR) + 1) ** 1.1
+queries = rng.choice(POPULAR, size=2_000, p=weights / weights.sum())
+
+@functools.lru_cache(maxsize=256)                 # in production: Redis with a TTL, keyed by normalised query
+def cached_search(query: str):
+    return tuple(h["source"] for h in kt.search_handbook(query, 3))
+
+for q in queries:
+    cached_search(q.lower().strip())
+info = cached_search.cache_info()
+hit_rate = info.hits / (info.hits + info.misses)
+print(f"hit rate {hit_rate:.0%} · searches avoided {info.hits:,} of {len(queries):,} · "
+      f"search time saved ≈ {info.hits * LATENCY['search_handbook'] / 60:.0f} min")
+```
+{/* output:start */}
+```output
+hit rate 91% · searches avoided 1,824 of 2,000 · search time saved ≈ 15 min
+```
+{/* output:end */}
+
+| Cache safely | Why |
+|---|---|
+| Only **read-only, deterministic** tools | never cache `apply_leave` or anything with side effects |
+| Set a **TTL** matched to how fast data changes | handbook: hours; leave balance: seconds or not at all |
+| **Scope** the key by user and permissions | one employee's balance must never be served to another |
+| **Invalidate** on writes | after `apply_leave`, drop that user's cached balance |
+| Consider **semantic caching** of whole answers | similar questions share an answer — but verify similarity thresholds on real traffic |
+
+## 🧭 Model routing
+
+Most HR questions are one-tool lookups; a few need multi-step reasoning. Route easy requests to a small model and keep the larger one for the rest. Using the eval cases from 10.12, measure each case's tokens and compare an all-Sonnet deployment with a routed one (Haiku for single-tool requests):
+
+```python title="routing.py" run
+CASES = [("How many casual leaves do I have left?", 1), ("What is the notice period if I resign?", 1),
+         ("Can I carry forward casual leave?", 1), ("What is the learning budget per year?", 1),
+         ("How many casual leaves do I have left, and can I carry them forward?", 2),
+         ("Please apply 2 days of casual leave from 8 Dec for my sister's wedding.", 2),
+         ("My VPN keeps disconnecting since this morning.", 2),
+         ("I travelled to Bengaluru for 3 days. What per diem can I claim?", 2)]
+tools = [tool(f) for f in [kt.search_handbook, kt.get_leave_balance, kt.apply_leave, kt.create_it_ticket, kt.calculate]]
+agent = create_agent(StandInChatModel(), tools)
+
+rows = []
+for question, expected_tools in CASES:
+    kt.reset()
+    out = agent.invoke({"messages": [("user", question)]})
+    case_usage = [(m.usage_metadata["input_tokens"], m.usage_metadata["output_tokens"]) for m in out["messages"] if m.type == "ai"]
+    routed_model = "claude-haiku-5-5" if expected_tools == 1 else "claude-sonnet-5-5"
+    rows.append({"question": question[:45], "calls": len(case_usage), "routed to": routed_model.split("-")[1],
+                 "all Sonnet $": run_cost("claude-sonnet-5-5", case_usage), "routed $": run_cost(routed_model, case_usage)})
+route = pd.DataFrame(rows)
+mix = route[["all Sonnet $", "routed $"]].sum()
+print(f"cost per 1,000 requests of this mix — all Sonnet: ${mix['all Sonnet $'] * 125:,.2f} · routed: ${mix['routed $'] * 125:,.2f} "
+      f"({1 - mix['routed $'] / mix['all Sonnet $']:.0%} less)")
+route.round(6)
+```
+{/* output:start */}
+```output
+cost per 1,000 requests of this mix — all Sonnet: $3.01 · routed: $1.86 (38% less)
+```
+<DataFrame data={{"kind": "DataFrame", "columns": ["question", "calls", "routed to", "all Sonnet $", "routed $"], "index": ["0", "1", "2", "3", "4", "5", "6", "7"], "indexName": "", "rows": [["How many casual leaves do I have left?", "2", "haiku", "0.0017", "0.0001"], ["What is the notice period if I resign?", "2", "haiku", "0.0028", "0.0001"], ["Can I carry forward casual leave?", "2", "haiku", "0.0027", "0.0001"], ["What is the learning budget per year?", "2", "haiku", "0.0026", "0.0001"], ["How many casual leaves do I have left, and ca", "2", "sonnet", "0.0032", "0.0032"], ["Please apply 2 days of casual leave from 8 De", "3", "sonnet", "0.0031", "0.0031"], ["My VPN keeps disconnecting since this morning", "3", "sonnet", "0.0040", "0.0040"], ["I travelled to Bengaluru for 3 days. What per", "3", "sonnet", "0.0041", "0.0041"]], "shape": [8, 5], "truncated": false}} />
+{/* output:end */}
+
+The saving only counts if **quality holds**: run the eval set (10.12) on each route's model before switching. Routers can be rules (as here), a small classifier, or a cheap model call; **cascades** try the small model first and escalate when its answer fails a check. LangChain's `ModelRouterMiddleware` and `ModelFallbackMiddleware` package these patterns.
+
+## 📊 Putting it together
+
+The levers stack. Pricing the same multi-step run (the prompt-caching scenario) on Sonnet as each change is added:
+
+```python title="stacked_savings.py" run caption="Cost per 100,000 agent runs as optimisations are added (Sonnet 5.5 prices; illustrative run with a 4,800-token prefix and 6 model calls)"
+import matplotlib.pyplot as plt
+
+trim = 1 - sum(i for i, _ in compact) / sum(i for i, _ in full)          # measured above
+steps = {
+    "baseline": run_cost("claude-sonnet-5-5", scenario),
+    "+ compact tool results": run_cost("claude-sonnet-5-5", [(PREFIX + (i - PREFIX) * (1 - trim), o) for i, o in scenario]),
+}
+trimmed = [(PREFIX + (i - PREFIX) * (1 - trim), o) for i, o in scenario]
+steps["+ prompt caching"] = run_cost("claude-sonnet-5-5", trimmed, PREFIX, cache=True)
+steps["+ one fewer step"] = run_cost("claude-sonnet-5-5", trimmed[:-1], PREFIX, cache=True)
+
+fig, ax = plt.subplots(figsize=(8, 3.4))
+vals = [v * 1e5 for v in steps.values()]
+bars = ax.barh(list(steps), vals, color=["#94a3b8", "#60a5fa", "#2563eb", "#1d4ed8"])
+ax.bar_label(bars, labels=[f"${v:,.0f}" for v in vals], padding=4)
+ax.invert_yaxis()
+ax.set(xlabel="$ per 100,000 runs", xlim=(0, max(vals) * 1.2))
+plt.tight_layout()
+plt.show()
+```
+{/* output:start */}
+<Figure src="/img/generated/10-agentic-ai-14-agent-optimization/fig-01.png" caption="Cost per 100,000 agent runs as optimisations are added (Sonnet 5.5 prices; illustrative run with a 4,800-token prefix and 6 model calls)" />
+{/* output:end */}
+
+## 🔁 Optimise in a loop
+
+```mermaid
+flowchart LR
+  M["📏 measure<br/>traces: latency, tokens, cost per step"] --> H["💡 hypothesis<br/>e.g. compact search results"]
+  H --> C["🔧 change"] --> E["🧪 re-run eval set (10.12)<br/>quality, trajectory, policy"]
+  E -- "quality held" --> S["🚀 ship + monitor"] --> M
+  E -- "quality dropped" --> H
+```
+
+Other levers worth knowing:
+
+| Lever | Notes |
+|---|---|
+| **Streaming** | stream tokens and step updates (10.2, 10.4) — users tolerate waits better when they see progress |
+| **Batch API** | 50% cheaper for work that can wait (nightly summaries, bulk classification) |
+| **Effort and thinking budgets** | lower effort for simple steps; higher only where reasoning pays off (8.9) |
+| **Smaller tool sets** | fewer, clearer tools mean shorter prompts and fewer wrong calls; let a selector pick relevant tools when you have dozens |
+| **Plan, then execute** | one planning call can replace several exploratory calls (10.8) |
+| **Deterministic steps in code** | don't spend model calls on what a function can do (routing rules, date maths, validation) |
+
+:::interview
+**"Your agent costs too much and is slow. Where do you start?"** Look at traces: which calls dominate tokens and latency. Usually the fixes are: cache the stable prefix, trim tool outputs, run independent tools in parallel, remove unnecessary steps with better tools or deterministic code, route simple requests to a smaller model, and stream. Re-run the eval set after each change so quality doesn't silently drop.
+:::
+
+:::lab
+1. Add a `get_leave_balance` cache with a 60-second TTL keyed by `emp_id`, and invalidate it inside `apply_leave`. Write a test that proves a stale balance is never returned after applying.
+2. Implement a cascade: answer with Haiku first; if the answer fails the key-facts check from 10.12, retry with Sonnet. Price the mix assuming 10% of cases escalate.
+3. Measure end-to-end latency with simulated model latency (say 0.8 s per call) for the leave request with and without parallel tool calls.
+4. Compute the break-even: how many calls must a run have before prompt caching pays for its 1.25× write cost?
+:::
+
+## ✅ Recap
+
+:::recap
+- Agent **cost** is dominated by input tokens re-sent each step; **latency** by sequential model calls and tool rounds.
+- **Parallel tool calls** make a round as slow as its slowest tool.
+- **Prompt caching** discounts the stable prefix heavily; keep it byte-identical and put variable content after it.
+- **Compact tool results** and **fewer steps** cut tokens in every later call; **tool-result caches** need TTLs, scoping and invalidation.
+- **Route** easy requests to smaller models — only after the eval set confirms quality — and optimise in a measure → change → re-evaluate loop.
+:::
+
+<Quiz
+  questions={[
+    {q: 'Why do input tokens dominate an agent\'s cost?', options: ['Outputs are free', 'Every model call re-sends the system prompt, tools and growing history', 'Tools are billed per token', 'Caching is mandatory'], answer: 1, explain: 'Input grows with each step.'},
+    {q: 'Three independent tools take 0.3 s, 0.5 s and 0.2 s. A parallel round takes about…', options: ['1.0 s', '0.5 s', '0.2 s', '0.33 s'], answer: 1, explain: 'As long as the slowest tool.'},
+    {q: 'Which tool result is NOT safe to cache?', options: ['Handbook search', 'Policy index', 'apply_leave', 'Public holiday list'], answer: 2, explain: 'Never cache side-effecting tools; scope and expire read-only caches.'},
+    {q: 'What must stay identical for prompt caching to work?', options: ['The user question', 'The cached prefix — system prompt and tools — byte for byte', 'The output length', 'The temperature only'], answer: 1, explain: 'Put variable content after the cache breakpoint.'},
+    {q: 'Before routing simple requests to a smaller model you should…', options: ['Just switch', 'Run the eval set on that model for those requests and confirm quality holds', 'Increase temperature', 'Disable tracing'], answer: 1, explain: 'Savings only count if quality holds.'},
+  ]}
+/>

@@ -1,0 +1,258 @@
+---
+title: "Agentic Workflows with n8n"
+sidebar_label: "11.1 · n8n"
+hide_title: true
+part: 11
+module: "11.1"
+level: Intermediate
+time: "100 min"
+sources: [agentic, extra]
+description: "n8n from the ground up on version 2.x: installing and self-hosting, workflows, nodes, connections and the item data model, expressions, an executed leave-request router (real screenshots and CLI output), an AI Agent workflow with a Claude model, memory, a Code tool, an HTTP tool and an MCP client tool, exposing workflows as MCP tools, calling and managing n8n from Python, checking workflow files in code, and the security lessons of n8n's 2026 critical vulnerabilities."
+goals:
+  - 'Install and run **n8n** locally or with Docker'
+  - 'Explain **workflows, nodes, items and expressions**'
+  - 'Build and execute a **routing workflow** and read its output'
+  - 'Assemble an **AI Agent** workflow with a model, memory and tools (including **MCP**)'
+  - 'Run n8n **securely**: updates, webhooks, credentials, code isolation, version control'
+---
+
+## 🧩 What n8n is
+
+**n8n** ("nodemation") is a workflow-automation platform with a visual editor, 400+ integrations, code nodes for JavaScript and Python, and a strong set of **AI nodes** (agents, chains, vector stores, MCP). Unlike Zapier and Make, it can be **self-hosted**, so data and credentials can stay inside your network — popular with companies that can't send HR or finance data to a third-party cloud. Its source is available under the Sustainable Use License ("fair-code": free to self-host for internal use, with restrictions on reselling it as a service).
+
+<Terminal
+  title="bash"
+  prompt="$"
+  lines={[
+    {comment: 'Option 1: Docker (recommended for servers)'},
+    {cmd: 'docker volume create n8n_data'},
+    {cmd: 'docker run -it --rm -p 5678:5678 -v n8n_data:/home/node/.n8n docker.n8n.io/n8nio/n8n'},
+    {comment: 'Option 2: Node.js — n8n 2.x needs Node 24 or newer'},
+    {cmd: 'npx n8n'},
+    {out: 'Editor is now accessible via: http://localhost:5678'},
+  ]}
+/>
+
+On first start you create an owner account; then the editor opens at `http://localhost:5678`.
+
+## 🧱 Core concepts
+
+| Concept | What it is |
+|---|---|
+| **Workflow** | a graph of nodes, saved as JSON; **active** workflows run on their triggers |
+| **Trigger node** | starts a run: manual, schedule, webhook, form, chat, email, app events (new row, new ticket…) |
+| **Action / logic nodes** | do things (HTTP request, Slack, Gmail, Sheets, databases) or decide (If, Switch, Merge, Loop) |
+| **Code node** | JavaScript or Python for anything the nodes don't cover |
+| **Items** | data flows as a **list of items**, each `{"json": {...}}` (plus optional binary); most nodes run **once per item** |
+| **Expressions** | `{{ $json.days }}`, `{{ $('New leave requests').item.json.name }}`, `{{ $now }}` — JavaScript inside double braces |
+| **Credentials** | stored encrypted, referenced by nodes — never pasted into node fields |
+| **Executions** | every run is recorded with each node's input and output, for debugging |
+
+## 🔀 Workflow 1: a leave-request router
+
+New leave requests come in; requests longer than five days go to HR for approval, shorter ones go to the manager. A **Code** node produces three sample requests, an **If** node compares `{{ $json.days }}` with 5, and two Code nodes format the routing message:
+
+<Figure src="/img/screenshots/n8n-leave-router.png" caption="The leave-request router in the n8n 2.49 editor (real screenshot). The If node has two outputs: true and false." />
+
+The workflow is just JSON — nodes with parameters, and connections between them. An excerpt (the full file is `static/data/n8n/leave-request-router.json`, ready to import via **Workflows → Import from file**):
+
+```json title="leave-request-router.json (excerpt)"
+{
+  "name": "Leave request router",
+  "nodes": [
+    {"name": "More than 5 days?", "type": "n8n-nodes-base.if", "typeVersion": 2.2,
+     "parameters": {"conditions": {"conditions": [
+        {"leftValue": "={{ $json.days }}", "rightValue": 5, "operator": {"type": "number", "operation": "gt"}}],
+        "combinator": "and"}}}
+  ],
+  "connections": {
+    "More than 5 days?": {"main": [[{"node": "Send to HR", "type": "main", "index": 0}],
+                                   [{"node": "Send to manager", "type": "main", "index": 0}]]}
+  }
+}
+```
+
+Executing it — here from n8n's CLI, which runs exactly what the **Execute workflow** button runs:
+
+<Terminal
+  title="n8n 2.49.8"
+  prompt="$"
+  lines={[
+    {cmd: 'n8n import:workflow --input=leave-request-router.json'},
+    {out: 'Successfully imported 1 workflow.'},
+    {cmd: 'n8n execute --id=LeaveRouter00001 --rawOutput'},
+    {comment: 'output trimmed to the two final nodes'},
+    {out: '"Send to HR":      [{"request_id": "LR-0102", "name": "Mohammed Irfan", "leave_type": "EL", "days": 8,'},
+    {out: '                     "route": "HR approval", "message": "Mohammed Irfan: 8 days of EL sent to HR for approval"}]'},
+    {out: '"Send to manager": [{"request_id": "LR-0101", "name": "Priya Raman", "leave_type": "CL", "days": 2,'},
+    {out: '                     "route": "manager", "message": "Priya Raman: 2 days of CL sent to the manager"},'},
+    {out: '                    {"request_id": "LR-0103", "name": "Revathi Shankar", "leave_type": "SL", "days": 3, "route": "manager", …}]'},
+    {out: '"status": "success", "finished": true'},
+  ]}
+/>
+
+In the editor, the same run shows item counts on every connection — 3 items in, 1 to HR, 2 to the managers:
+
+<Figure src="/img/screenshots/n8n-leave-router-executed.png" caption="After clicking Execute: green ticks and item counts on each connection (real screenshot)." />
+
+Because workflows are JSON, you can **review, diff and test them in code** like any other artefact. This check runs on both workflow files from this module and flags things a reviewer should look at:
+
+```python title="check_workflows.py" run
+import json
+from pathlib import Path
+
+def summarise(path):
+    wf = json.loads(Path(path).read_text())
+    nodes = {n["name"]: n for n in wf["nodes"]}
+    print(f"📄 {wf['name']} — {len(nodes)} nodes")
+    for src, outs in wf["connections"].items():
+        for kind, branches in outs.items():
+            for i, branch in enumerate(branches):
+                for c in branch:
+                    label = f" [{kind}{'' if kind != 'main' or len(branches) == 1 else ' output ' + str(i)}]"
+                    print(f"   {src} → {c['node']}{label}")
+    return wf
+
+def review(wf):
+    findings = []
+    for n in wf["nodes"]:
+        p, t = json.dumps(n.get("parameters", {})), n["type"]
+        if "chatTrigger" in t and n["parameters"].get("public"):
+            findings.append(f"{n['name']}: public chat endpoint — add authentication")
+        if "webhook" in t.lower() and n["parameters"].get("authentication", "none") == "none":
+            findings.append(f"{n['name']}: webhook without authentication")
+        if any(k in p.lower() for k in ["api_key", "apikey", "sk-", "password"]):
+            findings.append(f"{n['name']}: possible secret in parameters — use credentials")
+        if t.endswith("httpRequestTool") and n["parameters"].get("method", "GET") != "GET":
+            findings.append(f"{n['name']}: AI tool with a side effect ({n['parameters']['method']}) — add an approval step")
+    tools = [n["name"] for n in wf["nodes"] if any(c.get("type") == "ai_tool" for b in wf["connections"].get(n["name"], {}).get("ai_tool", []) for c in b)]
+    if tools:
+        findings.append(f"agent tools: {', '.join(tools)} — confirm each is needed (least privilege)")
+    return findings or ["no findings"]
+
+for path in ["data/n8n/leave-request-router.json", "data/n8n/hr-assistant-ai-agent.json"]:
+    wf = summarise(path)
+    for f in review(wf):
+        print("   ⚠️ " if f != "no findings" else "   ✅ ", f)
+```
+{/* output:start */}
+```output
+📄 Leave request router — 5 nodes
+   When clicking 'Execute workflow' → New leave requests [main]
+   New leave requests → More than 5 days? [main]
+   More than 5 days? → Send to HR [main output 0]
+   More than 5 days? → Send to manager [main output 1]
+   ✅  no findings
+📄 HR assistant (AI Agent) — 7 nodes
+   When chat message received → HR Agent [main]
+   Claude Sonnet 5.5 → HR Agent [ai_languageModel]
+   Simple Memory → HR Agent [ai_memory]
+   Kaveri HR MCP server → HR Agent [ai_tool]
+   calculate_per_diem → HR Agent [ai_tool]
+   create_it_ticket → HR Agent [ai_tool]
+   ⚠️  create_it_ticket: AI tool with a side effect (POST) — add an approval step
+   ⚠️  agent tools: Kaveri HR MCP server, calculate_per_diem, create_it_ticket — confirm each is needed (least privilege)
+```
+{/* output:end */}
+
+## 🤖 Workflow 2: an AI Agent with tools
+
+n8n's **AI Agent** node is a tool-calling agent (the loop from 10.1) configured in the editor. Sub-nodes attach to it through special connections:
+
+<Figure src="/img/screenshots/n8n-ai-agent-workflow.png" caption="An HR assistant built with n8n's AI Agent node (real screenshot): a chat trigger, Claude Sonnet 5.5 as the model, short-term memory, and three tools — the Kaveri HR MCP server from 10.9, a Code tool and an HTTP tool." />
+
+| Part | Node | Notes |
+|---|---|---|
+| Trigger | **When chat message received** | built-in chat UI for testing; can be embedded on a website — authenticate it in production |
+| Brain | **AI Agent** | system message, max iterations, output parser for structured results |
+| Model | **Anthropic Chat Model** (or OpenAI, Gemini, Ollama…) | credentials stored once; pick model and temperature |
+| Memory | **Simple Memory** (window of recent messages) or Postgres/Redis memory | keyed by chat session |
+| Tools | **MCP Client Tool** | uses every tool of an MCP server — here our HR server — with an allow-list option |
+| | **Code Tool** | a JavaScript/Python function the agent can call (`calculate_per_diem`) |
+| | **HTTP Request Tool** | an API call whose parameters the model fills via `$fromAI('summary')` placeholders |
+| | **Call n8n Workflow Tool** | any other workflow becomes a tool — the most powerful way to give agents tested capabilities |
+
+The model fills tool parameters through `$fromAI()` — for example the ticket summary and priority in `create_it_ticket` — while everything else (URL, method, authentication) stays fixed by you. That is the same least-privilege idea as 10.2's `ToolRuntime`: let the model choose only what it must.
+
+:::warning[Side effects need a person]
+`create_it_ticket` POSTs to the helpdesk; the checker above flagged it. Put side-effecting tools behind an approval: call a sub-workflow that uses a **send-and-wait** operation (Slack, Gmail, Teams, Telegram or the n8n form) to ask a human before acting — the n8n version of 10.4's `interrupt()`.
+:::
+
+### MCP both ways
+
+| Node | Direction | Use |
+|---|---|---|
+| **MCP Client Tool** | n8n → MCP server | give an n8n agent the tools of any MCP server (10.9) |
+| **MCP Server Trigger** | MCP client → n8n | expose n8n workflows as MCP tools to Claude, IDEs or your agents (10.10) |
+
+With the MCP Server Trigger, a team can publish tested automations ("create onboarding checklist", "book meeting room") as tools for every AI assistant in the company — keep the same authentication and allow-list rules as any MCP server.
+
+## 🐍 n8n from Python
+
+Two common integrations: **trigger** a workflow from your code through a Webhook node, and **manage** workflows through n8n's public REST API (create an API key under **Settings → n8n API**):
+
+```python title="call_n8n.py — needs a running n8n instance"
+import json, os
+from pathlib import Path
+import requests
+
+# 1. Trigger: a workflow starting with a Webhook node (Header Auth credential configured on it)
+r = requests.post("https://n8n.kaveri-analytics.example/webhook/leave-request",
+                  headers={"X-Webhook-Token": os.environ["N8N_WEBHOOK_TOKEN"]},
+                  json={"emp_id": "KA-1042", "leave_type": "CL", "start_date": "2026-12-08", "days": 2}, timeout=30)
+print(r.status_code, r.json())
+
+# 2. Manage: list workflows and export them for version control
+api = {"X-N8N-API-KEY": os.environ["N8N_API_KEY"]}
+workflows = requests.get("https://n8n.kaveri-analytics.example/api/v1/workflows", headers=api, timeout=30).json()["data"]
+for wf in workflows:
+    full = requests.get(f"https://n8n.kaveri-analytics.example/api/v1/workflows/{wf['id']}", headers=api, timeout=30).json()
+    Path(f"workflows/{wf['name']}.json").write_text(json.dumps(full, indent=2))
+```
+
+Exported workflows belong in **git**, reviewed like code — the `check_workflows.py` checks above can run in CI on every change (12.5).
+
+## 🔐 Running n8n safely
+
+n8n holds credentials for many systems and executes code, which makes it a high-value target. Early 2026 brought a series of **critical vulnerabilities**: "Ni8mare" (CVE-2026-21858, CVSS 10.0) let **unauthenticated** attackers abuse publicly exposed **form and webhook** workflows on vulnerable self-hosted versions, and several others (for example CVE-2026-25049) allowed remote code execution through expressions or code nodes. Patches were released quickly — for teams that applied them.
+
+| Practice | Why |
+|---|---|
+| **Update promptly**; subscribe to n8n's security advisories | self-hosted means you patch it yourself |
+| **Don't expose the editor** to the internet; put it behind VPN/SSO | the editor can run code |
+| **Authenticate every webhook, form and chat trigger** | public triggers were the 2026 entry point |
+| Run Code nodes in **task runners** (isolated processes) | limits what a code node can reach |
+| **Least-privilege credentials**, one per workflow purpose | a compromised workflow leaks less |
+| Separate **dev / prod** instances; version workflows in git | review before changes reach production |
+| Set an **error workflow** and execution-data retention | failures alert someone; old data (PII) doesn't pile up |
+
+:::interview
+**"When would you choose n8n over writing the agent in LangGraph?"** When the work is mostly integrations — triggers, SaaS actions, approvals — owned by a business team, and the AI part is one step or a standard tool-calling agent: n8n gives a visual, auditable flow with hundreds of connectors and self-hosting. Choose code (LangGraph) when you need custom control flow, rigorous testing and evaluation, complex state or high scale. Many teams combine them: n8n for orchestration, a Python service or MCP server for the hard parts.
+:::
+
+:::lab
+1. Import `leave-request-router.json`, change the threshold to 3 days and add a **Slack** (or email) node on each branch. Execute it and check the item counts.
+2. Replace the Code node that generates requests with a **Webhook** trigger, protect it with Header Auth, and call it with `requests` from Python.
+3. Import `hr-assistant-ai-agent.json`, add your Anthropic credential, point the MCP Client Tool at your running 10.9 server (Streamable HTTP), and chat with it. Which tool calls appear in the execution log?
+4. Extend `check_workflows.py` to flag If/Switch nodes whose false branch is unconnected.
+:::
+
+## ✅ Recap
+
+:::recap
+- n8n is a self-hostable workflow platform: **triggers → nodes → actions**, saved as JSON; data flows as **items**, nodes run per item, **expressions** reference data.
+- The **AI Agent** node is a tool-calling agent with model, memory and tool sub-nodes; `$fromAI()` limits what the model fills in.
+- **MCP Client Tool** consumes MCP servers; **MCP Server Trigger** exposes workflows as MCP tools.
+- Integrate from Python with **webhooks** and the **REST API**; keep workflows in **git** and check them in CI.
+- Security: patch quickly (2026's critical CVEs), authenticate triggers, hide the editor, isolate code, least-privilege credentials, approvals for side effects.
+:::
+
+<Quiz
+  questions={[
+    {q: 'In n8n, data flows between nodes as…', options: ['A single string', 'A list of items, each with a json object', 'CSV files', 'Python DataFrames'], answer: 1, explain: 'Most nodes run once per item.'},
+    {q: 'An If node receives 3 items; 1 has days > 5. How many items leave its true and false outputs?', options: ['3 and 3', '1 and 2', '0 and 3', '2 and 1'], answer: 1, explain: 'Items are split between the branches.'},
+    {q: 'What does $fromAI() do in an n8n tool?', options: ['Calls OpenAI', 'Marks a parameter the model fills in; everything else stays fixed', 'Encrypts data', 'Starts a workflow'], answer: 1, explain: 'It limits the model\'s control to chosen parameters.'},
+    {q: 'Which node lets Claude or an IDE call your n8n workflows as tools?', options: ['MCP Client Tool', 'MCP Server Trigger', 'Webhook', 'Code'], answer: 1, explain: 'The client tool goes the other way.'},
+    {q: 'What was the entry point of 2026\'s "Ni8mare" vulnerability?', options: ['The Code node only', 'Publicly exposed form and webhook workflows on unpatched self-hosted instances', 'Gmail credentials', 'The chat UI theme'], answer: 1, explain: 'Authenticate triggers and patch promptly.'},
+  ]}
+/>

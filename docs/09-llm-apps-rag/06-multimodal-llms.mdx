@@ -1,0 +1,248 @@
+---
+title: "Multimodal LLMs"
+sidebar_label: "9.6 · Multimodal LLMs"
+hide_title: true
+part: 9
+module: "9.6"
+level: Intermediate
+time: "100 min"
+sources: [agentic, extra]
+description: "Working with images, documents and audio: what vision-language models can do, sending images and PDFs to Claude, a runnable image-token calculator that reproduces Anthropic's published resolution table, preprocessing a document image to cut cost, structured extraction from invoices and forms, OCR pipelines vs vision models, multimodal embeddings (CLIP-style), speech-to-text and text-to-speech, and the specific risks of multimodal inputs."
+goals:
+  - 'Explain how **vision-language models** read images and documents'
+  - 'Send **images and PDFs** to an LLM and extract **structured data**'
+  - 'Estimate and control **image token costs** by resizing and cropping'
+  - 'Choose between **OCR pipelines** and **vision models** for documents'
+  - 'Know the options for **audio**, **multimodal embeddings** and their risks'
+---
+
+## 🖼️ Beyond text
+
+**Multimodal** models accept (and sometimes produce) more than text. Today's leading LLMs read **images, screenshots, scanned documents, PDFs and charts** natively; specialised models handle **speech** and generate **images, audio and video**.
+
+| Input → output | Examples |
+|---|---|
+| Image/PDF → text | describe a photo, read an invoice, summarise a slide deck, explain a chart, check a form |
+| Audio → text | transcribe calls and meetings (speech-to-text) |
+| Text → audio | natural voices for assistants and IVR (text-to-speech) |
+| Text → image/video | marketing visuals, design ideas (6.10) |
+| Image + text → embeddings | search product photos with text queries; multimodal RAG |
+
+:::usecase[Multimodal at work]
+Reading purchase invoices and GST details into the ERP; checking that a quality-inspection photo matches the defect described in a report; turning hand-filled test sheets or field forms into structured records; answering questions over scanned contracts and slide decks; describing dashboards for weekly summaries.
+:::
+
+## 👁️ How vision-language models read images
+
+A vision encoder cuts the image into small **patches**, turns each patch into an embedding (a "visual token"), and feeds those alongside the text tokens into the Transformer — so the model attends over words and image regions together (7.6). Two practical consequences:
+
+- **Bigger images cost more tokens** — and are downscaled beyond a maximum resolution.
+- **Small text can be misread** if the image is downscaled or blurry — crop to the region that matters.
+
+## 🔢 Image tokens: a runnable calculator
+
+Anthropic documents how images are sized and charged: images larger than a model's limits are scaled down (keeping the aspect ratio), and the cost works out to one visual token per 28 × 28-pixel patch. Current models (Claude 4.7 and later) use a **high-resolution** tier (long edge up to 2,576 px, at most 4,784 visual tokens); older models a **standard** tier (1,568 px, 1,568 tokens). This calculator reproduces the documentation's example table:
+
+```python title="image_tokens.py" run
+import math
+import pandas as pd
+
+TIERS = {"standard": (1568, 1568), "high-resolution": (2576, 4784)}      # (max long edge px, max visual tokens)
+
+def visual_tokens(w, h):
+    return math.ceil(w / 28) * math.ceil(h / 28)
+
+def processed_size(w, h, tier):
+    max_edge, max_tokens = TIERS[tier]
+    if max(w, h) <= max_edge and visual_tokens(w, h) <= max_tokens:
+        return w, h                                                       # not resized
+    for new_w in range(min(w, max_edge), 0, -1):                          # largest size that fits both limits
+        new_h = round(new_w * h / w)
+        if new_h <= max_edge and visual_tokens(new_w, new_h) <= max_tokens:
+            return new_w, new_h
+
+rows = []
+for w, h in [(200, 200), (1000, 1000), (1092, 1092), (1920, 1080), (2000, 1500), (3840, 2160)]:
+    row = {"image": f"{w}×{h}"}
+    for tier in TIERS:
+        nw, nh = processed_size(w, h, tier)
+        row[f"{tier}: processed as"] = "not resized" if (nw, nh) == (w, h) else f"{nw}×{nh}"
+        row[f"{tier}: tokens"] = visual_tokens(nw, nh)
+    rows.append(row)
+pd.DataFrame(rows).set_index("image")
+```
+{/* output:start */}
+<DataFrame data={{"kind": "DataFrame", "columns": ["standard: processed as", "standard: tokens", "high-resolution: processed as", "high-resolution: tokens"], "index": ["200×200", "1000×1000", "1092×1092", "1920×1080", "2000×1500", "3840×2160"], "indexName": "image", "rows": [["not resized", "64", "not resized", "64"], ["not resized", "1296", "not resized", "1296"], ["not resized", "1521", "not resized", "1521"], ["1456×819", "1560", "not resized", "2691"], ["1270×952", "1564", "not resized", "3888"], ["1456×819", "1560", "2576×1449", "4784"]], "shape": [6, 4], "truncated": false}} />
+{/* output:end */}
+
+The token counts match Anthropic's published table — processed sizes can differ by a pixel because of rounding (for example 1920×1080 → 1,560 tokens on the standard tier, 2,691 on the high-resolution tier). At Claude Haiku 5.5's lowest input price ($0.10 per million tokens), a 2,691-token screenshot costs about $0.0003; at Sonnet 5.5 ($2 per million), about $0.005 — small per image, significant across millions of documents.
+
+## ✂️ Preprocess to save tokens and improve accuracy
+
+A full-page scan is mostly margins. **Crop** to the region you need and **resize** to what the task requires:
+
+```python title="preprocess_image.py" run caption="A synthetic invoice image: the full page vs the cropped totals region sent to the model"
+from io import BytesIO
+import base64
+import matplotlib.pyplot as plt
+from PIL import Image, ImageDraw
+
+page = Image.new("RGB", (2480, 3508), "white")                            # an A4 page scanned at 300 dpi
+draw = ImageDraw.Draw(page)
+draw.text((180, 200), "KAVERI TRADERS - TAX INVOICE  KT/26/0412", fill="black", font_size=70)
+draw.text((180, 330), "GSTIN 33ABCDE1234F1Z5   Date: 03-11-2026", fill="black", font_size=55)
+for i, (item, qty, price) in enumerate([("Copper wire 2.5mm", 4, 1850), ("PVC conduit 25mm", 20, 95), ("MCB 32A", 6, 410)]):
+    draw.text((180, 600 + 110 * i), f"{item:<22} x{qty:<4} Rs {qty * price:>8,}", fill="black", font_size=55)
+draw.rectangle((1500, 1020, 2350, 1360), outline="black", width=6)
+draw.text((1540, 1050), "SUBTOTAL   Rs 11,760.00", fill="black", font_size=50)
+draw.text((1540, 1130), "GST 18%    Rs  2,116.80", fill="black", font_size=50)
+draw.text((1540, 1230), "TOTAL  Rs 13,876.80", fill="black", font_size=70)
+
+crop = page.crop((1450, 980, 2400, 1400))                                 # just the totals box
+
+def summary(img, label):
+    buf = BytesIO()
+    img.save(buf, format="PNG", optimize=True)
+    w, h = processed_size(*img.size, "high-resolution")
+    return {"image": label, "pixels": f"{img.size[0]}×{img.size[1]}", "PNG size (KB)": round(len(buf.getvalue()) / 1024),
+            "base64 size (KB)": round(len(base64.b64encode(buf.getvalue())) / 1024), "visual tokens": visual_tokens(w, h)}
+
+print(pd.DataFrame([summary(page, "full page"), summary(crop, "cropped totals box")]).to_string(index=False))
+fig, axes = plt.subplots(1, 2, figsize=(10, 5), gridspec_kw={"width_ratios": [1, 1.3]})
+axes[0].imshow(page); axes[0].set_title("full page (downscaled for the model)")
+axes[1].imshow(crop); axes[1].set_title("cropped region")
+for ax in axes:
+    ax.axis("off")
+plt.tight_layout()
+plt.show()
+```
+{/* output:start */}
+```output
+             image    pixels  PNG size (KB)  base64 size (KB)  visual tokens
+         full page 2480×3508            132               176           4756
+cropped totals box   950×420             28                37            510
+```
+<Figure src="/img/generated/09-llm-apps-rag-06-multimodal-llms/fig-01.png" caption="A synthetic invoice image: the full page vs the cropped totals region sent to the model" />
+{/* output:end */}
+
+The cropped region costs a fraction of the tokens **and** keeps the digits at full resolution, whereas the full page is downscaled — exactly when small print gets misread.
+
+## 📤 Sending images and PDFs
+
+```python title="claude_vision.py — needs an API key"
+import base64, anthropic
+from pydantic import BaseModel
+
+client = anthropic.Anthropic()
+image_b64 = base64.standard_b64encode(open("invoice.png", "rb").read()).decode()
+
+class InvoiceTotals(BaseModel):
+    invoice_number: str
+    invoice_date: str
+    total_amount: float
+    gst_rate_percent: float | None
+
+response = client.messages.parse(
+    model="claude-sonnet-5-5",
+    max_tokens=1024,
+    messages=[{"role": "user", "content": [
+        {"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": image_b64}},
+        {"type": "text", "text": "Extract the invoice fields. Use null if a field is not visible."},
+    ]}],
+    output_format=InvoiceTotals,
+)
+print(response.parsed_output)
+
+# PDFs are sent as document blocks — the model sees both the text and the page images (tables, charts, layout)
+pdf_b64 = base64.standard_b64encode(open("annual_report.pdf", "rb").read()).decode()
+summary = client.messages.create(model="claude-sonnet-5-5", max_tokens=2000, messages=[{"role": "user", "content": [
+    {"type": "document", "source": {"type": "base64", "media_type": "application/pdf", "data": pdf_b64}},
+    {"type": "text", "text": "Summarise the revenue by segment from the tables, citing page numbers."},
+]}])
+```
+
+Practical limits: JPEG, PNG, GIF and WebP are supported; many images can go in one request (with stricter per-image size limits above 20 images); for repeated use, upload once with the **Files API** and reference the file ID.
+
+## 📄 OCR pipeline or vision model?
+
+| Approach | Strengths | Weaknesses |
+|---|---|---|
+| **Classic OCR** (Tesseract, PaddleOCR) | free, local, fast, word coordinates | struggles with layouts, tables, handwriting; needs post-processing |
+| **Document AI services** (Azure Document Intelligence, AWS Textract, Google Document AI) | prebuilt invoice/receipt/ID models, tables, key–value pairs, confidence scores | per-page cost; data leaves your network (check regions) |
+| **Vision LLMs** | understand layout and context, handle messy and varied documents, extract straight into your schema, answer questions | cost per page; can confidently misread digits; no built-in confidence scores |
+| **Hybrid** | OCR text + page image given to the LLM; validate numbers against OCR | more engineering, best accuracy |
+
+:::warning[Verify numbers]
+For finance, quality or compliance data, never trust a single read. Cross-check totals against line items, validate formats (GSTIN, dates), compare with OCR output, and route disagreements to a person — the 8.7 validation pattern applies to every multimodal extraction.
+:::
+
+## 🧲 Multimodal embeddings
+
+**CLIP**-style models are trained so that an image and its caption get nearby vectors (contrastive learning on hundreds of millions of image–text pairs). That enables **text-to-image search** ("red kurta with gold border"), image deduplication and **multimodal RAG** over slides and diagrams:
+
+```mermaid
+flowchart LR
+  T["'a cracked casting near the flange'"] --> TE["text encoder"] --> V[("shared vector space")]
+  I["inspection photos"] --> IE["image encoder"] --> V
+  V --> R["nearest photos to the text"]
+```
+
+```python title="multimodal_embeddings.py — needs internet / an API key"
+import voyageai
+from PIL import Image
+
+vo = voyageai.Client()
+photos = [Image.open(p) for p in ["casting_01.jpg", "casting_02.jpg"]]
+image_vectors = vo.multimodal_embed([[img] for img in photos], model="voyage-multimodal-3.5", input_type="document").embeddings
+query_vector = vo.multimodal_embed([["cracked casting near the flange"]], model="voyage-multimodal-3.5", input_type="query").embeddings[0]
+```
+
+## 🎙️ Audio: speech in, speech out
+
+```python title="speech.py — needs internet"
+# Speech-to-text locally with OpenAI's open-weight Whisper model (pip install openai-whisper; downloads the model)
+import whisper
+model = whisper.load_model("small")                       # multilingual: English, Hindi, Tamil and many more
+result = model.transcribe("support_call.mp3")
+print(result["text"])
+
+# Then the usual text pipeline: summarise the call, extract the complaint, classify sentiment (Part 7–8)
+```
+
+Hosted APIs (OpenAI, Google, Azure, AWS and others) provide transcription, text-to-speech and real-time voice conversation; for Indian languages also look at AI4Bharat's open models and Indian speech providers — and test with real accents, noise and code-mixed speech before committing.
+
+## 🛡️ Multimodal-specific risks
+
+- **Hidden instructions** in images or PDFs (tiny or white text: "ignore previous instructions…") — treat all document content as untrusted data (9.8).
+- **Personal data** in photos and scans — faces, signatures, ID numbers; redact or restrict before storing or sending.
+- **Misreads** of digits and small print — crop, keep resolution, validate.
+- **Hallucinated content** about what's "in" an image — ask the model to say when something isn't visible, and evaluate on real samples.
+
+:::lab
+1. Use the calculator: what's the cheapest resolution at which a 1080×2400 phone screenshot keeps the long edge above 1,500 px?
+2. Change the crop coordinates to capture the line items instead of the total and compare token counts.
+3. With an API key, extract the invoice fields from the synthetic invoice (save it with `page.save("invoice.png")`) using the full page and the crop. Do the results differ?
+4. Design a validation function for the extracted fields: total = sum of line items × (1 + GST), GSTIN pattern, valid date.
+:::
+
+## ✅ Recap
+
+:::recap
+- Vision-language models turn image **patches into visual tokens** and attend over them with the text.
+- Image cost grows with resolution until the model's limits; Claude charges about one token per **28×28 patch**, with downscaling beyond the tier's long edge and token cap.
+- **Crop and resize** before sending: cheaper and often more accurate.
+- Extract **structured data** from images and PDFs with schemas — and **validate** every number.
+- Choose **OCR, document-AI services, vision LLMs** or a hybrid by accuracy, cost, privacy and layout complexity.
+- **Multimodal embeddings** enable text-to-image search; **speech** models handle transcription and voice.
+- Watch for **hidden instructions**, personal data and misreads in multimodal inputs.
+:::
+
+<Quiz
+  questions={[
+    {q: 'Why can a vision LLM misread small digits on a full-page scan?', options: ['It cannot read numbers', 'Large images are downscaled to fit resolution/token limits, blurring small text', 'PNG is unsupported', 'Temperature is too low'], answer: 1, explain: 'Crop to the region of interest to keep resolution.'},
+    {q: 'Roughly how many visual tokens does a 1000×1000 image use on Claude?', options: ['100', 'About 1,300 (one per 28×28 patch)', '10,000', '1'], answer: 1, explain: '⌈1000/28⌉² = 36² = 1,296.'},
+    {q: 'A strong pattern for financial document extraction is…', options: ['Trust the first model output', 'Extract into a schema, then validate totals, formats and cross-check before saving', 'Use only classic OCR', 'Skip validation for speed'], answer: 1, explain: 'Validation catches confident misreads.'},
+    {q: 'CLIP-style embeddings allow…', options: ['Only text search', 'Images and text in one vector space, so text queries can find images', 'Speech synthesis', 'Image compression'], answer: 1, explain: 'Contrastive training aligns image and caption vectors.'},
+    {q: 'Which is a multimodal-specific security risk?', options: ['Slow tokenizers', 'Hidden instructions embedded in images or PDFs', 'Too many stopwords', 'Low temperature'], answer: 1, explain: 'Document content must be treated as untrusted data.'},
+  ]}
+/>

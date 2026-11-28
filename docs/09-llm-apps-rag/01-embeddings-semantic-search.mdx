@@ -1,0 +1,283 @@
+---
+title: "Embeddings & Semantic Search"
+sidebar_label: "9.1 · Embeddings & Search"
+hide_title: true
+part: 9
+module: "9.1"
+level: Intermediate
+time: "110 min"
+sources: [agentic, extra]
+description: "Sentence and document embeddings for search: chunking a handbook into sections, a CPU-only embedding model built from GloVe vectors, cosine vs dot product vs Euclidean distance, semantic vs keyword search on paraphrased questions, recall@k and MRR on a labelled evaluation set, hybrid search with reciprocal rank fusion, a 2-D map of the embedding space, and how to use modern embedding models and choose between them."
+goals:
+  - 'Explain what **text embeddings** are and how similarity is measured'
+  - 'Build **semantic search** over chunked documents'
+  - 'Compare **keyword, semantic and hybrid** search with **recall@k and MRR**'
+  - 'Choose and call a modern **embedding model**'
+---
+
+## 🧭 From words to passages
+
+In 7.3 we embedded **words**; search needs vectors for whole **questions and passages** such that texts with similar *meaning* land close together. An **embedding model** maps any text to a fixed-length vector (typically 256–3,072 numbers). Search then becomes geometry: embed the question, find the nearest passage vectors.
+
+```mermaid
+flowchart LR
+  Q["'How much money for food on business trips?'"] --> EM["embedding model"] --> QV["[0.12, −0.48, …]"]
+  P["passages, embedded once"] --> IDX[("vector index")]
+  QV --> S{"nearest by cosine similarity"}
+  IDX --> S --> R["'Per diem for meals… ₹2,500 per day in metro cities'"]
+```
+
+## ✂️ Step 1 — chunk the documents
+
+Search returns **chunks**, not whole documents, so each result is small enough to read and to fit in a prompt. The handbook has clear `##` sections, so each section becomes one chunk, prefixed with its document and section title:
+
+```python title="chunk_handbook.py" run
+import re
+from pathlib import Path
+import numpy as np
+import pandas as pd
+
+def load_handbook_chunks(folder="data/handbook"):
+    rows = []
+    for path in sorted(Path(folder).glob("*.md")):
+        text = path.read_text(encoding="utf-8")
+        title = text.splitlines()[0].lstrip("# ").strip()
+        for section in re.split(r"\n(?=## )", text)[1:]:                    # split before every '## ' heading
+            heading = section.splitlines()[0].lstrip("# ").strip()
+            body = "\n".join(section.splitlines()[1:]).strip()
+            rows.append({"doc_id": path.stem, "section": heading, "text": f"{title} — {heading}\n{body}"})
+    return pd.DataFrame(rows)
+
+chunks = load_handbook_chunks()
+evalset = pd.read_csv("data/handbook_eval.csv")
+print(f"{chunks['doc_id'].nunique()} documents → {len(chunks)} chunks, "
+      f"{chunks['text'].str.split().str.len().median():.0f} words per chunk (median)")
+print(f"evaluation set: {len(evalset)} questions ({evalset['answerable'].sum()} answerable)\n")
+print(chunks.loc[12, "text"])
+```
+{/* output:start */}
+```output
+11 documents → 43 chunks, 44 words per chunk (median)
+evaluation set: 34 questions (30 answerable)
+
+IT and Information Security Policy — Data classification
+Data is classified as Public, Internal, Confidential or Restricted. Client datasets are Restricted by default: they must stay in approved client environments and must never be uploaded to personal accounts or public AI tools.
+```
+{/* output:end */}
+
+## 🧮 Step 2 — an embedding model
+
+Modern embedding models are Transformers trained on millions of question–passage pairs (9.1's last section shows how to call them). They need a download or an API, so for runnable examples we build a small **classic** embedding model that works on any CPU: a frequency-weighted average of GloVe word vectors with the common direction removed (the "SIF" method, 2017). It's far weaker than a modern model — useful precisely because you'll see where it fails.
+
+```python title="sif_embeddings.py" run
+import gensim.downloader as api
+
+glove = api.load("glove-wiki-gigaword-100")                  # 400k words × 100 dims, cached locally (7.3)
+word_rank = {w: i + 1 for i, w in enumerate(glove.index_to_key)}   # GloVe lists words by frequency
+tokenize = lambda s: re.findall(r"[a-z0-9₹]+", s.lower())
+
+def raw_embed(texts, a=1e-3):
+    vectors = []
+    for text in texts:
+        words = [w for w in tokenize(text) if w in glove]
+        weights = np.array([a / (a + 0.1 / word_rank[w]) for w in words])     # rare words count more
+        vectors.append((weights[:, None] * np.array([glove[w] for w in words])).mean(axis=0))
+    return np.array(vectors)
+
+chunk_raw = raw_embed(chunks["text"])
+common_direction = np.linalg.svd(chunk_raw, full_matrices=False)[2][0]     # the shared "average text" direction
+
+def embed(texts):
+    v = raw_embed(texts)
+    v = v - np.outer(v @ common_direction, common_direction)               # remove it
+    return v / np.linalg.norm(v, axis=1, keepdims=True)                     # unit length → cosine = dot product
+
+chunk_vecs = embed(chunks["text"])
+print("chunk embeddings:", chunk_vecs.shape, "| norms:", np.round(np.linalg.norm(chunk_vecs[:3], axis=1), 3))
+```
+{/* output:start */}
+```output
+chunk embeddings: (43, 100) | norms: [1. 1. 1.]
+```
+{/* output:end */}
+
+### Measuring similarity
+
+| Measure | Formula | Notes |
+|---|---|---|
+| **Cosine similarity** | $\frac{a \cdot b}{\lVert a \rVert \lVert b \rVert}$ | angle only; the default for text |
+| **Dot product** | $a \cdot b$ | equals cosine when vectors are **normalised** — and is faster |
+| **Euclidean distance** | $\lVert a - b \rVert$ | for unit vectors, ranks exactly like cosine: $\lVert a-b \rVert^2 = 2 - 2\cos$ |
+
+```python title="similarity.py" run
+q = embed(["How much money do I get for food on business trips?"])[0]
+cos = chunk_vecs @ q                                                         # unit vectors: dot = cosine
+euclid = np.linalg.norm(chunk_vecs - q, axis=1)
+print("same ranking from cosine and Euclidean:", np.array_equal(np.argsort(-cos), np.argsort(euclid)))
+top = np.argsort(-cos)[:3]
+pd.DataFrame({"cosine": cos[top].round(3), "doc": chunks.loc[top, "doc_id"], "section": chunks.loc[top, "section"]})
+```
+{/* output:start */}
+```output
+same ranking from cosine and Euclidean: True
+```
+<DataFrame data={{"kind": "DataFrame", "columns": ["cosine", "doc", "section"], "index": ["38", "17", "40"], "indexName": "", "rows": [["0.330", "travel-expense", "Not reimbursable"], ["0.282", "learning-development", "Learning days"], ["0.271", "work-from-home", "Full-week work from home"]], "shape": [3, 3], "truncated": false}} />
+{/* output:end */}
+
+The question never says "travel", "per diem" or "meals", yet the top hit comes from the travel and expense policy — **semantic** matching. It picked the "Not reimbursable" section rather than "Hotels and per diem", though: a weak embedding model finds the right neighbourhood more reliably than the exact passage.
+
+## 🔍 Keyword vs semantic search
+
+BM25 (7.2) matches **words**; embeddings match **meaning**. Compare them on paraphrased questions whose wording differs from the handbook's:
+
+```python title="keyword_vs_semantic.py" run
+from rank_bm25 import BM25Okapi
+
+STOP = set("the a an of to and or in on for is are be my i do can how what when much many does with by at as it this that from per get".split())
+bm25_tokens = lambda s: [w for w in tokenize(s) if w not in STOP]
+bm25 = BM25Okapi([bm25_tokens(t) for t in chunks["text"]])
+bm25_scores = lambda q: bm25.get_scores(bm25_tokens(q))
+dense_scores = lambda q: chunk_vecs @ embed([q])[0]
+
+paraphrases = [("How much money do I get for food on business trips?", "travel-expense"),
+               ("Is there medical cover for my wife and kids?", "payroll-benefits"),
+               ("When does my pay come each month?", "payroll-benefits"),
+               ("Who pays for my cloud exam?", "learning-development"),
+               ("My computer will not boot, who do I call?", "it-helpdesk"),
+               ("Am I allowed to keep presents from suppliers?", "code-of-conduct")]
+rows = []
+for question, wanted in paraphrases:
+    kw, sem = chunks["doc_id"][np.argmax(bm25_scores(question))], chunks["doc_id"][np.argmax(dense_scores(question))]
+    rows.append({"question": question, "correct doc": wanted, "BM25 top hit": kw + (" ✅" if kw == wanted else " ❌"),
+                 "embedding top hit": sem + (" ✅" if sem == wanted else " ❌")})
+pd.DataFrame(rows)
+```
+{/* output:start */}
+<DataFrame data={{"kind": "DataFrame", "columns": ["question", "correct doc", "BM25 top hit", "embedding top hit"], "index": ["0", "1", "2", "3", "4", "5"], "indexName": "", "rows": [["How much money do I get for food on business trips?", "travel-expense", "it-helpdesk ❌", "travel-expense ✅"], ["Is there medical cover for my wife and kids?", "payroll-benefits", "work-from-home ❌", "payroll-benefits ✅"], ["When does my pay come each month?", "payroll-benefits", "payroll-benefits ✅", "leave-policy ❌"], ["Who pays for my cloud exam?", "learning-development", "learning-development ✅", "learning-development ✅"], ["My computer will not boot, who do I call?", "it-helpdesk", "it-helpdesk ✅", "it-security ❌"], ["Am I allowed to keep presents from suppliers?", "code-of-conduct", "travel-expense ❌", "leave-policy ❌"]], "shape": [6, 4], "truncated": false}} />
+{/* output:end */}
+
+Each method wins some and loses some. Keywords fail when the user's words differ from the document's ("food" vs "meals", "wife and kids" vs "spouse and children"); our simple embeddings fail when a question needs precise wording or several words to combine ("presents from suppliers"). That complementary pattern is why production systems use **hybrid** search.
+
+## 📏 Measure it: recall@k and MRR
+
+Opinions about search quality are cheap; measure on the 30 answerable evaluation questions, each labelled with the section that answers it:
+
+| Metric | Meaning |
+|---|---|
+| **recall@k** | share of questions whose correct chunk appears in the top *k* results |
+| **MRR** (mean reciprocal rank) | average of 1/rank of the first correct chunk — rewards ranking it high |
+
+**Hybrid search** with **reciprocal rank fusion (RRF)** combines rankings without needing comparable scores: each method contributes $1/(60 + \text{rank})$ for every chunk.
+
+```python title="retrieval_eval.py" run
+def rrf(*score_arrays, k=60):
+    fused = np.zeros(len(chunks))
+    for scores in score_arrays:
+        for rank, idx in enumerate(np.argsort(-scores)):
+            fused[idx] += 1 / (k + rank + 1)
+    return fused
+
+methods = {"BM25 (keyword)": bm25_scores, "embeddings (semantic)": dense_scores,
+           "hybrid (RRF)": lambda q: rrf(bm25_scores(q), dense_scores(q))}
+answerable = evalset[evalset["answerable"]]
+results = {}
+for name, score_fn in methods.items():
+    ranks = []
+    for q in answerable.itertuples():
+        order = np.argsort(-score_fn(q.question))
+        correct = (chunks["doc_id"].to_numpy()[order] == q.doc_id) & (chunks["section"].to_numpy()[order] == q.section)
+        ranks.append(np.argmax(correct) + 1)
+    ranks = np.array(ranks)
+    results[name] = {"recall@1": (ranks <= 1).mean(), "recall@3": (ranks <= 3).mean(), "recall@5": (ranks <= 5).mean(), "MRR": (1 / ranks).mean()}
+pd.DataFrame(results).T.round(3)
+```
+{/* output:start */}
+<DataFrame data={{"kind": "DataFrame", "columns": ["recall@1", "recall@3", "recall@5", "MRR"], "index": ["BM25 (keyword)", "embeddings (semantic)", "hybrid (RRF)"], "indexName": "", "rows": [["0.800", "1.000", "1.000", "0.894"], ["0.700", "0.800", "0.867", "0.770"], ["0.833", "0.967", "1.000", "0.903"]], "shape": [3, 4], "truncated": false}} />
+{/* output:end */}
+
+On this handbook BM25 is strong — the questions share many words with the policies — and the simple embedding model is weaker; **hybrid** has the best recall@1 and MRR, while BM25 alone edges it at recall@3. With a modern embedding model the semantic column typically rises sharply, but the lesson holds: evaluate on **your** questions, and keep keyword search in the mix for IDs, numbers and rare terms.
+
+## 🗺️ A map of the embedding space
+
+```python title="embedding_map.py" run caption="Handbook chunks embedded and projected to 2-D with PCA, coloured by policy document"
+import matplotlib.pyplot as plt
+from sklearn.decomposition import PCA
+
+xy = PCA(n_components=2, random_state=0).fit_transform(chunk_vecs)
+fig, ax = plt.subplots(figsize=(10, 6))
+palette = plt.get_cmap("tab20")
+for i, doc in enumerate(sorted(chunks["doc_id"].unique())):
+    m = (chunks["doc_id"] == doc).to_numpy()
+    ax.scatter(xy[m, 0], xy[m, 1], s=70, color=palette(i), label=doc, edgecolor="white")
+for i in [0, 5, 20, 33]:
+    ax.annotate(chunks.loc[i, "section"], xy[i], xytext=(6, 4), textcoords="offset points", fontsize=8)
+ax.set(xticks=[], yticks=[], xlabel="PCA 1", ylabel="PCA 2")
+ax.legend(fontsize=8, ncol=2, loc="best")
+plt.tight_layout()
+plt.show()
+```
+{/* output:start */}
+<Figure src="/img/generated/09-llm-apps-rag-01-embeddings-semantic-search/fig-01.png" caption="Handbook chunks embedded and projected to 2-D with PCA, coloured by policy document" />
+{/* output:end */}
+
+Sections of the same policy tend to cluster (IT security on the right, payroll at the top), and related topics sit near each other — leave, probation and exit sections on the left. Embeddings encode topic structure without labels, although a weak model squeezed into two dimensions leaves plenty of overlap.
+
+## 🚀 Modern embedding models
+
+For real applications use a trained sentence-embedding model. These need internet (and a key for APIs), so they aren't run here:
+
+```python title="real_embeddings.py — run on your machine"
+# 1) Open-source, runs locally (pip install sentence-transformers) — downloads the model on first use
+from sentence_transformers import SentenceTransformer
+model = SentenceTransformer("BAAI/bge-small-en-v1.5")              # 384 dims, fast on CPU
+vectors = model.encode(list(chunks["text"]), normalize_embeddings=True)
+query = model.encode(["How much money for food on business trips?"], normalize_embeddings=True)
+scores = vectors @ query[0]
+
+# 2) Hosted APIs (pip install openai / voyageai) — pay per token
+from openai import OpenAI
+emb = OpenAI().embeddings.create(model="text-embedding-3-small", input=list(chunks["text"]))
+vectors = [d.embedding for d in emb.data]
+
+import voyageai                    # Voyage AI (by MongoDB) — the provider Anthropic's docs point to; Claude has no embedding model
+vo = voyageai.Client()             # reads VOYAGE_API_KEY
+vectors = vo.embed(list(chunks["text"]), model="voyage-4", input_type="document").embeddings
+query_vec = vo.embed(["How much money for food on business trips?"], model="voyage-4", input_type="query").embeddings[0]
+```
+
+| Consideration | Guidance |
+|---|---|
+| **Quality** | check the MTEB leaderboard's *retrieval* scores for your language, then test on your own eval set |
+| **Dimensions** | more dimensions = more storage and slower search; many models allow shorter vectors (Matryoshka embeddings) |
+| **Max input length** | chunks longer than the model's limit are truncated silently |
+| **Languages** | for Indian languages and code-mixed text, choose multilingual models (e.g. BGE-M3, multilingual-e5) and test |
+| **Query vs document modes** | some models expect different prefixes or `input_type` for queries and documents — use them |
+| **Cost & privacy** | local models: no per-call fees, data stays in-house; APIs: no infrastructure |
+| **Consistency** | queries and documents must use the **same** model and version — re-embed everything when you switch |
+
+:::lab
+1. Re-run the evaluation with `rrf(..., k=10)` and with BM25 weighted twice. Does the hybrid improve?
+2. Write five paraphrased questions of your own and see which method wins each.
+3. On your machine, swap `embed` for `bge-small-en-v1.5` and re-run the evaluation table. How much does the semantic column change?
+:::
+
+## ✅ Recap
+
+:::recap
+- **Embeddings** map text to vectors where similar meanings are close; search = nearest neighbours of the query vector.
+- **Chunk** documents (sections are natural chunks) and prefix titles for context.
+- Normalise vectors: **cosine = dot product**, and Euclidean ranks the same.
+- **Keyword** search excels at exact terms; **semantic** search at paraphrases; **hybrid (RRF)** combines them.
+- Measure retrieval with **recall@k** and **MRR** on labelled questions before and after every change.
+- Use a modern embedding model chosen on **your** eval set; keep the same model for queries and documents.
+:::
+
+<Quiz
+  questions={[
+    {q: 'Why do search systems return chunks instead of whole documents?', options: ['Chunks are cheaper to store', 'Small, focused passages are easier to match, read and fit into a prompt', 'Embedding models cannot read documents', 'It removes stopwords'], answer: 1, explain: 'Relevant evidence is usually a small part of a document.'},
+    {q: 'For unit-length vectors, cosine similarity equals…', options: ['Euclidean distance', 'The dot product', 'Zero', 'The number of shared words'], answer: 1, explain: 'With ‖a‖ = ‖b‖ = 1, cos = a · b.'},
+    {q: 'A user asks about "food allowance" but the policy says "per diem for meals". Which search is more likely to find it?', options: ['Keyword (BM25)', 'Semantic (embeddings)', 'Neither', 'Only exact match'], answer: 1, explain: 'Embeddings match meaning even when words differ.'},
+    {q: 'Recall@3 = 0.9 means…', options: ['90% of results are correct', 'For 90% of questions, the correct chunk is in the top 3 results', 'The top result is right 3 times', 'Search takes 0.9 s'], answer: 1, explain: 'It measures whether the right evidence is retrieved within k results.'},
+    {q: 'Reciprocal rank fusion combines rankings by…', options: ['Averaging raw scores', 'Adding 1/(k + rank) from each method', 'Taking the longest chunk', 'Random choice'], answer: 1, explain: 'It needs only ranks, so scores on different scales can be fused.'},
+  ]}
+/>

@@ -1,0 +1,269 @@
+---
+title: "LangChain & LlamaIndex"
+sidebar_label: "9.5 · LangChain & LlamaIndex"
+hide_title: true
+part: 9
+module: "9.5"
+level: Intermediate
+time: "110 min"
+sources: [agentic, extra]
+description: "The two most popular LLM application frameworks: LangChain's documents, text splitters, prompt templates, LCEL runnables, retrievers, chat models and structured output — with a complete RAG chain tested offline using LangChain's fake chat model — and LlamaIndex's readers, node parsers, indexes and query engines; plus when a framework helps and when plain Python is better."
+goals:
+  - 'Use LangChain **documents, splitters, prompts, runnables and retrievers**'
+  - 'Compose a **RAG chain with LCEL** and test it offline with a fake model'
+  - 'Load, parse and index documents with **LlamaIndex**'
+  - 'Decide **when a framework helps** and when plain code is simpler'
+---
+
+## 🦜 Why frameworks?
+
+Parts 8–9 built everything by hand: prompt templates, retrieval, the tool loop. **Frameworks** package these patterns with integrations for hundreds of model providers, vector stores and document loaders:
+
+| | **LangChain** | **LlamaIndex** |
+|---|---|---|
+| Focus | general LLM application building blocks; agents via **LangGraph** (Part 10) | data → index → query: connecting LLMs to your documents |
+| Core ideas | Runnables chained with LCEL (prompt → model → parser), retrievers, tools | Documents → Nodes → Indexes → Retrievers → Query/Chat engines |
+| Strength | flexibility, huge integration ecosystem, LangSmith tracing (10.12) | strong ingestion/parsing, advanced retrieval recipes out of the box |
+| Watch out | abstractions change between versions; debugging through layers | same; defaults (e.g. models, chunk sizes) must be set deliberately |
+
+Both are open source (Python and TypeScript) and work with Claude, OpenAI, Gemini and local models.
+
+## 📄 LangChain: documents and splitters
+
+```python title="lc_documents.py" run
+from pathlib import Path
+from langchain_core.documents import Document
+from langchain_text_splitters import MarkdownHeaderTextSplitter, RecursiveCharacterTextSplitter
+
+docs = [Document(page_content=p.read_text(encoding="utf-8"), metadata={"source": p.name})
+        for p in sorted(Path("data/handbook").glob("*.md"))]
+
+# 1) structure-aware: split on markdown headings and keep them as metadata
+by_heading = MarkdownHeaderTextSplitter(headers_to_split_on=[("#", "title"), ("##", "section")])
+sections = []
+for d in docs:
+    for piece in by_heading.split_text(d.page_content):
+        if "section" not in piece.metadata:            # skip the short preamble under each title
+            continue
+        sections.append(Document(page_content=piece.page_content, metadata={**d.metadata, **piece.metadata}))
+
+# 2) size-based: recursive splitting by paragraphs → lines → sentences → words
+recursive = RecursiveCharacterTextSplitter(chunk_size=400, chunk_overlap=60)
+small = recursive.split_documents(docs)
+
+print(f"{len(docs)} documents → {len(sections)} heading-based chunks, {len(small)} recursive chunks")
+print("example metadata:", sections[3].metadata)
+print("example text    :", sections[3].page_content[:160], "…")
+```
+{/* output:start */}
+```output
+11 documents → 43 heading-based chunks, 48 recursive chunks
+example metadata: {'source': 'code-of-conduct.md', 'title': 'Code of Conduct', 'section': 'Whistleblowing'}
+example text    : Concerns about fraud, bribery or other misconduct can be reported anonymously through the Ethics hotline or ethics@kaveri-analytics.example. Reports are reviewe …
+```
+{/* output:end */}
+
+`MarkdownHeaderTextSplitter` reproduces the section chunking of 9.3 and stores headings as metadata (useful for citations and filters); `RecursiveCharacterTextSplitter` is the general-purpose default for unstructured text.
+
+## 🔗 LCEL: composing runnables
+
+Everything in LangChain is a **Runnable** with `.invoke()`, `.batch()` and `.stream()`. The `|` operator pipes one runnable into the next — the **LangChain Expression Language (LCEL)**:
+
+```python title="lc_prompt.py" run
+from langchain_core.prompts import ChatPromptTemplate
+
+prompt = ChatPromptTemplate.from_messages([
+    ("system", "You answer Kaveri Analytics employees' questions using ONLY the sources. Cite sources as [n]. "
+               "If the answer is not in the sources, say the handbook doesn't cover it."),
+    ("human", "<sources>\n{context}\n</sources>\n\n<question>{question}</question>"),
+])
+value = prompt.invoke({"context": "[1] Casual leave: 12 days per calendar year.", "question": "How many casual leaves?"})
+for message in value.to_messages():
+    print(f"{message.type.upper():6}: {message.content}")
+```
+{/* output:start */}
+```output
+SYSTEM: You answer Kaveri Analytics employees' questions using ONLY the sources. Cite sources as [n]. If the answer is not in the sources, say the handbook doesn't cover it.
+HUMAN : <sources>
+[1] Casual leave: 12 days per calendar year.
+</sources>
+
+<question>How many casual leaves?</question>
+```
+{/* output:end */}
+
+A **retriever** is just a runnable that maps a query to documents. We wrap the BM25 search from 9.3 as one:
+
+```python title="lc_retriever.py" run
+import re
+import numpy as np
+from rank_bm25 import BM25Okapi
+from langchain_core.runnables import RunnableLambda, RunnablePassthrough
+
+STOP = set("the a an of to and or in on for is are be my i do can how what when much many does with by at as it this that from per get".split())
+toks = lambda s: [w for w in re.findall(r"[a-z0-9₹]+", s.lower()) if w not in STOP]
+index = BM25Okapi([toks(f"{d.metadata.get('title', '')} {d.metadata.get('section', '')} {d.page_content}") for d in sections])
+
+def bm25_search(query: str, k: int = 3) -> list[Document]:
+    scores = index.get_scores(toks(query))
+    return [sections[i] for i in np.argsort(-scores)[:k]]
+
+retriever = RunnableLambda(bm25_search)
+
+def format_sources(documents):
+    return "\n\n".join(f"[{i}] ({d.metadata['source']} › {d.metadata.get('section', '')}) {d.page_content}"
+                       for i, d in enumerate(documents, start=1))
+
+for d in retriever.invoke("What is the hotel limit in Pune?"):
+    print("•", d.metadata["source"], "›", d.metadata.get("section"))
+```
+{/* output:start */}
+```output
+• travel-expense.md › Hotels and per diem
+• code-of-conduct.md › Gifts and hospitality
+• code-of-conduct.md › Respectful workplace
+```
+{/* output:end */}
+
+Now the whole **RAG chain**. To test it offline we use LangChain's `FakeListChatModel` — a test double that returns canned replies (no AI involved) — so we can check the wiring and see exactly what the model would receive:
+
+```python title="lc_rag_chain.py" run
+from langchain_core.language_models.fake_chat_models import FakeListChatModel
+from langchain_core.output_parsers import StrOutputParser
+
+fake_llm = FakeListChatModel(responses=["<the model's answer would appear here>"])
+captured = {}
+
+def capture(prompt_value):                         # a tap to inspect the exact prompt sent to the model
+    captured["messages"] = prompt_value.to_messages()
+    return prompt_value
+
+rag_chain = (
+    {"context": retriever | format_sources, "question": RunnablePassthrough()}   # run retrieval and pass the question through
+    | prompt
+    | RunnableLambda(capture)
+    | fake_llm
+    | StrOutputParser()
+)
+print("chain output:", rag_chain.invoke("What is the hotel limit in Pune?"))
+print("\nhuman message the model received:\n", captured["messages"][1].content[:600], "…")
+```
+{/* output:start */}
+```output
+chain output: <the model's answer would appear here>
+
+human message the model received:
+ <sources>
+[1] (travel-expense.md › Hotels and per diem) - Hotel limits per night: ₹7,000 in metro cities (Mumbai, Delhi NCR, Bengaluru, Chennai, Hyderabad, Kolkata, Pune) and ₹4,500 elsewhere.
+- Per diem for meals and local transport: ₹2,500 per day in metro cities and ₹1,800 per day elsewhere. Per diem is paid without bills.
+- Local cab rides between home and the airport or station are reimbursed at actuals with receipts.
+
+[2] (code-of-conduct.md › Gifts and hospitality) Employees may accept gifts from clients or vendors only if their value is below ₹2,000 and they are not cash or cash equiva …
+```
+{/* output:end */}
+
+With a real model, only one line changes (needs `pip install langchain-anthropic` and an API key):
+
+```python title="lc_real_model.py"
+from langchain_anthropic import ChatAnthropic
+
+llm = ChatAnthropic(model="claude-haiku-5-5", max_tokens=500)
+rag_chain = {"context": retriever | format_sources, "question": RunnablePassthrough()} | prompt | llm | StrOutputParser()
+print(rag_chain.invoke("What is the hotel limit in Pune?"))
+
+for token in rag_chain.stream("How do I report a lost laptop?"):     # streaming comes free with LCEL
+    print(token, end="", flush=True)
+
+# Structured output with a Pydantic model (8.7)
+from pydantic import BaseModel
+class PolicyAnswer(BaseModel):
+    answer: str
+    sources: list[int]
+    covered_by_handbook: bool
+structured = prompt | llm.with_structured_output(PolicyAnswer)
+```
+
+:::tip[Testing LLM chains]
+Fake models (`FakeListChatModel`, DSPy's `DummyLM` in 8.8, the scripted model in 8.7) let you unit-test the **plumbing** — retrieval, prompt formatting, parsing, error handling — in CI without API calls. Test **quality** separately with evals on the real model.
+:::
+
+## 🦙 LlamaIndex: documents → nodes → index → query engine
+
+LlamaIndex organises the same pipeline around your data:
+
+```python title="li_parse.py" run
+from llama_index.core import SimpleDirectoryReader
+from llama_index.core.node_parser import MarkdownNodeParser, SentenceSplitter
+
+li_docs = SimpleDirectoryReader("data/handbook", required_exts=[".md"]).load_data()
+md_nodes = MarkdownNodeParser().get_nodes_from_documents(li_docs)                 # one node per heading section
+sentence_nodes = SentenceSplitter(chunk_size=128, chunk_overlap=20).get_nodes_from_documents(li_docs)
+print(f"{len(li_docs)} documents → {len(md_nodes)} markdown nodes, {len(sentence_nodes)} sentence-window nodes")
+node = next(n for n in md_nodes if n.get_content().startswith("## "))    # first real section node
+print("metadata:", {k: v for k, v in node.metadata.items() if k in ("file_name", "header_path")})
+print("text    :", node.get_content()[:150], "…")
+```
+{/* output:start */}
+```output
+11 documents → 54 markdown nodes, 36 sentence-window nodes
+metadata: {'file_name': 'code-of-conduct.md', 'header_path': '/Code of Conduct/'}
+text    : ## Gifts and hospitality
+Employees may accept gifts from clients or vendors only if their value is below ₹2,000 and they are not cash or cash equivale …
+```
+{/* output:end */}
+
+Indexing and querying need an embedding model and an LLM (internet / keys):
+
+```python title="li_query.py — needs internet / API keys"
+from llama_index.core import VectorStoreIndex, Settings
+from llama_index.llms.anthropic import Anthropic                          # pip install llama-index-llms-anthropic
+from llama_index.embeddings.huggingface import HuggingFaceEmbedding        # pip install llama-index-embeddings-huggingface
+
+Settings.llm = Anthropic(model="claude-haiku-5-5")
+Settings.embed_model = HuggingFaceEmbedding(model_name="BAAI/bge-small-en-v1.5")
+
+index = VectorStoreIndex(md_nodes)                                         # embeds and stores the nodes
+query_engine = index.as_query_engine(similarity_top_k=3)
+response = query_engine.query("What is the hotel limit in Pune?")
+print(response)
+for source in response.source_nodes:                                        # citations come with the response
+    print(round(source.score, 3), source.node.metadata["file_name"])
+
+index.storage_context.persist("handbook_index")                            # save to disk; vector DBs plug in here too
+```
+
+## ⚖️ Framework or plain code?
+
+| Use a framework when… | Prefer plain code when… |
+|---|---|
+| you need many integrations (loaders, vector stores, providers) quickly | the pipeline is small and stable (a few prompts and one retriever) |
+| the team benefits from shared, standard components | you need full control, minimal dependencies and easy debugging |
+| you'll use the ecosystem's tracing, evaluation and agent tools | performance-critical paths where every layer matters |
+| you're prototyping and comparing approaches | the framework's abstraction doesn't fit your data or flow |
+
+Many teams **prototype with a framework, then keep only the parts that earn their place**. Whatever you choose: pin versions, wrap framework calls behind your own functions, and keep evals independent of the framework.
+
+:::lab
+1. Swap `bm25_search` for the hybrid retriever from 9.3 inside `RunnableLambda`. The chain doesn't change — why is that useful?
+2. Add a `RunnableLambda` step that drops sources whose BM25 score is below a threshold and returns "not covered" early.
+3. With keys, build the LlamaIndex query engine and compare its answers with your LangChain chain on 10 eval questions.
+:::
+
+## ✅ Recap
+
+:::recap
+- **LangChain**: Documents, splitters, prompt templates, Runnables composed with **LCEL** (`retriever | format | prompt | llm | parser`), retrievers, structured output, streaming.
+- **LlamaIndex**: readers → **nodes** → indexes → retrievers → **query engines** with source nodes for citations.
+- Test chain **plumbing offline** with fake models; test **quality** with evals on real models.
+- Frameworks speed up integration; plain code wins for small, performance-critical or highly custom pipelines — pin versions and wrap them.
+:::
+
+<Quiz
+  questions={[
+    {q: 'In LCEL, what does the | operator do?', options: ['Logical OR', 'Pipes the output of one runnable into the next', 'Runs things in parallel only', 'Concatenates strings'], answer: 1, explain: 'prompt | model | parser forms a sequential chain.'},
+    {q: 'Why use FakeListChatModel in tests?', options: ['It is a free real model', 'It returns canned responses so you can test the chain wiring without API calls', 'It improves accuracy', 'It caches prompts'], answer: 1, explain: 'Deterministic, offline tests of plumbing.'},
+    {q: 'In LlamaIndex, a "node" is…', options: ['A server', 'A chunk of a document with metadata and relationships', 'An embedding model', 'A prompt'], answer: 1, explain: 'Parsers turn documents into nodes that get indexed.'},
+    {q: 'MarkdownHeaderTextSplitter is useful because it…', options: ['Translates text', 'Splits on headings and stores them as metadata for citations and filters', 'Removes stopwords', 'Generates embeddings'], answer: 1, explain: 'Structure-aware chunking with metadata.'},
+    {q: 'A sensible way to adopt a framework is to…', options: ['Use every feature immediately', 'Pin versions, wrap framework calls behind your own functions, keep evals independent', 'Avoid testing', 'Rewrite it from scratch'], answer: 1, explain: 'Frameworks evolve quickly; isolation protects your code.'},
+  ]}
+/>

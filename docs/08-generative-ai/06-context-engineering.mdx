@@ -1,0 +1,295 @@
+---
+title: "Context Engineering"
+sidebar_label: "8.6 · Context Engineering"
+hide_title: true
+part: 8
+module: "8.6"
+level: Advanced
+time: "120 min"
+sources: [agentic, extra]
+description: "Designing everything a model sees, not just the instructions: the parts of a context window and why it is a budget, the write–select–compress–isolate strategies, retrieving the best passages under a token budget with deduplication, trimming and summarising conversation history, ordering for long inputs, prompt-caching layouts with real savings, memory for assistants, and context hygiene for agents."
+goals:
+  - 'Explain **context engineering** and why the context window is a **budget**'
+  - 'Apply the **write, select, compress, isolate** strategies'
+  - 'Fill a context with the **best evidence under a token budget**, without duplicates'
+  - 'Manage **conversation history** and **long-term memory**'
+  - 'Structure prompts for **prompt caching** and estimate the savings'
+---
+
+## 🧠 Beyond the prompt
+
+Prompt engineering asks *"how do I phrase the instruction?"*. **Context engineering** asks *"what should the model see at this step — and what should it not?"*. In a real application, the instruction is a small part of the context; the rest is retrieved documents, conversation history, tool definitions, tool results and memory. For agents that run for dozens of steps, deciding what stays in the window matters more than any single sentence of the prompt.
+
+| Context component | Example | Typical size |
+|---|---|---|
+| System instructions | role, rules, output format | 300–3,000 tokens |
+| Tool definitions | names, descriptions, JSON schemas | 100–500 tokens per tool |
+| Examples | few-shot demonstrations | 200–2,000 tokens |
+| Retrieved knowledge | policy passages, product docs | 1,000–50,000 tokens |
+| Conversation history | earlier user and assistant turns | grows every turn |
+| Tool results | search results, query outputs, file contents | often the largest and noisiest part |
+| Memory | user preferences, facts from past sessions | small, selected |
+| Current request | the user's latest message | small |
+| Output reserve | room for thinking + the answer | set by max_tokens |
+
+## 💸 The context window is a budget
+
+A large window is a ceiling, not a target. Every token costs money and latency **on every call**, irrelevant text distracts the model, and quality on very long inputs can degrade ("context rot", "lost in the middle", 8.2). Here is one turn of a support agent, laid out as a budget:
+
+```python title="context_budget.py" run caption="Where the tokens go in one turn of a support agent — before and after context engineering"
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+
+parts = ["system prompt", "tool definitions", "retrieved docs", "history", "tool results", "user message", "output reserve"]
+naive = [2_500, 4_000, 30_000, 18_000, 25_000, 150, 4_000]          # everything that *could* go in
+engineered = [2_500, 1_200, 4_000, 2_500, 1_500, 150, 4_000]        # selected, compressed, trimmed
+colors = ["#7c3aed", "#a855f7", "#0891b2", "#f59e0b", "#dc2626", "#16a34a", "#94a3b8"]
+
+fig, ax = plt.subplots(figsize=(10, 2.8))
+for row, (label, sizes) in enumerate([("naive", naive), ("engineered", engineered)]):
+    left = 0
+    for part, size, color in zip(parts, sizes, colors):
+        ax.barh(row, size, left=left, color=color, label=part if row == 0 else None)
+        left += size
+    ax.text(left + 600, row, f"{left:,} tokens", va="center")
+ax.set(yticks=[0, 1], yticklabels=["naive", "engineered"], xlabel="tokens per call", xlim=(0, 95_000))
+ax.legend(ncol=4, fontsize=8, loc="upper center", bbox_to_anchor=(0.5, -0.35), frameon=False)
+plt.tight_layout()
+plt.show()
+print(f"tokens per call: {sum(naive):,} → {sum(engineered):,} ({1 - sum(engineered) / sum(naive):.0%} fewer)")
+```
+{/* output:start */}
+```output
+tokens per call: 83,650 → 15,850 (81% fewer)
+```
+<Figure src="/img/generated/08-generative-ai-06-context-engineering/fig-01.png" caption="Where the tokens go in one turn of a support agent — before and after context engineering" />
+{/* output:end */}
+
+The engineered version isn't just cheaper — it's usually **more accurate**, because the model reads only what matters.
+
+## 🧭 Four strategies
+
+| Strategy | Idea | Examples |
+|---|---|---|
+| **Write** | save information *outside* the window and bring it back when needed | scratchpad/notes files, task lists, memory stores |
+| **Select** | include only what's relevant to this step | retrieval (Part 9), choosing which tools to load, picking few-shot examples (8.4) |
+| **Compress** | keep the meaning, drop the tokens | summarise old turns, trim tool outputs to the needed fields, deduplicate |
+| **Isolate** | split work across separate contexts | sub-agents with their own windows returning short summaries (Part 10) |
+
+## 🎯 Select: the best evidence under a budget
+
+Retrieval ranks passages; context engineering decides **how many fit**, removes **duplicates**, and keeps **source labels** so the model can cite. Using the Reuters articles and TF-IDF ranking from 7.2, we pack the most relevant, non-duplicate articles into a 1,200-token budget, keeping only each article's **lead** (the first ~600 characters, where news puts the key facts) — a crude but effective compression:
+
+```python title="select_under_budget.py" run
+import html
+from nltk.corpus import reuters
+from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.metrics.pairwise import cosine_similarity
+
+fids = reuters.fileids()
+docs = [html.unescape(reuters.raw(f)).strip() for f in fids]
+vec = TfidfVectorizer(stop_words="english", sublinear_tf=True, min_df=2)
+X = vec.fit_transform(docs)
+n_tokens = lambda text: len(text) // 4                                  # rough: 4 characters per token
+
+def select_context(query, budget=1_200, max_candidates=30, dup_threshold=0.9, lead_chars=600):
+    scores = (X @ vec.transform([query]).T).toarray().ravel()
+    chosen, used, skipped = [], 0, {"duplicate": 0, "over budget": 0}
+    for i in np.argsort(scores)[::-1][:max_candidates]:
+        if any(cosine_similarity(X[i], X[j])[0, 0] >= dup_threshold for j in chosen):
+            skipped["duplicate"] += 1                                    # near-identical to one already chosen
+            continue
+        cost = n_tokens(docs[i][:lead_chars])
+        if used + cost > budget:
+            skipped["over budget"] += 1
+            continue
+        chosen.append(i)
+        used += cost
+    return chosen, used, skipped
+
+chosen, used, skipped = select_context("opec oil output ceiling saudi")
+print(f"selected {len(chosen)} articles, {used} of 1,200 tokens | skipped: {skipped}")
+for rank, i in enumerate(chosen, start=1):
+    print(f"  [doc {rank}] {fids[i]:14} {docs[i].splitlines()[0].title()[:70]}")
+
+context = "\n\n".join(f'<document id="{rank}" source="{fids[i]}">\n{docs[i][:600]}\n</document>' for rank, i in enumerate(chosen, 1))
+print(f"\ncontext block begins:\n{context[:300]}…")
+```
+{/* output:start */}
+```output
+selected 9 articles, 1124 of 1,200 tokens | skipped: {'duplicate': 2, 'over budget': 19}
+  [doc 1] training/352   Saudi Arabia Reiterates Commitment To Opec Accord
+  [doc 2] training/5166  Saudi Oil Minister Foresees No Need For New Opec Measures Before June 
+  [doc 3] training/8672  Kuwait Says Opec 2.4 Mln Bpd Below Ceiling
+  [doc 4] training/4658  Opec Deliberately Under 15.8 Mln Barrel Ceiling To Defend Price - Subr
+  [doc 5] training/3455  Saudi Arabia'S King Fahd Wants Stable Oil Prices
+  [doc 6] training/873   Opec Within Output Ceiling, Subroto Says
+  [doc 7] training/248   Saudi Arabia Reiterates Commitment To Opec Pact
+  [doc 8] training/4246  Saudi Output Said At Year Low To Help Opec
+  [doc 9] training/1990  Early March Opec Output Seen Well Below Ceiling
+
+context block begins:
+<document id="1" source="training/352">
+SAUDI ARABIA REITERATES COMMITMENT TO OPEC ACCORD
+  Saudi Arabian Oil Minister Hisham Nazer
+  reiterated the kingdom's commitment to last December's OPEC
+  accord to boost world oil prices and stabilize the market, the
+  official Saudi Press Agency SPA said.
+ …
+```
+{/* output:end */}
+
+Three habits shown here: a **hard budget**, **deduplication** (near-identical articles waste tokens and over-weight one source), and **labelled sources** (`id`, `source`) so the answer can cite "[doc 2]" and your code can show where a claim came from (9.3).
+
+## 🗜️ Compress: managing conversation history
+
+Chat history grows without limit. A common policy: keep the system prompt, the **latest turns verbatim**, and replace older turns with a **running summary** (written by a model in production — here a placeholder shows where it goes):
+
+```python title="history_manager.py" run
+from dataclasses import dataclass, field
+
+@dataclass
+class ConversationContext:
+    system: str
+    budget: int = 80                       # tokens allowed for history (tiny, to show trimming)
+    turns: list = field(default_factory=list)
+    summary: str = ""
+
+    def add(self, role, text):
+        self.turns.append((role, text))
+        self._trim()
+
+    def _trim(self):
+        tokens = lambda t: len(t[1]) // 4
+        while sum(map(tokens, self.turns)) > self.budget and len(self.turns) > 2:
+            old_role, old_text = self.turns.pop(0)
+            # In production: call a small model to fold `old_text` into the summary. Here we just record it.
+            self.summary += f"[{old_role}: {old_text[:40]}…] "
+
+    def render(self):
+        history = "\n".join(f"{r}: {t}" for r, t in self.turns)
+        return f"{self.system}\n\n<summary_of_earlier_turns>{self.summary.strip()}</summary_of_earlier_turns>\n\n{history}"
+
+ctx = ConversationContext(system="You are ShopKart's support assistant.")
+turns = [("user", "My order SK-48213 hasn't arrived and the tracking page shows no update since Monday."),
+         ("assistant", "Sorry about that. I can see the parcel left the Chennai hub on Monday; I'll raise a trace with the courier."),
+         ("user", "Okay. Also, can I change the delivery address to my office in Guindy instead?"),
+         ("assistant", "Address changes aren't possible once a parcel is in transit, but the courier can hold it at the nearest pickup point."),
+         ("user", "Fine, please hold it at the pickup point. And what's the refund timeline if it's lost?"),
+         ("assistant", "If the courier confirms it as lost, the refund is issued within 5–7 business days to your original payment method.")]
+for role, text in turns:
+    ctx.add(role, text)
+print(ctx.render())
+print(f"\nturns kept verbatim: {len(ctx.turns)} of {len(turns)}")
+```
+{/* output:start */}
+```output
+You are ShopKart's support assistant.
+
+<summary_of_earlier_turns>[user: My order SK-48213 hasn't arrived and the…] [assistant: Sorry about that. I can see the parcel l…] [user: Okay. Also, can I change the delivery ad…]</summary_of_earlier_turns>
+
+assistant: Address changes aren't possible once a parcel is in transit, but the courier can hold it at the nearest pickup point.
+user: Fine, please hold it at the pickup point. And what's the refund timeline if it's lost?
+assistant: If the courier confirms it as lost, the refund is issued within 5–7 business days to your original payment method.
+
+turns kept verbatim: 3 of 6
+```
+{/* output:end */}
+
+Good summaries keep **decisions, commitments, IDs, names, numbers and open questions** — exactly the details a generic summary drops. Trimming **tool results** matters even more for agents: keep the rows and fields the task needs, not the whole API response.
+
+## 📐 Order and structure
+
+- For long material: **documents first, instructions and question last**.
+- Put the most important evidence at the **start or end** of a long block, not buried in the middle.
+- Use **consistent structure** — tags, ids, headings — so the model can navigate and cite.
+- Put **stable** content first and **variable** content last — which is also what makes caching work.
+
+## ⚡ Prompt caching
+
+Providers can cache the processed **prefix** of a prompt and reuse it for later requests that start with exactly the same tokens, charging cached tokens at a fraction of the normal input price (8.3, 8.9). Lay prompts out so the stable part comes first:
+
+```text title="cache-friendly layout"
+[tool definitions]            ← stable  ┐
+[system prompt + policies]    ← stable  ├── cached prefix (identical on every call)
+[reference documents]         ← stable  ┘
+[conversation history]        ← grows: cache can extend to it turn by turn
+[latest user message]         ← changes every call
+```
+
+Savings over a 20-turn conversation that resends a 6,000-token prefix (Claude Sonnet 5.5 prices, November 2026: $2 per million input tokens; cache writes 1.25×, cache reads 0.05×):
+
+```python title="cache_savings.py" run
+PRICE_IN, WRITE_MULT, READ_MULT = 2.00 / 1e6, 1.25, 0.05
+PREFIX, NEW_PER_TURN, TURNS = 6_000, 250, 20
+
+no_cache = with_cache = 0.0
+for turn in range(1, TURNS + 1):
+    history = NEW_PER_TURN * (turn - 1)
+    no_cache += (PREFIX + history + NEW_PER_TURN) * PRICE_IN
+    if turn == 1:
+        with_cache += PREFIX * PRICE_IN * WRITE_MULT + NEW_PER_TURN * PRICE_IN           # first call writes the cache
+    else:
+        with_cache += PREFIX * PRICE_IN * READ_MULT + (history + NEW_PER_TURN) * PRICE_IN
+print(f"input cost for {TURNS} turns: ${no_cache:.4f} without caching → ${with_cache:.4f} with prefix caching "
+      f"({1 - with_cache / no_cache:.0%} saved)")
+```
+{/* output:start */}
+```output
+input cost for 20 turns: $0.3450 without caching → $0.1314 with prefix caching (62% saved)
+```
+{/* output:end */}
+
+Caching also **reduces latency** — the cached prefix doesn't have to be processed again. Anything that changes the prefix (a timestamp at the top of the system prompt, reordered tools) breaks the cache, so keep dynamic values at the end.
+
+## 🗃️ Memory for assistants
+
+| Memory type | What it holds | How it's used |
+|---|---|---|
+| **Short-term** | the current conversation | history management (above) |
+| **Long-term semantic** | stable facts and preferences ("prefers Tamil", "manages the Pune team") | stored in a database; **retrieved** when relevant, not dumped into every prompt |
+| **Episodic** | summaries of past sessions and outcomes | retrieved by similarity to the current task |
+| **Procedural** | how-to knowledge, team conventions | instruction files loaded at start (e.g. a project's `CLAUDE.md` for Claude Code) |
+
+:::warning[Memory is personal data]
+Tell users what is remembered, let them view and delete it, avoid storing sensitive categories without consent, and apply the same retention rules as any other customer data.
+:::
+
+## 🤖 Context hygiene for agents
+
+Agents accumulate context fast: every tool call adds a request and a result. Practices that keep long tasks on track:
+
+- **Summarise or clear old tool results** once they've been used ("compaction").
+- Keep a **task list / notes file** the agent updates and re-reads, instead of relying on the window.
+- Delegate exploratory work to **sub-agents** with fresh contexts that return short summaries.
+- Load **tools on demand** when there are many, rather than describing every tool on every call.
+- Re-state the **goal and current plan** periodically in long runs.
+
+:::lab
+1. Change `select_context` to rank with BM25 (7.2) and compare the chosen articles for three queries.
+2. Implement a summary policy that keeps every order ID, amount and date from dropped turns (regular expressions are enough for a first version).
+3. Recompute the cache savings for 5 turns and for 50 turns. Where does caching stop mattering — and where does it matter most?
+:::
+
+## ✅ Recap
+
+:::recap
+- **Context engineering** decides everything the model sees at each step — instructions are a small part.
+- The window is a **budget**: cost, latency and accuracy all suffer from irrelevant tokens.
+- Strategies: **write** (external notes/memory), **select** (retrieve what's relevant), **compress** (summaries, trimmed tool output, dedup), **isolate** (sub-agents).
+- Pack evidence under a **hard budget**, deduplicate, and **label sources** for citations.
+- Keep recent turns verbatim, **summarise** older ones; keep IDs, numbers and commitments.
+- Order: documents first, question last; **stable prefix first** for prompt caching.
+- Treat **memory** as personal data; keep agent contexts clean with compaction, notes and sub-agents.
+:::
+
+<Quiz
+  questions={[
+    {q: 'Context engineering differs from prompt engineering mainly because it…', options: ['Only changes wording', 'Decides all the information in the window: retrieval, history, tools, memory and results', 'Requires fine-tuning', 'Only applies to images'], answer: 1, explain: 'It manages the whole information environment, especially across many steps.'},
+    {q: 'Why deduplicate retrieved passages before adding them?', options: ['Duplicates improve accuracy', 'They waste budget and over-weight one source', 'APIs reject duplicates', 'To change the temperature'], answer: 1, explain: 'Each duplicate costs tokens without adding information.'},
+    {q: 'Which layout makes prompt caching effective?', options: ['Changing content first, stable content last', 'Stable content (tools, system prompt, reference docs) first, changing content last', 'Random order each time', 'A timestamp at the very top'], answer: 1, explain: 'Caches match identical prefixes.'},
+    {q: 'A good conversation summary for a support bot must keep…', options: ['Greetings', 'Order IDs, amounts, dates, commitments and open questions', 'Only the last word', 'The model\'s reasoning'], answer: 1, explain: 'These details are needed later and easily lost in generic summaries.'},
+    {q: 'The "isolate" strategy means…', options: ['Deleting the system prompt', 'Running sub-tasks in separate contexts (e.g. sub-agents) and passing back summaries', 'Using one huge context for everything', 'Disabling tools'], answer: 1, explain: 'Separate windows keep each context focused.'},
+  ]}
+/>

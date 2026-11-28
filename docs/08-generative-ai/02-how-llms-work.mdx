@@ -1,0 +1,303 @@
+---
+title: "How LLMs Work"
+sidebar_label: "8.2 · How LLMs Work"
+hide_title: true
+part: 8
+module: "8.2"
+level: Advanced
+time: "130 min"
+sources: [agentic, extra]
+description: "Inside a large language model: the generation loop, why tokenization explains odd failures with spelling and numbers, logits and sampling (temperature, top-k, top-p) computed by hand, pretraining compute and scaling laws, post-training (instruction tuning, preference optimisation, reasoning), and inference engineering — weights memory, quantisation, KV caches, mixture-of-experts, long context and hallucination."
+goals:
+  - 'Trace the **generation loop** from prompt tokens to output text'
+  - 'Explain odd LLM failures through **tokenization**'
+  - 'Control generation with **temperature, top-k and top-p**'
+  - 'Estimate **training compute**, **GPU memory** and **KV-cache** size'
+  - 'Describe **post-training**, reasoning models, long-context limits and why models **hallucinate**'
+---
+
+## 🔁 The generation loop
+
+Every LLM response is produced one token at a time:
+
+```mermaid
+flowchart LR
+  P["prompt text"] --> T["tokenizer<br/>text → token IDs"]
+  T --> M["Transformer<br/>(7.6)"]
+  M --> L["logits<br/>one score per vocabulary token"]
+  L --> S["sampling<br/>temperature · top-k · top-p"]
+  S --> N["next token"]
+  N -- "append and repeat until a stop token or max_tokens" --> M
+  N --> D["detokenizer → streamed text"]
+```
+
+Two phases matter for speed and cost: **prefill** processes the whole prompt in parallel (fast per token), and **decode** generates output tokens one by one (each needs a full pass through the model). That's why providers price **output tokens** several times higher than input tokens.
+
+## 🧩 Tokens explain strange failures
+
+Models never see letters or digits directly — only token IDs (7.3). We train a small byte-level BPE tokenizer again and look at a few inputs:
+
+```python title="tokens.py" run
+import numpy as np
+import pandas as pd
+from nltk.corpus import reuters, gutenberg
+from tokenizers import Tokenizer, models, trainers, pre_tokenizers, decoders
+
+tok = Tokenizer(models.BPE())
+tok.pre_tokenizer = pre_tokenizers.ByteLevel(add_prefix_space=False)
+tok.decoder = decoders.ByteLevel()
+tok.train_from_iterator([reuters.raw(f) for f in reuters.fileids()] + [gutenberg.raw(f) for f in gutenberg.fileids()],
+                        trainers.BpeTrainer(vocab_size=8000, initial_alphabet=pre_tokenizers.ByteLevel.alphabet()))
+
+for text in ["strawberry", " strawberry", "Strawberry", "STRAWBERRY", "1234567", "3.14159", "27/11/2026"]:
+    pieces = [p.replace("Ġ", "␣") for p in tok.encode(text).tokens]
+    print(f"{text!r:15} → {len(pieces)} tokens: {pieces}")
+```
+{/* output:start */}
+```output
+'strawberry'    → 4 tokens: ['stra', 'w', 'ber', 'ry']
+' strawberry'   → 4 tokens: ['␣stra', 'w', 'ber', 'ry']
+'Strawberry'    → 5 tokens: ['St', 'ra', 'w', 'ber', 'ry']
+'STRAWBERRY'    → 5 tokens: ['S', 'TR', 'AW', 'BER', 'RY']
+'1234567'       → 4 tokens: ['12', '34', '56', '7']
+'3.14159'       → 5 tokens: ['3', '.', '14', '15', '9']
+'27/11/2026'    → 6 tokens: ['27', '/', '11', '/', '20', '26']
+```
+{/* output:end */}
+
+- "How many r's in strawberry?" is hard because the model sees a few multi-letter chunks, not ten letters — it must have *learned* the spelling of each chunk.
+- The same word with a leading space, a capital or in all caps becomes **different tokens** with different statistics.
+- Numbers split into arbitrary chunks, so digit-by-digit arithmetic isn't natural; modern tokenizers often split numbers into single digits or groups of three to help, and models are best given a **calculator or code tool** for exact maths.
+
+## 🎲 From logits to the next token
+
+The model's last layer outputs a **logit** (an unnormalised score) for every token in the vocabulary. **Softmax with temperature** $T$ turns logits $z_i$ into probabilities:
+
+$$
+p_i = \frac{\exp(z_i / T)}{\sum_j \exp(z_j / T)}
+$$
+
+Below, a hand-made set of logits stands in for a model's output after the prompt *"The best time to visit Ooty is in"* (illustrative numbers, not from a real model):
+
+```python title="temperature.py" run caption="The same logits turned into probabilities at four temperatures"
+import matplotlib.pyplot as plt
+
+candidates = [" April", " May", " summer", " October", " March", " the", " winter", " December"]
+logits = np.array([3.1, 2.9, 2.2, 1.6, 1.4, 0.9, 0.3, -0.5])
+
+def softmax(z, T=1.0):
+    e = np.exp((z - z.max()) / T)
+    return e / e.sum()
+
+fig, axes = plt.subplots(1, 4, figsize=(15, 3.4), sharey=True)
+for ax, T in zip(axes, [0.2, 0.7, 1.0, 1.5]):
+    p = softmax(logits, T)
+    ax.bar(range(len(p)), p, color="#7c3aed")
+    ax.set_xticks(range(len(p)))
+    ax.set_xticklabels([c.strip() for c in candidates], rotation=60, fontsize=9)
+    ax.set_title(f"T = {T}  ·  top token {p.max():.0%}")
+axes[0].set_ylabel("probability")
+plt.tight_layout()
+plt.show()
+```
+{/* output:start */}
+<Figure src="/img/generated/08-generative-ai-02-how-llms-work/fig-01.png" caption="The same logits turned into probabilities at four temperatures" />
+{/* output:end */}
+
+Low temperature sharpens the distribution towards the top choice (focused, repeatable); high temperature flattens it (varied, eventually incoherent). $T \to 0$ becomes **greedy decoding** — always the top token.
+
+**Top-k** keeps only the $k$ most likely tokens; **top-p (nucleus)** keeps the smallest set whose probabilities add up to $p$, so the number of candidates adapts to how confident the model is:
+
+```python title="top_k_top_p.py" run
+def top_k_filter(p, k):
+    keep = np.argsort(p)[::-1][:k]
+    q = np.zeros_like(p)
+    q[keep] = p[keep]
+    return q / q.sum()
+
+def top_p_filter(p, top_p):
+    order = np.argsort(p)[::-1]
+    cumulative = np.cumsum(p[order])
+    cutoff = np.searchsorted(cumulative, top_p) + 1          # smallest prefix reaching top_p
+    q = np.zeros_like(p)
+    q[order[:cutoff]] = p[order[:cutoff]]
+    return q / q.sum()
+
+p = softmax(logits, 1.0)
+table = pd.DataFrame({"T=1.0": p, "top-k (k=3)": top_k_filter(p, 3), "top-p (p=0.8)": top_p_filter(p, 0.8)},
+                     index=[c.strip() for c in candidates]).round(3)
+print(table.to_string())
+
+rng = np.random.default_rng(0)
+for name, dist in [("T=0.7", softmax(logits, 0.7)), ("T=1.5", softmax(logits, 1.5)), ("T=1.5 + top-p 0.8", top_p_filter(softmax(logits, 1.5), 0.8))]:
+    draws = rng.choice(len(candidates), size=1000, p=dist)
+    share = np.bincount(draws, minlength=len(candidates)) / 1000
+    print(f"\n{name:18} 1,000 samples → distinct tokens used: {np.count_nonzero(share)}, "
+          f"'winter'+'December' share: {share[6] + share[7]:.1%}")
+```
+{/* output:start */}
+```output
+          T=1.0  top-k (k=3)  top-p (p=0.8)
+April     0.353        0.449          0.408
+May       0.289        0.368          0.334
+summer    0.144        0.183          0.166
+October   0.079        0.000          0.091
+March     0.065        0.000          0.000
+the       0.039        0.000          0.000
+winter    0.021        0.000          0.000
+December  0.010        0.000          0.000
+
+T=0.7              1,000 samples → distinct tokens used: 8, 'winter'+'December' share: 1.1%
+
+T=1.5              1,000 samples → distinct tokens used: 8, 'winter'+'December' share: 6.8%
+
+T=1.5 + top-p 0.8  1,000 samples → distinct tokens used: 5, 'winter'+'December' share: 0.0%
+```
+{/* output:end */}
+
+| Setting | Typical use |
+|---|---|
+| temperature 0–0.3 | extraction, classification, code, factual Q&A — consistency matters |
+| temperature 0.7–1.0 | conversation, writing, brainstorming |
+| top-p 0.9–0.95 with T ≈ 1 | a common default: varied but cuts off the absurd tail |
+| several samples + vote | self-consistency for reasoning (8.5) |
+
+:::info[Even "temperature 0" can vary]
+Hosted models can return slightly different outputs for identical requests even at temperature 0 (batching and floating-point effects), and some newer models — especially reasoning models — fix or ignore sampling parameters altogether. Design for **robustness to variation**: validate outputs and evaluate on many examples rather than trusting one run.
+:::
+
+## 🏗️ Pretraining and scaling laws
+
+Pretraining minimises next-token cross-entropy over trillions of tokens. Training compute is well approximated by
+
+$$
+C \approx 6 \, N \, D \quad \text{FLOPs}
+$$
+
+for a model with $N$ parameters trained on $D$ tokens (about 2 FLOPs per parameter per token forward, 4 backward). DeepMind's **Chinchilla** study (2022) found that for a fixed compute budget, loss is lowest with roughly **20 training tokens per parameter**. Today's models are deliberately trained far beyond that — a smaller model trained longer is cheaper to *serve* — e.g. Meta trained its 8-billion-parameter Llama 3 on about 15 trillion tokens.
+
+```python title="training_compute.py" run
+GPU_FLOPS = 400e12          # assumed effective throughput per GPU (≈ 40% of a modern accelerator's bf16 peak)
+rows = []
+for name, N, D in [("1B, Chinchilla-optimal", 1e9, 20e9), ("8B, Chinchilla-optimal", 8e9, 160e9),
+                   ("8B, trained on 15T tokens", 8e9, 15e12), ("70B, trained on 15T tokens", 70e9, 15e12),
+                   ("400B, trained on 15T tokens", 400e9, 15e12)]:
+    C = 6 * N * D
+    rows.append({"model": name, "tokens per parameter": round(D / N), "training FLOPs": f"{C:.1e}",
+                 "GPU-days": round(C / GPU_FLOPS / 86_400), "on 1,000 GPUs (days)": round(C / GPU_FLOPS / 86_400 / 1000, 1)})
+pd.DataFrame(rows).set_index("model")
+```
+{/* output:start */}
+<DataFrame data={{"kind": "DataFrame", "columns": ["tokens per parameter", "training FLOPs", "GPU-days", "on 1,000 GPUs (days)"], "index": ["1B, Chinchilla-optimal", "8B, Chinchilla-optimal", "8B, trained on 15T tokens", "70B, trained on 15T tokens", "400B, trained on 15T tokens"], "indexName": "model", "rows": [["20", "1.2e+20", "3", "0.0"], ["20", "7.7e+21", "222", "0.2"], ["1875", "7.2e+23", "20833", "20.8"], ["214", "6.3e+24", "182292", "182.3"], ["38", "3.6e+25", "1041667", "1041.7"]], "shape": [5, 4], "truncated": false}} />
+{/* output:end */}
+
+These rough numbers explain the economics: frontier pretraining needs thousands of accelerators for weeks or months, which is why only a few organisations pretrain frontier models — and why everyone else adapts them.
+
+## 🎓 Post-training: from base model to assistant
+
+<Flow
+  title="Post-training stages"
+  steps={[
+    {icon: '📝', title: 'Supervised fine-tuning', text: 'SFT', detail: 'Train on curated (instruction, ideal response) pairs so the model answers rather than continues text.'},
+    {icon: '⚖️', title: 'Preference optimisation', text: 'RLHF / DPO', detail: 'People (or AI judges guided by written principles) compare responses; the model is optimised towards preferred ones.'},
+    {icon: '🧮', title: 'RL on verifiable tasks', text: 'reasoning', detail: 'Reward correct maths answers and passing code tests; models learn to think step by step before answering.'},
+    {icon: '🛡️', title: 'Safety training', text: 'policies', detail: 'Refuse clearly harmful requests, resist manipulation, stay honest about uncertainty.'},
+  ]}
+/>
+
+- **RLHF** (reinforcement learning from human feedback) trains a reward model on human comparisons, then optimises the LLM against it. **DPO** (direct preference optimisation) skips the separate reward model and learns from preference pairs directly. Anthropic's **Constitutional AI** uses a written set of principles to have AI feedback supplement human feedback.
+- **Reasoning models** produce internal "thinking" tokens before the visible answer. More thinking usually means better results on hard problems at the cost of latency and tokens — many APIs expose this as an **effort** or thinking-budget setting (8.9).
+
+## 💾 Inference engineering: memory, KV cache, MoE
+
+**Weights memory** = parameters × bytes per parameter. **Quantisation** stores weights in fewer bits (8-bit or 4-bit) with a small quality loss, letting bigger models fit on smaller GPUs:
+
+```python title="weights_memory.py" run
+bytes_per_param = {"16-bit (bf16)": 2, "8-bit": 1, "4-bit": 0.5}
+pd.DataFrame({fmt: {f"{n}B": f"{n * 1e9 * b / 1e9:,.0f} GB" for n in (8, 70, 405)} for fmt, b in bytes_per_param.items()})
+```
+{/* output:start */}
+<DataFrame data={{"kind": "DataFrame", "columns": ["16-bit (bf16)", "8-bit", "4-bit"], "index": ["8B", "70B", "405B"], "indexName": "", "rows": [["16 GB", "8 GB", "4 GB"], ["140 GB", "70 GB", "35 GB"], ["810 GB", "405 GB", "202 GB"]], "shape": [3, 3], "truncated": false}} />
+{/* output:end */}
+
+An 8B model fits on one consumer GPU at 4-bit; a 70B model needs a large data-centre GPU (or several) even quantised.
+
+During decoding, the model would recompute attention keys and values for every earlier token at every step. Instead it stores them: the **KV cache**. Its size grows linearly with context length:
+
+$$
+\text{KV bytes per token} = 2 \times \text{layers} \times \text{KV heads} \times \text{head dim} \times \text{bytes}
+$$
+
+```python title="kv_cache.py" run caption="KV-cache memory for one sequence at 16-bit precision, for two Llama-3-style configurations"
+configs = {"8B (32 layers, 8 KV heads × 128)": (32, 8, 128), "70B (80 layers, 8 KV heads × 128)": (80, 8, 128)}
+context = np.array([4_096, 16_384, 32_768, 65_536, 131_072])
+fig, ax = plt.subplots(figsize=(8.5, 3.8))
+for (name, (layers, kv_heads, head_dim)), color in zip(configs.items(), ["#0891b2", "#dc2626"]):
+    per_token = 2 * layers * kv_heads * head_dim * 2                  # K and V, 2 bytes each
+    gib = per_token * context / 2**30
+    print(f"{name}: {per_token / 1024:.0f} KiB per token → {gib[-1]:.0f} GiB at {context[-1]:,} tokens")
+    ax.plot(context / 1000, gib, marker="o", lw=2, color=color, label=name)
+ax.set(xlabel="context length (thousands of tokens)", ylabel="KV cache (GiB)")
+ax.legend()
+plt.tight_layout()
+plt.show()
+```
+{/* output:start */}
+```output
+8B (32 layers, 8 KV heads × 128): 128 KiB per token → 16 GiB at 131,072 tokens
+70B (80 layers, 8 KV heads × 128): 320 KiB per token → 40 GiB at 131,072 tokens
+```
+<Figure src="/img/generated/08-generative-ai-02-how-llms-work/fig-02.png" caption="KV-cache memory for one sequence at 16-bit precision, for two Llama-3-style configurations" />
+{/* output:end */}
+
+A single 128k-token conversation needs about as much memory for its KV cache (16 GiB) as the 8B model's own 16-bit weights — and a server handles many conversations at once. Serving systems fight this with **grouped-query attention** (several query heads share one KV head — the "8 KV heads" above instead of 32 or 64), **paged** cache allocation (vLLM), cache quantisation and **prompt caching**, which reuses the computed prefix of repeated prompts across requests — the reason providers discount cached input tokens heavily (8.6, 8.9).
+
+**Mixture-of-experts (MoE)** models replace each feed-forward layer with many "expert" networks and route each token to only a few. A model can have hundreds of billions of **total** parameters but use only a fraction **per token** — near big-model quality at closer to small-model compute, though all experts must still fit in memory.
+
+## 📏 Long context and its limits
+
+Context windows have grown from a few thousand tokens to a million or more. But a bigger window isn't free or perfect:
+
+- **Cost and latency** grow with every token you send — on every request.
+- **Retrieval quality can drop** in the middle of very long inputs: the 2023 study "Lost in the Middle" found models used information at the start and end of long contexts better than in the middle. Newer models are much better, but relevance still beats volume.
+- **Distractors hurt**: irrelevant but similar text can mislead the model.
+
+Hence **context engineering** (8.6): select, order and compress what goes in.
+
+## 🌀 Why models hallucinate
+
+Pretraining rewards producing **plausible continuations**, not true ones; the model has no built-in lookup table of facts, and an answer that "sounds right" is often what the training objective favoured. Hallucinations are most likely for rare facts, precise numbers, citations, recent events and questions outside the context. Reduce them by:
+
+- putting the needed facts **in the context** (RAG) and asking the model to answer **only** from them, with citations;
+- explicitly allowing "I don't know" — and rewarding it in your evaluations;
+- using **tools** for lookups and calculations;
+- **verifying** critical outputs automatically (schemas, tests, cross-checks) or with people.
+
+:::lab
+1. Tokenize the same sentence in English, Tamil and Hindi with the tokenizer above and with the one from 7.3. Compare token counts.
+2. Change the toy logits so the model is very confident (one logit far above the rest). How many tokens survive top-p 0.9 now?
+3. Use the compute formula: how many GPU-days would a 3B model trained on 3 trillion tokens need under the same assumptions?
+4. Compute the KV cache for a 405B-style model (126 layers, 8 KV heads, head dimension 128) at 128k tokens.
+:::
+
+## ✅ Recap
+
+:::recap
+- Generation = tokenize → Transformer → logits → **sample** → append → repeat; **prefill** is parallel, **decode** is sequential (output tokens cost more).
+- Tokenization explains failures with **spelling, capitals and numbers**; give models tools for exact work.
+- **Temperature** sharpens or flattens the distribution; **top-k/top-p** cut off the tail.
+- Training compute ≈ **6·N·D**; Chinchilla-optimal ≈ 20 tokens/parameter, but modern models train far longer for cheaper inference.
+- **Post-training**: SFT → preference optimisation (RLHF/DPO/Constitutional AI) → RL for reasoning → safety.
+- Memory: weights = parameters × bytes (quantise to shrink); **KV cache** grows with context; **MoE** decouples total and active parameters.
+- Long context is costly and imperfect; hallucinations come from plausibility-driven training → ground, cite, verify.
+:::
+
+<Quiz
+  questions={[
+    {q: 'Why do APIs usually price output tokens higher than input tokens?', options: ['Output tokens are longer', 'Each output token needs its own sequential forward pass (decode), while input is processed in parallel', 'Input tokens are cached for free', 'Output tokens use a different model'], answer: 1, explain: 'Prefill is parallel; decode is token-by-token.'},
+    {q: 'Lowering the temperature towards 0…', options: ['Makes outputs more random', 'Concentrates probability on the top tokens, approaching greedy decoding', 'Shortens the context window', 'Disables the tokenizer'], answer: 1, explain: 'Dividing logits by a small T sharpens the softmax.'},
+    {q: 'Top-p (nucleus) sampling keeps…', options: ['Exactly p tokens', 'The smallest set of most-likely tokens whose probabilities sum to at least p', 'Tokens with probability above p', 'Only punctuation'], answer: 1, explain: 'The candidate set adapts to the model\'s confidence.'},
+    {q: 'Roughly how many FLOPs does training a 10B-parameter model on 1 trillion tokens take?', options: ['6 × 10²²', '6 × 10¹²', '10²²', '6 × 10³⁰'], answer: 0, explain: '6 × 10¹⁰ × 10¹² = 6 × 10²².'},
+    {q: 'What does the KV cache store?', options: ['Model weights', 'Attention keys and values for previous tokens so they are not recomputed during decoding', 'The tokenizer vocabulary', 'User passwords'], answer: 1, explain: 'It grows linearly with context length and can dominate memory for long contexts.'},
+  ]}
+/>
