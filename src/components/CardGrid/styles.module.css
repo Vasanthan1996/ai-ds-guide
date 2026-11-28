@@ -1,0 +1,61 @@
+.grid {
+  display: grid;
+  gap: 0.9rem;
+  margin: 1.2rem 0 1.8rem;
+}
+.card {
+  --c: var(--part-color);
+  position: relative;
+  padding: 1rem 1rem 0.9rem;
+  border-radius: 16px;
+  background: linear-gradient(170deg, color-mix(in srgb, var(--c) 10%, var(--card-bg)), var(--card-bg) 65%);
+  border: 1px solid color-mix(in srgb, var(--c) 30%, var(--card-border));
+  border-top: 5px solid var(--c);
+  box-shadow: var(--soft-shadow);
+  break-inside: avoid;
+}
+.top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+}
+.icon {
+  font-size: 1.9rem;
+  line-height: 1;
+}
+.tag {
+  font-size: 0.68rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: color-mix(in srgb, var(--c) 85%, black);
+  background: color-mix(in srgb, var(--c) 16%, transparent);
+  padding: 0.15rem 0.5rem;
+  border-radius: 999px;
+}
+[data-theme='dark'] .tag {
+  color: color-mix(in srgb, var(--c) 45%, white);
+}
+.title {
+  margin-top: 0.55rem;
+  font-weight: 800;
+  font-size: 1rem;
+  color: color-mix(in srgb, var(--c) 70%, var(--ifm-heading-color));
+}
+[data-theme='dark'] .title {
+  color: color-mix(in srgb, var(--c) 40%, white);
+}
+.text {
+  margin-top: 0.3rem;
+  font-size: 0.88rem;
+  color: var(--ifm-font-color-base);
+  line-height: 1.5;
+}
+.items {
+  margin: 0.45rem 0 0;
+  padding-left: 1.1rem;
+  font-size: 0.85rem;
+}
+.items li {
+  margin-bottom: 0.15rem;
+}

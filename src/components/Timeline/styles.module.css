@@ -1,0 +1,90 @@
+.timeline {
+  position: relative;
+  margin: 1.5rem 0 2rem;
+  padding: 0.5rem 0;
+}
+.timeline::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  width: 4px;
+  transform: translateX(-50%);
+  border-radius: 4px;
+  background: linear-gradient(180deg, var(--part-color), var(--part-color2));
+}
+.item {
+  position: relative;
+  width: 50%;
+  padding: 0.5rem 2.2rem;
+  break-inside: avoid;
+}
+.left {
+  left: 0;
+  text-align: right;
+}
+.right {
+  left: 50%;
+}
+.dot {
+  position: absolute;
+  top: 0.9rem;
+  width: 2.3rem;
+  height: 2.3rem;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 1.1rem;
+  background: var(--card-bg);
+  border: 3px solid var(--part-color);
+  z-index: 1;
+}
+.left .dot {
+  right: -1.15rem;
+}
+.right .dot {
+  left: -1.15rem;
+}
+.card {
+  padding: 0.7rem 0.9rem;
+  border-radius: 14px;
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+  box-shadow: var(--soft-shadow);
+}
+.year {
+  display: inline-block;
+  font-size: 0.75rem;
+  font-weight: 900;
+  color: #fff;
+  padding: 0.1rem 0.55rem;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--part-color), var(--part-color2));
+}
+.title {
+  font-weight: 800;
+  margin-top: 0.3rem;
+}
+.text {
+  font-size: 0.86rem;
+  color: var(--muted);
+}
+@media (max-width: 700px) {
+  .timeline::before {
+    left: 1.2rem;
+  }
+  .item,
+  .right,
+  .left {
+    width: 100%;
+    left: 0;
+    text-align: left;
+    padding: 0.5rem 0 0.5rem 3.2rem;
+  }
+  .left .dot,
+  .right .dot {
+    left: 0.05rem;
+    right: auto;
+  }
+}

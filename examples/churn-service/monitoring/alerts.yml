@@ -1,0 +1,13 @@
+groups:
+  - name: churn-api
+    rules:
+      - alert: HighPredictLatency
+        expr: histogram_quantile(0.95, rate(churn_predict_latency_seconds_bucket[5m])) > 0.25
+        for: 10m
+        labels: {severity: warning}
+        annotations: {summary: "p95 prediction latency above 250 ms"}
+      - alert: ChurnRateShift
+        expr: sum(rate(churn_predictions_total{outcome="churn"}[1h])) / sum(rate(churn_predictions_total[1h])) > 0.45
+        for: 1h
+        labels: {severity: warning}
+        annotations: {summary: "share of predicted churners unusually high — check for drift (12.8)"}

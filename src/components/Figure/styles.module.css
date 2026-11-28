@@ -1,0 +1,37 @@
+.figure {
+  margin: -0.4rem 0 1.8rem;
+  text-align: center;
+  break-inside: avoid;
+}
+.img {
+  cursor: zoom-in;
+  max-width: 100%;
+  border-radius: 14px;
+  border: 1px solid var(--card-border);
+  background: #fff;
+  padding: 0.4rem;
+  box-shadow: var(--soft-shadow);
+}
+.caption {
+  margin-top: 0.45rem;
+  font-size: 0.85rem;
+  color: var(--muted);
+  font-style: italic;
+}
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  background: rgba(2, 6, 23, 0.85);
+  cursor: zoom-out;
+  padding: 2rem;
+}
+.overlay img {
+  max-width: 95vw;
+  max-height: 90vh;
+  background: #fff;
+  border-radius: 12px;
+  padding: 0.5rem;
+}

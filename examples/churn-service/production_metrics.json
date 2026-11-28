@@ -1,0 +1,1 @@
+{"model_version": "1.0.0", "model_type": "logreg", "roc_auc": 0.8573, "pr_auc": 0.6441}

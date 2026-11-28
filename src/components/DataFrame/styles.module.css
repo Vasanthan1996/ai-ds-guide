@@ -1,0 +1,83 @@
+.wrap {
+  margin: -0.9rem 0 1.6rem;
+  border-radius: 0 0 12px 12px;
+  border: 1px solid #10b98155;
+  border-top: 2px dashed #10b981;
+  background: var(--card-bg);
+  overflow: hidden;
+  break-inside: avoid;
+}
+.label {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #059669;
+  background: color-mix(in srgb, #10b981 10%, var(--card-bg));
+  padding: 0.35rem 0.8rem;
+}
+.scroller {
+  overflow-x: auto;
+}
+.table {
+  display: table !important;
+  width: auto !important;
+  min-width: 40%;
+  margin: 0 !important;
+  border: none !important;
+  box-shadow: none !important;
+  border-radius: 0 !important;
+  font-family: var(--ifm-font-family-monospace);
+  font-size: 0.8rem !important;
+}
+.table thead tr {
+  background: transparent !important;
+}
+.table thead th {
+  color: var(--ifm-heading-color) !important;
+  background: color-mix(in srgb, #10b981 6%, var(--card-bg));
+  border-bottom: 2px solid #10b98166 !important;
+  text-align: right;
+  padding: 0.35rem 0.8rem !important;
+  white-space: nowrap;
+}
+.table td {
+  text-align: right;
+  padding: 0.3rem 0.8rem !important;
+  white-space: nowrap;
+  border-top: 1px solid var(--card-border) !important;
+}
+.table tbody tr:nth-child(2n) {
+  background: color-mix(in srgb, #10b981 4%, var(--card-bg)) !important;
+}
+.idx {
+  text-align: left !important;
+  color: var(--muted);
+  font-weight: 700;
+  background: color-mix(in srgb, #10b981 6%, var(--card-bg));
+  border-top: 1px solid var(--card-border);
+  padding: 0.3rem 0.8rem !important;
+}
+.na {
+  color: #dc2626;
+  font-style: italic;
+}
+
+/* In PDFs there is no horizontal scrolling: let wide tables wrap instead of being cut off */
+@media print {
+  .scroller {
+    overflow: visible;
+  }
+  .table {
+    width: 100% !important;
+    font-size: 0.68rem !important;
+  }
+  .table thead th,
+  .table td {
+    white-space: normal;
+    overflow-wrap: break-word;
+    padding: 0.25rem 0.45rem !important;
+  }
+}

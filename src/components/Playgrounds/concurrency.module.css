@@ -1,0 +1,60 @@
+.chart {
+  position: relative;
+  padding: 0.4rem 0 1.6rem;
+}
+.lane {
+  display: grid;
+  grid-template-columns: 11.5rem 1fr;
+  align-items: center;
+  gap: 0.6rem;
+  margin-bottom: 0.5rem;
+}
+@media (max-width: 600px) {
+  .lane {
+    grid-template-columns: 1fr;
+  }
+}
+.task {
+  font-family: var(--ifm-font-family-monospace);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+.track {
+  position: relative;
+  height: 1.5rem;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--part-color) 6%, transparent);
+}
+.ghost {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border: 2px dashed;
+  border-radius: 8px;
+  opacity: 0.5;
+}
+.bar {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 8px;
+}
+.axis {
+  position: absolute;
+  left: 12.1rem;
+  right: 0;
+  bottom: 0;
+  height: 1.2rem;
+}
+@media (max-width: 600px) {
+  .axis {
+    left: 0;
+  }
+}
+.axis span {
+  position: absolute;
+  transform: translateX(-50%);
+  font-size: 0.7rem;
+  color: var(--muted);
+  font-family: var(--ifm-font-family-monospace);
+}

@@ -1,0 +1,106 @@
+{
+  "part-00-orientation.pdf": {
+    "pages": 29,
+    "sizeMB": 1.7,
+    "updated": "2026-11-27"
+  },
+  "part-01-python.pdf": {
+    "pages": 167,
+    "sizeMB": 8.4,
+    "updated": "2026-11-27"
+  },
+  "ai-ds-mastery-complete.pdf": {
+    "pages": 1546,
+    "sizeMB": 78.6,
+    "updated": "2026-11-27",
+    "parts": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15
+    ],
+    "hosted": false
+  },
+  "part-02-sql-server.pdf": {
+    "pages": 119,
+    "sizeMB": 6.3,
+    "updated": "2026-11-27"
+  },
+  "part-03-math-stats.pdf": {
+    "pages": 61,
+    "sizeMB": 3,
+    "updated": "2026-11-27"
+  },
+  "part-04-data-preprocessing.pdf": {
+    "pages": 114,
+    "sizeMB": 6.1,
+    "updated": "2026-11-27"
+  },
+  "part-05-machine-learning.pdf": {
+    "pages": 149,
+    "sizeMB": 9.1,
+    "updated": "2026-11-27"
+  },
+  "part-06-deep-learning.pdf": {
+    "pages": 137,
+    "sizeMB": 9.6,
+    "updated": "2026-11-27"
+  },
+  "part-07-nlp.pdf": {
+    "pages": 91,
+    "sizeMB": 4.4,
+    "updated": "2026-11-27"
+  },
+  "part-08-generative-ai.pdf": {
+    "pages": 102,
+    "sizeMB": 4.7,
+    "updated": "2026-11-27"
+  },
+  "part-09-llm-apps-rag.pdf": {
+    "pages": 120,
+    "sizeMB": 5.1,
+    "updated": "2026-11-27"
+  },
+  "part-10-agentic-ai.pdf": {
+    "pages": 177,
+    "sizeMB": 7.1,
+    "updated": "2026-11-27"
+  },
+  "part-11-no-code-automation.pdf": {
+    "pages": 36,
+    "sizeMB": 2,
+    "updated": "2026-11-27"
+  },
+  "part-12-mlops-llmops.pdf": {
+    "pages": 109,
+    "sizeMB": 5.2,
+    "updated": "2026-11-27"
+  },
+  "part-13-ai-assisted-dev.pdf": {
+    "pages": 50,
+    "sizeMB": 2.3,
+    "updated": "2026-11-27"
+  },
+  "part-14-projects-capstone.pdf": {
+    "pages": 39,
+    "sizeMB": 2,
+    "updated": "2026-11-27"
+  },
+  "part-15-appendices.pdf": {
+    "pages": 46,
+    "sizeMB": 1.8,
+    "updated": "2026-11-27"
+  }
+}

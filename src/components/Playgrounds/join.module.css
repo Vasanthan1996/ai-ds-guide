@@ -1,0 +1,61 @@
+.tables {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.2rem;
+  justify-content: center;
+  margin-bottom: 0.8rem;
+}
+.t {
+  display: table !important;
+  width: auto !important;
+  margin: 0 auto 0.6rem !important;
+  box-shadow: none !important;
+  font-family: var(--ifm-font-family-monospace);
+  font-size: 0.8rem !important;
+  border-radius: 10px !important;
+}
+.t thead tr {
+  background: #334155 !important;
+}
+.t th,
+.t td {
+  padding: 0.3rem 0.7rem !important;
+  text-align: center;
+}
+.result {
+  min-width: 60%;
+}
+.both {
+  background: color-mix(in srgb, #22c55e 16%, var(--card-bg)) !important;
+}
+.leftOnly {
+  background: color-mix(in srgb, #3b82f6 16%, var(--card-bg)) !important;
+}
+.rightOnly {
+  background: color-mix(in srgb, #ec4899 16%, var(--card-bg)) !important;
+}
+.null {
+  color: #dc2626;
+  font-style: italic;
+  font-weight: 700;
+}
+.code {
+  max-width: 520px;
+  margin: 0 auto 0.8rem;
+  font-size: 0.8rem;
+  background: #282c34 !important;
+  color: #e5e7eb;
+  border-radius: 10px;
+}
+.legendBoth {
+  color: #16a34a;
+  font-weight: 700;
+}
+.legendLeft {
+  color: #2563eb;
+  font-weight: 700;
+}
+.legendRight {
+  color: #db2777;
+  font-weight: 700;
+}
