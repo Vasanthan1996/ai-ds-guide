@@ -1,0 +1,45 @@
+---
+title: "Math & Statistics for ML"
+sidebar_label: "📍 Part 3 Overview"
+hide_title: true
+part: 3
+description: "The maths that machine learning actually uses — descriptive statistics, probability and distributions, correlation and hypothesis testing, and the linear algebra and calculus behind every model — all taught with runnable Python."
+---
+
+<PartOverview part={3} />
+
+## 📐 Why maths — and how much do you really need?
+
+You don't need a maths degree to build ML systems, but you **do** need to understand what your tools are doing. Every model in this guide is built from a handful of ideas: **averages and spread**, **probability**, **vectors and matrices**, and **derivatives**. This part teaches exactly those ideas — with code instead of proofs.
+
+:::analogy[Maths is the dashboard, not the engine]
+You can drive a car without building an engine, but you must read the dashboard: speed, fuel, warning lights. Statistics and linear algebra are the dashboard of ML — they tell you **whether your data is healthy, whether a result is real, and why training went wrong**.
+:::
+
+## 🗺️ Where each idea shows up later
+
+| Concept (this part) | Where you'll use it |
+|---|---|
+| Mean, median, standard deviation, IQR | EDA (4.1), outlier handling (4.3), feature scaling (4.5) |
+| z-scores, the normal distribution | Standardisation (4.5), anomaly detection (5.11) |
+| Probability, Bayes' theorem | Naive Bayes (5.5), classification thresholds (5.6), LLM sampling (8.x) |
+| Distributions & the Central Limit Theorem | A/B tests, confidence intervals, model monitoring (12.x) |
+| Correlation, VIF | Feature selection (4.7), multicollinearity in regression (5.2) |
+| Hypothesis tests, p-values | A/B testing, data-drift tests (12.x) |
+| Vectors, dot products, cosine similarity | Neural networks (6.1), embeddings & RAG (9.x) |
+| Matrices, eigenvectors | Linear regression (5.2), PCA (4.9) |
+| Derivatives, gradients, chain rule | Gradient descent (5.2), backpropagation (6.2), optimisers (6.3) |
+
+<Flow
+  title="🧭 How the four modules fit together"
+  steps={[
+    {icon: '📊', title: '3.1 Describe', text: 'summarise data', detail: 'Centre, spread, shape and position of a single variable — the first thing you do with any new dataset.'},
+    {icon: '🎲', title: '3.2 Model uncertainty', text: 'probability', detail: 'Probability rules, Bayes\' theorem, common distributions and the Central Limit Theorem.'},
+    {icon: '🔬', title: '3.3 Infer', text: 'relationships & tests', detail: 'Correlation between variables, confidence intervals and hypothesis tests — is an effect real or noise?'},
+    {icon: '🧮', title: '3.4 Compute', text: 'vectors & gradients', detail: 'The linear algebra and calculus that every ML model runs on, ending with gradient descent from scratch.'},
+  ]}
+/>
+
+:::tip[How to study this part]
+Run every code block and **change the numbers**. Statistics becomes intuitive the moment you see a mean jump when you add one outlier, or a p-value shrink when you add more data.
+:::

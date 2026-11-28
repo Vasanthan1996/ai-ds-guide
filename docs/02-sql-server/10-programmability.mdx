@@ -1,0 +1,273 @@
+---
+title: "Views, Procedures, Functions & Transactions"
+sidebar_label: "2.10 · Views, Procedures & Transactions"
+hide_title: true
+part: 2
+module: "2.10"
+level: Advanced
+time: "100 min"
+sources: [extra]
+description: "Package logic inside SQL Server: variables and control flow, views, stored procedures with parameters, scalar and table-valued functions, triggers, transactions with ACID guarantees, and TRY…CATCH error handling."
+goals:
+  - 'Use **variables, IF/ELSE and WHILE** in T-SQL batches'
+  - 'Encapsulate queries in **views**'
+  - 'Write **stored procedures** with input/output parameters and call them with `EXEC`'
+  - 'Create **scalar** and **inline table-valued functions**'
+  - 'Explain **ACID**, use `BEGIN TRAN / COMMIT / ROLLBACK`, and handle errors with **TRY…CATCH**'
+  - 'Know when (not) to use **triggers**'
+---
+
+## 🧮 Variables and control flow
+
+```sql title="variables.sql"
+DECLARE @MinSalary DECIMAL(10, 2) = 100000;        -- declare + initialise
+DECLARE @Headcount INT;
+
+SELECT @Headcount = COUNT(*) FROM dbo.Employees WHERE Salary >= @MinSalary;   -- assign from a query
+
+IF @Headcount > 5
+    PRINT CONCAT('Large senior team: ', @Headcount);
+ELSE
+    PRINT CONCAT('Senior employees: ', @Headcount);   -- → Senior employees: 5
+
+DECLARE @i INT = 1;
+WHILE @i <= 3
+BEGIN
+    PRINT CONCAT('Iteration ', @i);
+    SET @i += 1;
+END;
+```
+
+:::tip[Think in sets, not loops]
+`WHILE` loops and cursors process one row at a time and are usually **10–100× slower** than a single set-based `UPDATE`/`INSERT … SELECT`. Use loops for administration tasks (batching huge deletes, iterating over databases), not for row-by-row business logic.
+:::
+
+## 🪟 Views — saved queries
+
+A **view** is a named `SELECT`. It hides join complexity, gives analysts a stable interface, and lets you grant access to a view without exposing the base tables.
+
+```sql title="create_view.sql" run
+CREATE VIEW dbo.vOrderSummary AS
+SELECT o.OrderID,
+       o.OrderDate,
+       o.Status,
+       c.FullName AS Customer,
+       c.Segment,
+       CAST(SUM(oi.Quantity * oi.UnitPrice * (1 - oi.Discount)) AS DECIMAL(12, 2)) AS OrderTotal,
+       SUM(oi.Quantity) AS Units
+FROM dbo.Orders AS o
+JOIN dbo.Customers AS c ON c.CustomerID = o.CustomerID
+JOIN dbo.OrderItems AS oi ON oi.OrderID = o.OrderID
+GROUP BY o.OrderID, o.OrderDate, o.Status, c.FullName, c.Segment;
+```
+{/* output:start */}
+<SqlResult data={{"sets": [], "messages": ["Commands completed successfully."]}} />
+{/* output:end */}
+
+```sql title="use_view.sql" run
+SELECT Segment, COUNT(*) AS Orders, SUM(OrderTotal) AS Revenue
+FROM dbo.vOrderSummary                         -- query it like a table
+WHERE Status = 'Delivered'
+GROUP BY Segment
+ORDER BY Revenue DESC;
+```
+{/* output:start */}
+<SqlResult data={{"sets": [{"columns": ["Segment", "Orders", "Revenue"], "rows": [["Corporate", "3", "441265.15"], ["Consumer", "3", "82196.00"], ["Small Business", "1", "6022.00"]], "total": 3}], "messages": ["(3 rows affected)"]}} />
+{/* output:end */}
+
+| | View | Table |
+|---|---|---|
+| Stores data? | ❌ (stores the query) — except *indexed views* | ✅ |
+| Always up to date? | ✅ computed when queried | — |
+| Typical use | reporting layer, security, simplifying joins | storage |
+| Change it | `CREATE OR ALTER VIEW …` | `ALTER TABLE …` |
+
+## ⚙️ Stored procedures
+
+A **stored procedure** is a saved, parameterised batch of T-SQL — the standard way applications and ETL jobs call database logic.
+
+```sql title="create_procedure.sql"
+CREATE OR ALTER PROCEDURE dbo.usp_GetCustomerOrders
+    @CustomerID INT,
+    @FromDate   DATE = '2025-01-01',            -- optional parameter with default
+    @OrderCount INT OUTPUT                       -- output parameter
+AS
+BEGIN
+    SET NOCOUNT ON;                              -- suppress "(n rows affected)" chatter
+
+    IF NOT EXISTS (SELECT 1 FROM dbo.Customers WHERE CustomerID = @CustomerID)
+        THROW 50001, 'Customer not found.', 1;   -- raise a custom error
+
+    SELECT OrderID, OrderDate, Status, OrderTotal
+    FROM dbo.vOrderSummary
+    WHERE OrderID IN (SELECT OrderID FROM dbo.Orders WHERE CustomerID = @CustomerID)
+      AND OrderDate >= @FromDate
+    ORDER BY OrderDate;
+
+    SELECT @OrderCount = COUNT(*)
+    FROM dbo.Orders
+    WHERE CustomerID = @CustomerID AND OrderDate >= @FromDate;
+END;
+GO
+
+DECLARE @n INT;
+EXEC dbo.usp_GetCustomerOrders @CustomerID = 1, @OrderCount = @n OUTPUT;
+SELECT @n AS OrdersFound;          -- 3 for Asha Reddy
+```
+
+<CardGrid
+  cards={[
+    {icon: '♻️', title: 'Reusable', text: 'One tested piece of logic used by apps, reports and jobs.', color: '#16a34a'},
+    {icon: '🔐', title: 'Secure', text: 'Grant EXECUTE on the procedure without granting table access; parameters prevent SQL injection.', color: '#dc2626'},
+    {icon: '⚡', title: 'Fast', text: 'Execution plans are cached and reused.', color: '#2563eb'},
+    {icon: '🧩', title: 'Maintainable', text: 'Change logic in one place without redeploying applications.', color: '#7c3aed'},
+  ]}
+/>
+
+## 🧩 User-defined functions
+
+```sql title="functions.sql"
+-- Scalar function: returns ONE value
+CREATE OR ALTER FUNCTION dbo.fn_NetAmount (@Qty INT, @Price DECIMAL(10, 2), @Discount DECIMAL(4, 2))
+RETURNS DECIMAL(12, 2)
+AS
+BEGIN
+    RETURN CAST(@Qty * @Price * (1 - @Discount) AS DECIMAL(12, 2));
+END;
+GO
+
+-- Inline table-valued function: a parameterised view
+CREATE OR ALTER FUNCTION dbo.fn_TopProducts (@TopN INT)
+RETURNS TABLE
+AS
+RETURN (
+    SELECT TOP (@TopN) p.ProductName, SUM(oi.Quantity) AS Units
+    FROM dbo.OrderItems oi
+    JOIN dbo.Products p ON p.ProductID = oi.ProductID
+    GROUP BY p.ProductName
+    ORDER BY Units DESC
+);
+GO
+
+SELECT OrderID, ProductID, dbo.fn_NetAmount(Quantity, UnitPrice, Discount) AS Net
+FROM dbo.OrderItems WHERE OrderID = 1001;
+
+SELECT * FROM dbo.fn_TopProducts(3);
+```
+
+| | Stored procedure | Scalar function | Inline TVF |
+|---|---|---|---|
+| Called with | `EXEC proc …` | inside expressions | `FROM fn(…)` |
+| Can modify data | ✅ | ❌ | ❌ |
+| Returns | result sets, output params | one value | a table |
+| Performance note | — | can be slow row-by-row on big tables | inlined like a view — fast |
+
+## 🔁 Transactions and ACID
+
+A **transaction** groups statements so they succeed or fail **together**. Classic example: moving stock between warehouses — the decrement and the increment must both happen, or neither.
+
+<CardGrid
+  min={180}
+  cards={[
+    {icon: '⚛️', title: 'Atomicity', text: 'All or nothing.', color: '#2563eb'},
+    {icon: '✅', title: 'Consistency', text: 'Constraints hold before and after.', color: '#16a34a'},
+    {icon: '🧍', title: 'Isolation', text: 'Concurrent transactions don\'t see each other\'s half-done work.', color: '#ea580c'},
+    {icon: '💾', title: 'Durability', text: 'Committed data survives crashes.', color: '#7c3aed'},
+  ]}
+/>
+
+```sql title="transaction_rollback.sql" run
+BEGIN TRANSACTION;
+
+UPDATE dbo.Products SET UnitPrice = UnitPrice * 0.5 WHERE Category = 'Electronics';   -- oops: 50% off everything
+SELECT ProductName, UnitPrice FROM dbo.Products WHERE Category = 'Electronics' ORDER BY ProductID;
+
+ROLLBACK TRANSACTION;                                -- undo!
+
+SELECT ProductName, UnitPrice FROM dbo.Products WHERE Category = 'Electronics' ORDER BY ProductID;
+```
+{/* output:start */}
+<SqlResult data={{"sets": [{"columns": ["ProductName", "UnitPrice"], "rows": [["Laptop Pro 14", "36000.00"], ["Wireless Mouse", "449.50"], ["Noise-Cancelling Headphones", "4499.50"]], "total": 3}, {"columns": ["ProductName", "UnitPrice"], "rows": [["Laptop Pro 14", "72000.00"], ["Wireless Mouse", "899.00"], ["Noise-Cancelling Headphones", "8999.00"]], "total": 3}], "messages": ["(3 rows affected)", "(3 rows affected)", "(3 rows affected)"]}} />
+{/* output:end */}
+
+## 🛟 Error handling with TRY…CATCH
+
+```sql title="try_catch.sql"
+BEGIN TRY
+    BEGIN TRANSACTION;
+
+    INSERT INTO dbo.Orders (OrderID, CustomerID, EmpID, OrderDate, Status)
+    VALUES (1013, 2, 107, '2025-07-01', 'Placed');
+
+    INSERT INTO dbo.OrderItems (OrderID, ProductID, Quantity, UnitPrice, Discount)
+    VALUES (1013, 99, 1, 500, 0);          -- ❌ product 99 doesn't exist → FK violation
+
+    COMMIT TRANSACTION;
+END TRY
+BEGIN CATCH
+    IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;     -- the order header is rolled back too
+
+    SELECT ERROR_NUMBER()   AS ErrNumber,         -- 547
+           ERROR_MESSAGE()  AS ErrMessage,
+           ERROR_LINE()     AS ErrLine;
+    -- THROW;   -- re-raise to the caller after logging, if appropriate
+END CATCH;
+```
+
+:::mistake[Forgetting to roll back in CATCH]
+If an error happens inside `BEGIN TRAN` and you don't roll back, the transaction stays **open** — holding locks and blocking other users until the connection closes. Always check `@@TRANCOUNT` in the `CATCH` block. Adding `SET XACT_ABORT ON;` at the top of procedures makes SQL Server roll back automatically on most errors.
+:::
+
+## ⚡ Triggers (use sparingly)
+
+A **trigger** runs automatically after `INSERT`, `UPDATE` or `DELETE` — commonly for audit trails:
+
+```sql title="audit_trigger.sql"
+CREATE TABLE dbo.PriceAudit (
+    AuditID   INT IDENTITY PRIMARY KEY,
+    ProductID INT, OldPrice DECIMAL(10, 2), NewPrice DECIMAL(10, 2),
+    ChangedAt DATETIME2(0) DEFAULT SYSDATETIME(), ChangedBy SYSNAME DEFAULT SUSER_SNAME()
+);
+GO
+CREATE OR ALTER TRIGGER dbo.trg_Products_PriceAudit
+ON dbo.Products
+AFTER UPDATE
+AS
+BEGIN
+    SET NOCOUNT ON;
+    INSERT INTO dbo.PriceAudit (ProductID, OldPrice, NewPrice)
+    SELECT d.ProductID, d.UnitPrice, i.UnitPrice
+    FROM deleted AS d
+    JOIN inserted AS i ON i.ProductID = d.ProductID
+    WHERE d.UnitPrice <> i.UnitPrice;          -- handles MULTI-row updates (no single-row assumptions!)
+END;
+```
+
+:::warning[Triggers are invisible logic]
+They fire silently, slow down every write, and surprise the next developer. Prefer explicit logic in procedures, or SQL Server's built-in **temporal tables** / **Change Data Capture** for history.
+:::
+
+:::usecase[How data teams use programmability]
+**Views** form the semantic layer that Power BI and pandas read from. **Stored procedures** run nightly ETL (`usp_LoadDailySales`) scheduled by SQL Server Agent. **Inline TVFs** serve parameterised feature sets to ML pipelines. **Transactions + TRY…CATCH** make sure a half-loaded batch never leaves the warehouse inconsistent.
+:::
+
+## ✅ Recap
+
+:::recap
+- `DECLARE @x … = …`, `SET`, `IF/ELSE`, `WHILE` — but prefer set-based statements over loops.
+- **Views** = saved SELECTs for reuse and security.
+- **Stored procedures** = parameterised, secure, reusable batches (`EXEC`, `OUTPUT` params, `SET NOCOUNT ON`, `THROW`).
+- **Functions**: scalar (one value) and inline table-valued (parameterised view); they cannot change data.
+- **Transactions** guarantee **ACID**: `BEGIN TRAN … COMMIT / ROLLBACK`; pair with **TRY…CATCH** and `@@TRANCOUNT` (or `XACT_ABORT ON`).
+- **Triggers** run automatically on DML — use sparingly, always handle multi-row changes.
+:::
+
+<Quiz
+  questions={[
+    {q: 'Which object should you GRANT to analysts so they can query a joined, cleaned dataset without seeing base tables?', options: ['Trigger', 'View', 'Temp table', 'Cursor'], answer: 1, explain: 'Views expose a controlled result set; permissions can be granted on the view alone.'},
+    {q: 'What does SET NOCOUNT ON do inside a procedure?', options: ['Disables COUNT()', 'Suppresses the "(n rows affected)" messages', 'Prevents inserts', 'Counts rows'], answer: 1, explain: 'It reduces network chatter and avoids confusing some client libraries.'},
+    {q: 'Which ACID property means "all statements succeed or none do"?', options: ['Atomicity', 'Consistency', 'Isolation', 'Durability'], answer: 0, explain: 'Atomicity = all or nothing.'},
+    {q: 'Inside CATCH after an error in a transaction you should…', options: ['COMMIT', 'Check @@TRANCOUNT and ROLLBACK', 'Do nothing', 'TRUNCATE the table'], answer: 1, explain: 'Roll back the open transaction so locks are released and partial changes discarded.'},
+    {q: 'A trigger is written assuming one row changes at a time. What breaks?', options: ['Nothing', 'Multi-row UPDATE/INSERT statements are handled incorrectly', 'SELECT queries', 'Backups'], answer: 1, explain: 'inserted/deleted can contain many rows; always write set-based trigger logic.'},
+  ]}
+/>

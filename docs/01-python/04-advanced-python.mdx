@@ -1,0 +1,614 @@
+---
+title: "Advanced Python"
+sidebar_label: "1.4 · Advanced Python"
+hide_title: true
+part: 1
+module: "1.4"
+level: Intermediate
+time: "130 min"
+sources: [pg, agentic, extra]
+description: "Exceptions, iterators & generators, decorators, context managers, type hints, asyncio for concurrent LLM calls, logging and the standard-library power tools."
+goals:
+  - 'Handle errors with **try / except / else / finally** and **custom exceptions**'
+  - 'Stream large data with **generators** instead of loading everything into memory'
+  - 'Write **decorators** such as `@timer` and `@retry` (essential for flaky APIs)'
+  - 'Build **context managers** with `__enter__/__exit__` and `@contextmanager`'
+  - 'Add **type hints** that tools and FastAPI can use'
+  - 'Run many I/O tasks concurrently with **asyncio** and limit them with a semaphore'
+  - 'Replace `print` with proper **logging**; use `collections`, `itertools`, `functools`'
+---
+
+## 🚨 Exceptions — handling errors gracefully
+
+When something goes wrong, Python **raises an exception**. If nothing catches it, the program stops with a traceback. Handling exceptions lets your program react sensibly instead of crashing.
+
+<Flow
+  title="🚨 How try / except / else / finally runs"
+  steps={[
+    {icon: '🧪', title: 'try', text: 'risky code', detail: 'Python runs the code in the try block. If no exception happens, it skips every except block.'},
+    {icon: '🛟', title: 'except', text: 'only on error', detail: 'If an exception is raised, the FIRST except clause whose type matches runs. Order from most specific to most general.'},
+    {icon: '✅', title: 'else', text: 'only on success', detail: 'Runs only if the try block finished WITHOUT an exception — a good place for code that depends on the try succeeding.'},
+    {icon: '🧹', title: 'finally', text: 'always runs', detail: 'Runs no matter what — success, handled error or unhandled error. Used for cleanup: closing files, connections, releasing locks.'},
+  ]}
+/>
+
+```python title="exceptions.py" run
+def safe_divide(a, b):
+    try:
+        result = a / b
+    except ZeroDivisionError:
+        print("  ⚠️ cannot divide by zero")
+        return None
+    except TypeError as e:
+        print(f"  ⚠️ wrong types: {e}")
+        return None
+    else:
+        print("  ✅ division succeeded")
+        return result
+    finally:
+        print("  🧹 finally always runs")
+
+print(safe_divide(10, 4))
+print(safe_divide(10, 0))
+print(safe_divide("10", 2))
+```
+{/* output:start */}
+```output
+  ✅ division succeeded
+  🧹 finally always runs
+2.5
+  ⚠️ cannot divide by zero
+  🧹 finally always runs
+None
+  ⚠️ wrong types: unsupported operand type(s) for /: 'str' and 'int'
+  🧹 finally always runs
+None
+```
+{/* output:end */}
+
+### 🌳 The exception hierarchy (most common ones)
+
+```mermaid
+flowchart TD
+  BE["BaseException"] --> KI["KeyboardInterrupt"]
+  BE --> SE["SystemExit"]
+  BE --> EX["Exception — catch this family, not BaseException"]
+  EX --> VE["ValueError<br/>int('abc')"]
+  EX --> TE["TypeError<br/>'a' + 1"]
+  EX --> LE["LookupError"]
+  LE --> KE["KeyError<br/>d['missing']"]
+  LE --> IE["IndexError<br/>lst[99]"]
+  EX --> AE["ArithmeticError"]
+  AE --> ZE["ZeroDivisionError"]
+  EX --> OE["OSError"]
+  OE --> FNF["FileNotFoundError"]
+  OE --> CE["ConnectionError / TimeoutError"]
+```
+
+### Raising your own exceptions
+
+```python title="custom_exceptions.py" run
+class DataValidationError(Exception):
+    """Raised when input data fails validation."""
+
+def validate_age(age):
+    if not isinstance(age, (int, float)):
+        raise TypeError(f"age must be a number, got {type(age).__name__}")
+    if not 0 <= age <= 120:
+        raise DataValidationError(f"age {age} is outside 0–120")
+    return age
+
+for value in [34, -5, "forty"]:
+    try:
+        validate_age(value)
+        print(value, "→ valid")
+    except (DataValidationError, TypeError) as err:
+        print(value, "→", type(err).__name__, ":", err)
+```
+{/* output:start */}
+```output
+34 → valid
+-5 → DataValidationError : age -5 is outside 0–120
+forty → TypeError : age must be a number, got str
+```
+{/* output:end */}
+
+Use `raise ... from ...` to keep the original cause when you translate a low-level error into a meaningful one:
+
+```python title="raise_from.py" run error
+import json
+
+def load_config(text: str) -> dict:
+    try:
+        return json.loads(text)
+    except json.JSONDecodeError as e:
+        raise ValueError("config file is not valid JSON") from e
+
+load_config("{'model': 'gpt'}")       # single quotes are not valid JSON
+```
+{/* output:start */}
+```error
+Traceback (most recent call last):
+  File "main.py", line 7, in <module>
+ValueError: config file is not valid JSON
+```
+{/* output:end */}
+
+:::mistake[Bare `except:` and silent failures]
+`except: pass` catches **everything** — including typos (`NameError`) and Ctrl+C — and hides it. Always catch **specific** exceptions, and log or re-raise what you cannot handle.
+:::
+
+:::tip[EAFP — the Pythonic style]
+"**E**asier to **A**sk **F**orgiveness than **P**ermission": try the operation and handle the exception (`try: value = d[key] except KeyError: ...`) instead of checking every condition first. It is usually cleaner and avoids race conditions.
+:::
+
+## 🔁 Iterators and generators
+
+An **iterable** is anything you can loop over. Under the hood, `for` calls `iter()` to get an **iterator**, then `next()` until `StopIteration`.
+
+```python title="iterator_protocol.py" run
+it = iter(["a", "b"])
+print(next(it))
+print(next(it))
+try:
+    next(it)
+except StopIteration:
+    print("StopIteration → the for-loop ends here")
+```
+{/* output:start */}
+```output
+a
+b
+StopIteration → the for-loop ends here
+```
+{/* output:end */}
+
+A **generator** is the easy way to create an iterator: a function with **`yield`**. It produces values **one at a time, on demand**, and remembers where it paused.
+
+```python title="generators.py" run
+def countdown(n):
+    print("  (generator started)")
+    while n > 0:
+        yield n            # pause here and hand back n
+        n -= 1
+
+gen = countdown(3)
+print(type(gen).__name__)
+for value in gen:
+    print(value)
+```
+{/* output:start */}
+```output
+generator
+  (generator started)
+3
+2
+1
+```
+{/* output:end */}
+
+### Why generators matter for data & AI: memory
+
+```python title="memory.py" run
+import sys
+
+squares_list = [n * n for n in range(1_000_000)]     # builds all 1M values now
+squares_gen = (n * n for n in range(1_000_000))      # generator expression: lazy
+
+print(f"list      : {sys.getsizeof(squares_list):>10,} bytes")
+print(f"generator : {sys.getsizeof(squares_gen):>10,} bytes")
+print("same total:", sum(squares_list) == sum(squares_gen))
+```
+{/* output:start */}
+```output
+list      :  8,448,728 bytes
+generator :        200 bytes
+same total: True
+```
+{/* output:end */}
+
+```python title="batching.py" run
+from itertools import islice
+
+def read_records(n):
+    """Pretend to stream rows from a huge file / database."""
+    for i in range(1, n + 1):
+        yield {"id": i, "text": f"review #{i}"}
+
+def batched(iterable, size):
+    """Yield lists of `size` items — exactly how training data is fed to models."""
+    it = iter(iterable)
+    while batch := list(islice(it, size)):     # := is the walrus operator
+        yield batch
+
+for batch in batched(read_records(10), size=4):
+    print(f"batch of {len(batch)} → ids {[r['id'] for r in batch]}")
+```
+{/* output:start */}
+```output
+batch of 4 → ids [1, 2, 3, 4]
+batch of 4 → ids [5, 6, 7, 8]
+batch of 2 → ids [9, 10]
+```
+{/* output:end */}
+
+:::usecase[Streaming in production]
+Deep-learning frameworks feed data in **mini-batches** from generators (Keras `Sequence`, PyTorch `DataLoader`); LLM SDKs return **streamed tokens** through iterators; ETL jobs process millions of rows **chunk by chunk** (`pd.read_csv(..., chunksize=...)`). All are the same idea: never hold everything in memory at once.
+:::
+
+## 🎁 Decorators
+
+Functions are **objects**: you can pass them around and return them. A **decorator** is a function that takes a function and returns an enhanced version — without changing the original code.
+
+```mermaid
+flowchart LR
+  F["original function<br/>call_api()"] --> D{{"@retry decorator"}}
+  D --> W["wrapper function<br/>try → fail → wait → try again"]
+  W -->|"name call_api now points here"| U["your code calls call_api()"]
+```
+
+```python title="timer_decorator.py" run
+import time
+from functools import wraps
+
+def timer(func):
+    @wraps(func)                       # keep the original name & docstring
+    def wrapper(*args, **kwargs):
+        start = time.perf_counter()
+        result = func(*args, **kwargs)
+        elapsed = (time.perf_counter() - start) * 1000
+        print(f"⏱️ {func.__name__} took {elapsed:.1f} ms")
+        return result
+    return wrapper
+
+@timer                                 # same as: slow_sum = timer(slow_sum)
+def slow_sum(n):
+    return sum(range(n))
+
+print(slow_sum(2_000_000))
+print(slow_sum.__name__)               # 'slow_sum' thanks to @wraps
+```
+{/* output:start */}
+```output
+⏱️ slow_sum took 29.3 ms
+1999999000000
+slow_sum
+```
+{/* output:end */}
+
+### A `@retry` decorator for flaky APIs
+
+LLM and web APIs fail occasionally (timeouts, rate limits). A retry with **exponential backoff** is standard practice:
+
+```python title="retry_decorator.py" run
+import time
+from functools import wraps
+
+def retry(times=3, delay=0.1, backoff=2, exceptions=(ConnectionError, TimeoutError)):
+    """Decorator factory: the outer function receives the settings."""
+    def decorator(func):
+        @wraps(func)
+        def wrapper(*args, **kwargs):
+            wait = delay
+            for attempt in range(1, times + 1):
+                try:
+                    return func(*args, **kwargs)
+                except exceptions as e:
+                    if attempt == times:
+                        raise
+                    print(f"  attempt {attempt} failed ({e}); retrying in {wait:.1f}s")
+                    time.sleep(wait)
+                    wait *= backoff
+        return wrapper
+    return decorator
+
+calls = {"n": 0}
+
+@retry(times=4)
+def call_llm(prompt):
+    calls["n"] += 1
+    if calls["n"] < 3:                       # simulate two failures
+        raise TimeoutError("upstream timed out")
+    return f"LLM answer to: {prompt!r}"
+
+print(call_llm("Summarise this report"))
+```
+{/* output:start */}
+```output
+  attempt 1 failed (upstream timed out); retrying in 0.1s
+  attempt 2 failed (upstream timed out); retrying in 0.2s
+LLM answer to: 'Summarise this report'
+```
+{/* output:end */}
+
+| Built-in / stdlib decorator | What it does |
+|---|---|
+| `@property` | method → read-only attribute (Module 1.3) |
+| `@classmethod` / `@staticmethod` | alternative method types |
+| `@dataclass` | generates `__init__`, `__repr__`, `__eq__` |
+| `@functools.lru_cache` | memoises results of expensive pure functions |
+| `@functools.wraps` | preserves metadata inside your own decorators |
+
+## 🚪 Context managers — `with` done right
+
+A **context manager** guarantees setup and cleanup (`__enter__` / `__exit__`), even if an exception occurs. Files, database connections, locks and GPU memory all use this pattern.
+
+```python title="context_class.py" run
+import time
+
+class Timer:
+    def __enter__(self):
+        self.start = time.perf_counter()
+        return self                       # value bound by `as`
+
+    def __exit__(self, exc_type, exc, tb):
+        self.ms = (time.perf_counter() - self.start) * 1000
+        print(f"⏱️ block finished in {self.ms:.1f} ms (error: {exc_type.__name__ if exc_type else None})")
+        return False                      # False → do not swallow exceptions
+
+with Timer() as t:
+    total = sum(i * i for i in range(300_000))
+print("result:", total)
+```
+{/* output:start */}
+```output
+⏱️ block finished in 14.2 ms (error: None)
+result: 8999955000050000
+```
+{/* output:end */}
+
+```python title="contextmanager_decorator.py" run
+from contextlib import contextmanager
+
+@contextmanager
+def temporary_setting(settings: dict, key: str, value):
+    old = settings.get(key)
+    settings[key] = value                 # setup
+    try:
+        yield settings                    # the body of the with-block runs here
+    finally:
+        settings[key] = old               # cleanup ALWAYS happens
+
+config = {"temperature": 0.2}
+with temporary_setting(config, "temperature", 0.9):
+    print("inside :", config)
+print("outside:", config)
+```
+{/* output:start */}
+```output
+inside : {'temperature': 0.9}
+outside: {'temperature': 0.2}
+```
+{/* output:end */}
+
+## 🏷️ Type hints
+
+Type hints document what a function expects and returns. Python does not enforce them at runtime, but **editors, linters, `mypy`, Pydantic and FastAPI** use them heavily.
+
+```python title="type_hints.py" run
+from typing import Callable, Literal, Optional, TypedDict
+
+def mean(values: list[float]) -> float:
+    return sum(values) / len(values)
+
+def find_user(user_id: int) -> Optional[dict]:          # dict or None (also: dict | None)
+    return {"id": user_id} if user_id > 0 else None
+
+class Message(TypedDict):                                # the shape of a chat message
+    role: Literal["system", "user", "assistant"]
+    content: str
+
+def apply(func: Callable[[float], float], x: float) -> float:
+    return func(x)
+
+msg: Message = {"role": "user", "content": "Hello!"}
+print(mean([1.0, 2.0, 4.0]), find_user(-1), msg["role"], apply(abs, -3.5))
+print(mean.__annotations__)
+```
+{/* output:start */}
+```output
+2.3333333333333335 None user 3.5
+{'values': 'list[float]', 'return': 'float'}
+```
+{/* output:end */}
+
+| Hint | Meaning |
+|---|---|
+| `int`, `str`, `float`, `bool` | simple types |
+| `list[int]`, `dict[str, float]`, `tuple[int, str]` | collections |
+| `str \| None` or `Optional[str]` | may be `None` |
+| `Literal["a", "b"]` | only these exact values |
+| `Callable[[int], str]` | a function taking an `int`, returning a `str` |
+| `TypedDict` | a dict with known keys and value types |
+
+## ⚡ asyncio — doing many things at once
+
+Most AI applications spend their time **waiting**: for an LLM API, a database or a web request. `asyncio` lets one thread start many waits at the same time.
+
+<ConcurrencyTimeline />
+
+```python title="async_llm_calls.py" run
+import asyncio
+import time
+
+async def call_llm(task: str, seconds: float) -> str:
+    await asyncio.sleep(seconds)          # stands in for a real network call
+    return f"{task} done"
+
+TASKS = [("summarise", 1.0), ("translate", 1.4), ("classify", 0.8)]
+
+async def sequential():
+    return [await call_llm(t, s) for t, s in TASKS]              # one after another
+
+async def concurrent():
+    return await asyncio.gather(*(call_llm(t, s) for t, s in TASKS))   # all at once
+
+for strategy in (sequential, concurrent):
+    start = time.perf_counter()
+    results = asyncio.run(strategy())
+    print(f"{strategy.__name__:<11} {time.perf_counter() - start:.2f}s → {results}")
+```
+{/* output:start */}
+```output
+sequential  3.21s → ['summarise done', 'translate done', 'classify done']
+concurrent  1.40s → ['summarise done', 'translate done', 'classify done']
+```
+{/* output:end */}
+
+### Respecting rate limits with a semaphore
+
+APIs limit how many requests you may make at once. An `asyncio.Semaphore` caps concurrency:
+
+```python title="semaphore.py" run
+import asyncio
+import time
+
+async def fetch(i: int, limit: asyncio.Semaphore) -> int:
+    async with limit:                      # at most N coroutines inside at once
+        await asyncio.sleep(0.5)
+        return i
+
+async def main():
+    limit = asyncio.Semaphore(3)           # e.g. "max 3 concurrent requests"
+    start = time.perf_counter()
+    results = await asyncio.gather(*(fetch(i, limit) for i in range(9)))
+    print(f"9 requests, 3 at a time → {time.perf_counter() - start:.1f}s; results={results}")
+
+asyncio.run(main())
+```
+{/* output:start */}
+```output
+9 requests, 3 at a time → 1.5s; results=[0, 1, 2, 3, 4, 5, 6, 7, 8]
+```
+{/* output:end */}
+
+| Approach | Best for | Python tool |
+|---|---|---|
+| **asyncio** | many I/O waits (APIs, LLM calls, web scraping) | `async` / `await`, `asyncio.gather` |
+| **Threads** | I/O with libraries that are not async | `concurrent.futures.ThreadPoolExecutor` |
+| **Processes** | CPU-heavy work (feature engineering, simulations) | `ProcessPoolExecutor`, `multiprocessing` |
+
+:::info[The GIL in one sentence]
+In standard CPython, only one thread executes Python bytecode at a time (the *Global Interpreter Lock*), so threads speed up **waiting** but not **number-crunching** — use processes or vectorised libraries (NumPy) for CPU-bound work.
+:::
+
+## 📜 Logging — not print
+
+`print()` is for users. **`logging`** is for operators: it has levels, timestamps, module names, and can write to files or monitoring systems — and you can turn it up or down without editing code.
+
+```python title="logging_demo.py" run
+import logging
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s | %(levelname)-8s | %(name)s | %(message)s",
+    datefmt="%H:%M:%S",
+    force=True,
+)
+log = logging.getLogger("churn.train")
+
+log.debug("hidden: below the INFO level")
+log.info("loaded 12,450 rows")
+log.warning("3 percent of rows have missing tenure")
+try:
+    1 / 0
+except ZeroDivisionError:
+    log.exception("metric computation failed")      # logs the traceback too
+```
+{/* output:start */}
+```output
+11:10:07 | INFO     | churn.train | loaded 12,450 rows
+11:10:07 | WARNING  | churn.train | 3 percent of rows have missing tenure
+11:10:07 | ERROR    | churn.train | metric computation failed
+Traceback (most recent call last):
+  File "main.py", line 15, in <module>
+    1 / 0
+    ~~^~~
+ZeroDivisionError: division by zero
+```
+{/* output:end */}
+
+| Level | Use for |
+|---|---|
+| `DEBUG` | detailed diagnostics while developing |
+| `INFO` | normal milestones ("model trained", "request served") |
+| `WARNING` | something unexpected but handled |
+| `ERROR` | an operation failed |
+| `CRITICAL` | the application cannot continue |
+
+## 🧰 Standard-library power tools
+
+```python title="power_tools.py" run
+from collections import Counter, defaultdict, deque, namedtuple
+from functools import lru_cache, partial, reduce
+from itertools import chain, combinations, groupby, product
+
+words = "the model the data the model".split()
+print(Counter(words).most_common(2))                  # counting made easy
+
+by_dept = defaultdict(list)                           # no KeyError for new keys
+for name, dept in [("Asha", "AI"), ("Ravi", "BI"), ("Meena", "AI")]:
+    by_dept[dept].append(name)
+print(dict(by_dept))
+
+recent = deque(maxlen=3)                              # keeps only the last N items
+for i in range(6):
+    recent.append(i)
+print(list(recent))
+
+Point = namedtuple("Point", "x y")
+print(Point(2, 3).x)
+
+print(list(chain([1, 2], [3], [4, 5])))               # flatten
+print(list(combinations(["lr", "tree", "knn"], 2)))   # pairs
+print(list(product(["adam", "sgd"], [0.01, 0.1])))    # grid of hyper-parameters
+rows = sorted([("AI", 3), ("BI", 1), ("AI", 5)])
+print({k: [v for _, v in g] for k, g in groupby(rows, key=lambda r: r[0])})
+
+@lru_cache(maxsize=None)
+def fib(n):
+    return n if n < 2 else fib(n - 1) + fib(n - 2)
+print(fib(80), fib.cache_info().hits, "cache hits")
+
+add_gst = partial(lambda price, rate: round(price * (1 + rate), 2), rate=0.18)
+print(add_gst(1000))
+print(reduce(lambda a, b: a * b, [1, 2, 3, 4, 5]))
+```
+{/* output:start */}
+```output
+[('the', 3), ('model', 2)]
+{'AI': ['Asha', 'Meena'], 'BI': ['Ravi']}
+[3, 4, 5]
+2
+[1, 2, 3, 4, 5]
+[('lr', 'tree'), ('lr', 'knn'), ('tree', 'knn')]
+[('adam', 0.01), ('adam', 0.1), ('sgd', 0.01), ('sgd', 0.1)]
+{'AI': [3, 5], 'BI': [1]}
+23416728348467685 78 cache hits
+1180.0
+120
+```
+{/* output:end */}
+
+## ✅ Recap
+
+:::recap
+- `try / except / else / finally`; catch **specific** exceptions; create **custom exceptions**; use `raise ... from e`.
+- **Generators** (`yield`, `( ... for ... )`) produce values lazily — perfect for big files and batches.
+- **Decorators** wrap functions (`@timer`, `@retry`); use `@wraps`; decorator *factories* take arguments.
+- **Context managers** guarantee cleanup — write them with `__enter__/__exit__` or `@contextmanager`.
+- **Type hints** power editors, mypy, Pydantic and FastAPI.
+- **asyncio** + `gather` runs I/O concurrently; a **Semaphore** respects rate limits. Threads for blocking I/O, processes for CPU work.
+- Use **logging**, not `print`, in real applications. Learn `Counter`, `defaultdict`, `deque`, `itertools`, `lru_cache`.
+:::
+
+<Quiz
+  questions={[
+    {q: 'When does the `else` block of a try statement run?', options: ['Always', 'Only if an exception occurred', 'Only if NO exception occurred', 'Only if finally fails'], answer: 2, explain: '`else` runs when the try block completes without raising; `finally` always runs.'},
+    {q: 'What does a function containing `yield` return when called?', options: ['A list', 'None', 'A generator object', 'The first value'], answer: 2, explain: 'Calling a generator function returns a generator; values are produced lazily on iteration.'},
+    {q: 'Why use `@functools.wraps` inside a decorator?', options: ['To make it faster', 'To preserve the wrapped function name and docstring', 'To enable async', 'It is required syntax'], answer: 1, explain: 'Without @wraps, the decorated function would report the wrapper name and lose its docstring.'},
+    {q: 'Three API calls take 1.0s, 1.4s and 0.8s. Roughly how long does `asyncio.gather` take?', options: ['3.2s', '1.4s', '0.8s', '1.0s'], answer: 1, explain: 'Concurrent waits overlap, so the total is about the slowest call (1.4s).'},
+    {q: 'Which tool limits how many coroutines can run a section at the same time?', options: ['asyncio.Semaphore', 'asyncio.sleep', 'lru_cache', 'deque'], answer: 0, explain: '`async with semaphore:` lets at most N coroutines inside at once — ideal for API rate limits.'},
+    {q: 'Which is best for CPU-heavy number crunching in pure Python?', options: ['asyncio', 'threads', 'processes (ProcessPoolExecutor)', 'logging'], answer: 2, explain: 'Because of the GIL, CPU-bound Python code benefits from multiple processes, not threads or asyncio.'},
+  ]}
+/>

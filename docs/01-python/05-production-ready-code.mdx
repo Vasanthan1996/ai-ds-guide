@@ -1,0 +1,522 @@
+---
+title: "Writing Production-Ready Code"
+sidebar_label: "1.5 · Production-Ready Code"
+hide_title: true
+part: 1
+module: "1.5"
+level: Intermediate
+time: "100 min"
+sources: [agentic, extra]
+description: "PEP 8, modules and packages, configuration, type checking, linting with Ruff, testing with pytest, CLIs and a code-review checklist — the habits that separate notebooks from products."
+goals:
+  - 'Explain what makes code **production-ready**'
+  - 'Organise code into **modules and packages** and use `if __name__ == "__main__"`'
+  - 'Configure applications with **environment variables** and `pydantic-settings`'
+  - 'Catch bugs early with **type checking (mypy)** and **linting (Ruff)**'
+  - 'Write and run **pytest** tests, including fixtures and parametrisation'
+  - 'Build a small **command-line interface** with `argparse`'
+---
+
+## 🏭 What "production-ready" means
+
+A notebook that works once on your laptop is a **prototype**. Code that other people — and servers — can run reliably every day is **production code**.
+
+<CardGrid
+  min={200}
+  cards={[
+    {icon: '📖', title: 'Readable', text: 'Consistent style (PEP 8), clear names, docstrings.', color: '#2563eb'},
+    {icon: '🧩', title: 'Modular', text: 'Small functions in importable modules, not one giant notebook.', color: '#7c3aed'},
+    {icon: '🧪', title: 'Tested', text: 'Automated tests prove it works — and keep working after changes.', color: '#16a34a'},
+    {icon: '🏷️', title: 'Typed', text: 'Type hints + mypy catch whole classes of bugs before running.', color: '#0891b2'},
+    {icon: '⚙️', title: 'Configurable', text: 'Settings and secrets come from the environment, not the code.', color: '#ea580c'},
+    {icon: '📜', title: 'Observable', text: 'Logging tells you what happened in production.', color: '#db2777'},
+    {icon: '♻️', title: 'Reproducible', text: 'Pinned dependencies and fixed random seeds.', color: '#64748b'},
+    {icon: '🔐', title: 'Secure', text: 'No secrets in Git; inputs validated; dependencies updated.', color: '#dc2626'},
+  ]}
+/>
+
+## 🧘 The Zen of Python & PEP 8
+
+```python title="zen.py" run
+import this
+```
+{/* output:start */}
+```output
+The Zen of Python, by Tim Peters
+
+Beautiful is better than ugly.
+Explicit is better than implicit.
+Simple is better than complex.
+Complex is better than complicated.
+Flat is better than nested.
+Sparse is better than dense.
+Readability counts.
+Special cases aren't special enough to break the rules.
+Although practicality beats purity.
+Errors should never pass silently.
+Unless explicitly silenced.
+In the face of ambiguity, refuse the temptation to guess.
+There should be one-- and preferably only one --obvious way to do it.
+Although that way may not be obvious at first unless you're Dutch.
+Now is better than never.
+Although never is often better than *right* now.
+If the implementation is hard to explain, it's a bad idea.
+If the implementation is easy to explain, it may be a good idea.
+Namespaces are one honking great idea -- let's do more of those!
+```
+{/* output:end */}
+
+**PEP 8** is the official style guide. You do not need to memorise it — a formatter applies it for you — but know the key rules:
+
+| Rule | ✅ Do | ❌ Don't |
+|---|---|---|
+| Indentation | 4 spaces | tabs / 2 spaces |
+| Line length | ≤ 88–100 characters (team choice) | 200-character lines |
+| Names | `snake_case` functions, `PascalCase` classes, `UPPER_CASE` constants | `myFunction`, `Data_Loader` |
+| Imports | one per line, at the top: stdlib → third-party → local | `from module import *` |
+| Comparisons | `if x is None:` / `if items:` | `if x == None:` / `if len(items) > 0:` |
+| Spacing | `x = a + b`, `f(a, b)` | `x=a+b`, `f( a,b )` |
+
+## 📦 Modules, packages and `__main__`
+
+- A **module** is any `.py` file. A **package** is a folder of modules with an `__init__.py`.
+- `import mlkit.metrics` runs the module's top-level code **once** and caches it.
+- Code under **`if __name__ == "__main__":`** runs only when the file is executed directly — not when it is imported.
+
+```python title="mlkit/__init__.py" file=mlkit/__init__.py
+"""mlkit — a tiny toolkit for model evaluation."""
+__version__ = "0.1.0"
+```
+
+```python title="mlkit/metrics.py" file=mlkit/metrics.py
+"""Classification metrics implemented from scratch."""
+from __future__ import annotations
+
+import logging
+from collections.abc import Sequence
+
+logger = logging.getLogger(__name__)
+
+
+def accuracy(y_true: Sequence[int], y_pred: Sequence[int]) -> float:
+    """Return the fraction of predictions that match the true labels.
+
+    Args:
+        y_true: Ground-truth labels.
+        y_pred: Predicted labels, same length as ``y_true``.
+
+    Returns:
+        Accuracy between 0.0 and 1.0.
+
+    Raises:
+        ValueError: If the inputs are empty or have different lengths.
+    """
+    if len(y_true) != len(y_pred):
+        raise ValueError(f"length mismatch: {len(y_true)} vs {len(y_pred)}")
+    if not y_true:
+        raise ValueError("inputs must not be empty")
+    correct = sum(t == p for t, p in zip(y_true, y_pred))
+    logger.debug("correct=%d total=%d", correct, len(y_true))
+    return correct / len(y_true)
+
+
+def precision(y_true: Sequence[int], y_pred: Sequence[int], positive: int = 1) -> float:
+    """Of everything predicted positive, how much was actually positive?"""
+    predicted_pos = [t for t, p in zip(y_true, y_pred) if p == positive]
+    if not predicted_pos:
+        return 0.0
+    return sum(t == positive for t in predicted_pos) / len(predicted_pos)
+
+
+if __name__ == "__main__":
+    # Runs only with `python -m mlkit.metrics`, never on import
+    print("demo accuracy:", accuracy([1, 0, 1, 1], [1, 0, 0, 1]))
+```
+
+```bash title="terminal" run
+python3 -m mlkit.metrics                                   # run as a script → __main__ block runs
+python3 -c "from mlkit.metrics import accuracy; print(accuracy([1, 1], [1, 0]))"   # import → it does not
+```
+{/* output:start */}
+```output
+demo accuracy: 0.75
+0.5
+```
+{/* output:end */}
+
+### 🗂️ A professional project layout
+
+```text title="src layout"
+mlkit-project/
+├── pyproject.toml          # metadata, dependencies, tool settings
+├── README.md
+├── .env.example
+├── src/
+│   └── mlkit/
+│       ├── __init__.py
+│       ├── config.py       # settings from environment variables
+│       ├── metrics.py
+│       └── cli.py          # command-line entry point
+└── tests/
+    ├── conftest.py         # shared pytest fixtures
+    └── test_metrics.py
+```
+
+```toml title="pyproject.toml"
+[project]
+name = "mlkit"
+version = "0.1.0"
+requires-python = ">=3.10"
+dependencies = ["pydantic-settings>=2.0"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "ruff>=0.6", "mypy>=1.10"]
+
+[project.scripts]
+mlkit = "mlkit.cli:main"            # installs an `mlkit` command
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]  # pycodestyle, pyflakes, isort, bugbear, pyupgrade
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+```
+
+:::tip[Pin your dependencies]
+`pandas>=2` in `pyproject.toml` says what *works*; a **lock file** (`uv lock`, `pip-tools` → `requirements.txt` with exact `==` versions) records what you *tested*. Deploy from the lock file so production matches your laptop.
+:::
+
+## ⚙️ Configuration from the environment
+
+Hard-coded settings (`DB_HOST = "localhost"`) force code changes for every environment. **pydantic-settings** reads environment variables (and `.env` files), converts types and validates them:
+
+```python title="mlkit/config.py" file=mlkit/config.py
+from pydantic import Field
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_prefix="MLKIT_", env_file=".env")
+
+    environment: str = "development"
+    model_path: str = "models/latest.joblib"
+    batch_size: int = Field(default=32, gt=0)
+    debug: bool = False
+```
+
+```bash title="terminal" run
+python3 -c "from mlkit.config import Settings; print(Settings())"
+MLKIT_ENVIRONMENT=production MLKIT_BATCH_SIZE=128 MLKIT_DEBUG=true \
+  python3 -c "from mlkit.config import Settings; print(Settings())"
+MLKIT_BATCH_SIZE=-5 python3 -c "from mlkit.config import Settings; Settings()" 2>&1 | grep -E "batch_size|greater"
+```
+{/* output:start */}
+```output
+environment='development' model_path='models/latest.joblib' batch_size=32 debug=False
+environment='production' model_path='models/latest.joblib' batch_size=128 debug=True
+batch_size
+  Input should be greater than 0 [type=greater_than, input_value='-5', input_type=str]
+    For further information visit https://errors.pydantic.dev/2.13/v/greater_than
+```
+{/* output:end */}
+
+Notice the strings from the environment were **converted** to `int` and `bool`, and the invalid value was **rejected** with a clear message — configuration bugs are caught at start-up, not hours later.
+
+## 🔍 Static checks: Ruff and mypy
+
+### Ruff — linting & formatting in milliseconds
+
+Here is the kind of code that "works" but hides bugs:
+
+```python title="messy.py" file=messy.py
+import os, json
+import pandas as pd
+
+def load(path, cache=[]):
+    try:
+        f = open(path)
+        data = json.load(f)
+    except:
+        data = None
+    if data == None:
+        print("no data")
+    l = len(cache)
+    return data
+```
+
+```bash title="terminal — real Ruff output" run error
+ruff check messy.py --select E,F,B --output-format concise --no-cache
+```
+{/* output:start */}
+```output
+messy.py:1:1: E401 [*] Multiple imports on one line
+messy.py:1:8: F401 [*] `os` imported but unused
+messy.py:2:18: F401 [*] `pandas` imported but unused
+messy.py:4:22: B006 Do not use mutable data structures for argument defaults
+messy.py:8:5: E722 Do not use bare `except`
+messy.py:10:16: E711 Comparison to `None` should be `cond is None`
+messy.py:12:5: E741 Ambiguous variable name: `l`
+messy.py:12:5: F841 Local variable `l` is assigned to but never used
+Found 8 errors.
+[*] 3 fixable with the `--fix` option (3 hidden fixes can be enabled with the `--unsafe-fixes` option).
+```
+{/* output:end */}
+
+Each finding has a rule code you can look up: **F401** unused import, **B006** mutable default argument, **E722** bare `except`, **E711** comparison to `None`, **E741** ambiguous variable name… `ruff check --fix` repairs many automatically and `ruff format` reformats the file.
+
+### mypy — type checking
+
+```python title="typed.py" file=typed.py
+def average(values: list[float]) -> float:
+    return sum(values) / len(values)
+
+result: int = average([1.5, 2.5])     # bug: assigning a float to an int variable
+average("123")                        # bug: a string is not a list of floats
+```
+
+```bash title="terminal — real mypy output" run error
+mypy typed.py --no-error-summary --hide-error-context 2>&1 | sed 's/  \[.*\]$//'
+```
+{/* output:start */}
+```output
+typed.py:4: error: Incompatible types in assignment (expression has type "float", variable has type "int")
+typed.py:5: error: Argument 1 to "average" has incompatible type "str"; expected "list[float]"
+```
+{/* output:end */}
+
+Both bugs are reported **without running the code**. In a large codebase this catches mistakes that tests miss.
+
+## 🧪 Testing with pytest
+
+A **test** is code that checks other code. pytest finds files named `test_*.py`, runs every function named `test_*`, and reports failures with helpful diffs.
+
+```python title="tests/test_metrics.py" file=tests/test_metrics.py
+import pytest
+
+from mlkit.metrics import accuracy, precision
+
+
+@pytest.fixture
+def labels():
+    """A fixture: reusable test data injected by name."""
+    return [1, 0, 1, 1, 0], [1, 0, 0, 1, 1]
+
+
+def test_accuracy_basic(labels):
+    y_true, y_pred = labels
+    assert accuracy(y_true, y_pred) == pytest.approx(0.6)
+
+
+@pytest.mark.parametrize(
+    "y_true, y_pred, expected",
+    [
+        ([1, 1, 1], [1, 1, 1], 1.0),     # perfect
+        ([1, 0], [0, 1], 0.0),           # all wrong
+        ([0, 1, 1, 0], [0, 1, 0, 0], 0.75),
+    ],
+)
+def test_accuracy_cases(y_true, y_pred, expected):
+    assert accuracy(y_true, y_pred) == pytest.approx(expected)
+
+
+def test_accuracy_rejects_length_mismatch():
+    with pytest.raises(ValueError, match="length mismatch"):
+        accuracy([1, 0], [1])
+
+
+def test_precision_no_positive_predictions():
+    assert precision([1, 1], [0, 0]) == 0.0
+```
+
+```bash title="terminal — real pytest run" run
+python3 -m pytest -v --no-header -p no:cacheprovider tests/ 2>&1 | sed 's/ *\[ *[0-9]*%\]$//'
+```
+{/* output:start */}
+```output
+================================================= test session starts ==================================================
+collecting ... collected 6 items
+
+tests/test_metrics.py::test_accuracy_basic PASSED
+tests/test_metrics.py::test_accuracy_cases[y_true0-y_pred0-1.0] PASSED
+tests/test_metrics.py::test_accuracy_cases[y_true1-y_pred1-0.0] PASSED
+tests/test_metrics.py::test_accuracy_cases[y_true2-y_pred2-0.75] PASSED
+tests/test_metrics.py::test_accuracy_rejects_length_mismatch PASSED
+tests/test_metrics.py::test_precision_no_positive_predictions PASSED
+
+================================================== 6 passed in 0.01s ===================================================
+```
+{/* output:end */}
+
+:::info[What to test in data & AI code]
+- **Pure functions** (metrics, feature transforms) with small hand-checked inputs.
+- **Edge cases**: empty data, missing values, wrong types, single row.
+- **Data contracts**: expected columns and dtypes after loading.
+- **Model smoke tests**: the pipeline trains on 50 rows and predictions have the right shape.
+:::
+
+:::mistake[Testing only the happy path]
+Most production incidents come from inputs nobody expected — an empty file, a new category, a `None`. Write at least one test for every way an input can be "weird".
+:::
+
+## 🖥️ A command-line interface
+
+Scripts that others run need clear arguments and `--help`. The standard library's **argparse** gives you both:
+
+```python title="mlkit/cli.py" file=mlkit/cli.py
+"""Command-line entry point: python -m mlkit.cli --help"""
+import argparse
+import logging
+
+from mlkit.metrics import accuracy
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="mlkit", description="Evaluate predictions.")
+    parser.add_argument("--true", required=True, help="comma-separated true labels, e.g. 1,0,1")
+    parser.add_argument("--pred", required=True, help="comma-separated predicted labels")
+    parser.add_argument("-v", "--verbose", action="store_true", help="enable debug logging")
+    args = parser.parse_args(argv)
+
+    logging.basicConfig(level=logging.DEBUG if args.verbose else logging.WARNING)
+    y_true = [int(x) for x in args.true.split(",")]
+    y_pred = [int(x) for x in args.pred.split(",")]
+    print(f"accuracy = {accuracy(y_true, y_pred):.2%}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
+```
+
+```bash title="terminal" run
+python3 -m mlkit.cli --help
+echo "-----"
+python3 -m mlkit.cli --true 1,0,1,1 --pred 1,0,0,1
+```
+{/* output:start */}
+```output
+usage: mlkit [-h] --true TRUE --pred PRED [-v]
+
+Evaluate predictions.
+
+options:
+  -h, --help     show this help message and exit
+  --true TRUE    comma-separated true labels, e.g. 1,0,1
+  --pred PRED    comma-separated predicted labels
+  -v, --verbose  enable debug logging
+-----
+accuracy = 75.00%
+```
+{/* output:end */}
+
+## 🔁 Before → after: refactoring notebook code
+
+<Tabs>
+<TabItem value="before" label="❌ Before (notebook style)">
+
+```python title="analysis.py"
+import pandas as pd
+df = pd.read_csv("C:/Users/asha/Desktop/sales_final_v3.csv")
+df = df[df['amount'] > 0]
+df['month'] = pd.to_datetime(df['date']).dt.month
+x = df.groupby('month')['amount'].sum()
+print(x)
+x.to_csv("out.csv")
+```
+
+Hard-coded path, magic values, no function to reuse or test, no logging, silent assumptions about columns.
+
+</TabItem>
+<TabItem value="after" label="✅ After (production style)">
+
+```python title="src/sales/report.py"
+"""Monthly revenue report."""
+import logging
+from pathlib import Path
+
+import pandas as pd
+
+logger = logging.getLogger(__name__)
+REQUIRED_COLUMNS = {"date", "amount"}
+
+
+def monthly_revenue(orders: pd.DataFrame) -> pd.Series:
+    """Total positive order amounts per calendar month."""
+    missing = REQUIRED_COLUMNS - set(orders.columns)
+    if missing:
+        raise ValueError(f"missing columns: {sorted(missing)}")
+    valid = orders[orders["amount"] > 0]
+    logger.info("kept %d of %d rows with positive amounts", len(valid), len(orders))
+    return valid.groupby(pd.to_datetime(valid["date"]).dt.to_period("M"))["amount"].sum()
+
+
+def run(input_path: Path, output_path: Path) -> None:
+    report = monthly_revenue(pd.read_csv(input_path))
+    report.to_csv(output_path)
+    logger.info("wrote %s", output_path)
+```
+
+Pure, testable function · validated input · paths passed in · logging · docstrings.
+
+</TabItem>
+</Tabs>
+
+## 🌳 Git workflow & automation
+
+```mermaid
+flowchart LR
+  A["🌿 create branch<br/>feature/add-precision"] --> B["💻 code + tests"]
+  B --> C["🪝 pre-commit hooks<br/>ruff · format · mypy"]
+  C --> D["📤 push & open<br/>Pull Request"]
+  D --> E["🤖 CI runs tests<br/>(Part 12)"]
+  E --> F["👀 code review"]
+  F --> G["🔀 merge to main"]
+```
+
+```yaml title=".pre-commit-config.yaml — checks run automatically before every commit"
+repos:
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.6.9            # pin to a released version
+    hooks:
+      - id: ruff
+        args: [--fix]
+      - id: ruff-format
+```
+
+**Commit messages** that explain *why*: `feat: add precision metric`, `fix: handle empty prediction list`, `docs: explain config variables`.
+
+## ✅ Code-review checklist
+
+| ✔️ | Question |
+|---|---|
+| 📖 | Are names clear and functions small (one job each)? |
+| 🧪 | Are there tests, including edge cases? Do they pass? |
+| 🏷️ | Do public functions have type hints and docstrings? |
+| ⚙️ | Are paths, credentials and settings configurable (no hard-coding)? |
+| 🔐 | No secrets, personal data or large files committed? |
+| 📜 | Is there logging for important steps and errors (no stray `print`)? |
+| 🚨 | Are errors handled specifically (no bare `except`)? |
+| ♻️ | Are dependencies pinned and random seeds fixed where results must be reproducible? |
+
+## ✅ Recap
+
+:::recap
+- Production code is **readable, modular, tested, typed, configurable, observable, reproducible and secure**.
+- Use **packages** and the `if __name__ == "__main__":` guard; prefer a `src/` layout with `pyproject.toml`.
+- Read settings from the **environment** (`pydantic-settings` validates them).
+- **Ruff** (lint + format) and **mypy** (types) catch bugs before runtime; **pytest** proves behaviour — use fixtures, `parametrize` and `pytest.raises`.
+- Give scripts a proper **CLI** (`argparse`), and automate checks with **pre-commit** and CI.
+:::
+
+<Quiz
+  questions={[
+    {q: 'Code under `if __name__ == "__main__":` runs when…', options: ['the module is imported', 'the file is executed directly', 'always', 'never'], answer: 1, explain: 'When a file is imported, __name__ is the module name, so the guarded block is skipped.'},
+    {q: 'Ruff reports `B006` for `def load(path, cache=[])`. What is the problem?', options: ['Unused import', 'Mutable default argument', 'Line too long', 'Missing docstring'], answer: 1, explain: 'A list default is shared across calls — use `cache=None` and create the list inside.'},
+    {q: 'What does `@pytest.mark.parametrize` do?', options: ['Runs one test with many input/expected combinations', 'Makes tests faster', 'Skips a test', 'Measures coverage'], answer: 0, explain: 'Each tuple becomes a separate test case, so one function covers many scenarios.'},
+    {q: 'Where should the database password for production come from?', options: ['A constant in config.py', 'An environment variable / secret store', 'The README', 'A comment'], answer: 1, explain: 'Secrets and environment-specific settings come from the environment, never from source code.'},
+    {q: 'Which tool checks type hints without running the code?', options: ['pytest', 'mypy', 'argparse', 'logging'], answer: 1, explain: 'mypy performs static type checking based on annotations.'},
+  ]}
+/>

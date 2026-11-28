@@ -1,0 +1,664 @@
+---
+title: "Data Structures, Control Flow & Files"
+sidebar_label: "1.2 · Data Structures, Control Flow & Files"
+hide_title: true
+part: 1
+module: "1.2"
+level: Beginner
+time: "120 min"
+sources: [pg, extra]
+description: "Lists, tuples, sets and dictionaries; if/elif/else, loops and comprehensions; functions; and reading/writing text, CSV and JSON files."
+goals:
+  - 'Choose between **list, tuple, set and dict** for a task'
+  - 'Avoid the **aliasing trap** when copying lists'
+  - 'Control program flow with **if / elif / else, match, for and while**'
+  - 'Write concise **comprehensions**'
+  - 'Write reusable **functions** with defaults, `*args` and `**kwargs`'
+  - 'Read and write **text, CSV and JSON** files safely with `with`'
+---
+
+## 🗃️ The four built-in collections
+
+<CardGrid
+  cards={[
+    {icon: '📋', title: 'list  [ ]', tag: 'ordered · mutable', text: 'A sequence you can change. Your default collection.', items: ['`scores = [91, 78, 85]`'], color: '#2563eb'},
+    {icon: '🔒', title: 'tuple  ( )', tag: 'ordered · immutable', text: 'A fixed record that should not change.', items: ['`point = (13.08, 80.27)`'], color: '#64748b'},
+    {icon: '🎯', title: 'set  { }', tag: 'unordered · unique', text: 'Unique items with lightning-fast membership tests.', items: ['`tags = {"ml", "ai"}`'], color: '#db2777'},
+    {icon: '🗂️', title: 'dict  {k: v}', tag: 'key → value', text: 'Look things up by key. The shape of JSON.', items: ['`user = {"name": "Asha"}`'], color: '#16a34a'},
+  ]}
+/>
+
+## 📋 Lists
+
+```python title="lists.py" run
+scores = [78, 91, 85]
+scores.append(66)            # add one item to the end
+scores.extend([72, 99])      # add several items
+scores.insert(0, 50)         # insert at a position
+print(scores)
+
+removed = scores.pop()       # remove & return the last item
+scores.remove(50)            # remove the first matching VALUE
+print(scores, "| popped:", removed)
+
+print("length:", len(scores), "| max:", max(scores), "| sum:", sum(scores))
+print("sorted copy:", sorted(scores))          # returns a NEW list
+scores.sort(reverse=True)                      # sorts IN PLACE, returns None
+print("in-place sorted desc:", scores)
+print(91 in scores, scores.index(91), scores.count(85))
+```
+{/* output:start */}
+```output
+[50, 78, 91, 85, 66, 72, 99]
+[78, 91, 85, 66, 72] | popped: 99
+length: 5 | max: 91 | sum: 392
+sorted copy: [66, 72, 78, 85, 91]
+in-place sorted desc: [91, 85, 78, 72, 66]
+True 0 1
+```
+{/* output:end */}
+
+Slicing works exactly like strings — try it on a list:
+
+<SlicingPlayground value={[10, 20, 30, 40, 50, 60]} name="nums" />
+
+| Method | Changes the list? | Returns |
+|---|---|---|
+| `append(x)` / `extend(it)` / `insert(i, x)` | ✅ yes | `None` |
+| `remove(x)` / `pop(i)` / `clear()` | ✅ yes | `None` / removed item |
+| `sort()` / `reverse()` | ✅ yes | `None` |
+| `sorted(lst)` / `lst[::-1]` | ❌ no | a new list |
+| `index(x)` / `count(x)` | ❌ no | `int` |
+
+:::mistake[`x = x.sort()`]
+`.sort()` sorts in place and returns `None`, so `scores = scores.sort()` **destroys your list**. Use `scores.sort()` on its own line, or `scores = sorted(scores)`.
+:::
+
+### 🔗 The aliasing trap
+
+Assignment never copies a list — it creates **another name for the same object**. Step through both versions:
+
+<AliasingDemo />
+
+```python title="aliasing.py" run
+a = [1, 2, 3]
+b = a              # b is ANOTHER NAME for the same list
+b.append(4)
+print("after b = a      →", a)
+
+a = [1, 2, 3]
+c = a.copy()       # a real (shallow) copy — also list(a) or a[:]
+c.append(4)
+print("after c = a.copy →", a)
+```
+{/* output:start */}
+```output
+after b = a      → [1, 2, 3, 4]
+after c = a.copy → [1, 2, 3]
+```
+{/* output:end */}
+
+:::tip[Nested lists need deepcopy]
+`a.copy()` is **shallow** — inner lists are still shared. For nested structures use `import copy; copy.deepcopy(a)`.
+:::
+
+## 🔒 Tuples
+
+```python title="tuples.py" run
+chennai = (13.0827, 80.2707)          # (latitude, longitude)
+lat, lon = chennai                    # unpacking
+print(f"lat={lat}, lon={lon}")
+
+def min_max(values):
+    return min(values), max(values)   # returning a tuple
+
+lo, hi = min_max([4, 9, 1, 7])
+print(lo, hi)
+
+first, *middle, last = [1, 2, 3, 4, 5]   # extended unpacking
+print(first, middle, last)
+
+city_temps = {("Chennai", "May"): 38, ("Ooty", "May"): 22}   # tuples can be dict keys
+print(city_temps[("Ooty", "May")])
+```
+{/* output:start */}
+```output
+lat=13.0827, lon=80.2707
+1 9
+1 [2, 3, 4] 5
+22
+```
+{/* output:end */}
+
+**Use a tuple when** the data is a fixed record (coordinates, RGB colours, database rows, function return values) — immutability prevents accidental changes and lets tuples be dictionary keys.
+
+## 🎯 Sets
+
+```python title="sets.py" run
+course_a = {"Asha", "Ravi", "Meena", "John"}
+course_b = {"Ravi", "John", "Priya"}
+
+print("both     :", course_a & course_b)      # intersection
+print("either   :", course_a | course_b)      # union
+print("only A   :", course_a - course_b)      # difference
+print("not both :", course_a ^ course_b)      # symmetric difference
+
+ids = [101, 102, 101, 103, 102, 101]
+print("unique ids:", set(ids), "→ count:", len(set(ids)))
+```
+{/* output:start */}
+```output
+both     : {'John', 'Ravi'}
+either   : {'Asha', 'John', 'Meena', 'Priya', 'Ravi'}
+only A   : {'Asha', 'Meena'}
+not both : {'Asha', 'Meena', 'Priya'}
+unique ids: {101, 102, 103} → count: 3
+```
+{/* output:end */}
+
+:::usecase[Deduplication & fast lookups]
+Checking `x in a_list` scans every element (slow for millions of rows); `x in a_set` is near-instant thanks to hashing. Production code converts large "allowed IDs" or "blocked users" lists to sets before checking membership.
+:::
+
+## 🗂️ Dictionaries
+
+```python title="dicts.py" run
+student = {"name": "Asha", "dept": "CSE", "cgpa": 8.9}
+
+print(student["name"])                    # KeyError if the key is missing
+print(student.get("email", "not given"))  # ✅ safe access with a default
+
+student["email"] = "asha@college.edu"     # add / update
+student.update({"cgpa": 9.1, "year": 3})  # update several keys
+del student["dept"]                       # delete a key
+
+for key, value in student.items():        # iterate over pairs
+    print(f"{key:>6}: {value}")
+print(list(student.keys()))
+```
+{/* output:start */}
+```output
+Asha
+not given
+  name: Asha
+  cgpa: 9.1
+ email: asha@college.edu
+  year: 3
+['name', 'cgpa', 'email', 'year']
+```
+{/* output:end */}
+
+Nested dictionaries are exactly the shape of **JSON** — the format every API and LLM speaks:
+
+```python title="nested.py" run
+model_config = {
+    "model": "gradient_boosting",
+    "params": {"n_estimators": 300, "learning_rate": 0.05},
+    "features": ["tenure", "monthly_charges", "complaints"],
+}
+print(model_config["params"]["learning_rate"])
+print(len(model_config["features"]), "features")
+```
+{/* output:start */}
+```output
+0.05
+3 features
+```
+{/* output:end */}
+
+### 📊 Which one should I use?
+
+| | list | tuple | set | dict |
+|---|---|---|---|---|
+| Syntax | `[1, 2]` | `(1, 2)` | `{1, 2}` | `{"a": 1}` |
+| Ordered | ✅ | ✅ | ❌ | ✅ (insertion order) |
+| Mutable | ✅ | ❌ | ✅ | ✅ |
+| Duplicates | ✅ | ✅ | ❌ | keys ❌ / values ✅ |
+| Fast `in` lookup | ❌ O(n) | ❌ O(n) | ✅ O(1) | ✅ O(1) on keys |
+| Use for | sequences | fixed records | uniqueness, membership | lookups, JSON, configs |
+
+:::interview[Why can't a list be a dictionary key?]
+Dictionary keys must be **hashable**, and an object can only be safely hashed if it never changes. Lists are mutable, so they are unhashable; tuples (of immutable items) are hashable and can be keys.
+:::
+
+## 🔀 Control flow
+
+### if / elif / else
+
+```python title="grading.py" run
+def grade(score: float) -> str:
+    if score >= 90:
+        return "A+"
+    elif score >= 75:
+        return "A"
+    elif score >= 60:
+        return "B"
+    else:
+        return "Re-attempt"
+
+for s in [95, 80, 61, 42]:
+    print(s, "→", grade(s))
+
+age = 20
+status = "adult" if age >= 18 else "minor"    # conditional expression (ternary)
+print(status)
+```
+{/* output:start */}
+```output
+95 → A+
+80 → A
+61 → B
+42 → Re-attempt
+adult
+```
+{/* output:end */}
+
+### match / case (Python 3.10+)
+
+```python title="match_case.py" run
+def describe(status_code: int) -> str:
+    match status_code:
+        case 200 | 201:
+            return "✅ success"
+        case 400 | 422:
+            return "⚠️ bad request — check your input"
+        case 401 | 403:
+            return "🔐 authentication problem"
+        case 429:
+            return "⏳ rate limited — retry later"
+        case _:
+            return "❓ unexpected status"
+
+for code in [200, 422, 429, 503]:
+    print(code, describe(code))
+```
+{/* output:start */}
+```output
+200 ✅ success
+422 ⚠️ bad request — check your input
+429 ⏳ rate limited — retry later
+503 ❓ unexpected status
+```
+{/* output:end */}
+
+### Loops
+
+```mermaid
+flowchart LR
+  S(["start"]) --> C{"more items?"}
+  C -- yes --> B["run loop body"]
+  B --> K{"break?"}
+  K -- no --> C
+  K -- yes --> E(["exit loop"])
+  C -- no --> EL["optional else: block<br/>(runs only if no break)"]
+  EL --> E
+```
+
+```python title="loops.py" run
+models = ["Linear", "Tree", "Forest"]
+scores = [0.71, 0.78, 0.86]
+
+for i in range(3):                        # 0, 1, 2
+    print("iteration", i)
+
+for idx, name in enumerate(models, start=1):     # index + value
+    print(idx, name)
+
+for name, sc in zip(models, scores):             # walk two lists together
+    print(f"{name:<7} {sc:.0%}")
+
+print(list(range(10, 0, -3)))                    # start, stop, step
+```
+{/* output:start */}
+```output
+iteration 0
+iteration 1
+iteration 2
+1 Linear
+2 Tree
+3 Forest
+Linear  71%
+Tree    78%
+Forest  86%
+[10, 7, 4, 1]
+```
+{/* output:end */}
+
+```python title="while_break_continue.py" run
+attempt = 0
+while True:                       # retry loop
+    attempt += 1
+    print("attempt", attempt)
+    if attempt == 3:
+        print("connected ✅")
+        break                     # leave the loop
+
+for n in range(1, 8):
+    if n % 2 == 0:
+        continue                  # skip even numbers
+    print(n, end=" ")
+print()
+
+for user in ["asha", "ravi"]:
+    if user == "admin":
+        print("admin found")
+        break
+else:                             # runs because the loop did NOT break
+    print("no admin in the list")
+```
+{/* output:start */}
+```output
+attempt 1
+attempt 2
+attempt 3
+connected ✅
+1 3 5 7 
+no admin in the list
+```
+{/* output:end */}
+
+## ⚡ Comprehensions
+
+A **comprehension** builds a collection in one readable line: `[expression for item in iterable if condition]`.
+
+```python title="comprehensions.py" run
+nums = [1, 2, 3, 4, 5, 6]
+
+squares = [n ** 2 for n in nums]
+evens = [n for n in nums if n % 2 == 0]
+labels = ["pass" if n >= 3 else "fail" for n in nums]
+lengths = {word: len(word) for word in ["ai", "data", "python"]}   # dict
+first_letters = {word[0] for word in ["apple", "avocado", "banana"]}  # set
+matrix = [[r * c for c in range(1, 4)] for r in range(1, 4)]         # nested
+
+print(squares)
+print(evens)
+print(labels)
+print(lengths)
+print(first_letters)
+print(matrix)
+```
+{/* output:start */}
+```output
+[1, 4, 9, 16, 25, 36]
+[2, 4, 6]
+['fail', 'fail', 'pass', 'pass', 'pass', 'pass']
+{'ai': 2, 'data': 4, 'python': 6}
+{'b', 'a'}
+[[1, 2, 3], [2, 4, 6], [3, 6, 9]]
+```
+{/* output:end */}
+
+:::tip[Readability first]
+If a comprehension needs more than one `for` *and* an `if`, or does not fit on one line, write a normal loop. Clear code beats clever code.
+:::
+
+## 🧩 Functions
+
+```python title="functions.py" run
+def bmi(weight_kg: float, height_m: float, precision: int = 1) -> float:
+    """Return Body-Mass-Index rounded to `precision` decimals."""
+    return round(weight_kg / height_m ** 2, precision)
+
+print(bmi(68, 1.72))                               # positional
+print(bmi(height_m=1.72, weight_kg=68, precision=3))  # keyword (any order)
+
+def average(*values):                  # *args → any number of positional values (a tuple)
+    return sum(values) / len(values)
+
+def build_query(table, **filters):     # **kwargs → any number of keyword values (a dict)
+    where = " AND ".join(f"{k} = '{v}'" for k, v in filters.items())
+    return f"SELECT * FROM {table} WHERE {where};"
+
+print(average(80, 90, 70))
+print(build_query("customers", city="Chennai", segment="Gold"))
+
+def train(model, *, epochs=10, lr=0.01):      # args after * are KEYWORD-ONLY
+    return f"training {model} for {epochs} epochs at lr={lr}"
+
+print(train("cnn", epochs=5))
+```
+{/* output:start */}
+```output
+23.0
+22.985
+80.0
+SELECT * FROM customers WHERE city = 'Chennai' AND segment = 'Gold';
+training cnn for 5 epochs at lr=0.01
+```
+{/* output:end */}
+
+### Lambda, `sorted(key=...)`, `map` and `filter`
+
+```python title="lambda.py" run
+students = [("Asha", 88), ("Ravi", 72), ("Meena", 95)]
+print(sorted(students, key=lambda s: s[1], reverse=True))   # sort by score
+
+prices = [100, 250, 80]
+print(list(map(lambda p: round(p * 1.18, 2), prices)))      # apply GST to each
+print(list(filter(lambda p: p >= 100, prices)))             # keep expensive items
+```
+{/* output:start */}
+```output
+[('Meena', 95), ('Asha', 88), ('Ravi', 72)]
+[118.0, 295.0, 94.4]
+[100, 250]
+```
+{/* output:end */}
+
+### Scope — where does Python look for a name? (LEGB)
+
+```mermaid
+flowchart LR
+  L["🔵 Local<br/>inside the current function"] --> E["🟢 Enclosing<br/>outer function(s)"] --> G["🟠 Global<br/>top of the module"] --> B["🟣 Built-in<br/>len, print, sum…"]
+```
+
+:::mistake[Mutable default arguments]
+Default values are created **once**, when the function is defined — not on every call:
+:::
+
+```python title="mutable_default_bug.py" run
+def add_tag(tag, tags=[]):          # ❌ the same list is reused every call!
+    tags.append(tag)
+    return tags
+
+print(add_tag("ml"))
+print(add_tag("ai"))                # surprise: still contains "ml"
+
+def add_tag_fixed(tag, tags=None):  # ✅ use None and create a new list inside
+    if tags is None:
+        tags = []
+    tags.append(tag)
+    return tags
+
+print(add_tag_fixed("ml"))
+print(add_tag_fixed("ai"))
+```
+{/* output:start */}
+```output
+['ml']
+['ml', 'ai']
+['ml']
+['ai']
+```
+{/* output:end */}
+
+## 📁 Working with files
+
+| Mode | Meaning | If the file exists | If it doesn't |
+|---|---|---|---|
+| `"r"` | read (default) | read from start | ❌ `FileNotFoundError` |
+| `"w"` | write | **erases it** | creates it |
+| `"a"` | append | adds to the end | creates it |
+| `"x"` | exclusive create | ❌ `FileExistsError` | creates it |
+| `"b"` | binary (combine: `"rb"`, `"wb"`) | images, pickles | |
+
+Always open files with **`with`** — the file is closed automatically, even if an error happens.
+
+```python title="text_files.py" run
+from pathlib import Path
+
+with open("notes.txt", "w", encoding="utf-8") as f:
+    f.write("Line 1: Python\n")
+    f.write("Line 2: SQL\n")
+
+with open("notes.txt", "a", encoding="utf-8") as f:
+    f.write("Line 3: Machine Learning\n")
+
+with open("notes.txt", encoding="utf-8") as f:
+    for line in f:                       # reads one line at a time (memory friendly)
+        print(line.rstrip())
+
+p = Path("notes.txt")
+print(p.exists(), p.suffix, p.stat().st_size, "bytes")
+print(p.read_text(encoding="utf-8").splitlines()[-1])
+```
+{/* output:start */}
+```output
+Line 1: Python
+Line 2: SQL
+Line 3: Machine Learning
+True .txt 52 bytes
+Line 3: Machine Learning
+```
+{/* output:end */}
+
+### CSV and JSON
+
+```python title="csv_json.py" run
+import csv
+import json
+
+rows = [
+    {"order_id": 1, "city": "Chennai", "amount": 1200},
+    {"order_id": 2, "city": "Madurai", "amount": 450},
+    {"order_id": 3, "city": "Chennai", "amount": 980},
+]
+
+with open("orders.csv", "w", newline="", encoding="utf-8") as f:
+    writer = csv.DictWriter(f, fieldnames=["order_id", "city", "amount"])
+    writer.writeheader()
+    writer.writerows(rows)
+
+with open("orders.csv", encoding="utf-8") as f:
+    total = sum(int(r["amount"]) for r in csv.DictReader(f))   # CSV values are strings!
+print("total amount:", total)
+
+summary = {"orders": len(rows), "total": total, "cities": sorted({r["city"] for r in rows})}
+with open("summary.json", "w", encoding="utf-8") as f:
+    json.dump(summary, f, indent=2)
+
+print(open("summary.json", encoding="utf-8").read())
+print(json.loads('{"model": "gpt", "temperature": 0.2}')["temperature"])
+```
+{/* output:start */}
+```output
+total amount: 2630
+{
+  "orders": 3,
+  "total": 2630,
+  "cities": [
+    "Chennai",
+    "Madurai"
+  ]
+}
+0.2
+```
+{/* output:end */}
+
+:::mistake[Forgetting `encoding="utf-8"`]
+On Windows the default encoding is often not UTF-8, so files containing ₹, Tamil text or emoji fail with `UnicodeDecodeError`. Always pass `encoding="utf-8"` (and `newline=""` when writing CSV).
+:::
+
+## 🏭 Mini project — log-file analyser
+
+Servers, ML pipelines and LLM apps all write **logs**. Let's summarise one into a JSON report — using lists, dicts, loops, functions and files together.
+
+```python title="log_analyser.py" run
+import json
+from collections import Counter
+
+log_text = """2026-11-01 10:00:01 INFO  request /predict 120ms
+2026-11-01 10:00:02 ERROR model timeout /predict
+2026-11-01 10:00:05 INFO  request /health 3ms
+2026-11-01 10:00:09 WARN  slow request /predict 950ms
+2026-11-01 10:00:11 ERROR db connection refused /orders
+2026-11-01 10:00:15 INFO  request /predict 140ms
+2026-11-01 10:00:20 ERROR model timeout /predict"""
+
+with open("app.log", "w", encoding="utf-8") as f:
+    f.write(log_text)
+
+def parse_line(line: str) -> dict:
+    date, time, level, *message = line.split()
+    return {"timestamp": f"{date} {time}", "level": level, "message": " ".join(message)}
+
+with open("app.log", encoding="utf-8") as f:
+    records = [parse_line(line) for line in f if line.strip()]
+
+levels = Counter(r["level"] for r in records)
+errors = Counter(r["message"].rsplit(" ", 1)[0] for r in records if r["level"] == "ERROR")
+
+report = {
+    "total_lines": len(records),
+    "by_level": dict(levels),
+    "top_errors": errors.most_common(2),
+    "error_rate": round(levels["ERROR"] / len(records), 3),
+}
+with open("log_report.json", "w", encoding="utf-8") as f:
+    json.dump(report, f, indent=2)
+
+print(json.dumps(report, indent=2))
+```
+{/* output:start */}
+```output
+{
+  "total_lines": 7,
+  "by_level": {
+    "INFO": 3,
+    "ERROR": 3,
+    "WARN": 1
+  },
+  "top_errors": [
+    [
+      "model timeout",
+      2
+    ],
+    [
+      "db connection refused",
+      1
+    ]
+  ],
+  "error_rate": 0.429
+}
+```
+{/* output:end */}
+
+:::lab
+1. Add a `"slowest_ms"` field: extract numbers ending in `ms` and report the maximum.
+2. Make `parse_line` skip (instead of crash on) lines with fewer than 4 parts.
+3. Write the ERROR lines to a separate `errors.log` file.
+:::
+
+## ✅ Recap
+
+:::recap
+- **list** = ordered & mutable · **tuple** = fixed record · **set** = unique items, fast `in` · **dict** = key → value (JSON shape).
+- `b = a` does **not** copy — use `a.copy()` (or `copy.deepcopy` for nested data).
+- `.sort()` returns `None`; `sorted()` returns a new list.
+- Flow: `if/elif/else`, conditional expressions, `match/case`, `for` with `range/enumerate/zip`, `while`, `break/continue/else`.
+- Comprehensions: `[expr for x in items if cond]` — keep them short.
+- Functions: defaults, keyword args, `*args`, `**kwargs`, keyword-only `*`; **never use a mutable default**.
+- Files: always `with open(..., encoding="utf-8")`; `csv.DictReader/DictWriter`; `json.dump/load`.
+:::
+
+<Quiz
+  questions={[
+    {q: 'What is printed?', code: 'a = [1, 2]\nb = a\nb.append(3)\nprint(a)', options: ['[1, 2]', '[1, 2, 3]', 'Error', '[3]'], answer: 1, explain: '`b = a` makes b another name for the same list, so appending via b changes a too.'},
+    {q: 'Which collection gives the fastest `x in collection` check for a million IDs?', options: ['list', 'tuple', 'set', 'str'], answer: 2, explain: 'Sets (and dict keys) use hashing → average O(1) membership tests.'},
+    {q: 'What does `scores = scores.sort()` leave in `scores`?', options: ['The sorted list', 'The original list', 'None', 'An error'], answer: 2, explain: '`.sort()` sorts in place and returns None, which is then assigned to scores.'},
+    {q: 'What is `[n * 2 for n in range(5) if n % 2]`?', options: ['[0, 4, 8]', '[2, 6]', '[1, 3]', '[0, 2, 4, 6, 8]'], answer: 1, explain: 'range(5) → 0..4; `n % 2` is truthy for 1 and 3; doubled → [2, 6].'},
+    {q: 'Which file mode ERASES an existing file?', options: ['"r"', '"a"', '"w"', '"x"'], answer: 2, explain: '"w" truncates the file. Use "a" to append or "x" to refuse overwriting.'},
+    {q: 'In `def f(*args, **kwargs)`, what type is `kwargs`?', options: ['list', 'tuple', 'dict', 'set'], answer: 2, explain: '`*args` collects positional arguments into a tuple; `**kwargs` collects keyword arguments into a dict.'},
+  ]}
+/>

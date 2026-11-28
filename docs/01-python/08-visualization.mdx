@@ -1,0 +1,439 @@
+---
+title: "Matplotlib & Seaborn"
+sidebar_label: "1.8 · Matplotlib & Seaborn"
+hide_title: true
+part: 1
+module: "1.8"
+level: Intermediate
+time: "120 min"
+sources: [notes, pg, extra]
+description: "Why visualisation matters, the anatomy of a figure, every core chart type in Matplotlib, statistical plots in Seaborn, dashboards with subplots — and how to choose the right chart."
+goals:
+  - 'Explain why you must **plot data, not just summarise it** (Anscombe''s quartet)'
+  - 'Name the parts of a figure and use the **object-oriented** API (`fig, ax`)'
+  - 'Draw **line, bar, scatter, histogram, box and pie** charts and style them'
+  - 'Read a **box plot** (median, IQR, whiskers, outliers)'
+  - 'Build **multi-panel dashboards** with subplots'
+  - 'Use **Seaborn** for distributions, comparisons, relationships, heatmaps and pair plots'
+  - 'Choose the **right chart** for a question and avoid misleading designs'
+---
+
+## 👀 Why visualise? Anscombe's quartet
+
+Four small datasets with (almost) **identical** mean, variance, correlation and regression line — that look **completely different** when plotted.
+
+```python title="anscombe.py" run caption="Anscombe's quartet — identical statistics, different stories"
+import numpy as np
+import matplotlib.pyplot as plt
+
+x = [10, 8, 13, 9, 11, 14, 6, 4, 12, 7, 5]
+data = {
+    "I":   (x, [8.04, 6.95, 7.58, 8.81, 8.33, 9.96, 7.24, 4.26, 10.84, 4.82, 5.68]),
+    "II":  (x, [9.14, 8.14, 8.74, 8.77, 9.26, 8.10, 6.13, 3.10, 9.13, 7.26, 4.74]),
+    "III": (x, [7.46, 6.77, 12.74, 7.11, 7.81, 8.84, 6.08, 5.39, 8.15, 6.42, 5.73]),
+    "IV":  ([8, 8, 8, 8, 8, 8, 8, 19, 8, 8, 8], [6.58, 5.76, 7.71, 8.84, 8.47, 7.04, 5.25, 12.50, 5.56, 7.91, 6.89]),
+}
+fig, axes = plt.subplots(1, 4, figsize=(13, 3.2), sharey=True)
+for ax, (name, (xs, ys)) in zip(axes, data.items()):
+    xs, ys = np.array(xs), np.array(ys)
+    m, c = np.polyfit(xs, ys, 1)
+    print(f"{name:>3}: mean_y={ys.mean():.2f}  var_y={ys.var(ddof=1):.2f}  r={np.corrcoef(xs, ys)[0, 1]:.3f}  fit: y={m:.2f}x+{c:.2f}")
+    ax.scatter(xs, ys, color="#6366f1", s=40)
+    ax.plot([3, 20], [m * 3 + c, m * 20 + c], color="#ec4899", lw=2)
+    ax.set_title(f"Dataset {name}")
+    ax.grid(alpha=0.3)
+plt.tight_layout()
+plt.show()
+```
+{/* output:start */}
+```output
+  I: mean_y=7.50  var_y=4.13  r=0.816  fit: y=0.50x+3.00
+ II: mean_y=7.50  var_y=4.13  r=0.816  fit: y=0.50x+3.00
+III: mean_y=7.50  var_y=4.12  r=0.816  fit: y=0.50x+3.00
+ IV: mean_y=7.50  var_y=4.12  r=0.817  fit: y=0.50x+3.00
+```
+<Figure src="/img/generated/01-python-08-visualization/fig-01.png" caption="Anscombe's quartet — identical statistics, different stories" />
+{/* output:end */}
+
+:::danger[Summary statistics can lie]
+Dataset II is a curve, III has one outlier dragging the line, IV is a single extreme point. Every summary table said they were the same. **Always plot your data** before modelling it.
+:::
+
+## 🧩 Anatomy of a figure
+
+```python title="anatomy.py" run caption="The parts of a Matplotlib figure"
+import numpy as np
+import matplotlib.pyplot as plt
+
+months = np.arange(1, 13)
+sales = np.array([12, 14, 13, 17, 19, 22, 21, 24, 23, 26, 30, 33])
+target = np.linspace(12, 30, 12)
+
+fig, ax = plt.subplots(figsize=(8.5, 4.6))
+ax.plot(months, sales, marker="o", color="#2563eb", lw=2.5, label="Sales")
+ax.plot(months, target, ls="--", color="#94a3b8", lw=2, label="Target")
+ax.set_title("Monthly sales vs target", fontsize=14, fontweight="bold")
+ax.set_xlabel("Month")
+ax.set_ylabel("Sales (₹ lakh)")
+ax.set_xticks(months)
+ax.legend(loc="upper left")
+ax.grid(alpha=0.3)
+
+notes = [  # (label, point at (x, y), coords of point, text position in axes fraction)
+    ("Title  →  ax.set_title", (0.50, 1.02), "axes fraction", (0.55, 0.86)),
+    ("Legend  →  ax.legend", (0.165, 0.90), "axes fraction", (0.25, 0.80)),
+    ("Line  →  ax.plot", (8.6, 23.6), "data", (0.70, 0.30)),
+    ("Y-axis label  →  ax.set_ylabel", (-0.085, 0.62), "axes fraction", (0.05, 0.55)),
+    ("Tick labels  →  ax.set_xticks", (0.83, -0.05), "axes fraction", (0.80, 0.12)),
+    ("Grid line  →  ax.grid", (5, 11.6), "data", (0.50, 0.07)),
+]
+for text, xy, coords, xytext in notes:
+    ax.annotate(text, xy=xy, xycoords=coords, xytext=xytext, textcoords="axes fraction",
+                fontsize=9, color="#be185d", fontweight="bold", annotation_clip=False,
+                arrowprops=dict(arrowstyle="->", color="#be185d", lw=1.3))
+ax.set_ylim(8, 38)
+plt.tight_layout()
+plt.show()
+```
+{/* output:start */}
+<Figure src="/img/generated/01-python-08-visualization/fig-02.png" caption="The parts of a Matplotlib figure" />
+{/* output:end */}
+
+| Term | What it is | Code |
+|---|---|---|
+| **Figure** | The whole canvas (can hold many plots) | `fig = plt.figure()` |
+| **Axes** | One plot area with its own x/y axis | `fig, ax = plt.subplots()` |
+| **Axis** | The number line + ticks of an Axes | `ax.set_xlim()`, `ax.set_xticks()` |
+| **Artist** | Anything drawn: lines, text, patches | returned by `ax.plot()` etc. |
+
+:::tip[Always use the object-oriented API]
+`plt.plot()` (the *pyplot* state machine) is fine for a quick look. For anything with more than one chart, use **`fig, ax = plt.subplots()`** and call methods on `ax` — it is explicit and scales to dashboards.
+:::
+
+## 📊 The core chart types
+
+We'll use a small synthetic retail dataset for every example:
+
+```python title="data.py" run
+import numpy as np
+import pandas as pd
+
+rng = np.random.default_rng(7)
+n = 400
+df = pd.DataFrame({
+    "region": rng.choice(["North", "South", "East", "West"], n, p=[.3, .3, .15, .25]),
+    "category": rng.choice(["Electronics", "Furniture", "Stationery"], n, p=[.45, .25, .3]),
+    "price": np.round(rng.lognormal(mean=8, sigma=0.9, size=n), -1),
+    "month": rng.integers(1, 13, n),
+})
+df["quantity"] = np.clip(np.round(60000 / df["price"] + rng.normal(0, 3, n)), 1, None).astype(int)
+df["revenue"] = df["price"] * df["quantity"]
+df.head()
+```
+{/* output:start */}
+<DataFrame data={{"kind": "DataFrame", "columns": ["region", "category", "price", "month", "quantity", "revenue"], "index": ["0", "1", "2", "3", "4"], "indexName": "", "rows": [["East", "Electronics", "460", "11", "124", "57040"], ["West", "Stationery", "2140", "12", "36", "77040"], ["West", "Electronics", "770", "5", "75", "57750"], ["North", "Furniture", "1660", "10", "39", "64740"], ["South", "Electronics", "4160", "7", "18", "74880"]], "shape": [5, 6], "truncated": false}} />
+{/* output:end */}
+
+### 📈 Line — trends over time
+
+```python title="line.py" run caption="Line chart: monthly revenue by category"
+import matplotlib.pyplot as plt
+
+monthly = df.pivot_table(index="month", columns="category", values="revenue", aggfunc="sum") / 1e5
+fig, ax = plt.subplots(figsize=(8, 3.8))
+for col, color in zip(monthly.columns, ["#2563eb", "#f97316", "#16a34a"]):
+    ax.plot(monthly.index, monthly[col], marker="o", lw=2, color=color, label=col)
+ax.set(title="Monthly revenue by category", xlabel="Month", ylabel="Revenue (₹ lakh)", xticks=range(1, 13))
+ax.legend(frameon=False)
+ax.grid(alpha=0.3)
+plt.show()
+```
+{/* output:start */}
+<Figure src="/img/generated/01-python-08-visualization/fig-03.png" caption="Line chart: monthly revenue by category" />
+{/* output:end */}
+
+### 📊 Bar — comparing categories
+
+```python title="bar.py" run caption="Sorted horizontal bar chart with value labels"
+import matplotlib.pyplot as plt
+
+by_region = (df.groupby("region")["revenue"].sum() / 1e5).sort_values()
+fig, ax = plt.subplots(figsize=(7, 3.2))
+bars = ax.barh(by_region.index, by_region.values, color=["#cbd5e1", "#cbd5e1", "#cbd5e1", "#2563eb"])
+ax.bar_label(bars, fmt="₹%.1f L", padding=4)
+ax.set_title("Revenue by region — highlight the leader")
+ax.set_xlabel("Revenue (₹ lakh)")
+ax.spines[["top", "right"]].set_visible(False)
+ax.set_xlim(0, by_region.max() * 1.18)
+plt.tight_layout()
+plt.show()
+```
+{/* output:start */}
+<Figure src="/img/generated/01-python-08-visualization/fig-04.png" caption="Sorted horizontal bar chart with value labels" />
+{/* output:end */}
+
+### 🔵 Scatter — relationships
+
+```python title="scatter.py" run caption="Scatter plot: price vs quantity, coloured by revenue"
+import matplotlib.pyplot as plt
+
+fig, ax = plt.subplots(figsize=(7, 4))
+sc = ax.scatter(df["price"], df["quantity"], c=df["revenue"], cmap="viridis", s=25, alpha=0.8)
+fig.colorbar(sc, ax=ax, label="Revenue (₹)")
+ax.set_xscale("log")                       # prices span several orders of magnitude
+ax.set(title="Cheaper items sell in larger quantities", xlabel="Unit price (₹, log scale)", ylabel="Quantity")
+ax.grid(alpha=0.3)
+plt.show()
+```
+{/* output:start */}
+<Figure src="/img/generated/01-python-08-visualization/fig-05.png" caption="Scatter plot: price vs quantity, coloured by revenue" />
+{/* output:end */}
+
+### 📶 Histogram — distributions
+
+```python title="hist.py" run caption="Histogram: skewed price distribution and its log transform"
+import numpy as np
+import matplotlib.pyplot as plt
+
+fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10, 3.4))
+ax1.hist(df["price"], bins=30, color="#f97316", edgecolor="white")
+ax1.axvline(df["price"].mean(), color="black", ls="--", label=f"mean ₹{df['price'].mean():,.0f}")
+ax1.axvline(df["price"].median(), color="#2563eb", ls="-", label=f"median ₹{df['price'].median():,.0f}")
+ax1.set(title="Price — right-skewed", xlabel="₹")
+ax1.legend()
+ax2.hist(np.log10(df["price"]), bins=30, color="#16a34a", edgecolor="white")
+ax2.set(title="log10(price) — roughly symmetric", xlabel="log10(₹)")
+plt.tight_layout()
+plt.show()
+```
+{/* output:start */}
+<Figure src="/img/generated/01-python-08-visualization/fig-06.png" caption="Histogram: skewed price distribution and its log transform" />
+{/* output:end */}
+
+:::info[Mean vs median on skewed data]
+A few very expensive items pull the **mean** to the right; the **median** stays with the typical order. For skewed data (prices, salaries, house values) report the median — and consider a log transform before modelling (Part 4).
+:::
+
+### 📦 Box plot — spread and outliers
+
+```python title="boxplot.py" run caption="Box plot of order revenue by region, with the parts labelled"
+import numpy as np
+import matplotlib.pyplot as plt
+
+regions = ["North", "South", "East", "West"]
+fig, ax = plt.subplots(figsize=(8.5, 4.2))
+ax.boxplot([df.loc[df.region == r, "revenue"] / 1000 for r in regions], tick_labels=regions, widths=0.3,
+           patch_artist=True, boxprops=dict(facecolor="#e0e7ff", color="#4f46e5"),
+           medianprops=dict(color="#dc2626", lw=2), flierprops=dict(marker="o", markerfacecolor="#f97316"))
+north = df.loc[df.region == "North", "revenue"] / 1000
+q1, med, q3 = np.percentile(north, [25, 50, 75])
+iqr = q3 - q1
+for text, y, dy in [(f"Q3 (75%) = {q3:.1f}", q3, +32), (f"median = {med:.1f}", med, 0),
+                   (f"Q1 (25%) = {q1:.1f}", q1, -32)]:
+    ax.annotate(text, xy=(1.17, y), xytext=(1.3, y + dy), fontsize=8.5, va="center", color="#1e293b",
+                arrowprops=dict(arrowstyle="->", color="#475569"))
+ax.annotate(f"IQR = Q3 − Q1 = {iqr:.1f}", xy=(0.84, med), xytext=(0.53, 125), fontsize=8.5,
+            color="#4338ca", arrowprops=dict(arrowstyle="->", color="#4338ca"))
+ax.annotate(f"outliers: beyond Q3 + 1.5×IQR\n(> {q3 + 1.5 * iqr:.1f})", xy=(1, north.max()), xytext=(1.55, 175),
+            fontsize=8.5, color="#c2410c", arrowprops=dict(arrowstyle="->", color="#c2410c"))
+ax.set(title="Order revenue by region (₹ thousand)", ylabel="₹ thousand")
+ax.grid(axis="y", alpha=0.3)
+plt.tight_layout()
+plt.show()
+```
+{/* output:start */}
+<Figure src="/img/generated/01-python-08-visualization/fig-07.png" caption="Box plot of order revenue by region, with the parts labelled" />
+{/* output:end */}
+
+:::fromnotes[Box plots and the IQR rule (notes p. 2)]
+Your notes describe the box: **Q1 (25%)**, **Q2 = median (50%)**, **Q3 (75%)**, **IQR = Q3 − Q1**, and outliers beyond the whiskers. ✏️ **Correction:** the lower fence is **Q1 − 1.5 × IQR** (the note under the box reads "Q1 − 1.5 + IQR"); the upper fence is **Q3 + 1.5 × IQR**. Whiskers extend to the most extreme data points *inside* the fences; points beyond them are drawn individually as outliers — exactly what the orange dots show above.
+:::
+
+### 🥧 Pie / donut — parts of a whole (use sparingly)
+
+```python title="donut.py" run caption="Donut chart — fine for 2–4 categories"
+import matplotlib.pyplot as plt
+
+share = df.groupby("category")["revenue"].sum()
+fig, ax = plt.subplots(figsize=(4.6, 4.6))
+ax.pie(share, labels=share.index, autopct="%1.0f%%", startangle=90, pctdistance=0.78,
+       colors=["#2563eb", "#f97316", "#16a34a"], wedgeprops=dict(width=0.42, edgecolor="white"))
+ax.set_title("Revenue share by category")
+plt.show()
+```
+{/* output:start */}
+<Figure src="/img/generated/01-python-08-visualization/fig-08.png" caption="Donut chart — fine for 2–4 categories" />
+{/* output:end */}
+
+## 🗂️ Dashboards with subplots
+
+```python title="dashboard.py" run caption="A 2×2 EDA dashboard built with plt.subplots"
+import matplotlib.pyplot as plt
+
+fig, axes = plt.subplots(2, 2, figsize=(11, 7))
+
+(df.groupby("month")["revenue"].sum() / 1e5).plot(ax=axes[0, 0], marker="o", color="#2563eb")
+axes[0, 0].set(title="Monthly revenue (₹ lakh)", xlabel="")
+
+df["category"].value_counts().plot(kind="bar", ax=axes[0, 1], color="#f97316", rot=0)
+axes[0, 1].set(title="Orders per category", xlabel="")
+
+axes[1, 0].hist(df["quantity"], bins=20, color="#16a34a", edgecolor="white")
+axes[1, 0].set(title="Quantity distribution")
+
+df.boxplot(column="price", by="category", ax=axes[1, 1], grid=False)
+axes[1, 1].set(title="Price by category", xlabel="")
+axes[1, 1].set_yscale("log")
+
+for ax in axes.flat:
+    ax.spines[["top", "right"]].set_visible(False)
+fig.suptitle("Sales EDA dashboard", fontsize=16, fontweight="bold")   # set LAST: df.boxplot(by=) overwrites it
+plt.tight_layout()
+plt.show()
+```
+{/* output:start */}
+<Figure src="/img/generated/01-python-08-visualization/fig-09.png" caption="A 2×2 EDA dashboard built with plt.subplots" />
+{/* output:end */}
+
+## 🌊 Seaborn — statistical plots in one line
+
+**Seaborn** is built on Matplotlib and works directly with DataFrames (`data=`, `x=`, `y=`, `hue=`). It computes statistics (counts, means, confidence intervals, regression lines) for you.
+
+```python title="seaborn_distributions.py" run caption="Seaborn histplot with KDE and violin plot"
+import seaborn as sns
+import matplotlib.pyplot as plt
+
+sns.set_theme(style="whitegrid", palette="Set2")
+fig, axes = plt.subplots(1, 2, figsize=(11, 3.8))
+sns.histplot(data=df, x="price", hue="category", log_scale=True, kde=True, element="step", ax=axes[0])
+axes[0].set_title("Price distribution by category (log scale)")
+sns.violinplot(data=df, x="region", y="quantity", hue="region", legend=False, inner="quartile", ax=axes[1])
+axes[1].set_title("Quantity by region (violin = box plot + density)")
+plt.tight_layout()
+plt.show()
+```
+{/* output:start */}
+<Figure src="/img/generated/01-python-08-visualization/fig-10.png" caption="Seaborn histplot with KDE and violin plot" />
+{/* output:end */}
+
+```python title="seaborn_compare.py" run caption="countplot and barplot with 95% confidence intervals"
+import seaborn as sns
+import matplotlib.pyplot as plt
+
+fig, axes = plt.subplots(1, 2, figsize=(11, 3.6))
+sns.countplot(data=df, x="region", hue="category", ax=axes[0])
+axes[0].set_title("How many orders? (countplot)")
+sns.barplot(data=df, x="category", y="revenue", hue="category", errorbar=("ci", 95), ax=axes[1])
+axes[1].set_title("Average revenue per order ± 95% CI (barplot)")
+plt.tight_layout()
+plt.show()
+```
+{/* output:start */}
+<Figure src="/img/generated/01-python-08-visualization/fig-11.png" caption="countplot and barplot with 95% confidence intervals" />
+{/* output:end */}
+
+### Relationships, correlations and pair plots (Iris dataset)
+
+```python title="iris.py" run
+import seaborn as sns
+from sklearn.datasets import load_iris
+
+iris = load_iris(as_frame=True).frame
+iris["species"] = iris["target"].map(dict(enumerate(load_iris().target_names)))
+iris = iris.drop(columns="target")
+iris.head()
+```
+{/* output:start */}
+<DataFrame data={{"kind": "DataFrame", "columns": ["sepal length (cm)", "sepal width (cm)", "petal length (cm)", "petal width (cm)", "species"], "index": ["0", "1", "2", "3", "4"], "indexName": "", "rows": [["5.1", "3.5", "1.4", "0.2", "setosa"], ["4.9", "3.0", "1.4", "0.2", "setosa"], ["4.7", "3.2", "1.3", "0.2", "setosa"], ["4.6", "3.1", "1.5", "0.2", "setosa"], ["5.0", "3.6", "1.4", "0.2", "setosa"]], "shape": [5, 5], "truncated": false}} />
+{/* output:end */}
+
+```python title="seaborn_relationships.py" run caption="regplot with confidence band and a correlation heatmap"
+import seaborn as sns
+import matplotlib.pyplot as plt
+
+fig, axes = plt.subplots(1, 2, figsize=(11.5, 4.2))
+sns.regplot(data=iris, x="petal length (cm)", y="petal width (cm)", ax=axes[0],
+            scatter_kws=dict(alpha=0.6), line_kws=dict(color="crimson"))
+axes[0].set_title("Petal length vs width + fitted line")
+corr = iris.drop(columns="species").corr()
+sns.heatmap(corr, annot=True, fmt=".2f", cmap="coolwarm", vmin=-1, vmax=1, square=True, ax=axes[1])
+axes[1].set_title("Correlation matrix")
+plt.tight_layout()
+plt.show()
+```
+{/* output:start */}
+<Figure src="/img/generated/01-python-08-visualization/fig-12.png" caption="regplot with confidence band and a correlation heatmap" />
+{/* output:end */}
+
+```python title="pairplot.py" run caption="Pair plot — every pair of features, coloured by species"
+import seaborn as sns
+
+g = sns.pairplot(iris, hue="species", corner=True, height=1.9, plot_kws=dict(s=18, alpha=0.7))
+g.figure.suptitle("Iris pair plot", y=1.02)
+```
+{/* output:start */}
+<Figure src="/img/generated/01-python-08-visualization/fig-13.png" caption="Pair plot — every pair of features, coloured by species" />
+{/* output:end */}
+
+:::usecase[EDA before every model]
+Pair plots and correlation heatmaps are the first things data scientists look at: they reveal which features separate the classes (petal measurements separate the iris species almost perfectly) and which features are **highly correlated** — a warning sign for multicollinearity (VIF, Part 4).
+:::
+
+```python title="relplot.py" run caption="relplot: small multiples — one panel per region"
+import seaborn as sns
+
+g = sns.relplot(data=df, x="price", y="quantity", hue="category", col="region", col_wrap=2,
+                height=2.6, aspect=1.4, s=25, alpha=0.7)
+g.set(xscale="log")
+g.figure.suptitle("Price vs quantity by region", y=1.03)
+```
+{/* output:start */}
+<Figure src="/img/generated/01-python-08-visualization/fig-14.png" caption="relplot: small multiples — one panel per region" />
+{/* output:end */}
+
+## 🧭 Which chart should I use?
+
+| Question | Chart | Matplotlib | Seaborn |
+|---|---|---|---|
+| How does it change over **time**? | Line | `ax.plot` | `sns.lineplot` |
+| How do **categories** compare? | Bar (sorted) | `ax.bar` / `ax.barh` | `sns.barplot`, `sns.countplot` |
+| How is one variable **distributed**? | Histogram / KDE | `ax.hist` | `sns.histplot`, `sns.kdeplot` |
+| How do distributions **compare across groups**? | Box / violin | `ax.boxplot` | `sns.boxplot`, `sns.violinplot` |
+| Are two numbers **related**? | Scatter (+ trend line) | `ax.scatter` | `sns.scatterplot`, `sns.regplot` |
+| How do **many variables** relate? | Heatmap / pair plot | `ax.imshow` | `sns.heatmap`, `sns.pairplot` |
+| **Parts of a whole** (2–4 parts)? | Donut / stacked bar | `ax.pie` | — |
+
+:::mistake[Five ways charts mislead]
+1. **Truncated y-axis on bar charts** — bars must start at 0 or differences look huge.
+2. **Pie charts with many slices** — humans can't compare angles; use a sorted bar chart.
+3. **Rainbow colour maps** (`jet`) — use perceptually uniform maps such as `viridis`.
+4. **Missing labels and units** — every axis needs a label with units.
+5. **3-D effects** — they distort size and hide data.
+:::
+
+```python title="save.py"
+fig.savefig("sales_dashboard.png", dpi=200, bbox_inches="tight")   # crisp image for reports
+fig.savefig("sales_dashboard.pdf")                                   # vector format for print
+```
+
+## ✅ Recap
+
+:::recap
+- **Plot before you model** — identical statistics can hide totally different data (Anscombe).
+- Use `fig, ax = plt.subplots()` and style with `ax.set(title=…, xlabel=…, ylabel=…)`, legends, grids and annotations.
+- Line = trends, bar = comparisons, scatter = relationships, histogram = distributions, box/violin = spread & outliers, pie only for 2–4 parts.
+- Box plot: box = Q1–Q3 (the IQR), line = median, fences at **Q1 − 1.5·IQR** and **Q3 + 1.5·IQR**.
+- **Seaborn** works on DataFrames with `x=, y=, hue=` and adds statistics (KDE, CI, regression); `heatmap` + `pairplot` are EDA essentials.
+- Save with `fig.savefig(..., dpi=200, bbox_inches="tight")`.
+:::
+
+<Quiz
+  questions={[
+    {q: 'Which chart best shows how a variable is distributed?', options: ['Pie chart', 'Histogram', 'Line chart', 'Heatmap'], answer: 1, explain: 'A histogram bins the values and shows how often each range occurs.'},
+    {q: 'In a box plot, what does the box represent?', options: ['Min to max', 'Mean ± std', 'Q1 to Q3 (the IQR)', 'The outliers'], answer: 2, explain: 'The box spans the interquartile range; the line inside is the median.'},
+    {q: 'With Q1 = 20 and Q3 = 40, where is the upper outlier fence?', options: ['60', '70', '50', '40'], answer: 1, explain: 'IQR = 20; Q3 + 1.5 × IQR = 40 + 30 = 70.'},
+    {q: 'Why is Anscombe\'s quartet famous?', options: ['It shows identical summary stats can hide very different data', 'It is the first dataset ever plotted', 'It proves correlation equals causation', 'It is used to test GPUs'], answer: 0, explain: 'All four sets share mean, variance, correlation and regression line yet look completely different.'},
+    {q: 'Which Seaborn function quickly shows every pairwise relationship in a DataFrame?', options: ['sns.heatmap', 'sns.pairplot', 'sns.countplot', 'sns.lineplot'], answer: 1, explain: 'pairplot draws a grid of scatter plots (and distributions on the diagonal) for all numeric columns.'},
+    {q: 'A bar chart\'s y-axis starts at 95 instead of 0. What is the problem?', options: ['Nothing', 'Small differences look exaggerated', 'Colors are wrong', 'It becomes a histogram'], answer: 1, explain: 'Bar length encodes value, so bars must start at zero to compare honestly.'},
+  ]}
+/>

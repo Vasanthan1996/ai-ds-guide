@@ -1,0 +1,258 @@
+---
+title: "Subqueries, CTEs & Temp Tables"
+sidebar_label: "2.8 · Subqueries, CTEs & Temp Tables"
+hide_title: true
+part: 2
+module: "2.8"
+level: Intermediate
+time: "85 min"
+sources: [extra]
+description: "Break problems into steps with scalar, multi-row and correlated subqueries, EXISTS, derived tables, common table expressions (including recursive ones), temp tables and table variables."
+goals:
+  - 'Use **scalar, IN, and correlated** subqueries'
+  - 'Test for existence with **EXISTS / NOT EXISTS**'
+  - 'Write readable multi-step logic with **CTEs** (`WITH …`)'
+  - 'Walk hierarchies and generate series with **recursive CTEs**'
+  - 'Choose between **CTE, temp table (#t) and table variable (@t)**'
+---
+
+## 🪆 Subqueries — a query inside a query
+
+### Scalar subquery (returns one value)
+
+```sql title="scalar_subquery.sql" run
+SELECT FullName,
+       Salary,
+       (SELECT CAST(AVG(Salary) AS DECIMAL(12, 2)) FROM dbo.Employees) AS CompanyAvg,
+       CAST(Salary - (SELECT AVG(Salary) FROM dbo.Employees) AS DECIMAL(12, 2)) AS DiffFromAvg
+FROM dbo.Employees
+WHERE Salary > (SELECT AVG(Salary) FROM dbo.Employees)            -- above-average earners
+ORDER BY Salary DESC;
+```
+{/* output:start */}
+<SqlResult data={{"sets": [{"columns": ["FullName", "Salary", "CompanyAvg", "DiffFromAvg"], "rows": [["Lakshmi Narayanan", "250000.00", "116300.00", "133700.00"], ["Arjun Mehta", "180000.00", "116300.00", "63700.00"], ["Sneha Iyer", "140000.00", "116300.00", "23700.00"], ["Mohammed Irfan", "135000.00", "116300.00", "18700.00"], ["Priya Sharma", "120000.00", "116300.00", "3700.00"]], "total": 5}], "messages": ["(5 rows affected)"]}} />
+{/* output:end */}
+
+### Multi-row subquery with IN
+
+```sql title="in_subquery.sql" run
+-- Customers who bought anything in the Furniture category
+SELECT CustomerID, FullName
+FROM dbo.Customers
+WHERE CustomerID IN (
+    SELECT o.CustomerID
+    FROM dbo.Orders o
+    JOIN dbo.OrderItems oi ON oi.OrderID = o.OrderID
+    JOIN dbo.Products p ON p.ProductID = oi.ProductID
+    WHERE p.Category = 'Furniture'
+)
+ORDER BY CustomerID;
+```
+{/* output:start */}
+<SqlResult data={{"sets": [{"columns": ["CustomerID", "FullName"], "rows": [["2", "Ravi Shankar"], ["4", "John Mathew"], ["5", "Fatima Sheikh"]], "total": 3}], "messages": ["(3 rows affected)"]}} />
+{/* output:end */}
+
+:::danger[NOT IN with NULLs returns nothing]
+`WHERE EmpID NOT IN (SELECT ManagerID FROM dbo.Employees)` returns **zero rows** because `ManagerID` contains a NULL — and `x NOT IN (…, NULL)` is never true. Use **`NOT EXISTS`** (NULL-safe) or filter `WHERE ManagerID IS NOT NULL` inside the subquery.
+:::
+
+```sql title="not_in_null_trap.sql" run
+SELECT COUNT(*) AS NotInResult
+FROM dbo.Employees
+WHERE EmpID NOT IN (SELECT ManagerID FROM dbo.Employees);                    -- 0 rows!
+
+SELECT COUNT(*) AS NotExistsResult                                         -- employees who manage nobody
+FROM dbo.Employees AS e
+WHERE NOT EXISTS (SELECT 1 FROM dbo.Employees AS r WHERE r.ManagerID = e.EmpID);
+```
+{/* output:start */}
+<SqlResult data={{"sets": [{"columns": ["NotInResult"], "rows": [["0"]], "total": 1}, {"columns": ["NotExistsResult"], "rows": [["7"]], "total": 1}], "messages": ["(1 row affected)", "(1 row affected)"]}} />
+{/* output:end */}
+
+### Correlated subquery (runs per outer row)
+
+A **correlated** subquery refers to a column of the outer query:
+
+```sql title="correlated.sql" run
+-- Employees earning more than the average of THEIR OWN department
+SELECT e.FullName, e.DeptID, e.Salary
+FROM dbo.Employees AS e
+WHERE e.Salary > (SELECT AVG(e2.Salary)
+                  FROM dbo.Employees AS e2
+                  WHERE e2.DeptID = e.DeptID)        -- ← correlation
+ORDER BY e.DeptID;
+```
+{/* output:start */}
+<SqlResult data={{"sets": [{"columns": ["FullName", "DeptID", "Salary"], "rows": [["Arjun Mehta", "1", "180000.00"], ["Sneha Iyer", "2", "140000.00"], ["Lakshmi Narayanan", "3", "250000.00"]], "total": 3}], "messages": ["(3 rows affected)"]}} />
+{/* output:end */}
+
+## 🧱 Derived tables
+
+A subquery in `FROM` acts like a temporary table — and lets you filter on computed columns:
+
+```sql title="derived_table.sql" run
+SELECT OrderID, OrderTotal
+FROM (
+    SELECT OrderID, CAST(SUM(Quantity * UnitPrice * (1 - Discount)) AS DECIMAL(12, 2)) AS OrderTotal
+    FROM dbo.OrderItems
+    GROUP BY OrderID
+) AS totals                         -- a derived table MUST have an alias
+WHERE OrderTotal > 50000            -- filter on the computed column
+ORDER BY OrderTotal DESC;
+```
+{/* output:start */}
+<SqlResult data={{"sets": [{"columns": ["OrderID", "OrderTotal"], "rows": [["1005", "224367.15"], ["1007", "131398.00"], ["1010", "89300.00"], ["1002", "85500.00"], ["1001", "70198.00"]], "total": 5}], "messages": ["(5 rows affected)"]}} />
+{/* output:end */}
+
+## 🌳 Common Table Expressions (CTEs)
+
+A **CTE** names a query with `WITH name AS (…)` so the main query reads top-to-bottom like a story. You can chain several:
+
+```sql title="cte_chain.sql" run
+WITH order_totals AS (                         -- step 1: one row per order
+    SELECT o.OrderID, o.CustomerID, o.OrderDate,
+           SUM(oi.Quantity * oi.UnitPrice * (1 - oi.Discount)) AS Total
+    FROM dbo.Orders o
+    JOIN dbo.OrderItems oi ON oi.OrderID = o.OrderID
+    WHERE o.Status NOT IN ('Cancelled', 'Returned')
+    GROUP BY o.OrderID, o.CustomerID, o.OrderDate
+),
+customer_value AS (                            -- step 2: one row per customer
+    SELECT CustomerID,
+           COUNT(*)           AS Orders,
+           SUM(Total)         AS Revenue,
+           MAX(OrderDate)     AS LastOrder
+    FROM order_totals
+    GROUP BY CustomerID
+)
+SELECT c.FullName, cv.Orders, CAST(cv.Revenue AS DECIMAL(12, 2)) AS Revenue, cv.LastOrder   -- step 3: present
+FROM customer_value cv
+JOIN dbo.Customers c ON c.CustomerID = cv.CustomerID
+ORDER BY cv.Revenue DESC;
+```
+{/* output:start */}
+<SqlResult data={{"sets": [{"columns": ["FullName", "Orders", "Revenue", "LastOrder"], "rows": [["Fatima Sheikh", "2", "313667.15", "2025-06-01"], ["Ravi Shankar", "2", "216898.00", "2025-04-09"], ["Asha Reddy", "3", "97695.10", "2025-06-28"], ["Meena Krishnan", "2", "8122.00", "2025-06-19"], ["Kavya Menon", "1", "1599.00", "2025-05-15"]], "total": 5}], "messages": ["(5 rows affected)"]}} />
+{/* output:end */}
+
+:::tip[CTE vs subquery]
+They usually perform the same (SQL Server inlines both). Choose CTEs for **readability**: name each step, read top-down, and reference a step more than once. A CTE exists only for the **single statement** that follows it.
+:::
+
+## 🔁 Recursive CTEs
+
+A recursive CTE has an **anchor** (starting rows) `UNION ALL` a **recursive member** that references the CTE itself, repeating until no new rows appear.
+
+```mermaid
+flowchart TD
+  A["⚓ Anchor<br/>the CTO (ManagerID IS NULL)"] --> R1["🔁 Iteration 1<br/>people managed by level 0"]
+  R1 --> R2["🔁 Iteration 2<br/>people managed by level 1"]
+  R2 --> R3["🔁 Iteration 3 … until no rows"]
+  R3 --> U["🧺 UNION ALL of everything"]
+```
+
+```sql title="org_chart.sql" run
+WITH org AS (
+    SELECT EmpID, FullName, ManagerID, JobTitle,
+           0 AS Lvl,
+           CAST(FullName AS NVARCHAR(400)) AS ChainOfCommand
+    FROM dbo.Employees
+    WHERE ManagerID IS NULL                                   -- anchor
+    UNION ALL
+    SELECT e.EmpID, e.FullName, e.ManagerID, e.JobTitle,
+           o.Lvl + 1,
+           CAST(CONCAT(o.ChainOfCommand, ' > ', e.FullName) AS NVARCHAR(400))
+    FROM dbo.Employees AS e
+    JOIN org AS o ON e.ManagerID = o.EmpID                     -- recursive member
+)
+SELECT CONCAT(REPLICATE('    ', Lvl), FullName) AS OrgChart, JobTitle, Lvl, ChainOfCommand
+FROM org
+ORDER BY ChainOfCommand;
+```
+{/* output:start */}
+<SqlResult data={{"sets": [{"columns": ["OrgChart", "JobTitle", "Lvl", "ChainOfCommand"], "rows": [["Lakshmi Narayanan", "CTO", "0", "Lakshmi Narayanan"], ["    Anitha Kumar", "HR Manager", "1", "Lakshmi Narayanan > Anitha Kumar"], ["    Arjun Mehta", "Lead Data Scientist", "1", "Lakshmi Narayanan > Arjun Mehta"], ["        Karthik Raja", "Data Analyst", "2", "Lakshmi Narayanan > Arjun Mehta > Karthik Raja"], ["        Priya Sharma", "Data Scientist", "2", "Lakshmi Narayanan > Arjun Mehta > Priya Sharma"], ["    Mohammed Irfan", "ML Engineer", "1", "Lakshmi Narayanan > Mohammed Irfan"], ["    Sneha Iyer", "Sales Manager", "1", "Lakshmi Narayanan > Sneha Iyer"], ["        Divya Nair", "Sales Executive", "2", "Lakshmi Narayanan > Sneha Iyer > Divya Nair"], ["        Rahul Verma", "Sales Executive", "2", "Lakshmi Narayanan > Sneha Iyer > Rahul Verma"], ["    Vikram Singh", "Intern", "1", "Lakshmi Narayanan > Vikram Singh"]], "total": 10}], "messages": ["(10 rows affected)"]}} />
+{/* output:end */}
+
+```sql title="date_series.sql" run
+-- Generate every month of H1 2025, then LEFT JOIN orders so empty months still appear
+WITH months AS (
+    SELECT CAST('2025-01-01' AS DATE) AS MonthStart
+    UNION ALL
+    SELECT DATEADD(month, 1, MonthStart) FROM months WHERE MonthStart < '2025-06-01'
+)
+SELECT FORMAT(m.MonthStart, 'yyyy-MM') AS OrderMonth, COUNT(o.OrderID) AS Orders
+FROM months m
+LEFT JOIN dbo.Orders o
+       ON o.OrderDate >= m.MonthStart AND o.OrderDate < DATEADD(month, 1, m.MonthStart)
+GROUP BY m.MonthStart
+ORDER BY m.MonthStart;
+```
+{/* output:start */}
+<SqlResult data={{"sets": [{"columns": ["OrderMonth", "Orders"], "rows": [["2025-01", "2"], ["2025-02", "2"], ["2025-03", "2"], ["2025-04", "2"], ["2025-05", "1"], ["2025-06", "3"]], "total": 6}], "messages": ["(6 rows affected)"]}} />
+{/* output:end */}
+
+:::info[MAXRECURSION]
+SQL Server stops a recursive CTE after **100** levels by default (protection against infinite loops). For longer series add `OPTION (MAXRECURSION 1000)` at the end of the statement (`0` = unlimited — use carefully).
+:::
+
+## 🗄️ Temp tables and table variables
+
+```sql title="temp_table.sql" run
+-- A temp table (# prefix) lives in tempdb until the session ends (or you drop it)
+SELECT c.CustomerID, c.FullName, c.Segment
+INTO #corporate_customers
+FROM dbo.Customers AS c
+WHERE c.Segment = 'Corporate';
+
+SELECT cc.FullName, COUNT(o.OrderID) AS Orders
+FROM #corporate_customers AS cc
+JOIN dbo.Orders AS o ON o.CustomerID = cc.CustomerID
+GROUP BY cc.FullName
+ORDER BY cc.FullName;
+```
+{/* output:start */}
+<SqlResult data={{"sets": [{"columns": ["FullName", "Orders"], "rows": [["Fatima Sheikh", "2"], ["Ravi Shankar", "2"]], "total": 2}], "messages": ["(2 rows affected)", "(2 rows affected)"]}} />
+{/* output:end */}
+
+```sql title="table_variable.sql"
+DECLARE @TopProducts TABLE (ProductID INT PRIMARY KEY, Units INT);   -- a table variable
+
+INSERT INTO @TopProducts (ProductID, Units)
+SELECT TOP (3) ProductID, SUM(Quantity)
+FROM dbo.OrderItems
+GROUP BY ProductID
+ORDER BY SUM(Quantity) DESC;
+
+SELECT p.ProductName, t.Units
+FROM @TopProducts AS t JOIN dbo.Products AS p ON p.ProductID = t.ProductID;
+```
+
+| | CTE `WITH x AS (…)` | Temp table `#x` | Table variable `@x` |
+|---|---|---|---|
+| Lifetime | one statement | session (or until `DROP`) | the batch |
+| Stored | not stored (inlined) | tempdb, with statistics | tempdb, minimal statistics |
+| Indexes | — | ✅ any | primary key / unique only |
+| Best for | readable multi-step queries, recursion | large intermediate results reused many times | small row sets, procedure parameters |
+
+:::usecase[Breaking a monster query into steps]
+Analytics teams replace 300-line nested queries with a chain of CTEs (`clean_orders → order_totals → customer_features → final`) — each step testable on its own. For heavy pipelines (millions of rows reused several times) they materialise steps into **temp tables** and index them.
+:::
+
+## ✅ Recap
+
+:::recap
+- **Scalar** subqueries return one value; **IN** subqueries return a list; **correlated** subqueries reference the outer row.
+- Prefer **`NOT EXISTS`** to `NOT IN` when NULLs are possible.
+- **Derived tables** need an alias and let you filter on computed columns.
+- **CTEs** (`WITH … AS`) make multi-step logic readable; **recursive CTEs** = anchor `UNION ALL` recursive member (default limit 100 levels).
+- `#temp` tables for big reusable intermediate results; `@table` variables for small sets.
+:::
+
+<Quiz
+  questions={[
+    {q: '`WHERE x NOT IN (SELECT col FROM t)` returns no rows. Most likely cause?', options: ['t is empty', 'col contains a NULL', 'x is an INT', 'Missing alias'], answer: 1, explain: 'With a NULL in the list, NOT IN can never be TRUE. Use NOT EXISTS.'},
+    {q: 'What makes a subquery "correlated"?', options: ['It uses GROUP BY', 'It references a column of the outer query', 'It returns one value', 'It is inside FROM'], answer: 1, explain: 'A correlated subquery depends on the current outer row and is evaluated per row (logically).'},
+    {q: 'The two parts of a recursive CTE are joined with…', options: ['UNION', 'UNION ALL', 'JOIN', 'INTERSECT'], answer: 1, explain: 'Anchor member UNION ALL recursive member.'},
+    {q: 'How long does a CTE exist?', options: ['Until the session ends', 'For the single statement that follows it', 'Until DROP', 'Forever'], answer: 1, explain: 'A CTE is scoped to the immediately following statement.'},
+    {q: 'You need a 2-million-row intermediate result reused by 4 later queries with an index. Best choice?', options: ['CTE', 'Table variable', 'Temp table (#t)', 'Scalar subquery'], answer: 2, explain: 'Temp tables are materialised in tempdb, have statistics and can be indexed.'},
+  ]}
+/>

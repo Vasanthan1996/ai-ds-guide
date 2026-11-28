@@ -1,0 +1,41 @@
+---
+title: "Python for AI Engineers"
+sidebar_label: "📍 Part 1 Overview"
+hide_title: true
+part: 1
+description: "Core Python, OOP, advanced features, production habits, NumPy, Pandas, visualization, FastAPI, Streamlit and Gradio."
+---
+
+<PartOverview part={1} />
+
+## 🐍 Why this part matters
+
+Every later part of the guide — SQL integration, machine learning, deep learning, LLM apps and agents — is written in **Python**. This part takes you from your first `print()` to **serving a machine-learning model behind an API with a web UI**.
+
+```mermaid
+flowchart LR
+  A["1.1–1.2<br/>🧱 Core Python"] --> B["1.3–1.4<br/>🏗️ OOP & advanced"]
+  B --> C["1.5<br/>🧼 Production habits"]
+  A --> D["1.6–1.7<br/>🔢 NumPy & 🐼 Pandas"]
+  D --> E["1.8<br/>📊 Visualization"]
+  C --> F["1.9<br/>⚡ FastAPI"]
+  E --> F
+  F --> G["1.10<br/>🖥️ Streamlit & Gradio"]
+```
+
+| Module | You will build |
+|---|---|
+| 1.1 Python Essentials | A GST invoice calculator with formatted output |
+| 1.2 Data Structures, Control Flow & Files | A log-file analyser that writes a JSON report |
+| 1.3 Object-Oriented Programming | A mini scikit-learn-style model class with `fit` / `predict` |
+| 1.4 Advanced Python | A `@retry` decorator and concurrent "LLM calls" with `asyncio` |
+| 1.5 Production-Ready Code | A tested, linted, configurable package with a CLI |
+| 1.6 NumPy | Vectorized ML maths: normalisation, softmax, a line fit |
+| 1.7 Pandas | A monthly sales report from raw order data |
+| 1.8 Matplotlib & Seaborn | An EDA dashboard of charts |
+| 1.9 FastAPI | A `/predict` API serving a trained model |
+| 1.10 Streamlit & Gradio | A web UI and a chat interface for your model |
+
+:::info[Versions used to build these notes]
+Every output panel was produced by actually running the code with **Python 3.13, NumPy 2.x, pandas 3.x, Matplotlib 3.x, scikit-learn 1.x and FastAPI**. If you use slightly older versions, a few outputs may look a little different (for example, pandas 2.x shows text columns as `object` instead of `str`).
+:::

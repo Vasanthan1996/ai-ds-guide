@@ -1,0 +1,386 @@
+---
+title: "Your AI Dev Environment"
+sidebar_label: "0.2 · Your AI Dev Environment"
+hide_title: true
+part: 0
+module: "0.2"
+level: Beginner
+time: "60 min"
+sources: [notes, pg, agentic]
+description: "Install Python, isolate projects with virtual environments, work in Jupyter and VS Code, version everything with Git and keep API keys out of your code."
+goals:
+  - 'Install **Python** and verify it from the terminal'
+  - 'Create and use a **virtual environment** and a `requirements.txt`'
+  - 'Run **Jupyter Notebook / JupyterLab** and know the essential shortcuts'
+  - 'Set up **VS Code** with the right extensions'
+  - 'Version a project with **Git & GitHub**'
+  - 'Store secrets safely with **`.env` + python-dotenv**'
+---
+
+## 🧰 What you will install
+
+<CardGrid
+  cards={[
+    {icon: '🐍', title: 'Python 3', tag: 'Required', text: 'The language of AI. Install a recent stable 3.x release.', color: '#2563eb'},
+    {icon: '📦', title: 'pip + venv (or uv)', tag: 'Required', text: 'Install packages and keep each project isolated.', color: '#16a34a'},
+    {icon: '📓', title: 'Jupyter', tag: 'Required', text: 'Interactive notebooks for exploration and teaching.', color: '#f97316'},
+    {icon: '🧑‍💻', title: 'VS Code', tag: 'Required', text: 'A free editor with first-class Python & Jupyter support.', color: '#0ea5e9'},
+    {icon: '🌳', title: 'Git + GitHub', tag: 'Required', text: 'Version control and a home for your portfolio.', color: '#64748b'},
+    {icon: '☁️', title: 'Google Colab', tag: 'Optional', text: 'Browser notebooks with free GPU time — perfect for deep learning.', color: '#eab308'},
+  ]}
+/>
+
+## 🐍 Step 1 — Install Python
+
+<Tabs groupId="os">
+<TabItem value="win" label="🪟 Windows" default>
+
+1. Download the latest stable **Python 3** installer from **python.org → Downloads**.
+2. Run it and **tick "Add python.exe to PATH"** on the first screen (this is the #1 setup mistake).
+3. Click *Install Now*.
+4. Open **PowerShell** and check the version:
+
+<Terminal
+  title="Windows PowerShell"
+  prompt="PS C:\Users\you>"
+  lines={[{cmd: 'python --version'}, {out: 'Python 3.12.x'}, {cmd: 'python -m pip --version'}, {out: 'pip 24.x from C:\\Users\\you\\AppData\\Local\\Programs\\Python\\...'}]}
+/>
+
+Alternative: `winget install Python.Python.3.12` from PowerShell.
+
+</TabItem>
+<TabItem value="mac" label="🍎 macOS">
+
+1. Install **Homebrew** from brew.sh (one-line installer).
+2. Install Python and check it:
+
+<Terminal
+  title="zsh"
+  prompt="you@mac ~ %"
+  lines={[{cmd: 'brew install python@3.12'}, {comment: 'downloads and installs…'}, {cmd: 'python3 --version'}, {out: 'Python 3.12.x'}]}
+/>
+
+On macOS and Linux the command is usually **`python3`** (and `pip3`).
+
+</TabItem>
+<TabItem value="linux" label="🐧 Linux">
+
+<Terminal
+  title="bash"
+  prompt="you@ubuntu:~$"
+  lines={[{cmd: 'sudo apt update && sudo apt install -y python3 python3-venv python3-pip'}, {comment: 'installs Python + venv + pip'}, {cmd: 'python3 --version'}, {out: 'Python 3.12.x'}]}
+/>
+
+</TabItem>
+</Tabs>
+
+Here is the same check executed on the machine that built these notes (a real run):
+
+```bash title="terminal" run
+python3 --version
+python3 -c "import sys; print('Running from:', sys.executable)"
+```
+{/* output:start */}
+```output
+Python 3.13.18
+Running from: /usr/local/bin/python3
+```
+{/* output:end */}
+
+:::tip[Which Python version?]
+Use a recent **stable 3.x** release that your key libraries support. Deep-learning frameworks (TensorFlow, PyTorch) sometimes lag a version behind the newest Python — check their install pages before upgrading. This guide's code works on Python 3.10 and newer.
+:::
+
+## 📦 Step 2 — Virtual environments (one per project)
+
+A **virtual environment** is a private folder of packages for one project. Without it, every project shares one global set of packages and they eventually conflict (project A needs `pandas 1.x`, project B needs `pandas 2.x`).
+
+:::analogy[Separate kitchens]
+Imagine every chef in a restaurant sharing one spice rack — someone always uses up the saffron. A virtual environment gives each project **its own kitchen** with exactly the ingredients (package versions) it needs.
+:::
+
+<Flow
+  title="📦 The virtual-environment workflow"
+  steps={[
+    {icon: '📁', title: 'Make a project folder', text: 'mkdir churn-model', detail: 'One folder per project keeps code, data and dependencies together.'},
+    {icon: '🏗️', title: 'Create the env', text: 'python -m venv .venv', detail: 'Creates a .venv folder containing a private copy of the Python interpreter and pip.'},
+    {icon: '🔌', title: 'Activate it', text: 'activate script', detail: 'Windows: .venv\\Scripts\\activate — macOS/Linux: source .venv/bin/activate. Your prompt shows (.venv).'},
+    {icon: '⬇️', title: 'Install packages', text: 'pip install pandas', detail: 'Packages now go into .venv only, not into the global Python.'},
+    {icon: '📝', title: 'Freeze versions', text: 'pip freeze > requirements.txt', detail: 'Records the exact versions so anyone (or a server) can rebuild the same environment.'},
+    {icon: '♻️', title: 'Reproduce anywhere', text: 'pip install -r requirements.txt', detail: 'A teammate, CI pipeline or Docker image recreates the environment from the file.'},
+  ]}
+/>
+
+<Tabs groupId="os">
+<TabItem value="win" label="🪟 Windows">
+
+```powershell title="PowerShell"
+mkdir churn-model; cd churn-model
+python -m venv .venv
+.venv\Scripts\Activate.ps1          # prompt becomes (.venv) PS ...
+python -m pip install --upgrade pip
+pip install numpy pandas matplotlib scikit-learn jupyter
+pip freeze > requirements.txt
+deactivate                           # leave the environment
+```
+
+</TabItem>
+<TabItem value="mac" label="🍎 macOS / 🐧 Linux">
+
+```bash title="bash / zsh"
+mkdir churn-model && cd churn-model
+python3 -m venv .venv
+source .venv/bin/activate           # prompt becomes (.venv) ...
+python -m pip install --upgrade pip
+pip install numpy pandas matplotlib scikit-learn jupyter
+pip freeze > requirements.txt
+deactivate
+```
+
+</TabItem>
+</Tabs>
+
+A real run — create an environment and prove that Python inside it is isolated:
+
+```bash title="terminal" run
+python3 -m venv .venv
+. .venv/bin/activate
+python -c "import sys; print('Interpreter :', sys.executable); print('Inside venv :', sys.prefix != sys.base_prefix)"
+pip list --format=columns | head -5
+```
+{/* output:start */}
+```output
+Interpreter : /tmp/notes-2n2_prgv/.venv/bin/python
+Inside venv : True
+Package Version
+------- -------
+pip     26.2.2
+```
+{/* output:end */}
+
+:::mistake[PowerShell says "running scripts is disabled on this system"]
+Windows blocks activation scripts by default. Run this **once** in PowerShell, then activate again:
+`Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`
+:::
+
+:::tip[Always install with `python -m pip`]
+If you have several Pythons installed, `pip` may belong to a different one. `python -m pip install ...` guarantees the package goes to the Python you are actually running.
+:::
+
+### ⚡ Modern alternatives: uv and conda
+
+| Tool | Best for | Create env | Install a package |
+|---|---|---|---|
+| **venv + pip** | Built in, works everywhere — the default in this guide | `python -m venv .venv` | `pip install pandas` |
+| **uv** | Very fast installs and lockfiles for modern projects | `uv venv` | `uv pip install pandas` (or `uv add pandas` in a uv project) |
+| **conda / Miniconda** | Scientific stacks with non-Python dependencies (CUDA, GDAL) | `conda create -n churn python=3.12` | `conda install pandas` |
+
+## 📓 Step 3 — Jupyter Notebook & JupyterLab
+
+Notebooks mix **code, output, charts and notes** in one document — ideal for exploring data and for learning.
+
+:::fromnotes[Installing Jupyter]
+Your notes (page 1) list the two commands you need:
+`pip install notebook` → installs the classic Jupyter Notebook, and `jupyter notebook` → starts it in your browser.
+✏️ **Add these:** run them **inside an activated virtual environment**, and consider **JupyterLab** — the modern interface: `pip install jupyterlab` then `jupyter lab`. The same applies to scikit-learn from your notes: `pip install scikit-learn` (note the hyphen — you import it as `sklearn`).
+:::
+
+<Terminal
+  title="terminal (inside your activated .venv)"
+  prompt="(.venv) $"
+  lines={[{cmd: 'pip install jupyterlab ipykernel'}, {comment: 'installs JupyterLab'}, {cmd: 'jupyter lab'}, {out: '[I ServerApp] Jupyter Server is running at: http://localhost:8888/lab?token=…'}, {comment: 'your browser opens automatically'}]}
+/>
+
+| Shortcut (command mode — press `Esc` first) | Action |
+|---|---|
+| `Shift + Enter` | Run cell, move to next |
+| `Ctrl + Enter` | Run cell, stay |
+| `A` / `B` | Insert cell **a**bove / **b**elow |
+| `D`, `D` | Delete cell |
+| `M` / `Y` | Change cell to **M**arkdown / code |
+| `Z` | Undo cell deletion |
+| `Shift + Tab` (edit mode) | Show the docstring of a function |
+
+Useful **magic commands** inside a notebook:
+
+```python title="notebook cell"
+%timeit sum(range(1_000))       # benchmark a line many times
+%%time                          # (first line of a cell) time the whole cell once
+!pip install seaborn            # run a shell command from the notebook
+%matplotlib inline              # show plots inside the notebook
+```
+
+:::mistake["ModuleNotFoundError" in Jupyter, but the package is installed]
+The notebook is using a **different kernel** (Python) than your terminal. Fix: install `ipykernel` in your venv and register it —
+`python -m ipykernel install --user --name churn-model` — then choose **Kernel → Change kernel → churn-model**.
+:::
+
+## 🧑‍💻 Step 4 — VS Code setup
+
+1. Install VS Code from code.visualstudio.com.
+2. Open your project folder: **File → Open Folder**.
+3. Install these extensions (Extensions panel, `Ctrl+Shift+X`):
+
+| Extension | Why |
+|---|---|
+| **Python** + **Pylance** (Microsoft) | Run/debug Python, IntelliSense, type checking |
+| **Jupyter** (Microsoft) | Open and run `.ipynb` notebooks inside VS Code |
+| **Ruff** | Fast linting + formatting (see Module 1.5) |
+| **GitLens** | See who changed what, and when |
+| **Docker** | Build and run containers (Part 12) |
+| **GitHub Copilot** (optional) | AI pair programmer (Part 13) |
+
+4. Press `Ctrl+Shift+P` → **Python: Select Interpreter** → choose the one inside `.venv`.
+5. Turn on **Format on Save** in Settings.
+
+## 🌳 Step 5 — Git & GitHub
+
+**Git** records snapshots (commits) of your project so you can go back in time, experiment on branches, and collaborate. **GitHub** hosts your repositories online — it doubles as your portfolio.
+
+```mermaid
+gitGraph
+  commit id: "initial commit"
+  commit id: "add data loader"
+  branch feature/eda
+  checkout feature/eda
+  commit id: "EDA notebook"
+  commit id: "plots"
+  checkout main
+  merge feature/eda
+  commit id: "train model v1"
+```
+
+| Command | What it does |
+|---|---|
+| `git init` | Start tracking a folder |
+| `git status` | What changed? |
+| `git add file.py` / `git add .` | Stage changes for the next snapshot |
+| `git commit -m "message"` | Save a snapshot |
+| `git log --oneline` | History |
+| `git switch -c feature/x` | Create and switch to a branch |
+| `git remote add origin URL` | Connect to a GitHub repo |
+| `git push -u origin main` | Upload commits |
+| `git pull` | Download and merge others' commits |
+
+A real session:
+
+```bash title="terminal" run
+git init -q -b main demo-project && cd demo-project
+git config user.name "Student" && git config user.email "student@example.com"
+printf 'print("hello, AI")\n' > app.py
+printf '.venv/\n__pycache__/\n.env\n.ipynb_checkpoints/\n' > .gitignore
+git add .
+git commit -q -m "First commit: app + .gitignore"
+git log --oneline
+git status --short && echo "(clean working tree)"
+```
+{/* output:start */}
+```output
+d67eb5c First commit: app + .gitignore
+(clean working tree)
+```
+{/* output:end */}
+
+:::danger[Never commit secrets or large data]
+Add `.env`, `.venv/`, data dumps and model files to **`.gitignore` before your first commit**. A key pushed to a public repo can be found by bots within minutes — and deleting the file later does **not** remove it from Git history. If it happens: **revoke the key immediately**.
+:::
+
+## 🔐 Step 6 — Keep API keys out of your code with `.env`
+
+Every GenAI module later in the guide uses API keys (OpenAI, Anthropic, Gemini…). Keys go in a **`.env` file** that is ignored by Git, and your code reads them with **python-dotenv**.
+
+```bash title="create .env (never commit this file)" run
+cat > .env <<'EOF'
+OPENAI_API_KEY=sk-demo-1234567890abcdef
+APP_ENV=development
+EOF
+echo ".env created"
+```
+{/* output:start */}
+```output
+.env created
+```
+{/* output:end */}
+
+```python title="config.py" run
+import os
+from dotenv import load_dotenv   # pip install python-dotenv
+
+load_dotenv()                    # reads .env into environment variables
+
+api_key = os.getenv("OPENAI_API_KEY")
+env = os.getenv("APP_ENV", "production")      # second argument = default value
+
+if api_key is None:
+    raise RuntimeError("OPENAI_API_KEY is missing — add it to your .env file")
+
+print("Environment :", env)
+print("API key     :", api_key[:6] + "…" + api_key[-4:])   # never print a full key!
+```
+{/* output:start */}
+```output
+Environment : development
+API key     : sk-dem…cdef
+```
+{/* output:end */}
+
+:::tip[Ship a `.env.example`]
+Commit a **`.env.example`** with the variable *names* and dummy values. New teammates copy it to `.env` and fill in their own keys — nobody has to guess which variables the project needs.
+:::
+
+## 🗂️ Step 7 — A clean project structure
+
+```text title="recommended layout for AI / data projects"
+churn-model/
+├── .venv/                 # virtual environment (git-ignored)
+├── data/
+│   ├── raw/               # original data — never edit by hand
+│   └── processed/         # cleaned / feature-engineered data
+├── notebooks/             # exploration (01_eda.ipynb, 02_model.ipynb)
+├── src/churn/             # reusable, importable code
+│   ├── __init__.py
+│   ├── data.py
+│   ├── features.py
+│   └── train.py
+├── tests/                 # pytest tests
+├── models/                # saved models (git-ignored or tracked with DVC)
+├── .env                   # secrets (git-ignored)
+├── .env.example           # template for .env (committed)
+├── .gitignore
+├── requirements.txt       # or pyproject.toml
+└── README.md              # what, why, how to run
+```
+
+:::usecase[Why companies insist on this]
+When a model moves from a data scientist's laptop to a server (Part 12), the deployment pipeline expects **importable code in `src/`**, **pinned dependencies**, **configuration from environment variables** and **tests**. Starting with this structure means your projects are deployable from day one.
+:::
+
+## 🩺 Troubleshooting cheat sheet
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| `'python' is not recognized…` | Python not on PATH | Re-run the installer → *Modify* → tick **Add to PATH**, or use the `py` launcher on Windows |
+| Package installed but `ModuleNotFoundError` | Installed into a different Python | Activate the venv; use `python -m pip install …` |
+| Jupyter can't import a package | Notebook kernel ≠ your venv | `python -m ipykernel install --user --name myenv`, switch kernel |
+| `pip` SSL / proxy errors at the office | Corporate proxy | Ask IT for proxy settings: `pip install --proxy http://host:port pkg` |
+| Activation blocked in PowerShell | Execution policy | `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` |
+
+## ✅ Recap
+
+:::recap
+- Install **Python 3** (tick *Add to PATH* on Windows) and check with `python --version`.
+- **One virtual environment per project**: `python -m venv .venv` → activate → `pip install` → `pip freeze > requirements.txt`.
+- **Jupyter** for exploration (`pip install jupyterlab` → `jupyter lab`), **VS Code** for real projects.
+- **Git** snapshots your work; **GitHub** shares it. Write `.gitignore` before the first commit.
+- Secrets live in **`.env`**, loaded with `load_dotenv()` and `os.getenv()` — never in code, never in Git.
+:::
+
+<Quiz
+  questions={[
+    {q: 'Why create a separate virtual environment for each project?', options: ['It makes Python run faster', 'It isolates package versions so projects do not conflict', 'It is required to use Jupyter', 'It encrypts your code'], answer: 1, explain: 'Each venv has its own packages, so project A and project B can use different versions safely.'},
+    {q: 'Which command records the exact package versions of your environment?', options: ['pip list > versions', 'pip freeze > requirements.txt', 'python --version', 'git log'], answer: 1, explain: '`pip freeze` prints installed packages with exact versions; redirecting to requirements.txt lets others reproduce the environment.'},
+    {q: 'Where should an API key be stored?', options: ['Hard-coded in the Python file', 'In a .env file that is listed in .gitignore', 'In the README', 'In a commit message'], answer: 1, explain: 'Secrets belong in environment variables / a git-ignored .env file, loaded at runtime with python-dotenv.'},
+    {q: 'A notebook says ModuleNotFoundError although `pip install` succeeded. Most likely cause?', options: ['The package is broken', 'The notebook kernel is a different Python than the one pip used', 'Jupyter cannot import packages', 'The internet is down'], answer: 1, explain: 'Register your venv as a kernel with ipykernel and select it in the notebook.'},
+    {q: 'You pushed an API key to a public GitHub repo. What should you do FIRST?', options: ['Delete the file and push again', 'Revoke / rotate the key immediately', 'Make the repo private later', 'Nothing — nobody will notice'], answer: 1, explain: 'The key stays in Git history and bots scan GitHub constantly. Revoke it first, then clean the history.'},
+  ]}
+/>

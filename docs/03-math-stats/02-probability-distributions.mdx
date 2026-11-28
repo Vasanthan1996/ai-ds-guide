@@ -1,0 +1,384 @@
+---
+title: "Probability & Distributions"
+sidebar_label: "3.2 · Probability & Distributions"
+hide_title: true
+part: 3
+module: "3.2"
+level: Beginner
+time: "100 min"
+sources: [notes, pg, extra]
+description: "Probability rules, conditional probability and Bayes' theorem, random variables and expected value, the distributions every data scientist meets (binomial, Poisson, normal, exponential…), the Central Limit Theorem and the law of large numbers — all simulated in Python."
+goals:
+  - 'Apply the **addition, multiplication and complement** rules'
+  - 'Compute **conditional probabilities** from a table and use **Bayes'' theorem**'
+  - 'Explain **PMF, PDF and CDF** and compute an **expected value**'
+  - 'Pick the right **distribution** for a business question and query it with `scipy.stats`'
+  - 'Demonstrate the **Central Limit Theorem** and the **law of large numbers** by simulation'
+---
+
+## 🎲 Probability in one page
+
+**Probability** measures how likely an event is, on a scale from 0 (impossible) to 1 (certain).
+
+| Term | Meaning | Example (one die) |
+|---|---|---|
+| **Experiment** | a process with an uncertain outcome | rolling a die |
+| **Sample space** $S$ | all possible outcomes | \{1, 2, 3, 4, 5, 6\} |
+| **Event** $A$ | a set of outcomes | "even number" = \{2, 4, 6\} |
+| **Probability** | favourable ÷ total (equally likely outcomes) | P(even) = 3/6 = 0.5 |
+
+| Rule | Formula | When |
+|---|---|---|
+| **Complement** | $P(\text{not } A) = 1 - P(A)$ | "at least one" questions |
+| **Addition** | $P(A \cup B) = P(A) + P(B) - P(A \cap B)$ | A **or** B |
+| **Multiplication (independent)** | $P(A \cap B) = P(A)\,P(B)$ | A **and** B, unrelated events |
+| **Multiplication (general)** | $P(A \cap B) = P(A)\,P(B \mid A)$ | A **and** B, dependent events |
+| **Conditional** | $P(A \mid B) = \dfrac{P(A \cap B)}{P(B)}$ | probability of A **given** B happened |
+
+```python title="simulate_probability.py" run
+import numpy as np
+
+rng = np.random.default_rng(42)
+n = 1_000_000
+
+# P(sum of two dice = 7): exact 6/36
+d1, d2 = rng.integers(1, 7, n), rng.integers(1, 7, n)
+print(f"P(sum = 7)            simulated {np.mean(d1 + d2 == 7):.4f}   exact {6/36:.4f}")
+
+# Complement rule: P(at least one six in 4 rolls) = 1 - P(no six)^4
+rolls = rng.integers(1, 7, size=(n, 4))
+print(f"P(≥1 six in 4 rolls)  simulated {np.mean((rolls == 6).any(axis=1)):.4f}   exact {1 - (5/6)**4:.4f}")
+
+# Addition rule: P(even OR greater than 4) = 3/6 + 2/6 - 1/6
+die = rng.integers(1, 7, n)
+print(f"P(even or >4)         simulated {np.mean((die % 2 == 0) | (die > 4)):.4f}   exact {4/6:.4f}")
+```
+{/* output:start */}
+```output
+P(sum = 7)            simulated 0.1668   exact 0.1667
+P(≥1 six in 4 rolls)  simulated 0.5180   exact 0.5177
+P(even or >4)         simulated 0.6661   exact 0.6667
+```
+{/* output:end */}
+
+:::tip[Simulate when in doubt]
+If a probability question confuses you, **simulate it** with NumPy a million times. Simulation is how many data scientists check their maths — and it is the idea behind bootstrapping (3.3) and Monte Carlo methods.
+:::
+
+## 🔀 Conditional probability from data
+
+Most business questions are conditional: *"what is the churn rate **for customers on monthly contracts**?"* A **contingency table** (`pd.crosstab`) answers them directly.
+
+```python title="conditional.py" run
+import numpy as np
+import pandas as pd
+
+rng = np.random.default_rng(3)
+contract = rng.choice(["Monthly", "Yearly"], size=2000, p=[0.6, 0.4])
+churn_prob = np.where(contract == "Monthly", 0.30, 0.08)          # monthly customers churn more
+customers = pd.DataFrame({"contract": contract,
+                          "churned": np.where(rng.random(2000) < churn_prob, "Yes", "No")})
+
+table = pd.crosstab(customers["contract"], customers["churned"], margins=True)
+print(table, "\n")
+
+p_churn = (customers["churned"] == "Yes").mean()
+p_churn_given_monthly = (customers.loc[customers["contract"] == "Monthly", "churned"] == "Yes").mean()
+p_churn_given_yearly = (customers.loc[customers["contract"] == "Yearly", "churned"] == "Yes").mean()
+print(f"P(churn)            = {p_churn:.3f}")
+print(f"P(churn | Monthly)  = {p_churn_given_monthly:.3f}")
+print(f"P(churn | Yearly)   = {p_churn_given_yearly:.3f}")
+
+# Row-normalised table = conditional probabilities in one line
+pd.crosstab(customers["contract"], customers["churned"], normalize="index").round(3)
+```
+{/* output:start */}
+```output
+churned     No  Yes   All
+contract                 
+Monthly    834  374  1208
+Yearly     727   65   792
+All       1561  439  2000 
+
+P(churn)            = 0.220
+P(churn | Monthly)  = 0.310
+P(churn | Yearly)   = 0.082
+```
+<DataFrame data={{"kind": "DataFrame", "columns": ["No", "Yes"], "index": ["Monthly", "Yearly"], "indexName": "contract", "rows": [["0.690", "0.310"], ["0.918", "0.082"]], "shape": [2, 2], "truncated": false}} />
+{/* output:end */}
+
+**Independence**: A and B are independent when $P(A \mid B) = P(A)$ — knowing B tells you nothing about A. Here churn clearly **depends** on contract type, which is exactly what makes `contract` a useful **feature** for a churn model.
+
+## 🧠 Bayes' theorem
+
+Bayes' theorem **reverses** a conditional probability — from $P(\text{evidence} \mid \text{cause})$, which is easy to measure, to $P(\text{cause} \mid \text{evidence})$, which is what you want to know:
+
+$$P(A \mid B) = \frac{P(B \mid A)\;P(A)}{P(B)}$$
+
+| Piece | Name | Medical-test example |
+|---|---|---|
+| $P(A)$ | **prior** — belief before the evidence | 1% of people have the disease |
+| $P(B \mid A)$ | **likelihood** — how probable the evidence is if A is true | test is positive for 99% of sick people (sensitivity) |
+| $P(B)$ | **evidence** — overall probability of the evidence | share of all tests that are positive |
+| $P(A \mid B)$ | **posterior** — updated belief | chance you're sick **given** a positive test |
+
+```python title="bayes_medical_test.py" run
+prior = 0.01            # P(disease)
+sensitivity = 0.99      # P(positive | disease)
+specificity = 0.95      # P(negative | healthy)  ->  false-positive rate = 0.05
+
+p_positive = sensitivity * prior + (1 - specificity) * (1 - prior)     # law of total probability
+posterior = sensitivity * prior / p_positive
+print(f"P(positive)            = {p_positive:.4f}")
+print(f"P(disease | positive)  = {posterior:.1%}")
+
+# The same answer with "natural frequencies" — imagine 10,000 people
+people = 10_000
+sick = people * prior                          # 100
+true_pos = sick * sensitivity                  # 99
+false_pos = (people - sick) * (1 - specificity)  # 495
+print(f"\nOf {people:,} people: {true_pos:.0f} true positives, {false_pos:.0f} false positives")
+print(f"Share of positives who are sick: {true_pos / (true_pos + false_pos):.1%}")
+```
+{/* output:start */}
+```output
+P(positive)            = 0.0594
+P(disease | positive)  = 16.7%
+
+Of 10,000 people: 99 true positives, 495 false positives
+Share of positives who are sick: 16.7%
+```
+{/* output:end */}
+
+A 99%-accurate test, yet a positive result means only about a **1-in-6** chance of disease — because healthy people vastly outnumber sick ones. This **base-rate effect** is why fraud and rare-disease models produce many false alarms, and why accuracy alone is a misleading metric for imbalanced data (4.6, 5.6).
+
+:::fromnotes[Bayes' theorem (notes p. 24)]
+Your notes state Bayes' theorem correctly and label its parts — **posterior** $P(X \mid B)$, **likelihood** $P(B \mid X)$, **prior** $P(X)$ and **evidence** $P(B)$. Naive Bayes (5.5) applies this formula to every class and picks the class with the highest posterior; the "naive" part is assuming the features are independent **given the class**.
+:::
+
+## 🔢 Random variables, PMF, PDF and CDF
+
+A **random variable** maps each outcome to a number: number of conversions today, minutes until the next customer, tomorrow's temperature.
+
+| | Discrete | Continuous |
+|---|---|---|
+| Values | countable (0, 1, 2, …) | any value in a range |
+| Described by | **PMF** $P(X = x)$ | **PDF** $f(x)$ — probability = **area** under the curve |
+| Example | number of defective items | delivery time |
+| Cumulative | **CDF** $F(x) = P(X \le x)$ for both | |
+
+:::warning[A PDF value is not a probability]
+For a continuous variable $P(X = 30.000\ldots) = 0$. Probabilities come from **areas**: $P(25 \le X \le 35) = F(35) - F(25)$. PDF values can even be greater than 1.
+:::
+
+**Expected value** — the long-run average: $E[X] = \sum x\,P(x)$. **Variance**: $\mathrm{Var}(X) = E[(X - E[X])^2]$.
+
+```python title="expected_value.py" run
+import numpy as np
+
+# A fair die
+faces = np.arange(1, 7)
+probs = np.full(6, 1 / 6)
+ev = np.sum(faces * probs)
+var = np.sum((faces - ev) ** 2 * probs)
+print(f"Die: E[X] = {ev:.2f}, Var = {var:.3f}")
+
+# Should a shop offer an extended warranty for ₹1,500?
+repair_cost = np.array([0, 4_000, 12_000])       # outcomes over the warranty period
+p = np.array([0.80, 0.15, 0.05])                  # their probabilities
+expected_cost = np.sum(repair_cost * p)
+print(f"Expected repair cost per customer: ₹{expected_cost:,.0f}")
+print(f"Expected profit per warranty sold: ₹{1_500 - expected_cost:,.0f}")
+```
+{/* output:start */}
+```output
+Die: E[X] = 3.50, Var = 2.917
+Expected repair cost per customer: ₹1,200
+Expected profit per warranty sold: ₹300
+```
+{/* output:end */}
+
+## 📚 The distributions you'll actually meet
+
+| Distribution | Type | Parameters | Models… | Business example |
+|---|---|---|---|---|
+| **Bernoulli** | discrete | $p$ | one yes/no trial | does this visitor buy? |
+| **Binomial** | discrete | $n, p$ | number of successes in $n$ trials | conversions out of 100 visitors |
+| **Poisson** | discrete | $\lambda$ (rate) | count of events in a fixed interval | support tickets per hour, defects per batch |
+| **Uniform** | continuous | $a, b$ | every value equally likely | random number generators, A/B bucket assignment |
+| **Normal (Gaussian)** | continuous | $\mu, \sigma$ | sums/averages of many small effects | heights, measurement errors, sample means |
+| **Exponential** | continuous | $\lambda$ (or mean $1/\lambda$) | waiting time between Poisson events | time until the next customer arrives |
+| **Log-normal** | continuous | $\mu, \sigma$ of $\log X$ | positive, right-skewed values | incomes, house prices, session length |
+
+```python title="distribution_gallery.py" run caption="Seven common distributions"
+import numpy as np
+import matplotlib.pyplot as plt
+from scipy import stats
+
+fig, axes = plt.subplots(2, 4, figsize=(14, 6))
+axes = axes.ravel()
+purple, pink = "#8b5cf6", "#ec4899"
+
+def bars(ax, x, y, title):
+    ax.bar(x, y, color=purple, width=0.7)
+    ax.set_title(title, fontsize=10)
+
+def curve(ax, x, y, title):
+    ax.plot(x, y, color=pink, lw=2.5)
+    ax.fill_between(x, y, color=pink, alpha=0.15)
+    ax.set_title(title, fontsize=10)
+
+bars(axes[0], [0, 1], stats.bernoulli.pmf([0, 1], 0.3), "Bernoulli(p=0.3)")
+axes[0].set_xticks([0, 1])
+k = np.arange(0, 21)
+bars(axes[1], k, stats.binom.pmf(k, 20, 0.3), "Binomial(n=20, p=0.3)")
+bars(axes[2], k, stats.poisson.pmf(k, 4), "Poisson(λ=4)")
+x = np.linspace(-0.5, 1.5, 400)
+curve(axes[3], x, stats.uniform.pdf(x, 0, 1), "Uniform(0, 1)")
+x = np.linspace(-4, 4, 400)
+curve(axes[4], x, stats.norm.pdf(x), "Normal(μ=0, σ=1)")
+x = np.linspace(0, 60, 400)
+curve(axes[5], x, stats.expon.pdf(x, scale=15), "Exponential(mean=15)")
+x = np.linspace(0.01, 25, 400)
+curve(axes[6], x, stats.lognorm.pdf(x, s=0.5, scale=np.exp(1.8)), "Log-normal(μ=1.8, σ=0.5)")
+axes[7].axis("off")
+axes[7].text(0.0, 0.5, "Bars = PMF (discrete)\nCurves = PDF (continuous)\n\nProbability of a range\n= area under the curve",
+             fontsize=11, va="center")
+plt.tight_layout()
+plt.show()
+```
+{/* output:start */}
+<Figure src="/img/generated/03-math-stats-02-probability-distributions/fig-01.png" caption="Seven common distributions" />
+{/* output:end */}
+
+### Answering real questions with `scipy.stats`
+
+Every distribution in `scipy.stats` shares the same methods: `.pmf()` / `.pdf()`, `.cdf()` (P(X ≤ x)), `.sf()` (survival = P(X > x)), `.ppf()` (inverse CDF — "which value has p% below it?"), `.mean()`, `.std()` and `.rvs()` (random samples).
+
+```python title="scipy_questions.py" run
+from scipy import stats
+
+# 1) Binomial — 5% of visitors buy. Out of 100 visitors, P(8 or more buyers)?
+conv = stats.binom(n=100, p=0.05)
+print(f"Binomial : expected buyers = {conv.mean():.1f},  P(X >= 8) = {conv.sf(7):.3f}")
+
+# 2) Poisson — a help desk gets 4 tickets/hour on average. P(more than 7 in an hour)?
+tickets = stats.poisson(mu=4)
+print(f"Poisson  : P(X > 7) = {tickets.sf(7):.3f},  capacity for 99% of hours = {tickets.ppf(0.99):.0f} tickets")
+
+# 3) Normal — exam scores ~ N(65, 10). Share above 80? Cut-off for the top 10%?
+scores = stats.norm(loc=65, scale=10)
+print(f"Normal   : P(score > 80) = {scores.sf(80):.3f},  top-10% cut-off = {scores.ppf(0.90):.1f}")
+print(f"           P(50 <= score <= 80) = {scores.cdf(80) - scores.cdf(50):.3f}")
+
+# 4) Exponential — buses arrive on average every 15 minutes. P(waiting more than 30 minutes)?
+wait = stats.expon(scale=15)
+print(f"Exponential: P(wait > 30) = {wait.sf(30):.3f}")
+```
+{/* output:start */}
+```output
+Binomial : expected buyers = 5.0,  P(X >= 8) = 0.128
+Poisson  : P(X > 7) = 0.051,  capacity for 99% of hours = 9 tickets
+Normal   : P(score > 80) = 0.067,  top-10% cut-off = 77.8
+           P(50 <= score <= 80) = 0.866
+Exponential: P(wait > 30) = 0.135
+```
+{/* output:end */}
+
+:::usecase[Staffing a support team with Poisson]
+If tickets arrive at λ = 4 per hour, the Poisson distribution tells you that handling **9 tickets per hour** covers 99% of hours. Call centres, hospital emergency rooms and cloud auto-scaling rules use exactly this calculation.
+:::
+
+## 🔔 The normal distribution and the Central Limit Theorem
+
+The normal distribution is everywhere for one deep reason — the **Central Limit Theorem (CLT)**:
+
+> The **average** (or sum) of many independent random values is approximately **normally distributed**, whatever the shape of the original distribution — and its spread shrinks as $\sigma / \sqrt{n}$.
+
+$\sigma/\sqrt{n}$ is called the **standard error** of the mean. The CLT is why confidence intervals and A/B tests (3.3) work even when the raw data is skewed.
+
+```python title="central_limit_theorem.py" run caption="CLT: means of samples from a skewed population become normal as n grows"
+import numpy as np
+import matplotlib.pyplot as plt
+
+rng = np.random.default_rng(11)
+population = rng.exponential(scale=10, size=1_000_000)     # strongly right-skewed (e.g. minutes)
+
+fig, axes = plt.subplots(1, 4, figsize=(14, 3.4))
+axes[0].hist(population, bins=80, color="#94a3b8")
+axes[0].set_title("Population (exponential)", fontsize=10)
+
+for ax, n in zip(axes[1:], [2, 5, 30]):
+    means = rng.choice(population, size=(20_000, n)).mean(axis=1)    # 20,000 samples of size n
+    ax.hist(means, bins=60, color="#8b5cf6", density=True)
+    ax.set_title(f"Means of samples, n = {n}", fontsize=10)
+    print(f"n={n:>2}: mean of means = {means.mean():5.2f}   std of means = {means.std():.2f}   "
+          f"σ/√n = {population.std() / np.sqrt(n):.2f}")
+plt.tight_layout()
+plt.show()
+```
+{/* output:start */}
+```output
+n= 2: mean of means = 10.07   std of means = 7.10   σ/√n = 7.07
+n= 5: mean of means = 10.01   std of means = 4.46   σ/√n = 4.47
+n=30: mean of means = 10.02   std of means = 1.82   σ/√n = 1.83
+```
+<Figure src="/img/generated/03-math-stats-02-probability-distributions/fig-02.png" caption="CLT: means of samples from a skewed population become normal as n grows" />
+{/* output:end */}
+
+### Law of large numbers
+
+As you collect more observations, the **sample average converges to the true expected value**. Early results are noisy — which is why you shouldn't stop an A/B test after the first hundred visitors.
+
+```python title="law_of_large_numbers.py" run caption="Running share of heads converging to 0.5"
+import numpy as np
+import matplotlib.pyplot as plt
+
+rng = np.random.default_rng(5)
+flips = rng.integers(0, 2, 5_000)                       # 1 = heads
+running = np.cumsum(flips) / np.arange(1, len(flips) + 1)
+
+fig, ax = plt.subplots(figsize=(9, 3.2))
+ax.plot(running, color="#8b5cf6", lw=1.5)
+ax.axhline(0.5, color="#ec4899", ls="--", label="true probability 0.5")
+ax.set(xscale="log", xlabel="number of flips (log scale)", ylabel="share of heads", ylim=(0, 1))
+ax.legend()
+plt.tight_layout()
+plt.show()
+print(f"After 10 flips: {running[9]:.2f}   after 100: {running[99]:.2f}   after 5,000: {running[-1]:.3f}")
+```
+{/* output:start */}
+```output
+After 10 flips: 0.60   after 100: 0.46   after 5,000: 0.502
+```
+<Figure src="/img/generated/03-math-stats-02-probability-distributions/fig-03.png" caption="Running share of heads converging to 0.5" />
+{/* output:end */}
+
+:::lab
+1. In `bayes_medical_test.py`, change the prior to 10% (a high-risk group). How does the posterior change?
+2. Using `stats.binom`, find P(at most 2 defective) in a box of 50 parts when 3% are defective.
+3. In the CLT simulation, replace the exponential population with `rng.uniform(0, 1, ...)`. How large must n be before the means look normal?
+:::
+
+## ✅ Recap
+
+:::recap
+- Probabilities lie in [0, 1]; use the **complement** for "at least one", **addition** for "or", **multiplication** for "and".
+- $P(A \mid B) = P(A \cap B)/P(B)$; `pd.crosstab(..., normalize="index")` gives conditional probabilities.
+- **Bayes**: posterior ∝ likelihood × prior — rare events produce many false positives (base-rate effect).
+- Discrete variables have a **PMF**, continuous ones a **PDF** (probability = area); both have a **CDF**.
+- Know the workhorses: **binomial** (successes), **Poisson** (counts per interval), **normal** (averages), **exponential** (waiting times), **log-normal** (skewed positive values).
+- `scipy.stats`: `.pmf/.pdf`, `.cdf`, `.sf`, `.ppf`, `.rvs`.
+- **CLT**: sample means are ~normal with standard error $\sigma/\sqrt{n}$; **LLN**: averages converge with more data.
+:::
+
+<Quiz
+  questions={[
+    {q: 'P(rain) = 0.3. What is P(no rain)?', options: ['0.3', '0.7', '1.3', '0.09'], answer: 1, explain: 'Complement rule: 1 − 0.3 = 0.7.'},
+    {q: 'Which distribution models "number of website errors per hour"?', options: ['Normal', 'Poisson', 'Uniform', 'Exponential'], answer: 1, explain: 'Poisson models counts of events in a fixed interval at a known average rate.'},
+    {q: 'A test is 99% sensitive but the condition is very rare. A positive result…', options: ['means 99% chance of having it', 'may still mean a low chance of having it', 'is always wrong', 'proves the condition'], answer: 1, explain: 'With a low prior, false positives from the large healthy group dominate (base-rate effect).'},
+    {q: 'Which scipy method answers "what score puts a student in the top 5%"?', options: ['cdf(0.95)', 'ppf(0.95)', 'pdf(0.95)', 'sf(0.95)'], answer: 1, explain: 'ppf is the inverse CDF: the value below which 95% of the distribution lies.'},
+    {q: 'According to the CLT, the standard error of a sample mean with n = 100 and σ = 20 is…', options: ['20', '0.2', '2', '200'], answer: 2, explain: 'σ/√n = 20/10 = 2.'},
+    {q: 'For a continuous variable, P(X = exactly 5.0) is…', options: ['the PDF at 5', '0', '1', 'the CDF at 5'], answer: 1, explain: 'A single point has zero area; probabilities come from intervals.'},
+  ]}
+/>

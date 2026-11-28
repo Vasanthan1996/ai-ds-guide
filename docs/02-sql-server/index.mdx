@@ -1,0 +1,98 @@
+---
+title: "SQL with Microsoft SQL Server"
+sidebar_label: "📍 Part 2 Overview"
+hide_title: true
+part: 2
+description: "T-SQL in SQL Server Management Studio — from your first SELECT to window functions, stored procedures, indexing and pulling data into Python."
+---
+
+<PartOverview part={2} />
+
+## 🗄️ Why SQL — and why SQL Server?
+
+Most business data lives in **relational databases**, and **SQL** is how you get it out. Data scientists typically spend more time writing SQL than training models. **Microsoft SQL Server** is one of the most widely used enterprise databases (especially in banking, manufacturing, retail and ERP systems), and **SSMS** (SQL Server Management Studio) is the tool you use to work with it. Its dialect of SQL is called **T-SQL** (Transact-SQL).
+
+## 🛢️ The sample database: RetailDB
+
+Every module uses the same small retail database, so you can **run every query yourself** and get exactly the results shown.
+
+:::tip[Get the database in 30 seconds]
+1. Download **[RetailDB.sql](pathname:///sql/RetailDB.sql)** (right-click → *Save link as…*).
+2. Open it in SSMS (**File → Open → File…**) and press **F5**.
+3. The last result shows the row counts: Departments 5, Employees 10, Customers 8, Products 7, Orders 12, OrderItems 20.
+:::
+
+```mermaid
+erDiagram
+  Departments ||--o{ Employees : "employs"
+  Employees ||--o{ Employees : "manages"
+  Employees ||--o{ Orders : "sells (EmpID)"
+  Customers ||--o{ Orders : "places"
+  Orders ||--|{ OrderItems : "contains"
+  Products ||--o{ OrderItems : "appears in"
+  Departments {
+    int DeptID PK
+    nvarchar DeptName
+    nvarchar Location
+  }
+  Employees {
+    int EmpID PK
+    nvarchar FullName
+    int DeptID FK
+    int ManagerID FK
+    nvarchar JobTitle
+    decimal Salary
+    date HireDate
+    varchar Email
+  }
+  Customers {
+    int CustomerID PK
+    nvarchar FullName
+    nvarchar City
+    varchar Segment
+    date JoinDate
+    varchar Email
+  }
+  Products {
+    int ProductID PK
+    nvarchar ProductName
+    nvarchar Category
+    decimal UnitPrice
+    bit IsActive
+  }
+  Orders {
+    int OrderID PK
+    int CustomerID FK
+    int EmpID FK
+    date OrderDate
+    varchar Status
+  }
+  OrderItems {
+    int OrderID PK
+    int ProductID PK
+    int Quantity
+    decimal UnitPrice
+    decimal Discount
+  }
+```
+
+## ▶️ About the result grids in this part
+
+Below each runnable query you will see an **SSMS-style result pane** marked **▶ executed**. Those rows were produced by **actually executing the query** against the RetailDB data when these notes were built. The T-SQL was translated automatically to an embedded engine (DuckDB) holding identical data, with SQL Server's rules applied: case-insensitive comparisons, NULLs sorting first, and integer division. Run the same query in SSMS and you get the same rows.
+
+A few SQL-Server-only features cannot run in the notes engine: stored procedures, triggers, `TOP … WITH TIES`, execution plans and `[A-K]`-style `LIKE` patterns. For those, the module explains the expected behaviour instead of showing an executed grid.
+
+| Module | You will be able to… |
+|---|---|
+| 2.1 Setup | install SQL Server + SSMS, connect, run scripts |
+| 2.2 DDL | create tables with the right data types and constraints |
+| 2.3 DML | insert, update, delete and upsert data safely |
+| 2.4 SELECT | filter, sort and page through data |
+| 2.5 Functions | clean strings and dates, handle NULLs, write CASE logic |
+| 2.6 Aggregation | summarise with GROUP BY, HAVING, ROLLUP |
+| 2.7 Joins | combine tables with every join type and set operator |
+| 2.8 Subqueries & CTEs | build multi-step queries, recursion and temp tables |
+| 2.9 Window functions | rank, run totals, moving averages, period-over-period |
+| 2.10 Programmability | views, stored procedures, functions, transactions, error handling |
+| 2.11 Performance | indexes, execution plans and SARGable queries |
+| 2.12 SQL for data science | feature engineering in SQL and pulling data into pandas |

@@ -1,0 +1,235 @@
+---
+title: "Joins & Set Operations"
+sidebar_label: "2.7 · Joins & Set Operations"
+hide_title: true
+part: 2
+module: "2.7"
+level: Intermediate
+time: "90 min"
+sources: [extra]
+description: "Combine tables with INNER, LEFT, RIGHT, FULL, CROSS and SELF joins, find missing matches with anti-joins, chain multi-table joins, and stack results with UNION, INTERSECT and EXCEPT."
+goals:
+  - 'Pick the right join: **INNER, LEFT, RIGHT, FULL OUTER, CROSS, SELF**'
+  - 'Join **three or more tables** along foreign keys'
+  - 'Find rows **without** a match (anti-join) with `LEFT JOIN … IS NULL` or `NOT EXISTS`'
+  - 'Avoid the **row-multiplication** trap when joining one-to-many tables'
+  - 'Combine result sets with **UNION / UNION ALL / INTERSECT / EXCEPT**'
+---
+
+## 🔗 Joins visually
+
+A join matches rows from two tables on a condition — usually **foreign key = primary key**. Try every join type:
+
+<JoinVisualizer flavor="sql" />
+
+## 🤝 INNER JOIN — only matches
+
+```sql title="inner_join.sql" run
+SELECT o.OrderID, o.OrderDate, c.FullName, c.City
+FROM dbo.Orders AS o
+INNER JOIN dbo.Customers AS c
+        ON c.CustomerID = o.CustomerID      -- the join condition
+WHERE o.OrderDate < '2025-03-01'
+ORDER BY o.OrderID;
+```
+{/* output:start */}
+<SqlResult data={{"sets": [{"columns": ["OrderID", "OrderDate", "FullName", "City"], "rows": [["1001", "2025-01-05", "Asha Reddy", "Chennai"], ["1002", "2025-01-18", "Ravi Shankar", "Bengaluru"], ["1003", "2025-02-02", "Asha Reddy", "Chennai"], ["1004", "2025-02-14", "Meena Krishnan", "Chennai"]], "total": 4}], "messages": ["(4 rows affected)"]}} />
+{/* output:end */}
+
+:::tip[Always alias and qualify]
+Short **table aliases** (`o`, `c`) plus **qualified columns** (`c.FullName`) make joins readable and avoid *"Ambiguous column name"* errors when both tables have a column with the same name (`CustomerID`).
+:::
+
+## ⬅️ LEFT JOIN — keep everything on the left
+
+```sql title="left_join.sql" run
+SELECT c.CustomerID, c.FullName, COUNT(o.OrderID) AS Orders, MAX(o.OrderDate) AS LastOrder
+FROM dbo.Customers AS c
+LEFT JOIN dbo.Orders AS o ON o.CustomerID = c.CustomerID
+GROUP BY c.CustomerID, c.FullName
+ORDER BY Orders, c.CustomerID;
+```
+{/* output:start */}
+<SqlResult data={{"sets": [{"columns": ["CustomerID", "FullName", "Orders", "LastOrder"], "rows": [["8", "Imran Khan", "0", "NULL"], ["4", "John Mathew", "1", "2025-03-21"], ["6", "Suresh Babu", "1", "2025-04-27"], ["7", "Kavya Menon", "1", "2025-05-15"], ["2", "Ravi Shankar", "2", "2025-04-09"], ["3", "Meena Krishnan", "2", "2025-06-19"], ["5", "Fatima Sheikh", "2", "2025-06-01"], ["1", "Asha Reddy", "3", "2025-06-28"]], "total": 8}], "messages": ["(8 rows affected)"]}} />
+{/* output:end */}
+
+Imran (customer 8) has **no orders**, but a LEFT JOIN keeps him — with `NULL` order columns, so `COUNT(o.OrderID)` = 0.
+
+### Anti-join: rows with NO match
+
+```sql title="anti_join.sql" run
+-- Customers who never ordered
+SELECT c.CustomerID, c.FullName
+FROM dbo.Customers AS c
+LEFT JOIN dbo.Orders AS o ON o.CustomerID = c.CustomerID
+WHERE o.OrderID IS NULL;
+
+-- Products never sold — the same question with NOT EXISTS (often clearer)
+SELECT p.ProductID, p.ProductName, p.IsActive
+FROM dbo.Products AS p
+WHERE NOT EXISTS (SELECT 1 FROM dbo.OrderItems AS oi WHERE oi.ProductID = p.ProductID);
+```
+{/* output:start */}
+<SqlResult data={{"sets": [{"columns": ["CustomerID", "FullName"], "rows": [["8", "Imran Khan"]], "total": 1}, {"columns": ["ProductID", "ProductName", "IsActive"], "rows": [["7", "Fountain Pen", "0"]], "total": 1}], "messages": ["(1 row affected)", "(1 row affected)"]}} />
+{/* output:end */}
+
+:::mistake[Filtering the right table in WHERE turns a LEFT JOIN into an INNER JOIN]
+`LEFT JOIN dbo.Orders o ON … WHERE o.Status = 'Delivered'` removes customers without orders (their `o.Status` is NULL). Put conditions on the right-hand table **in the `ON` clause** to keep all left rows: `LEFT JOIN dbo.Orders o ON o.CustomerID = c.CustomerID AND o.Status = 'Delivered'`.
+:::
+
+## ↔️ RIGHT and FULL OUTER JOIN
+
+```sql title="full_outer_join.sql" run
+SELECT d.DeptName, e.FullName
+FROM dbo.Departments AS d
+FULL OUTER JOIN dbo.Employees AS e ON e.DeptID = d.DeptID
+WHERE d.DeptID IS NULL OR e.EmpID IS NULL      -- show only the unmatched rows
+ORDER BY d.DeptName;
+```
+{/* output:start */}
+<SqlResult data={{"sets": [{"columns": ["DeptName", "FullName"], "rows": [["NULL", "Vikram Singh"], ["Finance", "NULL"]], "total": 2}], "messages": ["(2 rows affected)"]}} />
+{/* output:end */}
+
+Finance has no employees and the intern has no department — a **FULL OUTER JOIN** reveals both sides' orphans. (A `RIGHT JOIN` is a `LEFT JOIN` with the tables swapped — most teams just write LEFT joins.)
+
+## ✖️ CROSS JOIN — every combination
+
+```sql title="cross_join.sql" run
+SELECT s.Size, c.Colour
+FROM (VALUES ('S'), ('M'), ('L')) AS s (Size)
+CROSS JOIN (VALUES ('Black'), ('White')) AS c (Colour)
+ORDER BY s.Size, c.Colour;
+```
+{/* output:start */}
+<SqlResult data={{"sets": [{"columns": ["Size", "Colour"], "rows": [["L", "Black"], ["L", "White"], ["M", "Black"], ["M", "White"], ["S", "Black"], ["S", "White"]], "total": 6}], "messages": ["(6 rows affected)"]}} />
+{/* output:end */}
+
+**3 × 2 = 6 rows.** Useful for generating grids (every product × every month, so months with zero sales still appear).
+
+## 🪞 SELF JOIN — a table joined to itself
+
+```sql title="self_join.sql" run
+SELECT e.FullName AS Employee,
+       e.JobTitle,
+       m.FullName AS Manager
+FROM dbo.Employees AS e
+LEFT JOIN dbo.Employees AS m ON m.EmpID = e.ManagerID     -- same table, two roles
+ORDER BY m.FullName, e.FullName;
+```
+{/* output:start */}
+<SqlResult data={{"sets": [{"columns": ["Employee", "JobTitle", "Manager"], "rows": [["Lakshmi Narayanan", "CTO", "NULL"], ["Karthik Raja", "Data Analyst", "Arjun Mehta"], ["Priya Sharma", "Data Scientist", "Arjun Mehta"], ["Anitha Kumar", "HR Manager", "Lakshmi Narayanan"], ["Arjun Mehta", "Lead Data Scientist", "Lakshmi Narayanan"], ["Mohammed Irfan", "ML Engineer", "Lakshmi Narayanan"], ["Sneha Iyer", "Sales Manager", "Lakshmi Narayanan"], ["Vikram Singh", "Intern", "Lakshmi Narayanan"], ["Divya Nair", "Sales Executive", "Sneha Iyer"], ["Rahul Verma", "Sales Executive", "Sneha Iyer"]], "total": 10}], "messages": ["(10 rows affected)"]}} />
+{/* output:end */}
+
+## 🧩 Joining many tables
+
+Follow the foreign keys: **Customers → Orders → OrderItems → Products**.
+
+```mermaid
+flowchart LR
+  C["👤 Customers"] -- "CustomerID" --> O["🧾 Orders"]
+  O -- "OrderID" --> OI["📦 OrderItems"]
+  P["🛒 Products"] -- "ProductID" --> OI
+  E["👔 Employees"] -- "EmpID (sales rep)" --> O
+```
+
+```sql title="multi_join.sql" run
+SELECT o.OrderID,
+       c.FullName                                           AS Customer,
+       p.ProductName,
+       oi.Quantity,
+       CAST(oi.Quantity * oi.UnitPrice * (1 - oi.Discount) AS DECIMAL(12, 2)) AS LineTotal,
+       ISNULL(e.FullName, 'Online')                         AS SalesRep
+FROM dbo.Orders      AS o
+JOIN dbo.Customers   AS c  ON c.CustomerID = o.CustomerID
+JOIN dbo.OrderItems  AS oi ON oi.OrderID   = o.OrderID
+JOIN dbo.Products    AS p  ON p.ProductID  = oi.ProductID
+LEFT JOIN dbo.Employees AS e ON e.EmpID   = o.EmpID          -- LEFT: online orders have no rep
+WHERE o.OrderID IN (1005, 1012)
+ORDER BY o.OrderID, LineTotal DESC;
+```
+{/* output:start */}
+<SqlResult data={{"sets": [{"columns": ["OrderID", "Customer", "ProductName", "Quantity", "LineTotal", "SalesRep"], "rows": [["1005", "Fatima Sheikh", "Laptop Pro 14", "3", "198720.00", "Sneha Iyer"], ["1005", "Fatima Sheikh", "Noise-Cancelling Headphones", "3", "25647.15", "Sneha Iyer"], ["1012", "Asha Reddy", "Noise-Cancelling Headphones", "2", "17098.10", "Online"]], "total": 3}], "messages": ["(3 rows affected)"]}} />
+{/* output:end */}
+
+:::warning[The row-multiplication trap]
+Joining a parent to a child table **repeats the parent row once per child**. Order 1005 has 2 items, so it appears twice — `SUM(order-level value)` after such a join double-counts. Aggregate the child first (in a subquery/CTE, Module 2.8), then join.
+:::
+
+## ➕ Set operations — stacking results
+
+Set operators combine the rows of two queries with the **same number of columns and compatible types**.
+
+```sql title="union.sql" run
+SELECT City FROM dbo.Customers WHERE City IS NOT NULL
+UNION                                   -- distinct values from both
+SELECT Location FROM dbo.Departments
+ORDER BY City;
+```
+{/* output:start */}
+<SqlResult data={{"sets": [{"columns": ["City"], "rows": [["Bengaluru"], ["Chennai"], ["Delhi"], ["Kochi"], ["Mumbai"]], "total": 5}], "messages": ["(5 rows affected)"]}} />
+{/* output:end */}
+
+```sql title="intersect_except.sql" run
+SELECT City FROM dbo.Customers
+INTERSECT                               -- cities that appear in BOTH lists
+SELECT Location FROM dbo.Departments
+ORDER BY City;
+
+SELECT City FROM dbo.Customers WHERE City IS NOT NULL
+EXCEPT                                  -- customer cities with NO office
+SELECT Location FROM dbo.Departments
+ORDER BY City;
+```
+{/* output:start */}
+<SqlResult data={{"sets": [{"columns": ["City"], "rows": [["Bengaluru"], ["Chennai"], ["Delhi"], ["Mumbai"]], "total": 4}, {"columns": ["City"], "rows": [["Kochi"]], "total": 1}], "messages": ["(4 rows affected)", "(1 row affected)"]}} />
+{/* output:end */}
+
+| Operator | Returns | Duplicates |
+|---|---|---|
+| `UNION` | rows from either query | removed (extra sort — slower) |
+| `UNION ALL` | rows from either query | **kept** — fastest; use when you know there are no duplicates |
+| `INTERSECT` | rows in both | removed |
+| `EXCEPT` | rows in the first, not in the second | removed |
+
+## 🧲 CROSS APPLY (T-SQL)
+
+`CROSS APPLY` runs a subquery **once per row** of the left table — handy for "top N per group":
+
+```sql title="cross_apply.sql"
+-- highest-paid employee in each department
+SELECT d.DeptName, top1.FullName, top1.Salary
+FROM dbo.Departments AS d
+CROSS APPLY (
+    SELECT TOP (1) e.FullName, e.Salary
+    FROM dbo.Employees AS e
+    WHERE e.DeptID = d.DeptID
+    ORDER BY e.Salary DESC
+) AS top1;
+-- OUTER APPLY keeps departments with no employees (Finance) with NULLs
+```
+
+Module 2.9 solves the same problem with `ROW_NUMBER()` — the most common interview answer.
+
+:::interview[What is the difference between INNER and LEFT JOIN?]
+**INNER JOIN** returns only rows with a match in both tables. **LEFT JOIN** returns all rows of the left table, with NULLs where the right table has no match — which is what you need for "customers without orders", "products never sold", or to keep zero counts in reports.
+:::
+
+## ✅ Recap
+
+:::recap
+- **INNER** = matches only · **LEFT** = all left + matches · **RIGHT** = mirror · **FULL** = everything · **CROSS** = all combinations · **SELF** = a table joined to itself.
+- Anti-join: `LEFT JOIN … WHERE right.key IS NULL` or `NOT EXISTS (…)`.
+- Conditions on the right table of a LEFT JOIN go in **`ON`**, not `WHERE`.
+- One-to-many joins **repeat** parent rows — aggregate children first.
+- `UNION` (dedupe) vs `UNION ALL` (keep, faster); `INTERSECT`, `EXCEPT`.
+:::
+
+<Quiz
+  questions={[
+    {q: 'Which join lists all customers, including those without orders?', options: ['INNER JOIN', 'Customers LEFT JOIN Orders', 'Customers RIGHT JOIN Orders', 'CROSS JOIN'], answer: 1, explain: 'LEFT JOIN keeps every row of the left table (Customers).'},
+    {q: 'How do you find products that have never been sold?', options: ['INNER JOIN OrderItems', 'LEFT JOIN OrderItems … WHERE oi.ProductID IS NULL', 'UNION', 'CROSS JOIN'], answer: 1, explain: 'An anti-join keeps left rows with no match (or use NOT EXISTS).'},
+    {q: 'A CROSS JOIN of 4 rows and 5 rows returns…', options: ['4', '5', '9', '20'], answer: 3, explain: 'Every combination: 4 × 5 = 20.'},
+    {q: 'Which is fastest when duplicates are impossible?', options: ['UNION', 'UNION ALL', 'INTERSECT', 'EXCEPT'], answer: 1, explain: 'UNION ALL skips the duplicate-removal step.'},
+    {q: '`LEFT JOIN Orders o ON … WHERE o.Status = \'Delivered\'` behaves like…', options: ['A FULL JOIN', 'An INNER JOIN (unmatched customers are removed)', 'A CROSS JOIN', 'A LEFT JOIN with all customers'], answer: 1, explain: 'NULL Status fails the WHERE, so customers without orders disappear. Move the condition to ON.'},
+  ]}
+/>

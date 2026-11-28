@@ -1,0 +1,227 @@
+---
+title: "Databases, SQL Server & SSMS Setup"
+sidebar_label: "2.1 · SQL Server & SSMS Setup"
+hide_title: true
+part: 2
+module: "2.1"
+level: Beginner
+time: "60 min"
+sources: [extra]
+description: "Relational database concepts, installing SQL Server and SSMS, connecting, touring the SSMS window, running scripts and your first queries."
+goals:
+  - 'Explain **tables, rows, columns, primary keys and foreign keys**'
+  - 'Install **SQL Server Developer/Express** and **SSMS** (or use Docker on macOS/Linux)'
+  - 'Connect with **Windows** or **SQL Server authentication**'
+  - 'Find your way around **SSMS**: Object Explorer, query editor, results, status bar'
+  - 'Run the **RetailDB** script and your **first SELECT**'
+  - 'Name the SQL command families: **DDL, DML, DQL, DCL, TCL**'
+---
+
+## 🗃️ What is a relational database?
+
+A **relational database** stores data in **tables** (like Excel sheets with strict rules) that are **related** to each other through keys. A **DBMS** (database management system) such as SQL Server stores the data safely, lets many users work at once, and answers questions written in **SQL**.
+
+```text title="the Customers table"
+             columns (fields) — each has ONE data type
+          ┌────────────┬───────────────┬───────────┬──────────┐
+          │ CustomerID │ FullName      │ City      │ Segment  │
+          ├────────────┼───────────────┼───────────┼──────────┤
+row  →    │ 1          │ Asha Reddy    │ Chennai   │ Consumer │
+(record)  │ 2          │ Ravi Shankar  │ Bengaluru │ Corporate│
+          │ 6          │ Suresh Babu   │ NULL      │ Consumer │  ← NULL = unknown / missing
+          └────────────┴───────────────┴───────────┴──────────┘
+             ▲ PRIMARY KEY: unique, never NULL — identifies each row
+```
+
+| Term | Meaning | RetailDB example |
+|---|---|---|
+| **Table** | a set of rows about one kind of thing | `Customers`, `Orders` |
+| **Row / record** | one item | customer #1, Asha Reddy |
+| **Column / field** | one attribute with a data type | `City NVARCHAR(50)` |
+| **Primary key (PK)** | uniquely identifies a row | `Customers.CustomerID` |
+| **Foreign key (FK)** | a column pointing to another table's PK | `Orders.CustomerID → Customers.CustomerID` |
+| **Schema** | a namespace grouping objects | `dbo` (the default schema) |
+| **NULL** | "no value / unknown" — not zero, not empty string | Suresh's `City` |
+
+:::analogy[Why split data into tables?]
+If every order row repeated the customer's name, city and email, a change of address would have to be fixed in hundreds of rows — and some would be missed. Relational design stores each fact **once** (in `Customers`) and **refers** to it (`Orders.CustomerID`). This is called **normalisation**.
+:::
+
+| | OLTP (transactional) | OLAP (analytical) |
+|---|---|---|
+| Purpose | run the business: orders, payments | analyse the business: reports, ML features |
+| Typical query | insert one order, fetch one customer | sum sales by month and region over years |
+| Design | normalised tables | star schemas, data warehouse |
+| SQL Server | the engine RetailDB lives in | also used for data warehouses |
+
+## 💿 Install SQL Server and SSMS
+
+| Edition | Cost | Use it for |
+|---|---|---|
+| **Developer** | free | learning, development, testing — all Enterprise features (not for production) |
+| **Express** | free | small production apps (database size limit) |
+| Standard / Enterprise | licensed | production |
+| **Azure SQL Database** | pay as you go | managed SQL Server in the cloud |
+
+<Tabs groupId="os">
+<TabItem value="win" label="🪟 Windows" default>
+
+1. Download **SQL Server Developer** from Microsoft's *SQL Server downloads* page and run the installer.
+2. Choose **Basic** (or *Custom* to pick the instance name). The default instance is reached at **`localhost`**; a named Express instance is usually **`localhost\SQLEXPRESS`**.
+3. Download and install **SQL Server Management Studio (SSMS)** — it is a separate installer.
+4. Open SSMS → the **Connect to Server** dialog appears.
+
+</TabItem>
+<TabItem value="mac" label="🍎 macOS / 🐧 Linux (Docker)">
+
+SSMS runs only on Windows. On macOS/Linux, run SQL Server in **Docker** and use **VS Code with the MSSQL extension** as the client (Azure Data Studio has been retired):
+
+<Terminal
+  title="terminal"
+  prompt="$"
+  lines={[
+    {cmd: 'docker run -e "ACCEPT_EULA=Y" -e "MSSQL_SA_PASSWORD=Str0ng!Passw0rd" -p 1433:1433 --name sql1 -d mcr.microsoft.com/mssql/server:2022-latest'},
+    {out: '3f9c2e…  (container started)'},
+    {cmd: 'docker ps --format "{{.Names}}: {{.Status}}"'},
+    {out: 'sql1: Up 12 seconds'},
+  ]}
+/>
+
+Connect to server **`localhost,1433`** with login **`sa`** and the password above.
+
+</TabItem>
+</Tabs>
+
+### 🔌 The Connect to Server dialog
+
+| Field | Typical value | Notes |
+|---|---|---|
+| Server type | Database Engine | |
+| Server name | `localhost`, `.` or `localhost\SQLEXPRESS` | `.` means "this machine" |
+| Authentication | **Windows Authentication** (your Windows login) or **SQL Server Authentication** (`sa` + password) | companies usually use Windows/Entra ID logins |
+| Encrypt / Trust server certificate | tick **Trust server certificate** for a local dev server | newer SSMS versions encrypt connections by default |
+
+:::mistake["A network-related or instance-specific error occurred…"]
+Usually one of: the SQL Server **service is not running** (start it in *SQL Server Configuration Manager* or *services.msc*), the **instance name is wrong** (`localhost\SQLEXPRESS` vs `localhost`), or TCP/IP is disabled for remote connections. Check these three before anything else.
+:::
+
+## 🧭 A tour of SSMS
+
+<SSMSWindow
+  sql={"USE RetailDB;\n\nSELECT TOP 5 CustomerID, FullName, City, Segment\nFROM dbo.Customers\nORDER BY CustomerID;  -- F5 to run"}
+  columns={['CustomerID', 'FullName', 'City', 'Segment']}
+  rows={[['1', 'Asha Reddy', 'Chennai', 'Consumer'], ['2', 'Ravi Shankar', 'Bengaluru', 'Corporate'], ['3', 'Meena Krishnan', 'Chennai', 'Small Business'], ['4', 'John Mathew', 'Kochi', 'Consumer'], ['5', 'Fatima Sheikh', 'Mumbai', 'Corporate']]}
+/>
+
+| Shortcut | Action |
+|---|---|
+| `Ctrl + N` | new query window |
+| `F5` / `Ctrl + E` | execute (only the **selected** text if something is highlighted) |
+| `Ctrl + R` | show / hide the results pane |
+| `Ctrl + T` / `Ctrl + D` | results as **text** / as **grid** |
+| `Ctrl + K, Ctrl + C` / `Ctrl + K, Ctrl + U` | comment / uncomment selected lines |
+| `Ctrl + Shift + R` | refresh IntelliSense (after creating new tables) |
+| `Ctrl + M` | include the **actual execution plan** (Module 2.11) |
+| `Alt + F1` on a table name | show its columns, types and keys (`sp_help`) |
+
+## 🛢️ Create RetailDB
+
+Download **[RetailDB.sql](pathname:///sql/RetailDB.sql)**, open it in SSMS and press **F5**. A few things you will notice in the script:
+
+```sql title="RetailDB.sql (excerpt)"
+USE master;          -- switch database context
+GO                   -- batch separator: SSMS sends everything above as one batch
+CREATE DATABASE RetailDB;
+GO
+USE RetailDB;
+GO
+-- single-line comment
+/* multi-line
+   comment */
+CREATE TABLE dbo.Customers (
+    CustomerID INT           NOT NULL PRIMARY KEY,
+    FullName   NVARCHAR(100) NOT NULL,
+    ...
+);
+```
+
+:::info[`GO` is not T-SQL]
+`GO` is a command understood by **SSMS / sqlcmd**, not by the database engine. It splits a script into **batches** — needed because some statements (like `CREATE VIEW` or `CREATE PROCEDURE`) must be the first statement in their batch.
+:::
+
+### Your first queries
+
+```sql title="first_query.sql" run
+SELECT TOP 5 CustomerID, FullName, City, Segment
+FROM dbo.Customers
+ORDER BY CustomerID;
+```
+{/* output:start */}
+<SqlResult data={{"sets": [{"columns": ["CustomerID", "FullName", "City", "Segment"], "rows": [["1", "Asha Reddy", "Chennai", "Consumer"], ["2", "Ravi Shankar", "Bengaluru", "Corporate"], ["3", "Meena Krishnan", "Chennai", "Small Business"], ["4", "John Mathew", "Kochi", "Consumer"], ["5", "Fatima Sheikh", "Mumbai", "Corporate"]], "total": 5}], "messages": ["(5 rows affected)"]}} />
+{/* output:end */}
+
+```sql title="count_rows.sql" run
+SELECT COUNT(*) AS Customers FROM dbo.Customers;
+SELECT COUNT(*) AS Orders, MIN(OrderDate) AS FirstOrder, MAX(OrderDate) AS LastOrder FROM dbo.Orders;
+```
+{/* output:start */}
+<SqlResult data={{"sets": [{"columns": ["Customers"], "rows": [["8"]], "total": 1}, {"columns": ["Orders", "FirstOrder", "LastOrder"], "rows": [["12", "2025-01-05", "2025-06-28"]], "total": 1}], "messages": ["(1 row affected)", "(1 row affected)"]}} />
+{/* output:end */}
+
+:::tip[Read the Messages tab]
+Every statement reports `(n rows affected)` in **Messages**. When something goes wrong, the red error message there tells you the **line number** and the reason — read it before changing your query.
+:::
+
+### Naming objects
+
+```text
+Server . Database . Schema . Object
+localhost . RetailDB . dbo . Customers      ← four-part name (linked servers)
+            RetailDB . dbo . Customers      ← three-part name (another database)
+                       dbo . Customers      ← two-part name ✅ recommended
+                             Customers      ← one-part name (resolved via your default schema)
+```
+
+| System database | Purpose |
+|---|---|
+| `master` | server-wide configuration and the list of databases |
+| `model` | template copied for every new database |
+| `msdb` | SQL Server Agent jobs, backups history |
+| `tempdb` | temporary tables and work space — recreated at every restart |
+
+## 🧩 The families of SQL commands
+
+<CardGrid
+  cards={[
+    {icon: '🏗️', title: 'DDL — Data Definition', text: 'Define structure.', items: ['`CREATE`, `ALTER`, `DROP`, `TRUNCATE`'], color: '#2563eb'},
+    {icon: '✍️', title: 'DML — Data Manipulation', text: 'Change data.', items: ['`INSERT`, `UPDATE`, `DELETE`, `MERGE`'], color: '#16a34a'},
+    {icon: '🔎', title: 'DQL — Data Query', text: 'Read data — what analysts write all day.', items: ['`SELECT`'], color: '#dc2626'},
+    {icon: '🔐', title: 'DCL — Data Control', text: 'Permissions.', items: ['`GRANT`, `REVOKE`, `DENY`'], color: '#7c3aed'},
+    {icon: '🔁', title: 'TCL — Transaction Control', text: 'All-or-nothing changes.', items: ['`BEGIN TRAN`, `COMMIT`, `ROLLBACK`'], color: '#ea580c'},
+  ]}
+/>
+
+:::usecase[A day in the life]
+A data scientist at a retailer connects to the **read-only reporting replica** of SQL Server, writes `SELECT` queries in SSMS to explore order history, saves the final query in Git, and pulls the result into pandas (Module 2.12) to train a demand-forecasting model. DDL/DML on production is done by engineers through reviewed scripts.
+:::
+
+## ✅ Recap
+
+:::recap
+- Relational databases store data in **tables** linked by **primary and foreign keys**; **NULL** means unknown.
+- Install **SQL Server Developer/Express + SSMS** on Windows, or SQL Server in **Docker** + VS Code (MSSQL extension) on macOS/Linux.
+- Connect to `localhost` / `localhost\SQLEXPRESS` with Windows or SQL authentication (trust the certificate for local dev).
+- SSMS: Object Explorer · database dropdown · **F5** · results grid · Messages · status bar.
+- `GO` separates batches (SSMS only); use two-part names like `dbo.Customers`.
+- SQL families: **DDL, DML, DQL, DCL, TCL**.
+:::
+
+<Quiz
+  questions={[
+    {q: 'Which column should be the primary key of Orders?', options: ['CustomerID', 'OrderDate', 'OrderID', 'Status'], answer: 2, explain: 'OrderID uniquely identifies each order and is never NULL; CustomerID repeats across orders.'},
+    {q: 'Orders.CustomerID points to Customers.CustomerID. What kind of key is Orders.CustomerID?', options: ['Primary key', 'Foreign key', 'Candidate key', 'Composite key'], answer: 1, explain: 'A foreign key references the primary key of another table.'},
+    {q: 'You highlight one line in SSMS and press F5. What runs?', options: ['The whole script', 'Only the highlighted text', 'Nothing', 'The last batch'], answer: 1, explain: 'SSMS executes only the selection when text is highlighted.'},
+    {q: '`GO` in a script is…', options: ['A T-SQL keyword that commits data', 'A batch separator understood by SSMS/sqlcmd', 'A loop', 'An alias for EXIT'], answer: 1, explain: 'GO is a client-side batch separator, not part of T-SQL.'},
+    {q: 'Which family does `GRANT SELECT ON dbo.Orders TO analyst;` belong to?', options: ['DDL', 'DML', 'DCL', 'TCL'], answer: 2, explain: 'Permission commands (GRANT/REVOKE/DENY) are Data Control Language.'},
+  ]}
+/>

@@ -1,0 +1,452 @@
+---
+title: "Building AI APIs with FastAPI"
+sidebar_label: "1.9 · FastAPI"
+hide_title: true
+part: 1
+module: "1.9"
+level: Intermediate
+time: "120 min"
+sources: [pg, agentic, extra]
+description: "REST fundamentals and FastAPI: routes, path & query parameters, Pydantic validation, serving a trained ML model, authentication, errors, streaming LLM-style responses and testing."
+goals:
+  - 'Explain **APIs, REST, HTTP methods, status codes and JSON**'
+  - 'Build a FastAPI app with **path and query parameters**'
+  - 'Validate request bodies with **Pydantic models** and read **422** errors'
+  - '**Serve a trained scikit-learn model** behind a `/predict` endpoint'
+  - 'Add **API-key authentication**, error handling and **CORS**'
+  - '**Stream** token-by-token responses like an LLM chat API'
+  - '**Test** endpoints automatically with `TestClient`'
+---
+
+## 🌐 What is an API?
+
+An **API** (Application Programming Interface) lets one program use another over the network. Your model becomes useful to a website, a mobile app or another team only when it sits behind an API.
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant C as 📱 Client (web app / Streamlit / curl)
+  participant A as ⚡ FastAPI server
+  participant M as 🤖 Model / LLM / DB
+  C->>A: POST /predict  {"sepal_length": 5.1, ...}
+  A->>A: validate JSON with Pydantic
+  A->>M: model.predict(features)
+  M-->>A: class = "setosa", p = 0.98
+  A-->>C: 200 OK  {"species": "setosa", "confidence": 0.98}
+```
+
+| HTTP method | Meaning | Example |
+|---|---|---|
+| `GET` | read data | `GET /customers/42` |
+| `POST` | create / run something | `POST /predict` |
+| `PUT` / `PATCH` | replace / update | `PATCH /customers/42` |
+| `DELETE` | remove | `DELETE /customers/42` |
+
+| Status code | Meaning | When you will see it |
+|---|---|---|
+| **200** OK / **201** Created | success | normal responses |
+| **400** Bad Request | the client sent something wrong | business-rule violations |
+| **401** Unauthorized / **403** Forbidden | missing / insufficient credentials | wrong API key |
+| **404** Not Found | resource does not exist | unknown ID |
+| **422** Unprocessable Content (formerly *Entity*) | **validation failed** (FastAPI) | wrong types in JSON |
+| **429** Too Many Requests | rate limited | calling an LLM API too fast |
+| **500** Internal Server Error | bug on the server | unhandled exception |
+
+## ⚡ Why FastAPI?
+
+<CardGrid
+  cards={[
+    {icon: '🏎️', title: 'Fast', text: 'Built on Starlette + Uvicorn (ASGI) with first-class async support.', color: '#16a34a'},
+    {icon: '🏷️', title: 'Type hints = validation', text: 'Declare types once; FastAPI parses, validates and converts automatically.', color: '#2563eb'},
+    {icon: '📚', title: 'Automatic docs', text: 'Interactive Swagger UI at /docs and ReDoc at /redoc — for free.', color: '#7c3aed'},
+    {icon: '🤖', title: 'AI-ready', text: 'The standard way to serve ML models, LLM apps and agents in Python.', color: '#ea580c'},
+  ]}
+/>
+
+```bash title="install"
+pip install "fastapi[standard]"      # FastAPI + Uvicorn server + extras
+```
+
+## 👋 Your first API
+
+```python title="main.py" file=main.py
+from fastapi import FastAPI
+
+app = FastAPI(title="Hello AI API", version="1.0.0")
+
+
+@app.get("/")                                   # GET request to the root path
+def root():
+    return {"message": "Hello, AI world!"}      # dicts are returned as JSON
+
+
+@app.get("/square/{number}")                    # PATH parameter, converted to int
+def square(number: int):
+    return {"number": number, "square": number ** 2}
+
+
+@app.get("/greet")                              # QUERY parameters: /greet?name=Asha&excited=true
+def greet(name: str, excited: bool = False):
+    return {"greeting": f"Hello {name}{'!' if excited else '.'}"}
+```
+
+Start the server and call it — this is a **real** run: Uvicorn was started and `curl` sent HTTP requests to it.
+
+```bash title="terminal" run
+uvicorn main:app --port 8765 > server.log 2>&1 &      # start the server in the background
+sleep 3
+curl -s http://127.0.0.1:8765/ ; echo
+curl -s http://127.0.0.1:8765/square/12 ; echo
+curl -s "http://127.0.0.1:8765/greet?name=Asha&excited=true" ; echo
+curl -s http://127.0.0.1:8765/square/twelve ; echo   # not an int → 422
+kill %1
+echo "--- server log ---"
+grep -E "Uvicorn running|HTTP/1.1" server.log | sed -E 's/^INFO: +//'
+```
+{/* output:start */}
+```output
+{"message":"Hello, AI world!"}
+{"number":12,"square":144}
+{"greeting":"Hello Asha!"}
+{"detail":[{"type":"int_parsing","loc":["path","number"],"msg":"Input should be a valid integer, unable to parse string as an integer","input":"twelve"}]}
+--- server log ---
+Uvicorn running on http://127.0.0.1:8765 (Press CTRL+C to quit)
+127.0.0.1:56770 - "GET / HTTP/1.1" 200 OK
+127.0.0.1:56786 - "GET /square/12 HTTP/1.1" 200 OK
+127.0.0.1:56788 - "GET /greet?name=Asha&excited=true HTTP/1.1" 200 OK
+127.0.0.1:56790 - "GET /square/twelve HTTP/1.1" 422 Unprocessable Content
+```
+{/* output:end */}
+
+Notice the last request: FastAPI **rejected `twelve`** with a clear 422 error — you never wrote any validation code.
+
+:::tip[Run it yourself]
+`uvicorn main:app --reload` restarts the server whenever you save. Then open **http://127.0.0.1:8000/docs** to try every endpoint in the browser.
+:::
+
+## 📝 Request bodies with Pydantic
+
+For `POST` requests the data travels as JSON in the **body**. Describe its shape with a **Pydantic model** — types, ranges, defaults and examples in one place.
+
+```python title="schemas_demo.py" run
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+from pydantic import BaseModel, Field
+
+app = FastAPI()
+
+class LoanApplication(BaseModel):
+    applicant: str = Field(min_length=2)
+    income: float = Field(gt=0, description="monthly income in ₹")
+    loan_amount: float = Field(gt=0)
+    tenure_months: int = Field(ge=6, le=360, default=60)
+
+class LoanDecision(BaseModel):
+    applicant: str
+    emi: float
+    approved: bool
+
+@app.post("/loan/decision", response_model=LoanDecision)
+def decide(app_in: LoanApplication):
+    r = 0.11 / 12                                                # 11% annual interest
+    n = app_in.tenure_months
+    emi = app_in.loan_amount * r * (1 + r) ** n / ((1 + r) ** n - 1)
+    return LoanDecision(applicant=app_in.applicant, emi=round(emi, 2),
+                        approved=emi <= 0.4 * app_in.income)     # EMI ≤ 40% of income
+
+client = TestClient(app)          # calls the app in-process — no server needed
+ok = client.post("/loan/decision", json={"applicant": "Ravi", "income": 85000, "loan_amount": 1500000})
+print(ok.status_code, ok.json())
+
+bad = client.post("/loan/decision", json={"applicant": "R", "income": -5, "loan_amount": "lots"})
+print(bad.status_code)
+for err in bad.json()["detail"]:
+    print(" •", ".".join(map(str, err["loc"])), "→", err["msg"])
+```
+{/* output:start */}
+```output
+200 {'applicant': 'Ravi', 'emi': 32613.63, 'approved': True}
+422
+ • body.applicant → String should have at least 2 characters
+ • body.income → Input should be greater than 0
+ • body.loan_amount → Input should be a valid number, unable to parse string as a number
+```
+{/* output:end */}
+
+:::info[What `response_model` does]
+It **filters and validates the output** too: only the declared fields are returned, in the declared types. It documents the response in `/docs` and stops you from accidentally leaking internal fields (like passwords or raw model internals).
+:::
+
+## 🤖 Serving a machine-learning model
+
+The most common AI-engineering task: train once, **load the model when the server starts**, and predict on every request.
+
+```python title="train_model.py" run
+import joblib
+from sklearn.datasets import load_iris
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.model_selection import train_test_split
+
+iris = load_iris()
+X_train, X_test, y_train, y_test = train_test_split(iris.data, iris.target, test_size=0.2, random_state=42)
+model = RandomForestClassifier(n_estimators=200, random_state=42).fit(X_train, y_train)
+print(f"test accuracy: {model.score(X_test, y_test):.3f}")
+
+joblib.dump({"model": model, "classes": list(iris.target_names)}, "iris_model.joblib")
+print("saved → iris_model.joblib")
+```
+{/* output:start */}
+```output
+test accuracy: 1.000
+saved → iris_model.joblib
+```
+{/* output:end */}
+
+```python title="ml_api.py" file=ml_api.py
+from contextlib import asynccontextmanager
+
+import joblib
+import numpy as np
+from fastapi import FastAPI, HTTPException
+from pydantic import BaseModel, Field
+
+ARTIFACTS = {}
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    bundle = joblib.load("iris_model.joblib")        # load ONCE at start-up, not per request
+    ARTIFACTS.update(bundle)
+    yield                                            # the app serves requests here
+    ARTIFACTS.clear()                                # clean-up at shutdown
+
+
+app = FastAPI(title="Iris Classifier API", version="1.0.0", lifespan=lifespan)
+
+
+class Flower(BaseModel):
+    sepal_length: float = Field(gt=0, le=10, examples=[5.1])
+    sepal_width: float = Field(gt=0, le=10, examples=[3.5])
+    petal_length: float = Field(gt=0, le=10, examples=[1.4])
+    petal_width: float = Field(gt=0, le=10, examples=[0.2])
+
+
+class Prediction(BaseModel):
+    species: str
+    confidence: float
+    probabilities: dict[str, float]
+
+
+@app.get("/health")
+def health():
+    return {"status": "ok", "model_loaded": "model" in ARTIFACTS}
+
+
+@app.post("/predict", response_model=Prediction)
+def predict(flower: Flower):
+    x = np.array([[flower.sepal_length, flower.sepal_width, flower.petal_length, flower.petal_width]])
+    probs = ARTIFACTS["model"].predict_proba(x)[0]
+    best = int(probs.argmax())
+    return Prediction(
+        species=ARTIFACTS["classes"][best],
+        confidence=round(float(probs[best]), 3),
+        probabilities={c: round(float(p), 3) for c, p in zip(ARTIFACTS["classes"], probs)},
+    )
+
+
+@app.post("/predict/batch", response_model=list[Prediction])
+def predict_batch(flowers: list[Flower]):
+    if len(flowers) > 100:
+        raise HTTPException(status_code=400, detail="max 100 flowers per request")
+    return [predict(f) for f in flowers]
+```
+
+```python title="call_ml_api.py" run
+from fastapi.testclient import TestClient
+from ml_api import app
+
+with TestClient(app) as client:                     # `with` runs the lifespan (loads the model)
+    print(client.get("/health").json())
+    r = client.post("/predict", json={"sepal_length": 6.7, "sepal_width": 3.0,
+                                      "petal_length": 5.2, "petal_width": 2.3})
+    print(r.status_code, r.json())
+    batch = [{"sepal_length": 5.1, "sepal_width": 3.5, "petal_length": 1.4, "petal_width": 0.2},
+             {"sepal_length": 5.9, "sepal_width": 2.8, "petal_length": 4.3, "petal_width": 1.3}]
+    print([p["species"] for p in client.post("/predict/batch", json=batch).json()])
+```
+{/* output:start */}
+```output
+{'status': 'ok', 'model_loaded': True}
+200 {'species': 'virginica', 'confidence': 0.965, 'probabilities': {'setosa': 0.0, 'versicolor': 0.035, 'virginica': 0.965}}
+['setosa', 'versicolor']
+```
+{/* output:end */}
+
+FastAPI generated interactive documentation for this API automatically. Here is a **real screenshot** of its `/docs` page:
+
+<Figure src="/img/screenshots/fastapi-swagger.png" caption="Swagger UI generated by FastAPI for the Iris API (real screenshot)" />
+
+:::mistake[Loading the model inside the endpoint]
+`joblib.load(...)` inside `predict()` reloads the file on **every request** — slow and memory-hungry. Load once at start-up (the `lifespan` function) and reuse it.
+:::
+
+## 🔐 Errors, authentication and dependencies
+
+**Dependencies** (`Depends`) are functions FastAPI runs before your endpoint — perfect for authentication, database sessions and shared settings.
+
+```python title="auth_demo.py" run
+import os
+from typing import Annotated
+
+from fastapi import Depends, FastAPI, Header, HTTPException, status
+from fastapi.testclient import TestClient
+
+os.environ["API_KEY"] = "secret-123"                 # in real life: from .env / a secret manager
+app = FastAPI()
+CUSTOMERS = {1: {"name": "Asha", "tier": "gold"}, 2: {"name": "Ravi", "tier": "silver"}}
+
+def require_api_key(x_api_key: Annotated[str | None, Header()] = None) -> str:
+    if x_api_key != os.environ["API_KEY"]:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, detail="invalid or missing API key")
+    return x_api_key
+
+@app.get("/customers/{customer_id}")
+def get_customer(customer_id: int, _: Annotated[str, Depends(require_api_key)]):
+    if customer_id not in CUSTOMERS:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail=f"customer {customer_id} not found")
+    return CUSTOMERS[customer_id]
+
+client = TestClient(app)
+print(client.get("/customers/1").status_code, client.get("/customers/1").json())
+print(client.get("/customers/1", headers={"X-API-Key": "secret-123"}).json())
+r = client.get("/customers/9", headers={"X-API-Key": "secret-123"})
+print(r.status_code, r.json())
+```
+{/* output:start */}
+```output
+401 {'detail': 'invalid or missing API key'}
+{'name': 'Asha', 'tier': 'gold'}
+404 {'detail': 'customer 9 not found'}
+```
+{/* output:end */}
+
+```python title="cors.py"
+from fastapi.middleware.cors import CORSMiddleware
+
+app.add_middleware(                     # allow a browser front-end on another origin to call the API
+    CORSMiddleware,
+    allow_origins=["https://my-dashboard.vercel.app", "http://localhost:3000"],
+    allow_methods=["GET", "POST"],
+    allow_headers=["*"],
+)
+```
+
+## 🌊 Async endpoints and streaming (LLM style)
+
+Chat applications show the answer **token by token** instead of waiting for the full reply. FastAPI does this with `StreamingResponse` and **Server-Sent Events** (SSE).
+
+```python title="streaming_demo.py" run
+import asyncio
+import json
+
+from fastapi import FastAPI
+from fastapi.responses import StreamingResponse
+from fastapi.testclient import TestClient
+
+app = FastAPI()
+
+async def fake_llm(prompt: str):
+    """Stand-in for an LLM SDK that yields tokens as they are generated."""
+    for token in ["Fast", "API ", "streams ", "tokens ", "one ", "by ", "one."]:
+        await asyncio.sleep(0.05)                     # waiting on the model → don't block the server
+        yield token
+
+@app.get("/chat")
+async def chat(prompt: str):
+    async def event_stream():
+        async for token in fake_llm(prompt):
+            yield f"data: {json.dumps({'token': token})}\n\n"     # SSE wire format
+        yield "data: [DONE]\n\n"
+    return StreamingResponse(event_stream(), media_type="text/event-stream")
+
+client = TestClient(app)
+with client.stream("GET", "/chat", params={"prompt": "hi"}) as response:
+    print("content-type:", response.headers["content-type"])
+    answer = ""
+    for line in response.iter_lines():
+        if line.startswith("data: ") and line != "data: [DONE]":
+            token = json.loads(line[6:])["token"]
+            answer += token
+            print(f"received {token!r:<10} → so far: {answer}")
+```
+{/* output:start */}
+```output
+content-type: text/event-stream; charset=utf-8
+received 'Fast'     → so far: Fast
+received 'API '     → so far: FastAPI 
+received 'streams ' → so far: FastAPI streams 
+received 'tokens '  → so far: FastAPI streams tokens 
+received 'one '     → so far: FastAPI streams tokens one 
+received 'by '      → so far: FastAPI streams tokens one by 
+received 'one.'     → so far: FastAPI streams tokens one by one.
+```
+{/* output:end */}
+
+:::tip[`async def` or `def`?]
+Use **`async def`** when the endpoint awaits async libraries (async LLM SDKs, `httpx.AsyncClient`, async DB drivers). Use plain **`def`** for blocking code (scikit-learn, pandas, sync DB drivers) — FastAPI runs it in a thread pool so it doesn't block other requests.
+:::
+
+## 🗂️ Structuring a real AI API
+
+```text title="project layout"
+iris-api/
+├── app/
+│   ├── main.py            # create FastAPI(), include routers, lifespan
+│   ├── config.py          # pydantic-settings (Module 1.5)
+│   ├── schemas.py         # Pydantic request/response models
+│   ├── routers/
+│   │   ├── health.py
+│   │   └── predict.py     # APIRouter with /predict endpoints
+│   └── services/
+│       └── model.py       # load model, predict() — no FastAPI code here
+├── models/iris_model.joblib
+├── tests/test_api.py      # TestClient tests
+├── Dockerfile             # Part 12
+└── requirements.txt
+```
+
+```mermaid
+flowchart LR
+  U["🖥️ Streamlit / React UI"] -->|HTTPS + JSON| G["⚡ FastAPI<br/>(validation · auth · routing)"]
+  G --> S["🧠 services/model.py<br/>scikit-learn / PyTorch"]
+  G --> L["✨ LLM provider<br/>(OpenAI · Anthropic · local)"]
+  G --> D[("🗄️ SQL Server")]
+  G -.-> O["📈 logs & metrics"]
+```
+
+:::usecase[Where FastAPI shows up]
+A bank exposes a credit-scoring model to its loan-origination system; an e-commerce team serves "similar products" embeddings; an LLM team wraps prompts, retrieval and guardrails behind `/chat`; an agent platform exposes tools as HTTP endpoints. The patterns are the ones in this module: **validated schemas, model loaded at start-up, auth dependency, streaming, tests**.
+:::
+
+## ✅ Recap
+
+:::recap
+- APIs expose your model over HTTP; know **GET / POST**, **2xx / 4xx / 5xx**, and JSON.
+- `@app.get / @app.post` + type hints → automatic parsing, validation (**422** on bad input) and docs at **`/docs`**.
+- **Pydantic models** describe request and response bodies; `response_model` filters output.
+- Load models **once** in `lifespan`; return predictions as validated responses.
+- `HTTPException` for clean errors; `Depends` for auth and shared resources; CORS for browser clients.
+- `StreamingResponse` + SSE streams tokens; `async def` for async I/O, `def` for blocking ML code.
+- Test everything with **`TestClient`**; run with **`uvicorn main:app --reload`**.
+:::
+
+<Quiz
+  questions={[
+    {q: 'A client sends `{"income": "lots"}` where a float is expected. FastAPI responds with…', options: ['200', '404', '422', '500'], answer: 2, explain: 'Pydantic validation fails → 422 Unprocessable Entity with details of each field error.'},
+    {q: 'Where should a trained model be loaded in a FastAPI app?', options: ['Inside every request handler', 'Once at start-up (lifespan)', 'In the client', 'In the Pydantic model'], answer: 1, explain: 'Loading once at start-up avoids re-reading the file for every request.'},
+    {q: 'In `@app.get("/square/{number}")` with `def square(number: int)`, what kind of parameter is number?', options: ['Query parameter', 'Path parameter', 'Request body', 'Header'], answer: 1, explain: 'Names in curly braces in the path are path parameters.'},
+    {q: 'Which FastAPI feature is best for checking an API key before many endpoints run?', options: ['response_model', 'Depends (dependency injection)', 'StreamingResponse', 'Field'], answer: 1, explain: 'A dependency runs before the endpoint and can raise HTTPException(401).'},
+    {q: 'What is the URL of the interactive documentation FastAPI generates?', options: ['/swagger.json', '/docs', '/api', '/help'], answer: 1, explain: 'Swagger UI is served at /docs (ReDoc at /redoc, the schema at /openapi.json).'},
+    {q: 'Which response type lets you send an LLM answer token by token?', options: ['JSONResponse', 'StreamingResponse', 'RedirectResponse', 'FileResponse'], answer: 1, explain: 'StreamingResponse sends chunks as they are produced, e.g. with Server-Sent Events.'},
+  ]}
+/>

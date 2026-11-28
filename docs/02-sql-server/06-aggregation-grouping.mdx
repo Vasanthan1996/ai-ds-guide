@@ -1,0 +1,217 @@
+---
+title: "Aggregation & GROUP BY"
+sidebar_label: "2.6 · Aggregation & GROUP BY"
+hide_title: true
+part: 2
+module: "2.6"
+level: Intermediate
+time: "75 min"
+sources: [extra]
+description: "Summarise data with COUNT, SUM, AVG, MIN and MAX; group with GROUP BY; filter groups with HAVING; build subtotals with ROLLUP, CUBE and GROUPING SETS; pivot with conditional aggregation."
+goals:
+  - 'Use **COUNT(*) vs COUNT(column) vs COUNT(DISTINCT)** correctly'
+  - 'Summarise per group with **GROUP BY** (one or many columns)'
+  - 'Filter groups with **HAVING** — and know when to use WHERE instead'
+  - 'Produce subtotals and grand totals with **ROLLUP / CUBE / GROUPING SETS**'
+  - 'Pivot rows into columns with **conditional aggregation** (`SUM(CASE …)`)'
+---
+
+## 🧮 Aggregate functions
+
+An **aggregate** turns many rows into one value.
+
+```sql title="aggregates.sql" run
+SELECT COUNT(*)                        AS Employees,          -- all rows
+       COUNT(Email)                    AS WithEmail,          -- non-NULL values only
+       COUNT(DISTINCT DeptID)          AS Departments,        -- distinct non-NULL values
+       SUM(Salary)                     AS TotalPayroll,
+       CAST(AVG(Salary) AS DECIMAL(12, 2)) AS AvgSalary,
+       MIN(HireDate)                   AS FirstHire,
+       MAX(Salary)                     AS TopSalary
+FROM dbo.Employees;
+```
+{/* output:start */}
+<SqlResult data={{"sets": [{"columns": ["Employees", "WithEmail", "Departments", "TotalPayroll", "AvgSalary", "FirstHire", "TopSalary"], "rows": [["10", "7", "4", "1163000.00", "116300.00", "2015-04-01", "250000.00"]], "total": 1}], "messages": ["(1 row affected)"]}} />
+{/* output:end */}
+
+:::mistake[COUNT(column) ignores NULLs]
+`COUNT(*)` = 10 employees, but `COUNT(Email)` = 7 — three have no email. Likewise `AVG(x)` averages only non-NULL values. Decide deliberately: `AVG(ISNULL(x, 0))` treats missing as 0, which is a *different* question.
+:::
+
+:::warning[AVG of an INT column returns an INT]
+In SQL Server, `AVG(Quantity)` over an `INT` column **truncates** (e.g., 2.6 → 2). Cast first: `AVG(CAST(Quantity AS DECIMAL(10, 2)))` or `AVG(Quantity * 1.0)`.
+:::
+
+## 📦 GROUP BY
+
+```sql title="group_by.sql" run
+SELECT Category,
+       COUNT(*)                            AS Products,
+       MIN(UnitPrice)                      AS Cheapest,
+       MAX(UnitPrice)                      AS MostExpensive,
+       CAST(AVG(UnitPrice) AS DECIMAL(10, 2)) AS AvgPrice
+FROM dbo.Products
+GROUP BY Category
+ORDER BY Products DESC;
+```
+{/* output:start */}
+<SqlResult data={{"sets": [{"columns": ["Category", "Products", "Cheapest", "MostExpensive", "AvgPrice"], "rows": [["Electronics", "3", "899.00", "72000.00", "27299.33"], ["Furniture", "2", "15500.00", "32000.00", "23750.00"], ["Stationery", "2", "350.00", "1250.00", "800.00"]], "total": 3}], "messages": ["(3 rows affected)"]}} />
+{/* output:end */}
+
+The rule: **every column in SELECT must be either in GROUP BY or inside an aggregate.**
+
+```sql title="group_by_error.sql"
+SELECT Category, ProductName, COUNT(*)   -- ❌ ProductName is neither grouped nor aggregated
+FROM dbo.Products
+GROUP BY Category;
+-- Msg 8120: Column 'dbo.Products.ProductName' is invalid in the select list because it is
+--           not contained in either an aggregate function or the GROUP BY clause.
+```
+
+### Grouping by several columns and by expressions
+
+Order revenue lives in `OrderItems`, so we join (Module 2.7 explains joins in depth):
+
+```sql title="revenue_by_month_status.sql" run
+SELECT FORMAT(o.OrderDate, 'yyyy-MM')                                       AS OrderMonth,
+       o.Status,
+       COUNT(DISTINCT o.OrderID)                                            AS Orders,
+       CAST(SUM(oi.Quantity * oi.UnitPrice * (1 - oi.Discount)) AS DECIMAL(12, 2)) AS Revenue
+FROM dbo.Orders AS o
+JOIN dbo.OrderItems AS oi ON oi.OrderID = o.OrderID
+GROUP BY FORMAT(o.OrderDate, 'yyyy-MM'), o.Status
+ORDER BY OrderMonth, o.Status;
+```
+{/* output:start */}
+<SqlResult data={{"sets": [{"columns": ["OrderMonth", "Status", "Orders", "Revenue"], "rows": [["2025-01", "Delivered", "2", "155698.00"], ["2025-02", "Delivered", "2", "16421.00"], ["2025-03", "Delivered", "1", "224367.15"], ["2025-03", "Returned", "1", "15500.00"], ["2025-04", "Cancelled", "1", "8999.00"], ["2025-04", "Delivered", "1", "131398.00"], ["2025-05", "Delivered", "1", "1599.00"], ["2025-06", "Placed", "2", "19198.10"], ["2025-06", "Shipped", "1", "89300.00"]], "total": 9}], "messages": ["(9 rows affected)"]}} />
+{/* output:end */}
+
+## 🚦 HAVING — filtering groups
+
+```sql title="having.sql" run
+SELECT c.FullName,
+       COUNT(o.OrderID) AS Orders
+FROM dbo.Customers AS c
+JOIN dbo.Orders AS o ON o.CustomerID = c.CustomerID
+WHERE o.Status <> 'Cancelled'           -- WHERE filters ROWS before grouping
+GROUP BY c.FullName
+HAVING COUNT(o.OrderID) >= 2            -- HAVING filters GROUPS after grouping
+ORDER BY Orders DESC, c.FullName;
+```
+{/* output:start */}
+<SqlResult data={{"sets": [{"columns": ["FullName", "Orders"], "rows": [["Asha Reddy", "3"], ["Fatima Sheikh", "2"], ["Meena Krishnan", "2"], ["Ravi Shankar", "2"]], "total": 4}], "messages": ["(4 rows affected)"]}} />
+{/* output:end */}
+
+| | `WHERE` | `HAVING` |
+|---|---|---|
+| Filters | individual rows | groups |
+| Runs | before `GROUP BY` | after `GROUP BY` |
+| Can use aggregates? | ❌ | ✅ |
+| Example | `WHERE Status <> 'Cancelled'` | `HAVING SUM(Revenue) > 100000` |
+
+:::tip[Filter early]
+Conditions that don't involve aggregates belong in `WHERE`: fewer rows reach the grouping step, so the query is faster and clearer.
+:::
+
+## 🧾 STRING_AGG — many rows into one string
+
+```sql title="string_agg.sql" run
+SELECT d.DeptName,
+       COUNT(e.EmpID) AS Headcount,
+       STRING_AGG(e.FullName, ', ') WITHIN GROUP (ORDER BY e.FullName) AS Team
+FROM dbo.Departments AS d
+JOIN dbo.Employees AS e ON e.DeptID = d.DeptID
+GROUP BY d.DeptName
+ORDER BY Headcount DESC, d.DeptName;
+```
+{/* output:start */}
+<SqlResult data={{"sets": [{"columns": ["DeptName", "Headcount", "Team"], "rows": [["Data Science", "3", "Arjun Mehta, Karthik Raja, Priya Sharma"], ["Sales", "3", "Divya Nair, Rahul Verma, Sneha Iyer"], ["Engineering", "2", "Lakshmi Narayanan, Mohammed Irfan"], ["HR", "1", "Anitha Kumar"]], "total": 4}], "messages": ["(4 rows affected)"]}} />
+{/* output:end */}
+
+## 📊 Subtotals: ROLLUP, CUBE and GROUPING SETS
+
+```sql title="rollup.sql" run
+SELECT COALESCE(p.Category, '— ALL CATEGORIES —')                         AS Category,
+       COALESCE(p.ProductName, '(subtotal)')                              AS Product,
+       SUM(oi.Quantity)                                                   AS Units,
+       CAST(SUM(oi.Quantity * oi.UnitPrice * (1 - oi.Discount)) AS DECIMAL(12, 2)) AS Revenue,
+       GROUPING(p.ProductName)                                            AS IsSubtotal
+FROM dbo.OrderItems AS oi
+JOIN dbo.Products AS p ON p.ProductID = oi.ProductID
+GROUP BY ROLLUP (p.Category, p.ProductName)
+ORDER BY GROUPING(p.Category), p.Category, GROUPING(p.ProductName), Revenue DESC;
+```
+{/* output:start */}
+<SqlResult data={{"sets": [{"columns": ["Category", "Product", "Units", "Revenue", "IsSubtotal"], "rows": [["Electronics", "Laptop Pro 14", "6", "396720.00", "0"], ["Electronics", "Noise-Cancelling Headphones", "7", "60743.25", "0"], ["Electronics", "Wireless Mouse", "8", "7192.00", "0"], ["Electronics", "(subtotal)", "21", "464655.25", "1"], ["Furniture", "Ergonomic Chair", "7", "102300.00", "0"], ["Furniture", "Standing Desk", "3", "88000.00", "0"], ["Furniture", "(subtotal)", "10", "190300.00", "1"], ["Stationery", "Notebook Pack (5)", "22", "7525.00", "0"], ["Stationery", "(subtotal)", "22", "7525.00", "1"], ["— ALL CATEGORIES —", "(subtotal)", "53", "662480.25", "1"]], "total": 10}], "messages": ["(10 rows affected)"]}} />
+{/* output:end */}
+
+| Clause | Produces groups for |
+|---|---|
+| `GROUP BY ROLLUP (a, b)` | (a, b), (a), () → **hierarchical** subtotals + grand total |
+| `GROUP BY CUBE (a, b)` | (a, b), (a), (b), () → every combination |
+| `GROUP BY GROUPING SETS ((a), (b), ())` | exactly the sets you list |
+| `GROUPING(col)` | 1 when the row is a subtotal over `col` — label it with `CASE`/`COALESCE` |
+
+## 🔄 Pivoting with conditional aggregation
+
+Turn categories into columns — one row per month, one column per category:
+
+```sql title="conditional_aggregation.sql" run
+SELECT FORMAT(o.OrderDate, 'yyyy-MM') AS OrderMonth,
+       CAST(SUM(CASE WHEN p.Category = 'Electronics' THEN oi.Quantity * oi.UnitPrice * (1 - oi.Discount) ELSE 0 END) AS DECIMAL(12, 2)) AS Electronics,
+       CAST(SUM(CASE WHEN p.Category = 'Furniture'   THEN oi.Quantity * oi.UnitPrice * (1 - oi.Discount) ELSE 0 END) AS DECIMAL(12, 2)) AS Furniture,
+       CAST(SUM(CASE WHEN p.Category = 'Stationery'  THEN oi.Quantity * oi.UnitPrice * (1 - oi.Discount) ELSE 0 END) AS DECIMAL(12, 2)) AS Stationery,
+       COUNT(DISTINCT CASE WHEN o.Status = 'Returned' THEN o.OrderID END)    AS ReturnedOrders
+FROM dbo.Orders AS o
+JOIN dbo.OrderItems AS oi ON oi.OrderID = o.OrderID
+JOIN dbo.Products AS p ON p.ProductID = oi.ProductID
+GROUP BY FORMAT(o.OrderDate, 'yyyy-MM')
+ORDER BY OrderMonth;
+```
+{/* output:start */}
+<SqlResult data={{"sets": [{"columns": ["OrderMonth", "Electronics", "Furniture", "Stationery", "ReturnedOrders"], "rows": [["2025-01", "70198.00", "85500.00", "0.00", "0"], ["2025-02", "11696.00", "0.00", "4725.00", "0"], ["2025-03", "224367.15", "15500.00", "0.00", "1"], ["2025-04", "140397.00", "0.00", "0.00", "0"], ["2025-05", "899.00", "0.00", "700.00", "0"], ["2025-06", "17098.10", "89300.00", "2100.00", "0"]], "total": 6}], "messages": ["(6 rows affected)"]}} />
+{/* output:end */}
+
+T-SQL also has a dedicated **`PIVOT`** operator:
+
+```sql title="pivot_operator.sql"
+SELECT OrderMonth, [Electronics], [Furniture], [Stationery]
+FROM (
+    SELECT FORMAT(o.OrderDate, 'yyyy-MM') AS OrderMonth, p.Category,
+           oi.Quantity * oi.UnitPrice * (1 - oi.Discount) AS Revenue
+    FROM dbo.Orders o
+    JOIN dbo.OrderItems oi ON oi.OrderID = o.OrderID
+    JOIN dbo.Products p ON p.ProductID = oi.ProductID
+) AS src
+PIVOT (SUM(Revenue) FOR Category IN ([Electronics], [Furniture], [Stationery])) AS pvt
+ORDER BY OrderMonth;
+```
+
+:::info[PIVOT vs CASE]
+`PIVOT` is concise but rigid (one aggregate, fixed list of columns, NULL instead of 0). **Conditional aggregation** is more flexible — several different aggregates in one query, custom logic per column — and works in every database.
+:::
+
+:::usecase[KPI reporting]
+Finance's monthly pack is usually one query: revenue by month × category (`SUM(CASE…)`), with `ROLLUP` for subtotals and `HAVING` to flag customers above a credit limit. The same aggregates feed ML features: orders per customer, average basket size, share of returns.
+:::
+
+## ✅ Recap
+
+:::recap
+- `COUNT(*)` counts rows; `COUNT(col)` skips NULLs; `COUNT(DISTINCT col)` counts unique values. Cast before `AVG` on INT.
+- Every selected column must be **grouped or aggregated**.
+- `WHERE` filters rows (before grouping); `HAVING` filters groups (after).
+- `STRING_AGG(col, sep) WITHIN GROUP (ORDER BY …)` concatenates rows.
+- `ROLLUP` (hierarchy), `CUBE` (all combos), `GROUPING SETS` (custom) + `GROUPING()` to label subtotal rows.
+- Pivot with `SUM(CASE WHEN … THEN … ELSE 0 END)` or the `PIVOT` operator.
+:::
+
+<Quiz
+  questions={[
+    {q: 'A table has 10 rows; 3 have NULL in Email. What is COUNT(Email)?', options: ['10', '7', '3', 'NULL'], answer: 1, explain: 'COUNT(column) counts only non-NULL values.'},
+    {q: 'Which clause can filter on `SUM(Revenue) > 100000`?', options: ['WHERE', 'HAVING', 'ORDER BY', 'ON'], answer: 1, explain: 'Aggregates are only available after grouping, so use HAVING.'},
+    {q: '`GROUP BY ROLLUP (Category, Product)` produces groups for…', options: ['(Category, Product) only', '(Category, Product), (Category), ()', 'all 4 combinations', '(Product) only'], answer: 1, explain: 'ROLLUP creates hierarchical subtotals plus a grand total.'},
+    {q: 'Why might `AVG(Quantity)` return 2 when the true mean is 2.6?', options: ['NULLs', 'Integer column → integer average in SQL Server', 'Rounding in SSMS', 'DISTINCT'], answer: 1, explain: 'AVG over INT returns INT; cast to DECIMAL first.'},
+    {q: 'What does `SUM(CASE WHEN Category = \'Furniture\' THEN Amount ELSE 0 END)` compute?', options: ['Total of all amounts', 'Furniture amount per group', 'Count of furniture rows', 'An error'], answer: 1, explain: 'Conditional aggregation sums only rows that meet the CASE condition.'},
+  ]}
+/>

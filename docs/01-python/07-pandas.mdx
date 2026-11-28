@@ -1,0 +1,537 @@
+---
+title: "Pandas for Data Analysis"
+sidebar_label: "1.7 · Pandas"
+hide_title: true
+part: 1
+module: "1.7"
+level: Intermediate
+time: "150 min"
+sources: [notes, pg, extra]
+description: "Series and DataFrames; loading, inspecting, selecting, filtering, transforming, grouping, merging and reshaping data — ending with a real monthly sales report."
+goals:
+  - 'Create **Series / DataFrames** and load CSV, Excel, JSON and SQL data'
+  - '**Inspect** data with `info`, `describe`, `value_counts`'
+  - 'Select with **`loc` vs `iloc`** and filter with boolean masks and `query`'
+  - 'Create columns, handle **missing values** and **duplicates**, work with **text and dates**'
+  - 'Summarise with **groupby, pivot_table and crosstab**'
+  - 'Combine tables with **merge / concat** and reshape with **melt / pivot**'
+---
+
+## 🐼 Series and DataFrames
+
+**pandas** gives Python spreadsheet-like tables. A **Series** is one labelled column; a **DataFrame** is a table of Series sharing the same **index** (row labels).
+
+```text title="anatomy of a DataFrame"
+                 columns  ─────────────────────────────►
+               ┌──────────┬───────────┬─────────┬────────┐
+     index  →  │          │ city      │ product │ amount │
+       │       ├──────────┼───────────┼─────────┼────────┤
+       │       │ 0        │ Chennai   │ Laptop  │  55000 │  ← a row
+       │       │ 1        │ Madurai   │ Mouse   │    499 │
+       ▼       │ 2        │ Chennai   │ Monitor │  12500 │
+               └──────────┴───────────┴─────────┴────────┘
+                              ▲ each column is a Series with ONE dtype
+```
+
+```python title="create.py" run
+import pandas as pd
+
+s = pd.Series([55000, 499, 12500], index=["Laptop", "Mouse", "Monitor"], name="price")
+print(s)
+print("\nMouse price:", s["Mouse"], "| mean:", s.mean())
+
+df = pd.DataFrame({
+    "city": ["Chennai", "Madurai", "Chennai"],
+    "product": ["Laptop", "Mouse", "Monitor"],
+    "amount": [55000, 499, 12500],
+})
+df
+```
+{/* output:start */}
+```output
+Laptop     55000
+Mouse        499
+Monitor    12500
+Name: price, dtype: int64
+
+Mouse price: 499 | mean: 22666.333333333332
+```
+<DataFrame data={{"kind": "DataFrame", "columns": ["city", "product", "amount"], "index": ["0", "1", "2"], "indexName": "", "rows": [["Chennai", "Laptop", "55000"], ["Madurai", "Mouse", "499"], ["Chennai", "Monitor", "12500"]], "shape": [3, 3], "truncated": false}} />
+{/* output:end */}
+
+## 📥 Loading data
+
+| Source | Function | Useful options |
+|---|---|---|
+| CSV | `pd.read_csv("file.csv")` | `sep`, `usecols`, `dtype`, `parse_dates`, `nrows`, `chunksize` |
+| Excel | `pd.read_excel("file.xlsx", sheet_name="Sales")` | needs `openpyxl` |
+| JSON | `pd.read_json("file.json")` / `pd.json_normalize(data)` | nested API responses |
+| SQL Server | `pd.read_sql(query, engine)` | see Module 2.12 |
+| Parquet | `pd.read_parquet("file.parquet")` | fast, typed, compressed — needs `pyarrow` |
+
+Let's build a realistic **order dataset** (a retail chain), save it as CSV and load it back — the same steps you would take with a real export.
+
+```python title="make_dataset.py" run
+import numpy as np
+import pandas as pd
+
+rng = np.random.default_rng(42)
+n = 600
+cities = {"Chennai": "South", "Bengaluru": "South", "Mumbai": "West", "Pune": "West",
+          "Delhi": "North", "Jaipur": "North", "Kolkata": "East"}
+catalog = {"Laptop": ("Electronics", 52000), "Phone": ("Electronics", 18000),
+           "Headphones": ("Electronics", 2500), "Office Chair": ("Furniture", 8500),
+           "Desk": ("Furniture", 12000), "Notebook Pack": ("Stationery", 350),
+           "Pen Set": ("Stationery", 220)}
+
+city = rng.choice(list(cities), n, p=[.22, .18, .17, .1, .15, .08, .1])
+product = rng.choice(list(catalog), n, p=[.12, .18, .15, .12, .08, .2, .15])
+orders = pd.DataFrame({
+    "order_id": np.arange(10001, 10001 + n),
+    "order_date": pd.to_datetime("2025-01-01") + pd.to_timedelta(rng.integers(0, 365, n), unit="D"),
+    "city": city,
+    "region": [cities[c] for c in city],
+    "product": product,
+    "category": [catalog[p][0] for p in product],
+    "unit_price": [catalog[p][1] for p in product],
+    "quantity": rng.integers(1, 6, n),
+    "discount": rng.choice([0, 0.05, 0.1, 0.15], n, p=[.55, .2, .15, .1]),
+    "segment": rng.choice(["Consumer", "Corporate", "Small Business"], n, p=[.55, .3, .15]),
+})
+orders.loc[rng.choice(n, 12, replace=False), "segment"] = np.nan       # missing values
+orders.loc[rng.choice(n, 8, replace=False), "quantity"] = np.nan
+orders = pd.concat([orders, orders.sample(5, random_state=1)])         # duplicate rows
+orders.to_csv("orders.csv", index=False)
+print("saved", len(orders), "rows")
+```
+{/* output:start */}
+```output
+saved 605 rows
+```
+{/* output:end */}
+
+```python title="load.py" run
+import pandas as pd
+
+df = pd.read_csv("orders.csv", parse_dates=["order_date"])
+df.head()
+```
+{/* output:start */}
+<DataFrame data={{"kind": "DataFrame", "columns": ["order_id", "order_date", "city", "region", "product", "category", "unit_price", "quantity", "discount", "segment"], "index": ["0", "1", "2", "3", "4"], "indexName": "", "rows": [["10001", "2025-01-03", "Delhi", "North", "Office Chair", "Furniture", "8500", "4", "0.05", "Corporate"], ["10002", "2025-07-26", "Mumbai", "West", "Notebook Pack", "Stationery", "350", "4", "0.05", "Corporate"], ["10003", "2025-09-30", "Jaipur", "North", "Pen Set", "Stationery", "220", "5", "0.00", "Corporate"], ["10004", "2025-07-21", "Delhi", "North", "Notebook Pack", "Stationery", "350", "5", "0.05", "Small Business"], ["10005", "2025-05-21", "Chennai", "South", "Pen Set", "Stationery", "220", "4", "0.05", "Corporate"]], "shape": [5, 10], "truncated": false}} />
+{/* output:end */}
+
+## 🔎 Inspecting data — always the first step
+
+```python title="inspect.py" run
+print(df.shape)                       # (rows, columns)
+print(df.dtypes.to_string())
+```
+{/* output:start */}
+```output
+(605, 10)
+order_id               int64
+order_date    datetime64[us]
+city                     str
+region                   str
+product                  str
+category                 str
+unit_price             int64
+quantity             float64
+discount             float64
+segment                  str
+```
+{/* output:end */}
+
+```python title="info.py" run
+df.info()                             # dtypes, non-null counts, memory
+```
+{/* output:start */}
+```output
+<class 'pandas.DataFrame'>
+RangeIndex: 605 entries, 0 to 604
+Data columns (total 10 columns):
+ #   Column      Non-Null Count  Dtype         
+---  ------      --------------  -----         
+ 0   order_id    605 non-null    int64         
+ 1   order_date  605 non-null    datetime64[us]
+ 2   city        605 non-null    str           
+ 3   region      605 non-null    str           
+ 4   product     605 non-null    str           
+ 5   category    605 non-null    str           
+ 6   unit_price  605 non-null    int64         
+ 7   quantity    597 non-null    float64       
+ 8   discount    605 non-null    float64       
+ 9   segment     593 non-null    str           
+dtypes: datetime64[us](1), float64(2), int64(2), str(5)
+memory usage: 70.5 KB
+```
+{/* output:end */}
+
+```python title="describe.py" run
+df.describe().round(2)                # summary statistics of numeric columns
+```
+{/* output:start */}
+<DataFrame data={{"kind": "DataFrame", "columns": ["order_id", "order_date", "unit_price", "quantity", "discount"], "index": ["count", "mean", "min", "25%", "50%", "75%", "max", "std"], "indexName": "", "rows": [["605.00", "605", "605.00", "597.00", "605.00"], ["10301.36", "2025-07-02 18:02:58.512396", "11591.72", "2.99", "0.04"], ["10001.00", "2025-01-01", "220.00", "1.00", "0.00"], ["10152.00", "2025-03-28", "350.00", "2.00", "0.00"], ["10302.00", "2025-06-30", "2500.00", "3.00", "0.00"], ["10451.00", "2025-10-09", "18000.00", "4.00", "0.05"], ["10600.00", "2025-12-30", "52000.00", "5.00", "0.15"], ["173.16", "NaN", "16067.59", "1.41", "0.05"]], "shape": [8, 5], "truncated": false}} />
+{/* output:end */}
+
+```python title="value_counts.py" run
+print(df["category"].value_counts())
+print("\nshare by segment (%):")
+print((df["segment"].value_counts(normalize=True, dropna=False) * 100).round(1))
+print("\nunique cities:", df["city"].nunique())
+```
+{/* output:start */}
+```output
+category
+Electronics    276
+Stationery     225
+Furniture      104
+Name: count, dtype: int64
+
+share by segment (%):
+segment
+Consumer          51.9
+Corporate         31.6
+Small Business    14.5
+NaN                2.0
+Name: proportion, dtype: float64
+
+unique cities: 7
+```
+{/* output:end */}
+
+:::tip[The 5-command health check]
+For every new dataset run: `df.shape`, `df.info()`, `df.describe()`, `df.isna().sum()` and `df["key"].value_counts()`. Five minutes here saves hours of debugging later.
+:::
+
+## 🎯 Selecting data: `loc` vs `iloc`
+
+| | `df.loc[...]` | `df.iloc[...]` |
+|---|---|---|
+| Selects by | **labels** (index values, column names) | **integer positions** |
+| Slice end | **included** (`loc[0:3]` → 4 rows) | excluded (`iloc[0:3]` → 3 rows) |
+| Example | `df.loc[df["city"] == "Pune", ["product", "quantity"]]` | `df.iloc[:5, [0, 4]]` |
+
+```python title="select.py" run
+print(df["product"].head(3).tolist())                 # one column → Series
+print(df[["city", "product"]].head(2))                # list of columns → DataFrame
+print(df.iloc[0, 2], "|", df.iloc[2:4, 0].tolist())   # by position
+print(df.loc[0, "city"])                              # by label
+```
+{/* output:start */}
+```output
+['Office Chair', 'Notebook Pack', 'Pen Set']
+     city        product
+0   Delhi   Office Chair
+1  Mumbai  Notebook Pack
+Delhi | [10003, 10004]
+Delhi
+```
+{/* output:end */}
+
+### Filtering rows
+
+```python title="filter.py" run
+big_south = df[(df["region"] == "South") & (df["unit_price"] >= 10000)]
+print(len(big_south), "high-value orders in the South")
+
+metros = df[df["city"].isin(["Mumbai", "Delhi"])]
+print(len(metros), "orders in Mumbai/Delhi")
+
+q = df.query("category == 'Furniture' and discount > 0.05")     # SQL-like syntax
+q[["order_id", "city", "product", "discount"]].head()
+```
+{/* output:start */}
+```output
+91 high-value orders in the South
+188 orders in Mumbai/Delhi
+```
+<DataFrame data={{"kind": "DataFrame", "columns": ["order_id", "city", "product", "discount"], "index": ["28", "74", "109", "144", "145"], "indexName": "", "rows": [["10029", "Chennai", "Office Chair", "0.15"], ["10075", "Chennai", "Desk", "0.15"], ["10110", "Kolkata", "Office Chair", "0.10"], ["10145", "Mumbai", "Office Chair", "0.10"], ["10146", "Bengaluru", "Office Chair", "0.15"]], "shape": [5, 4], "truncated": false}} />
+{/* output:end */}
+
+## 🛠️ Creating and transforming columns
+
+```python title="transform.py" run
+import numpy as np
+
+df = df.drop_duplicates()                                     # remove exact duplicate rows
+df["quantity"] = df["quantity"].fillna(df["quantity"].median())  # fill missing quantities
+df["segment"] = df["segment"].fillna("Unknown")
+
+df["revenue"] = df["unit_price"] * df["quantity"] * (1 - df["discount"])   # vectorized
+df["order_size"] = np.where(df["revenue"] >= 50000, "large", "standard")
+df["month"] = df["order_date"].dt.to_period("M").astype(str)
+df["weekday"] = df["order_date"].dt.day_name()
+df["product_code"] = df["product"].str.upper().str.replace(" ", "_").str[:6]
+df = df.rename(columns={"unit_price": "price"})
+
+print(df.shape, "| missing values left:", int(df.isna().sum().sum()))
+df[["order_date", "product", "quantity", "revenue", "order_size", "weekday", "product_code"]].head()
+```
+{/* output:start */}
+```output
+(600, 15) | missing values left: 0
+```
+<DataFrame data={{"kind": "DataFrame", "columns": ["order_date", "product", "quantity", "revenue", "order_size", "weekday", "product_code"], "index": ["0", "1", "2", "3", "4"], "indexName": "", "rows": [["2025-01-03", "Office Chair", "4", "32300.0", "standard", "Friday", "OFFICE"], ["2025-07-26", "Notebook Pack", "4", "1330.0", "standard", "Saturday", "NOTEBO"], ["2025-09-30", "Pen Set", "5", "1100.0", "standard", "Tuesday", "PEN_SE"], ["2025-07-21", "Notebook Pack", "5", "1662.5", "standard", "Monday", "NOTEBO"], ["2025-05-21", "Pen Set", "4", "836.0", "standard", "Wednesday", "PEN_SE"]], "shape": [5, 7], "truncated": false}} />
+{/* output:end */}
+
+| Need | Best tool | Example |
+|---|---|---|
+| Arithmetic between columns | vectorized operators | `df["a"] * df["b"]` |
+| Two-way condition | `np.where` | `np.where(cond, "yes", "no")` |
+| Many conditions | `np.select` / `pd.cut` | bins, grades |
+| Map codes to labels | `.map(dict)` | `df["g"].map({"M": "Male"})` |
+| Text | `.str` accessor | `.str.lower()`, `.str.contains("x")` |
+| Dates | `.dt` accessor | `.dt.month`, `.dt.day_name()` |
+| Anything else | `.apply(func)` | slowest — last resort |
+
+:::mistake[Chained assignment]
+`df[df["city"] == "Pune"]["discount"] = 0` does **not** modify `df` (it changes a temporary copy, and in pandas 3 it is never applied). Use one `.loc` call: `df.loc[df["city"] == "Pune", "discount"] = 0`.
+:::
+
+```python title="apply_vs_vectorized.py" run
+import time
+
+t0 = time.perf_counter()
+slow = df.apply(lambda r: r["price"] * r["quantity"] * (1 - r["discount"]), axis=1)
+t1 = time.perf_counter()
+fast = df["price"] * df["quantity"] * (1 - df["discount"])
+t2 = time.perf_counter()
+print(f"apply(axis=1): {(t1 - t0) * 1000:6.1f} ms")
+print(f"vectorized   : {(t2 - t1) * 1000:6.1f} ms   (identical: {slow.equals(fast)})")
+```
+{/* output:start */}
+```output
+apply(axis=1):    5.0 ms
+vectorized   :    0.3 ms   (identical: True)
+```
+{/* output:end */}
+
+## 🧮 GroupBy — split, apply, combine
+
+<Flow
+  compact
+  title="🧮 groupby('region')['revenue'].sum()"
+  steps={[
+    {icon: '✂️', title: 'Split', text: 'rows by region', detail: 'pandas partitions the rows into groups — one group per unique region.'},
+    {icon: '⚙️', title: 'Apply', text: 'sum each group', detail: 'An aggregation (sum, mean, count, max…) is computed separately on each group.'},
+    {icon: '🧩', title: 'Combine', text: 'one row per group', detail: 'The per-group results are combined into a new Series/DataFrame indexed by region.'},
+  ]}
+/>
+
+```python title="groupby.py" run
+summary = (
+    df.groupby("region")
+      .agg(orders=("order_id", "count"),
+           revenue=("revenue", "sum"),
+           avg_order=("revenue", "mean"),
+           top_discount=("discount", "max"))
+      .sort_values("revenue", ascending=False)
+      .round(0)
+)
+summary
+```
+{/* output:start */}
+<DataFrame data={{"kind": "DataFrame", "columns": ["orders", "revenue", "avg_order", "top_discount"], "index": ["South", "West", "North", "East"], "indexName": "region", "rows": [["238", "9,303,403", "39090", "0"], ["170", "5,256,006", "30918", "0"], ["137", "3,998,502", "29186", "0"], ["55", "2,029,628", "36902", "0"]], "shape": [4, 4], "truncated": false}} />
+{/* output:end */}
+
+```python title="pivot.py" run
+pivot = pd.pivot_table(df, values="revenue", index="region", columns="category",
+                       aggfunc="sum", margins=True, margins_name="Total").round(-3)
+pivot
+```
+{/* output:start */}
+<DataFrame data={{"kind": "DataFrame", "columns": ["Electronics", "Furniture", "Stationery", "Total"], "index": ["East", "North", "South", "West", "Total"], "indexName": "region", "rows": [["1,675,000", "339000", "16000", "2,030,000"], ["3,312,000", "640000", "47000", "3,999,000"], ["8,214,000", "1,019,000", "70000", "9,303,000"], ["4,202,000", "1,005,000", "49000", "5,256,000"], ["17,403,000", "3,002,000", "183000", "20,588,000"]], "shape": [5, 4], "truncated": false}} />
+{/* output:end */}
+
+```python title="crosstab.py" run
+pd.crosstab(df["segment"], df["order_size"], normalize="index").mul(100).round(1)
+```
+{/* output:start */}
+<DataFrame data={{"kind": "DataFrame", "columns": ["large", "standard"], "index": ["Consumer", "Corporate", "Small Business", "Unknown"], "indexName": "segment", "rows": [["24.4", "75.6"], ["17.5", "82.5"], ["19.5", "80.5"], ["25.0", "75.0"]], "shape": [4, 2], "truncated": false}} />
+{/* output:end */}
+
+```python title="transform_rank.py" run
+df["region_share_%"] = (df["revenue"] / df.groupby("region")["revenue"].transform("sum") * 100).round(3)
+top = df.sort_values("revenue", ascending=False).groupby("region").head(1)   # top order per region
+top[["region", "order_id", "product", "revenue"]]
+```
+{/* output:start */}
+<DataFrame data={{"kind": "DataFrame", "columns": ["region", "order_id", "product", "revenue"], "index": ["515", "440", "125", "339"], "indexName": "", "rows": [["South", "10516", "Laptop", "260000"], ["North", "10441", "Laptop", "260000"], ["West", "10126", "Laptop", "260000"], ["East", "10340", "Laptop", "234000"]], "shape": [4, 4], "truncated": false}} />
+{/* output:end */}
+
+:::interview[What is the difference between `agg`, `transform` and `apply` on a groupby?]
+**`agg`** reduces each group to one row (e.g., total revenue per region). **`transform`** returns a result with the **same length as the original** (e.g., each row's share of its region total). **`apply`** runs any function on each group's sub-DataFrame — most flexible, but slowest.
+:::
+
+## 🔗 Combining tables
+
+<JoinVisualizer flavor="pandas" />
+
+```python title="merge.py" run
+customers = pd.DataFrame({"id": [1, 2, 3, 4], "name": ["Asha", "Ravi", "Meena", "John"]})
+orders_small = pd.DataFrame({"order_id": [101, 102, 103, 104],
+                             "cust_id": [1, 1, 3, 5], "amount": [250, 90, 400, 120]})
+
+for how in ["inner", "left", "outer"]:
+    merged = pd.merge(customers, orders_small, left_on="id", right_on="cust_id", how=how)
+    print(f"--- how='{how}' → {len(merged)} rows")
+    print(merged[["id", "name", "order_id", "amount"]].to_string(index=False))
+```
+{/* output:start */}
+```output
+--- how='inner' → 3 rows
+ id  name  order_id  amount
+  1  Asha       101     250
+  1  Asha       102      90
+  3 Meena       103     400
+--- how='left' → 5 rows
+ id  name  order_id  amount
+  1  Asha     101.0   250.0
+  1  Asha     102.0    90.0
+  2  Ravi       NaN     NaN
+  3 Meena     103.0   400.0
+  4  John       NaN     NaN
+--- how='outer' → 6 rows
+ id  name  order_id  amount
+1.0  Asha     101.0   250.0
+1.0  Asha     102.0    90.0
+2.0  Ravi       NaN     NaN
+3.0 Meena     103.0   400.0
+4.0  John       NaN     NaN
+NaN   NaN     104.0   120.0
+```
+{/* output:end */}
+
+```python title="concat.py" run
+q1 = pd.DataFrame({"month": ["Jan", "Feb"], "sales": [120, 135]})
+q2 = pd.DataFrame({"month": ["Apr", "May"], "sales": [160, 150]})
+pd.concat([q1, q2], ignore_index=True)          # stack rows
+```
+{/* output:start */}
+<DataFrame data={{"kind": "DataFrame", "columns": ["month", "sales"], "index": ["0", "1", "2", "3"], "indexName": "", "rows": [["Jan", "120"], ["Feb", "135"], ["Apr", "160"], ["May", "150"]], "shape": [4, 2], "truncated": false}} />
+{/* output:end */}
+
+## 🔀 Reshaping: melt and pivot
+
+```python title="melt_pivot.py" run
+wide = pd.DataFrame({"store": ["A", "B"], "Jan": [100, 80], "Feb": [120, 95]})
+long = wide.melt(id_vars="store", var_name="month", value_name="sales")   # wide → long
+print(long)
+back = long.pivot(index="store", columns="month", values="sales")         # long → wide
+print(back)
+```
+{/* output:start */}
+```output
+  store month  sales
+0     A   Jan    100
+1     B   Jan     80
+2     A   Feb    120
+3     B   Feb     95
+month  Feb  Jan
+store          
+A      120  100
+B       95   80
+```
+{/* output:end */}
+
+:::info[Wide vs long]
+Humans like **wide** tables (one column per month). Most plotting and ML tools prefer **long / tidy** tables: one row per observation, one column per variable. `melt` and `pivot` switch between them.
+:::
+
+## 📅 Time series in a few lines
+
+```python title="resample.py" run caption="Monthly revenue — resampled from daily orders"
+import matplotlib.pyplot as plt
+
+monthly = df.set_index("order_date")["revenue"].resample("ME").sum() / 1e5   # ₹ lakh
+print(monthly.round(2).head(4))
+
+ax = monthly.plot(kind="bar", figsize=(8, 3.6), color="#2563eb", edgecolor="white")
+ax.set_xticklabels([d.strftime("%b") for d in monthly.index], rotation=0)
+ax.set_ylabel("Revenue (₹ lakh)")
+ax.set_xlabel("")
+ax.set_title("Monthly revenue — 2025")
+plt.tight_layout()
+plt.show()
+```
+{/* output:start */}
+```output
+order_date
+2025-01-31    19.35
+2025-02-28    13.22
+2025-03-31    17.59
+2025-04-30    13.40
+Freq: ME, Name: revenue, dtype: float64
+```
+<Figure src="/img/generated/01-python-07-pandas/fig-01.png" caption="Monthly revenue — resampled from daily orders" />
+{/* output:end */}
+
+## 🏭 Mini project — the monthly sales report
+
+A manager asks: *"Which category grew fastest from H1 to H2, and which city should we focus on?"* Method chaining keeps the analysis readable from top to bottom:
+
+```python title="report.py" run
+report = (
+    df.assign(half=lambda d: d["order_date"].dt.month.map(lambda m: "H1" if m <= 6 else "H2"))
+      .pivot_table(index="category", columns="half", values="revenue", aggfunc="sum")
+      .assign(growth_pct=lambda t: ((t["H2"] / t["H1"] - 1) * 100).round(1))
+      .sort_values("growth_pct", ascending=False)
+)
+report[["H1", "H2"]] = (report[["H1", "H2"]] / 1e5).round(2)    # ₹ lakh
+report
+```
+{/* output:start */}
+<DataFrame data={{"kind": "DataFrame", "columns": ["H1", "H2", "growth_pct"], "index": ["Stationery", "Furniture", "Electronics"], "indexName": "category", "rows": [["0.92", "0.91", "-0.9"], ["15.38", "14.63", "-4.9"], ["89.39", "84.64", "-5.3"]], "shape": [3, 3], "truncated": false}} />
+{/* output:end */}
+
+```python title="report_city.py" run
+city_rank = (
+    df.groupby(["region", "city"], as_index=False)
+      .agg(revenue=("revenue", "sum"), orders=("order_id", "nunique"))
+      .assign(revenue_lakh=lambda t: (t["revenue"] / 1e5).round(2),
+              avg_order=lambda t: (t["revenue"] / t["orders"]).round(0))
+      .sort_values("revenue", ascending=False)
+      .drop(columns="revenue")
+      .reset_index(drop=True)
+)
+city_rank.to_excel("city_report.xlsx", index=False)         # share with the business (needs openpyxl)
+city_rank.to_parquet("city_report.parquet")                 # fast, typed storage (needs pyarrow)
+city_rank
+```
+{/* output:start */}
+<DataFrame data={{"kind": "DataFrame", "columns": ["region", "city", "orders", "revenue_lakh", "avg_order"], "index": ["0", "1", "2", "3", "4", "5", "6"], "indexName": "", "rows": [["South", "Chennai", "140", "50.71", "36220"], ["South", "Bengaluru", "98", "42.33", "43189"], ["North", "Delhi", "89", "26.97", "30300"], ["West", "Pune", "71", "26.31", "37063"], ["West", "Mumbai", "99", "26.25", "26511"], ["East", "Kolkata", "55", "20.30", "36902"], ["North", "Jaipur", "48", "13.02", "27121"]], "shape": [7, 5], "truncated": false}} />
+{/* output:end */}
+
+:::usecase[This is a real job]
+Replace the generated CSV with a SQL Server query (Module 2.12) and schedule this script every morning: it becomes the automated report many analysts spend hours building by hand in Excel.
+:::
+
+:::lab
+1. Which **weekday** has the highest average revenue per order?
+2. Add a column `price_band` using `pd.cut(df["price"], bins=[0, 1000, 10000, 100000], labels=["low", "mid", "high"])` and count orders per band.
+3. For each region, find the product with the most units sold.
+:::
+
+## ✅ Recap
+
+:::recap
+- **Series** = labelled column; **DataFrame** = table of Series sharing an index.
+- Load with `read_csv / read_excel / read_json / read_sql / read_parquet`; inspect with `shape, info, describe, isna().sum(), value_counts`.
+- **`loc`** = labels (end inclusive), **`iloc`** = positions; filter with masks (`&`, `|`), `isin`, `query`.
+- Prefer **vectorized** column maths, `np.where`, `.str`, `.dt`; avoid `apply(axis=1)` and chained assignment.
+- **groupby + agg** (summaries), **transform** (same length), **pivot_table / crosstab** (cross-tabs).
+- **merge** = SQL joins (`inner, left, right, outer`); **concat** stacks; **melt / pivot** reshape.
+- `resample("ME")` aggregates time series by month.
+:::
+
+<Quiz
+  questions={[
+    {q: '`df.loc[0:3]` on a default RangeIndex returns how many rows?', options: ['3', '4', '2', 'Error'], answer: 1, explain: 'loc slices by label and INCLUDES the end label: 0, 1, 2, 3.'},
+    {q: 'Which is the correct way to set discount to 0 for Pune orders?', options: ['df[df.city == "Pune"]["discount"] = 0', 'df.loc[df.city == "Pune", "discount"] = 0', 'df.discount[df.city == "Pune"] == 0', 'df.set("Pune", 0)'], answer: 1, explain: 'A single .loc call with row mask and column label modifies the original DataFrame.'},
+    {q: 'You need each row\'s share of its region total. Which groupby method?', options: ['agg', 'transform', 'count', 'filter'], answer: 1, explain: 'transform returns a same-length result aligned with the original rows.'},
+    {q: '`pd.merge(a, b, how="left")` keeps…', options: ['only matching rows', 'all rows of a', 'all rows of b', 'all rows of both'], answer: 1, explain: 'A left join keeps every row of the left table; unmatched right columns become NaN.'},
+    {q: 'Which converts a wide table (one column per month) to a long table?', options: ['pivot', 'melt', 'concat', 'stack_columns'], answer: 1, explain: 'melt turns columns into rows (wide → long); pivot does the reverse.'},
+    {q: 'What does `df.isna().sum()` show?', options: ['Total rows', 'Missing values per column', 'Duplicate rows', 'Column means'], answer: 1, explain: 'isna() gives a True/False table; summing counts the True values per column.'},
+  ]}
+/>

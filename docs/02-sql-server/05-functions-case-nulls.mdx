@@ -1,0 +1,250 @@
+---
+title: "Built-in Functions, CASE & NULLs"
+sidebar_label: "2.5 · Functions, CASE & NULLs"
+hide_title: true
+part: 2
+module: "2.5"
+level: Beginner
+time: "80 min"
+sources: [extra]
+description: "String, date, numeric and conversion functions, NULL handling with ISNULL/COALESCE/NULLIF, and conditional logic with CASE and IIF — the toolkit for cleaning data inside SQL Server."
+goals:
+  - 'Clean and reshape text with **LEN, TRIM, UPPER, SUBSTRING, CHARINDEX, REPLACE, CONCAT**'
+  - 'Work with dates using **DATEADD, DATEDIFF, DATEPART, DATENAME, EOMONTH, FORMAT**'
+  - 'Convert types safely with **CAST, CONVERT, TRY_CAST**'
+  - 'Replace and create NULLs with **ISNULL, COALESCE, NULLIF**'
+  - 'Write conditional columns with **CASE** and **IIF**'
+---
+
+## 🔤 String functions
+
+```sql title="strings.sql" run
+SELECT FullName,
+       LEN(FullName)                                  AS NameLength,
+       UPPER(FullName)                                AS Upper,
+       LEFT(FullName, CHARINDEX(' ', FullName) - 1)   AS FirstName,
+       SUBSTRING(FullName, CHARINDEX(' ', FullName) + 1, 50) AS LastName,
+       Email,
+       SUBSTRING(Email, CHARINDEX('@', Email) + 1, 100) AS EmailDomain
+FROM dbo.Customers
+WHERE Email IS NOT NULL
+ORDER BY CustomerID;
+```
+{/* output:start */}
+<SqlResult data={{"sets": [{"columns": ["FullName", "NameLength", "Upper", "FirstName", "LastName", "Email", "EmailDomain"], "rows": [["Asha Reddy", "10", "ASHA REDDY", "Asha", "Reddy", "asha.r@mail.com", "mail.com"], ["Ravi Shankar", "12", "RAVI SHANKAR", "Ravi", "Shankar", "ravi@techcorp.in", "techcorp.in"], ["Meena Krishnan", "14", "MEENA KRISHNAN", "Meena", "Krishnan", "meena@kmstores.in", "kmstores.in"], ["Fatima Sheikh", "13", "FATIMA SHEIKH", "Fatima", "Sheikh", "fatima@finserv.in", "finserv.in"], ["Suresh Babu", "11", "SURESH BABU", "Suresh", "Babu", "suresh.b@mail.com", "mail.com"], ["Kavya Menon", "11", "KAVYA MENON", "Kavya", "Menon", "kavya.m@mail.com", "mail.com"], ["Imran Khan", "10", "IMRAN KHAN", "Imran", "Khan", "imran@khantraders.in", "khantraders.in"]], "total": 7}], "messages": ["(7 rows affected)"]}} />
+{/* output:end */}
+
+| Function | Purpose | Example → result |
+|---|---|---|
+| `LEN(s)` | length (ignores trailing spaces) | `LEN('SQL ')` → 3 |
+| `LOWER` / `UPPER` | change case | `UPPER('ai')` → `AI` |
+| `LTRIM` / `RTRIM` / `TRIM` | remove spaces | `TRIM('  x ')` → `x` |
+| `LEFT(s, n)` / `RIGHT(s, n)` | first / last n chars | `RIGHT('2025-06', 2)` → `06` |
+| `SUBSTRING(s, start, len)` | part of a string (1-based!) | `SUBSTRING('Python', 2, 3)` → `yth` |
+| `CHARINDEX(find, s)` | position of `find` (0 if absent) | `CHARINDEX('@', 'a@b.in')` → 2 |
+| `REPLACE(s, a, b)` | replace all occurrences | `REPLACE('a-b-c', '-', '/')` → `a/b/c` |
+| `CONCAT(a, b, …)` | join (NULL treated as '') | `CONCAT('A', NULL, 'B')` → `AB` |
+| `CONCAT_WS(sep, …)` | join with a separator, skipping NULLs | `CONCAT_WS(', ', 'Chennai', NULL, 'TN')` → `Chennai, TN` |
+| `STRING_AGG(col, sep)` | combine many rows into one string | Module 2.6 |
+| `FORMAT(value, fmt)` | .NET formatting (slow on large sets) | `FORMAT(1234567.5, 'N2')` → `1,234,567.50` |
+
+```sql title="concat_vs_plus.sql" run
+SELECT FullName,
+       City,
+       CONCAT(FullName, ' (', City, ')')          AS WithConcat,     -- NULL → ''
+       CONCAT_WS(' | ', FullName, City, Segment)  AS WithConcatWs    -- NULL skipped
+FROM dbo.Customers
+WHERE CustomerID IN (1, 6);
+```
+{/* output:start */}
+<SqlResult data={{"sets": [{"columns": ["FullName", "City", "WithConcat", "WithConcatWs"], "rows": [["Asha Reddy", "Chennai", "Asha Reddy (Chennai)", "Asha Reddy | Chennai | Consumer"], ["Suresh Babu", "NULL", "Suresh Babu ()", "Suresh Babu | Consumer"]], "total": 2}], "messages": ["(2 rows affected)"]}} />
+{/* output:end */}
+
+:::mistake[`+` with a NULL makes everything NULL]
+`FullName + ' (' + City + ')'` returns **NULL** for Suresh, because anything `+ NULL` is NULL. `CONCAT` / `CONCAT_WS` treat NULL as an empty string. Also, `'Total: ' + 5` fails — `+` with a number tries to convert the text to a number; use `CONCAT('Total: ', 5)`.
+:::
+
+## 📅 Date functions
+
+```sql title="dates.sql" run
+SELECT OrderID,
+       OrderDate,
+       YEAR(OrderDate)                            AS Yr,
+       DATEPART(quarter, OrderDate)               AS Qtr,
+       DATENAME(month, OrderDate)                 AS MonthName,
+       DATENAME(weekday, OrderDate)               AS DayName,
+       EOMONTH(OrderDate)                         AS MonthEnd,
+       DATEADD(day, 7, OrderDate)                 AS DueDate,
+       DATEDIFF(day, OrderDate, '2025-06-30')     AS DaysAgo
+FROM dbo.Orders
+WHERE OrderID IN (1001, 1005, 1012)
+ORDER BY OrderID;
+```
+{/* output:start */}
+<SqlResult data={{"sets": [{"columns": ["OrderID", "OrderDate", "Yr", "Qtr", "MonthName", "DayName", "MonthEnd", "DueDate", "DaysAgo"], "rows": [["1001", "2025-01-05", "2025", "1", "January", "Sunday", "2025-01-31", "2025-01-12", "176"], ["1005", "2025-03-03", "2025", "1", "March", "Monday", "2025-03-31", "2025-03-10", "119"], ["1012", "2025-06-28", "2025", "2", "June", "Saturday", "2025-06-30", "2025-07-05", "2"]], "total": 3}], "messages": ["(3 rows affected)"]}} />
+{/* output:end */}
+
+| Function | Example | Result |
+|---|---|---|
+| `GETDATE()` / `SYSDATETIME()` | current date-time (`DATETIME` / `DATETIME2`) | `2026-11-27 10:31:05.123` |
+| `CAST(GETDATE() AS DATE)` | today, no time | `2026-11-27` |
+| `DATEFROMPARTS(y, m, d)` | build a date | `DATEFROMPARTS(2025, 1, 31)` |
+| `DATEADD(part, n, d)` | add / subtract | `DATEADD(month, -1, d)` |
+| `DATEDIFF(part, start, end)` | boundaries crossed | `DATEDIFF(year, '2024-12-31', '2025-01-01')` → **1** |
+| `DATEPART(part, d)` / `YEAR(d)` / `MONTH(d)` / `DAY(d)` | extract a number | |
+| `DATENAME(part, d)` | extract a name | `'June'`, `'Friday'` |
+| `EOMONTH(d [, add_months])` | last day of the month | month-end reporting |
+| `FORMAT(d, 'yyyy-MM')` / `FORMAT(d, 'MMM yyyy')` | text label | `'2025-06'`, `'Jun 2025'` |
+
+:::warning[DATEDIFF counts boundaries, not full periods]
+`DATEDIFF(year, '2024-12-31', '2025-01-01')` returns **1** although only one day passed. For exact ages, compare full dates (e.g., add the years back with `DATEADD` and adjust) or compute days and divide.
+:::
+
+```sql title="tenure.sql" run
+SELECT FullName,
+       HireDate,
+       DATEDIFF(month, HireDate, '2025-12-31')                    AS TenureMonths,
+       FORMAT(HireDate, 'MMM yyyy')                               AS HiredLabel,
+       CONVERT(VARCHAR(10), HireDate, 103)                        AS IndianFormat   -- dd/mm/yyyy
+FROM dbo.Employees
+WHERE DeptID = 1
+ORDER BY HireDate;
+```
+{/* output:start */}
+<SqlResult data={{"sets": [{"columns": ["FullName", "HireDate", "TenureMonths", "HiredLabel", "IndianFormat"], "rows": [["Arjun Mehta", "2018-07-15", "89", "Jul 2018", "15/07/2018"], ["Priya Sharma", "2021-02-01", "58", "Feb 2021", "01/02/2021"], ["Karthik Raja", "2022-06-20", "42", "Jun 2022", "20/06/2022"]], "total": 3}], "messages": ["(3 rows affected)"]}} />
+{/* output:end */}
+
+## 🔁 Conversion: CAST, CONVERT, TRY_CAST
+
+```sql title="convert.sql" run
+SELECT CAST('2025-06-28' AS DATE)              AS AsDate,
+       CAST(72000 AS DECIMAL(12, 2))            AS AsDecimal,
+       CAST(UnitPrice AS INT)                   AS PriceInt,
+       TRY_CAST('12a' AS INT)                   AS BadNumber,     -- NULL instead of an error
+       TRY_CAST('42' AS INT) + 1                AS GoodNumber
+FROM dbo.Products
+WHERE ProductID = 2;
+```
+{/* output:start */}
+<SqlResult data={{"sets": [{"columns": ["AsDate", "AsDecimal", "PriceInt", "BadNumber", "GoodNumber"], "rows": [["2025-06-28", "72000.00", "899", "NULL", "43"]], "total": 1}], "messages": ["(1 row affected)"]}} />
+{/* output:end */}
+
+| Function | On failure | Use when |
+|---|---|---|
+| `CAST(x AS type)` | **error** | you are sure the data is clean (ANSI standard) |
+| `CONVERT(type, x, style)` | error | you need a **style** code for dates (`103` = dd/mm/yyyy, `112` = yyyymmdd, `23` = yyyy-mm-dd) |
+| `TRY_CAST` / `TRY_CONVERT` | **NULL** | cleaning messy text imports |
+
+## ❓ NULL functions
+
+```sql title="null_functions.sql" run
+SELECT FullName,
+       City,
+       ISNULL(City, 'Unknown')                         AS CityIsNull,
+       COALESCE(City, Email, 'no contact data')        AS FirstNonNull,
+       NULLIF(Segment, 'Consumer')                     AS NullIfConsumer
+FROM dbo.Customers
+WHERE CustomerID IN (1, 2, 6)
+ORDER BY CustomerID;
+```
+{/* output:start */}
+<SqlResult data={{"sets": [{"columns": ["FullName", "City", "CityIsNull", "FirstNonNull", "NullIfConsumer"], "rows": [["Asha Reddy", "Chennai", "Chennai", "Chennai", "NULL"], ["Ravi Shankar", "Bengaluru", "Bengaluru", "Bengaluru", "Corporate"], ["Suresh Babu", "NULL", "Unknown", "suresh.b@mail.com", "NULL"]], "total": 3}], "messages": ["(3 rows affected)"]}} />
+{/* output:end */}
+
+| Function | Returns | Typical use |
+|---|---|---|
+| `ISNULL(a, b)` | `b` if `a` is NULL (T-SQL, two arguments) | default values in reports |
+| `COALESCE(a, b, c, …)` | the **first non-NULL** (ANSI, many arguments) | fallback chains |
+| `NULLIF(a, b)` | NULL if `a = b`, else `a` | avoid divide-by-zero: `x / NULLIF(y, 0)` |
+
+```sql title="divide_by_zero.sql" run
+SELECT OrderID,
+       SUM(Quantity * UnitPrice)                                        AS Gross,
+       SUM(Quantity * UnitPrice * Discount)                             AS DiscountAmt,
+       CAST(SUM(Quantity * UnitPrice * Discount) * 100.0
+            / NULLIF(SUM(Quantity * UnitPrice), 0) AS DECIMAL(5, 2))    AS DiscountPct
+FROM dbo.OrderItems
+WHERE OrderID IN (1001, 1002, 1003)
+GROUP BY OrderID
+ORDER BY OrderID;
+```
+{/* output:start */}
+<SqlResult data={{"sets": [{"columns": ["OrderID", "Gross", "DiscountAmt", "DiscountPct"], "rows": [["1001", "73798.00", "3600.0000", "4.88"], ["1002", "95000.00", "9500.0000", "10.00"], ["1003", "10399.00", "0.0000", "0.00"]], "total": 3}], "messages": ["(3 rows affected)"]}} />
+{/* output:end */}
+
+## 🔀 CASE — if/else inside a query
+
+```sql title="case_searched.sql" run
+SELECT FullName,
+       Salary,
+       CASE
+           WHEN Salary >= 150000 THEN 'Senior band'
+           WHEN Salary >= 90000  THEN 'Mid band'
+           WHEN Salary >= 50000  THEN 'Junior band'
+           ELSE 'Trainee'
+       END AS SalaryBand,
+       IIF(ManagerID IS NULL, 'Yes', 'No') AS IsTopBoss          -- IIF = shorthand for a 2-way CASE
+FROM dbo.Employees
+ORDER BY Salary DESC;
+```
+{/* output:start */}
+<SqlResult data={{"sets": [{"columns": ["FullName", "Salary", "SalaryBand", "IsTopBoss"], "rows": [["Lakshmi Narayanan", "250000.00", "Senior band", "Yes"], ["Arjun Mehta", "180000.00", "Senior band", "No"], ["Sneha Iyer", "140000.00", "Mid band", "No"], ["Mohammed Irfan", "135000.00", "Mid band", "No"], ["Priya Sharma", "120000.00", "Mid band", "No"], ["Anitha Kumar", "95000.00", "Mid band", "No"], ["Karthik Raja", "85000.00", "Junior band", "No"], ["Divya Nair", "68000.00", "Junior band", "No"], ["Rahul Verma", "65000.00", "Junior band", "No"], ["Vikram Singh", "25000.00", "Trainee", "No"]], "total": 10}], "messages": ["(10 rows affected)"]}} />
+{/* output:end */}
+
+```sql title="case_simple.sql" run
+SELECT OrderID,
+       Status,
+       CASE Status                                   -- "simple" CASE: compares one expression
+           WHEN 'Delivered' THEN '✅ done'
+           WHEN 'Returned'  THEN '↩️ returned'
+           WHEN 'Cancelled' THEN '❌ cancelled'
+           ELSE '⏳ in progress'
+       END AS StatusLabel
+FROM dbo.Orders
+WHERE OrderID BETWEEN 1005 AND 1010
+ORDER BY OrderID;
+```
+{/* output:start */}
+<SqlResult data={{"sets": [{"columns": ["OrderID", "Status", "StatusLabel"], "rows": [["1005", "Delivered", "✅ done"], ["1006", "Returned", "↩️ returned"], ["1007", "Delivered", "✅ done"], ["1008", "Cancelled", "❌ cancelled"], ["1009", "Delivered", "✅ done"], ["1010", "Shipped", "⏳ in progress"]], "total": 6}], "messages": ["(6 rows affected)"]}} />
+{/* output:end */}
+
+:::tip[CASE is evaluated top to bottom]
+The **first** matching `WHEN` wins. Order conditions from most specific to least specific — `>= 150000` before `>= 90000`. Always add an `ELSE` (otherwise unmatched rows get NULL).
+:::
+
+## 🏭 Use case: cleaning a messy import
+
+Data imported from Excel often arrives as text with stray spaces, mixed case and bad values. One `SELECT` can standardise it:
+
+```sql title="clean_staging.sql"
+SELECT
+    TRIM(UPPER(LEFT(RawName, 1)) + LOWER(SUBSTRING(RawName, 2, 100)))  AS FullName,
+    NULLIF(TRIM(RawCity), '')                                          AS City,        -- '' → NULL
+    TRY_CAST(REPLACE(REPLACE(RawAmount, '₹', ''), ',', '') AS DECIMAL(12, 2)) AS Amount,
+    COALESCE(TRY_CONVERT(DATE, RawDate, 103), TRY_CONVERT(DATE, RawDate, 23)) AS OrderDate  -- dd/mm/yyyy or yyyy-mm-dd
+FROM staging.RawOrders;
+```
+
+:::usecase[Feature engineering in SQL]
+These functions are how features are built close to the data: `DATEDIFF(day, LastOrderDate, @AsOf)` → **recency**; `DATEPART(weekday, OrderDate)` → **day-of-week** feature; `CASE WHEN … THEN 1 ELSE 0 END` → **flags**; `SUBSTRING(Email, CHARINDEX('@', Email)+1, …)` → **email domain** (corporate vs personal). Module 2.12 builds a full feature table this way.
+:::
+
+## ✅ Recap
+
+:::recap
+- Strings: `LEN, TRIM, UPPER/LOWER, LEFT/RIGHT/SUBSTRING (1-based), CHARINDEX, REPLACE, CONCAT/CONCAT_WS`.
+- Dates: `DATEADD, DATEDIFF (counts boundaries), DATEPART/DATENAME, EOMONTH, FORMAT, CONVERT(…, style)`.
+- Convert with `CAST/CONVERT`; use `TRY_CAST/TRY_CONVERT` on dirty data.
+- NULLs: `ISNULL` (2 args), `COALESCE` (first non-NULL), `NULLIF` (divide-by-zero guard); `+` propagates NULL, `CONCAT` doesn't.
+- `CASE WHEN … THEN … ELSE … END` (first match wins) and `IIF(cond, a, b)`.
+:::
+
+<Quiz
+  questions={[
+    {q: 'What does `CONCAT(\'A\', NULL, \'B\')` return?', options: ['NULL', 'AB', 'A B', 'Error'], answer: 1, explain: 'CONCAT treats NULL as an empty string. `\'A\' + NULL + \'B\'` would return NULL.'},
+    {q: '`DATEDIFF(year, \'2024-12-31\', \'2025-01-01\')` returns…', options: ['0', '1', '0.003', '365'], answer: 1, explain: 'DATEDIFF counts year boundaries crossed, not full years.'},
+    {q: 'Which function returns NULL instead of raising an error for bad input?', options: ['CAST', 'CONVERT', 'TRY_CAST', 'FORMAT'], answer: 2, explain: 'TRY_CAST / TRY_CONVERT return NULL when the conversion fails.'},
+    {q: 'How do you avoid a divide-by-zero error in `a / b`?', options: ['a / ISNULL(b, 0)', 'a / NULLIF(b, 0)', 'a / COALESCE(b)', 'a / CASE b'], answer: 1, explain: 'NULLIF(b, 0) turns 0 into NULL, and dividing by NULL gives NULL instead of an error.'},
+    {q: 'In a CASE with `WHEN Salary >= 90000` before `WHEN Salary >= 150000`, a 200,000 salary gets…', options: ['the >= 150000 label', 'the >= 90000 label', 'ELSE', 'both'], answer: 1, explain: 'The first matching WHEN wins — order conditions from most to least specific.'},
+  ]}
+/>

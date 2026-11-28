@@ -1,0 +1,405 @@
+---
+title: "Descriptive Statistics"
+sidebar_label: "3.1 · Descriptive Statistics"
+hide_title: true
+part: 3
+module: "3.1"
+level: Beginner
+time: "90 min"
+sources: [notes, pg, extra]
+description: "Summarise any variable with numbers you can trust: data types, mean/median/mode, variance and standard deviation, quartiles and the IQR rule, skewness, z-scores and the empirical rule — with pandas describe() and group summaries."
+goals:
+  - 'Classify data as **numerical (discrete / continuous)** or **categorical (nominal / ordinal)**'
+  - 'Choose between **mean, median and mode** — and explain why outliers drag the mean'
+  - 'Compute **variance and standard deviation** correctly (population vs sample, `ddof`)'
+  - 'Use **quartiles, IQR and box plots** to detect outliers'
+  - 'Describe a distribution''s **shape** (skewness, kurtosis)'
+  - 'Standardise values with **z-scores** and apply the **68–95–99.7 rule**'
+---
+
+## 🧾 Types of data
+
+Before calculating anything, know what **kind** of variable you have — it decides which statistics and charts make sense.
+
+| Type | Sub-type | Examples | Typical summary |
+|---|---|---|---|
+| **Numerical** (quantitative) | **Continuous** — any value in a range | salary, temperature, delivery time | mean, median, std, histogram |
+| | **Discrete** — countable whole numbers | items in a cart, number of children | mean, median, counts |
+| **Categorical** (qualitative) | **Nominal** — no order | city, department, colour | counts, mode, bar chart |
+| | **Ordinal** — natural order | rating 1–5, size S/M/L, education level | median, mode, counts |
+
+:::tip[Numbers that are really categories]
+PIN codes, employee IDs and phone numbers are stored as digits but are **nominal** — their average means nothing. Store them as strings (`dtype=str`) so nobody accidentally computes a mean.
+:::
+
+### Population vs sample
+
+A **population** is every item you care about (all customers); a **sample** is the subset you actually measured. Summaries of a population are **parameters** (Greek letters); summaries of a sample are **statistics** (Latin letters).
+
+| | Population (parameter) | Sample (statistic) |
+|---|---|---|
+| Size | $N$ | $n$ |
+| Mean | $\mu$ | $\bar{x}$ |
+| Standard deviation | $\sigma$ | $s$ |
+| Variance | $\sigma^2$ | $s^2$ |
+
+## 🎯 Measures of central tendency
+
+| Measure | Definition | Robust to outliers? | Use when |
+|---|---|---|---|
+| **Mean** | sum ÷ count: $\bar{x} = \frac{1}{n}\sum x_i$ | ❌ | data is roughly symmetric |
+| **Median** | middle value of the sorted data | ✅ | skewed data (salaries, house prices, delivery times) |
+| **Mode** | most frequent value | ✅ | categorical data, the "most common" item |
+| **Trimmed mean** | mean after dropping x% at each end | ✅ (mostly) | sports scoring, robust averages |
+| **Weighted mean** | $\frac{\sum w_i x_i}{\sum w_i}$ | — | values have different importance (average price per unit sold) |
+
+```python title="central_tendency.py" run
+import numpy as np
+from scipy import stats
+from statistics import mode, multimode
+
+# Annual salaries (₹ lakh) of 9 analysts
+salaries = np.array([4.2, 4.8, 5.1, 5.5, 6.0, 6.2, 6.8, 7.5, 8.0])
+print(f"Mean   : {salaries.mean():.2f}")
+print(f"Median : {np.median(salaries):.2f}")
+
+with_founder = np.append(salaries, 45.0)          # the founder joins the spreadsheet
+print("\nAfter adding one extreme value (45.0):")
+print(f"Mean   : {with_founder.mean():.2f}   <- jumps")
+print(f"Median : {np.median(with_founder):.2f}   <- barely moves")
+print(f"10% trimmed mean: {stats.trim_mean(with_founder, 0.1):.2f}")
+
+# Mode — the most common value (works for categories too)
+print(f"\nMode of shoe sizes : {mode([7, 8, 8, 9, 9, 9, 10, 11])}")
+print(f"All modes          : {multimode(['tea', 'coffee', 'tea', 'coffee', 'juice'])}")
+
+# Weighted mean — average selling price per unit, not per product
+prices = np.array([100, 250, 40])       # ₹ per unit for 3 products
+units = np.array([30, 5, 200])          # units sold
+print(f"\nSimple mean price   : {prices.mean():.2f}")
+print(f"Weighted mean price : {np.average(prices, weights=units):.2f}")
+```
+{/* output:start */}
+```output
+Mean   : 6.01
+Median : 6.00
+
+After adding one extreme value (45.0):
+Mean   : 9.91   <- jumps
+Median : 6.10   <- barely moves
+10% trimmed mean: 6.24
+
+Mode of shoe sizes : 9
+All modes          : ['tea', 'coffee']
+
+Simple mean price   : 130.00
+Weighted mean price : 52.13
+```
+{/* output:end */}
+
+:::analogy[The mean is a see-saw, the median is the middle person in a queue]
+The **mean** is the balance point: one heavy person far out on the see-saw (the ₹45 lakh salary) drags the balance point towards them. The **median** only asks "who stands in the middle of the queue?" — it doesn't care how far away the last person is.
+:::
+
+:::usecase[Why job portals report median salary]
+Salary data is **right-skewed**: a few very high earners pull the mean up, so "average salary ₹12 LPA" may describe almost nobody. Median salary (and percentiles like P25/P75) describe what a typical employee earns.
+:::
+
+## 📏 Measures of spread (dispersion)
+
+Two datasets can have the same mean but very different spread — e.g. delivery times of 30, 30, 30 minutes vs 5, 30, 55 minutes. Customers care about the second one!
+
+| Measure | Formula | Notes |
+|---|---|---|
+| **Range** | max − min | uses only 2 values — very sensitive to outliers |
+| **Variance** | $\sigma^2 = \frac{\sum (x_i-\mu)^2}{N}$ (population), $s^2 = \frac{\sum (x_i-\bar{x})^2}{n-1}$ (sample) | average **squared** distance from the mean (units²) |
+| **Standard deviation** | $\sigma = \sqrt{\sigma^2}$ | same units as the data — "typical distance from the mean" |
+| **IQR** | $Q_3 - Q_1$ | spread of the middle 50%, robust |
+| **MAD** | median of $\lvert x_i - \text{median}\rvert$ | robust alternative to std |
+| **Coefficient of variation** | $s / \bar{x}$ | compares spread across different scales |
+
+```python title="spread.py" run
+import numpy as np
+import pandas as pd
+from scipy import stats
+
+data = np.array([4.2, 4.8, 5.1, 5.5, 6.0, 6.2, 6.8, 7.5, 8.0])
+
+# Variance step by step: Σ (x - mean)² / n
+deviations = data - data.mean()
+print("Deviations      :", np.round(deviations, 2))
+print(f"Sum of squares  : {np.sum(deviations ** 2):.3f}")
+print(f"Population var  : {np.sum(deviations ** 2) / len(data):.3f}   (÷ n)")
+print(f"Sample var      : {np.sum(deviations ** 2) / (len(data) - 1):.3f}   (÷ n-1)")
+
+print(f"\nnumpy  data.std()        : {data.std():.3f}   <- ddof=0 by default (population)")
+print(f"numpy  data.std(ddof=1)  : {data.std(ddof=1):.3f}")
+print(f"pandas Series.std()      : {pd.Series(data).std():.3f}   <- ddof=1 by default (sample)")
+
+q1, q3 = np.percentile(data, [25, 75])
+print(f"\nRange : {data.max() - data.min():.2f}")
+print(f"IQR   : {q3 - q1:.2f}  (Q1={q1}, Q3={q3})")
+print(f"MAD   : {stats.median_abs_deviation(data):.2f}")
+print(f"CV    : {data.std(ddof=1) / data.mean():.1%}")
+```
+{/* output:start */}
+```output
+Deviations      : [-1.81 -1.21 -0.91 -0.51 -0.01  0.19  0.79  1.49  1.99]
+Sum of squares  : 12.669
+Population var  : 1.408   (÷ n)
+Sample var      : 1.584   (÷ n-1)
+
+numpy  data.std()        : 1.186   <- ddof=0 by default (population)
+numpy  data.std(ddof=1)  : 1.258
+pandas Series.std()      : 1.258   <- ddof=1 by default (sample)
+
+Range : 3.80
+IQR   : 1.70  (Q1=5.1, Q3=6.8)
+MAD   : 0.90
+CV    : 20.9%
+```
+{/* output:end */}
+
+:::fromnotes[Variance and standard deviation (notes p. 3)]
+Your notes define $\sigma = \sqrt{\text{variance}}$ and write the variance as $[\mu - x_i]^2 / n$. The idea is right, but the **sum is missing** — variance averages the squared distance of **every** point:
+
+$$\sigma^2 = \frac{\sum_{i=1}^{N}(x_i - \mu)^2}{N} \qquad s^2 = \frac{\sum_{i=1}^{n}(x_i - \bar{x})^2}{n - 1}$$
+
+Use $N$ for a whole population and $n-1$ (**Bessel's correction**) for a sample — a sample's points sit a little closer to their own mean than to the true mean, so dividing by $n-1$ removes the under-estimate.
+:::
+
+:::mistake[numpy and pandas disagree on std]
+`np.std(x)` divides by $n$ (`ddof=0`) while `pd.Series(x).std()` divides by $n-1$ (`ddof=1`). On small datasets the difference is noticeable. Be explicit: `np.std(x, ddof=1)`.
+:::
+
+## 📦 Percentiles, quartiles and the box plot
+
+The **p-th percentile** is the value below which p% of the data falls. The **quartiles** split sorted data into four equal parts:
+
+- **Q1** = 25th percentile · **Q2** = 50th percentile = **median** · **Q3** = 75th percentile
+- **Five-number summary**: min, Q1, median, Q3, max — exactly what a box plot draws.
+- **IQR rule** (Tukey's fences): a point is an outlier if it is below $Q_1 - 1.5 \times IQR$ or above $Q_3 + 1.5 \times IQR$.
+
+```python title="iqr_outliers.py" run caption="Delivery times: histogram and an annotated box plot with the IQR fences"
+import numpy as np
+import matplotlib.pyplot as plt
+
+rng = np.random.default_rng(7)
+delivery = np.concatenate([rng.gamma(shape=6, scale=5, size=196),   # typical orders (minutes)
+                           [95, 110, 120, 135]])                     # a few very late orders
+
+q1, med, q3 = np.percentile(delivery, [25, 50, 75])
+iqr = q3 - q1
+lower, upper = q1 - 1.5 * iqr, q3 + 1.5 * iqr
+outliers = delivery[(delivery < lower) | (delivery > upper)]
+
+print(f"Q1={q1:.1f}  median={med:.1f}  Q3={q3:.1f}  IQR={iqr:.1f}")
+print(f"Fences: lower={lower:.1f}, upper={upper:.1f}")
+print(f"Outliers ({len(outliers)}): {np.sort(outliers).round(1)}")
+
+fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(11, 4))
+ax1.hist(delivery, bins=30, color="#8b5cf6", edgecolor="white")
+ax1.axvline(med, color="#ec4899", lw=2, label=f"median {med:.0f} min")
+ax1.axvline(upper, color="#ef4444", ls="--", label=f"upper fence {upper:.0f}")
+ax1.set(title="Histogram", xlabel="delivery time (min)", ylabel="orders")
+ax1.legend()
+
+ax2.boxplot(delivery, vert=False, widths=0.5, patch_artist=True,
+            boxprops=dict(facecolor="#ede9fe", edgecolor="#6d28d9"),
+            medianprops=dict(color="#ec4899", lw=2),
+            flierprops=dict(marker="o", markerfacecolor="#ef4444", markeredgecolor="#ef4444"))
+ax2.annotate("Q1", (q1, 1.3), ha="right", fontsize=9, color="#4c1d95")
+ax2.annotate("Q3", (q3, 1.3), ha="left", fontsize=9, color="#4c1d95")
+ax2.annotate("median", (med, 0.66), ha="center", fontsize=9, color="#be185d")
+ax2.annotate("outliers\n> Q3 + 1.5×IQR", (outliers.min(), 0.78), ha="left", fontsize=9, color="#b91c1c")
+ax2.set(title="Box plot", xlabel="delivery time (min)", yticks=[])
+plt.tight_layout()
+plt.show()
+```
+{/* output:start */}
+```output
+Q1=20.0  median=27.1  Q3=34.8  IQR=14.9
+Fences: lower=-2.3, upper=57.2
+Outliers (8): [ 59.4  59.7  64.3  64.6  95.  110.  120.  135. ]
+```
+<Figure src="/img/generated/03-math-stats-01-descriptive-statistics/fig-01.png" caption="Delivery times: histogram and an annotated box plot with the IQR fences" />
+{/* output:end */}
+
+Notice that besides the four genuinely late orders, the rule also flags four long-but-normal deliveries (59–65 min). On **skewed** data the IQR rule fires on the natural tail too — always inspect flagged points before deleting them.
+
+:::fromnotes[The IQR rule (notes p. 2)]
+Your notes describe the method correctly — compute Q1 and Q3, then IQR = Q3 − Q1 — but the lower fence is written as **[Q1 − 1.5 + IQR]**. It is a **multiplication**:
+
+$$\text{lower fence} = Q_1 - 1.5 \times IQR \qquad \text{upper fence} = Q_3 + 1.5 \times IQR$$
+
+Also remember: the whiskers of a box plot end at the **most extreme data points inside the fences**, not at the fences themselves.
+:::
+
+## 🌊 Shape: skewness and kurtosis
+
+- **Skewness** measures asymmetry. **Right (positive) skew**: long tail to the right, **mean > median** (incomes, delivery times). **Left (negative) skew**: long tail to the left, **mean < median** (scores on an easy exam). Symmetric: mean ≈ median.
+- **Kurtosis** measures how heavy the tails are. `scipy.stats.kurtosis` reports **excess** kurtosis: 0 for a normal distribution, > 0 for heavy tails (more extreme values).
+
+```python title="skewness.py" run caption="Left-skewed, symmetric and right-skewed data — where the mean and median fall"
+import numpy as np
+import matplotlib.pyplot as plt
+from scipy import stats
+
+rng = np.random.default_rng(42)
+samples = {
+    "Left-skewed (easy exam scores)": 100 - rng.gamma(2, 6, 5000),
+    "Symmetric (adult heights, cm)": rng.normal(170, 7, 5000),
+    "Right-skewed (incomes, ₹ lakh)": rng.lognormal(1.8, 0.5, 5000),
+}
+
+fig, axes = plt.subplots(1, 3, figsize=(13, 3.6))
+for ax, (name, x) in zip(axes, samples.items()):
+    ax.hist(x, bins=50, color="#c4b5fd", edgecolor="white")
+    ax.axvline(x.mean(), color="#ef4444", lw=2, label=f"mean {x.mean():.1f}")
+    ax.axvline(np.median(x), color="#2563eb", lw=2, ls="--", label=f"median {np.median(x):.1f}")
+    ax.set_title(name, fontsize=10)
+    ax.legend(fontsize=8)
+    print(f"{name:32s} skew={stats.skew(x):+.2f}  excess kurtosis={stats.kurtosis(x):+.2f}")
+plt.tight_layout()
+plt.show()
+```
+{/* output:start */}
+```output
+Left-skewed (easy exam scores)   skew=-1.39  excess kurtosis=+2.81
+Symmetric (adult heights, cm)    skew=+0.07  excess kurtosis=+0.01
+Right-skewed (incomes, ₹ lakh)   skew=+1.49  excess kurtosis=+3.61
+```
+<Figure src="/img/generated/03-math-stats-01-descriptive-statistics/fig-02.png" caption="Left-skewed, symmetric and right-skewed data — where the mean and median fall" />
+{/* output:end */}
+
+:::tip[Skewed features and ML]
+Linear models and neural networks often train better when heavily right-skewed features (income, price, counts) are transformed with `np.log1p(x)`. Tree-based models don't care. You'll do this in **4.5 Feature Scaling & Transformation**.
+:::
+
+## 📐 z-scores and the empirical rule
+
+A **z-score** says how many standard deviations a value lies from the mean:
+
+$$z = \frac{x - \mu}{\sigma}$$
+
+z = 0 is exactly average, z = 2 is two standard deviations above, z = −1.5 is one and a half below. Because z-scores have no units, they let you compare apples and oranges — a 92 in a hard exam vs an 85 in an easy one.
+
+For data that is roughly **normal (bell-shaped)**, the **68–95–99.7 rule** holds: about 68% of values lie within ±1σ, 95% within ±2σ and 99.7% within ±3σ.
+
+```python title="z_scores.py" run caption="The empirical rule on 100,000 simulated heights"
+import numpy as np
+import matplotlib.pyplot as plt
+
+rng = np.random.default_rng(0)
+heights = rng.normal(loc=170, scale=7, size=100_000)       # cm
+mu, sigma = heights.mean(), heights.std()
+z = (heights - mu) / sigma
+
+for k in (1, 2, 3):
+    print(f"within ±{k}σ: {np.mean(np.abs(z) <= k):.1%}")
+
+person = 188
+print(f"\nA {person} cm person has z = {(person - mu) / sigma:+.2f}")
+print(f"Points with |z| > 3: {np.sum(np.abs(z) > 3)} of {len(z):,}")
+
+# Compare two exams: which score is more impressive?
+print(f"\nExam A: 92 (class mean 80, sd 6)  -> z = {(92 - 80) / 6:+.2f}")
+print(f"Exam B: 85 (class mean 70, sd 5)  -> z = {(85 - 70) / 5:+.2f}  <- better relative performance")
+
+fig, ax = plt.subplots(figsize=(9, 3.6))
+colors = {3: "#fce7f3", 2: "#ede9fe", 1: "#ddd6fe"}
+for k in (3, 2, 1):                                   # shaded bands first, histogram on top
+    ax.axvspan(-k, k, color=colors[k], label=f"±{k}σ", zorder=0)
+ax.hist(z, bins=120, density=True, histtype="step", color="#5b21b6", lw=1.5, zorder=2)
+ax.set(xlabel="z-score", ylabel="density", title="68% within ±1σ · 95% within ±2σ · 99.7% within ±3σ")
+ax.legend(loc="upper right")
+plt.tight_layout()
+plt.show()
+```
+{/* output:start */}
+```output
+within ±1σ: 68.4%
+within ±2σ: 95.5%
+within ±3σ: 99.7%
+
+A 188 cm person has z = +2.57
+Points with |z| > 3: 292 of 100,000
+
+Exam A: 92 (class mean 80, sd 6)  -> z = +2.00
+Exam B: 85 (class mean 70, sd 5)  -> z = +3.00  <- better relative performance
+```
+<Figure src="/img/generated/03-math-stats-01-descriptive-statistics/fig-03.png" caption="The empirical rule on 100,000 simulated heights" />
+{/* output:end */}
+
+:::fromnotes[Standard deviation and outliers (notes p. 3)]
+Your bell-curve sketch marks points beyond **±3σ** as outliers — a valid rule **when the data is roughly normal**. For skewed data (delivery times, incomes) the mean and σ are themselves pulled by the outliers, so prefer the **IQR rule** or a robust z-score based on the median and MAD. Module 4.3 compares these methods on real data.
+:::
+
+## 🐼 Summaries with pandas
+
+In practice you'll get most of these numbers from one call: `df.describe()`, plus `groupby` for comparisons between segments.
+
+```python title="describe_groupby.py" run
+import numpy as np
+import pandas as pd
+
+rng = np.random.default_rng(1)
+orders = pd.DataFrame({
+    "city": rng.choice(["Chennai", "Bengaluru", "Pune"], size=300, p=[0.4, 0.35, 0.25]),
+    "items": rng.integers(1, 8, size=300),
+})
+base = orders["city"].map({"Chennai": 28, "Bengaluru": 36, "Pune": 31})
+orders["minutes"] = (base + rng.gamma(2, 4, size=300)).round(1)
+
+orders.describe().round(2)
+```
+{/* output:start */}
+<DataFrame data={{"kind": "DataFrame", "columns": ["items", "minutes"], "index": ["count", "mean", "std", "min", "25%", "50%", "75%", "max"], "indexName": "", "rows": [["300.00", "300.00"], ["3.89", "39.12"], ["1.93", "6.16"], ["1.00", "28.40"], ["2.00", "33.98"], ["4.00", "38.60"], ["5.25", "43.15"], ["7.00", "66.10"]], "shape": [8, 2], "truncated": false}} />
+{/* output:end */}
+
+```python title="group_summary.py" run
+def iqr(s):
+    return s.quantile(0.75) - s.quantile(0.25)
+
+summary = (orders.groupby("city")["minutes"]
+                 .agg(orders="count", mean="mean", median="median", std="std", IQR=iqr, p90=lambda s: s.quantile(0.9))
+                 .round(1)
+                 .sort_values("median"))
+summary
+```
+{/* output:start */}
+<DataFrame data={{"kind": "DataFrame", "columns": ["orders", "mean", "median", "std", "IQR", "p90"], "index": ["Chennai", "Pune", "Bengaluru"], "indexName": "city", "rows": [["127", "36.0", "34.1", "5.4", "7.0", "43.2"], ["78", "38.7", "37.8", "4.9", "6.8", "44.2"], ["95", "43.6", "42.9", "5.3", "6.8", "49.3"]], "shape": [3, 6], "truncated": false}} />
+{/* output:end */}
+
+:::usecase[SLA reporting]
+Delivery and support teams report **median** and **P90/P95** (the 90th/95th percentile) rather than the mean: "90% of orders arrive within 41 minutes" is a promise customers understand, and it isn't distorted by one order stuck in traffic for two hours.
+:::
+
+:::lab
+1. In `central_tendency.py`, add two more very high salaries — how far do the mean and median move now?
+2. In `iqr_outliers.py`, change the multiplier from 1.5 to 3.0 ("extreme outliers"). How many points remain flagged?
+3. Add a `"Mumbai"` city with base 40 minutes to `orders` and re-run the group summary.
+:::
+
+## ✅ Recap
+
+:::recap
+- Know your **data type** first: continuous / discrete / nominal / ordinal.
+- **Mean** for symmetric data; **median** for skewed data or when outliers exist; **mode** for categories.
+- **Variance** = average squared deviation (÷ N for a population, ÷ n−1 for a sample); **std** = √variance. Watch `ddof` (numpy 0, pandas 1).
+- **Quartiles** and the **IQR**; outliers lie outside $Q_1 - 1.5\,IQR$ and $Q_3 + 1.5\,IQR$.
+- **Right skew**: mean > median; **left skew**: mean < median.
+- **z = (x − μ)/σ**; for normal data 68–95–99.7% fall within ±1, 2, 3σ.
+- `df.describe()` and `groupby().agg()` give you all of this in one line.
+:::
+
+<Quiz
+  questions={[
+    {q: 'A dataset of house prices has a few mansions. Which measure best describes a "typical" price?', options: ['Mean', 'Median', 'Range', 'Variance'], answer: 1, explain: 'The median ignores how extreme the largest values are, so it stays representative for skewed data.'},
+    {q: 'Q1 = 20 and Q3 = 40. Which value is an outlier by the IQR rule?', options: ['-5', '12', '65', '75'], answer: 3, explain: 'IQR = 20, so the fences are 20 − 1.5×20 = −10 and 40 + 1.5×20 = 70. Only 75 lies outside them.'},
+    {q: 'Which call returns the SAMPLE standard deviation of a NumPy array x?', options: ['x.std()', 'np.std(x)', 'np.std(x, ddof=1)', 'x.var()'], answer: 2, explain: 'NumPy defaults to ddof=0 (population). ddof=1 divides by n−1.'},
+    {q: 'For a right-skewed distribution, usually…', options: ['mean < median', 'mean = median', 'mean > median', 'mode > mean'], answer: 2, explain: 'The long right tail pulls the mean towards high values.'},
+    {q: 'A score has z = −2. What does that mean?', options: ['It is 2 points below the mean', 'It is 2 standard deviations below the mean', 'It is in the bottom 2%', 'It is an error'], answer: 1, explain: 'A z-score counts standard deviations from the mean.'},
+    {q: 'Roughly what share of normally distributed data lies within ±2σ?', options: ['68%', '90%', '95%', '99.7%'], answer: 2, explain: 'The empirical rule: 68% (±1σ), 95% (±2σ), 99.7% (±3σ).'},
+  ]}
+/>

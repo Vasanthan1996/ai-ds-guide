@@ -1,0 +1,503 @@
+---
+title: "Linear Algebra & Calculus Essentials"
+sidebar_label: "3.4 · Linear Algebra & Calculus"
+hide_title: true
+part: 3
+module: "3.4"
+level: Intermediate
+time: "130 min"
+sources: [notes, extra]
+description: "The maths inside every model: vectors, dot products, norms and cosine similarity; matrix multiplication as the language of models and neural layers; solving linear regression with the normal equation; eigenvectors and PCA; derivatives, gradients and the chain rule; gradient descent from scratch; and exp/log, sigmoid and softmax."
+goals:
+  - 'Describe data as **scalars, vectors, matrices and tensors** and reason about their **shapes**'
+  - 'Use **dot products, norms, distances and cosine similarity**'
+  - 'Apply **matrix multiplication** to predictions and neural-network layers'
+  - 'Solve linear regression with the **normal equation** and explain **eigenvectors** in PCA'
+  - 'Compute **derivatives, gradients** and use the **chain rule**'
+  - 'Implement **gradient descent** from scratch and explain the effect of the **learning rate**'
+  - 'Use **exp/log, sigmoid, softmax** and log-odds confidently'
+---
+
+## 🧱 Scalars, vectors, matrices, tensors
+
+| Object | Rank | Example in ML | NumPy shape |
+|---|---|---|---|
+| **Scalar** | 0 | learning rate, a single prediction | `()` |
+| **Vector** | 1 | one customer's features, a word embedding | `(n_features,)` |
+| **Matrix** | 2 | a dataset (rows = samples, columns = features), a weight matrix | `(n_samples, n_features)` |
+| **Tensor** | 3+ | a colour image, a batch of images, a batch of token embeddings | `(height, width, channels)`, `(batch, h, w, c)` |
+
+```python title="shapes.py" run
+import numpy as np
+
+lr = 0.01                                        # scalar
+customer = np.array([34, 52_000, 3])             # vector: age, income, purchases
+X = np.array([[34, 52_000, 3],
+              [45, 81_000, 7],
+              [23, 30_000, 1],
+              [51, 99_000, 12]])                 # matrix: 4 customers × 3 features
+mnist_image = np.zeros((28, 28))                 # grayscale image
+cifar_batch = np.zeros((32, 32, 32, 3))          # 32 colour images of 32×32 pixels × RGB
+
+for name, obj in [("scalar", np.array(lr)), ("vector", customer), ("matrix", X),
+                  ("image", mnist_image), ("batch", cifar_batch)]:
+    print(f"{name:7s} ndim={obj.ndim}  shape={obj.shape}")
+```
+{/* output:start */}
+```output
+scalar  ndim=0  shape=()
+vector  ndim=1  shape=(3,)
+matrix  ndim=2  shape=(4, 3)
+image   ndim=2  shape=(28, 28)
+batch   ndim=4  shape=(32, 32, 32, 3)
+```
+{/* output:end */}
+
+:::tip[Shape errors are the #1 deep-learning bug]
+Most crashes in PyTorch/Keras are shape mismatches. Get in the habit of printing `.shape` after every step — and of saying shapes out loud: "a batch of 64 images, 28 by 28, one channel".
+:::
+
+## ➡️ Vectors: dot products, norms and similarity
+
+| Operation | Formula | Meaning |
+|---|---|---|
+| Addition | $\mathbf{a} + \mathbf{b}$ | element-wise |
+| Scalar multiplication | $c\,\mathbf{a}$ | stretch / shrink |
+| **Dot product** | $\mathbf{a}\cdot\mathbf{b} = \sum a_i b_i$ | **weighted sum** — the core of every neuron and linear model |
+| **L2 norm** (length) | $\lVert\mathbf{a}\rVert_2 = \sqrt{\sum a_i^2}$ | Euclidean length |
+| **L1 norm** | $\lVert\mathbf{a}\rVert_1 = \sum \lvert a_i\rvert$ | "city-block" length |
+| **Euclidean distance** | $\lVert\mathbf{a}-\mathbf{b}\rVert_2$ | straight-line distance (KNN, K-Means) |
+| **Manhattan distance** | $\lVert\mathbf{a}-\mathbf{b}\rVert_1$ | grid distance |
+| **Cosine similarity** | $\dfrac{\mathbf{a}\cdot\mathbf{b}}{\lVert\mathbf{a}\rVert\,\lVert\mathbf{b}\rVert}$ | angle between vectors, ignores length — used to compare **embeddings** in search and RAG |
+
+```python title="vectors.py" run
+import numpy as np
+
+# A neuron / linear model is a dot product plus a bias
+x = np.array([2.0, 3.0])            # inputs x1, x2
+w = np.array([0.4, -0.2])           # weights w1, w2
+b = 0.5                             # bias
+z = np.dot(x, w) + b                # = x1*w1 + x2*w2 + b
+print(f"weighted sum z = {z:.2f}   (same as x @ w + b = {x @ w + b:.2f})")
+
+# Distances between two points (notes p. 25)
+p, q = np.array([2, 4]), np.array([4, 3])
+print(f"\nEuclidean distance = {np.linalg.norm(p - q):.3f}   (= sqrt(2² + 1²) = sqrt(5))")
+print(f"Manhattan distance = {np.linalg.norm(p - q, ord=1):.0f}       (= |2-4| + |4-3|)")
+
+# Cosine similarity between "document" vectors (word counts for: data, model, cricket, match)
+doc_ml = np.array([5, 4, 0, 0])
+doc_ml2 = np.array([10, 7, 0, 1])      # longer ML article
+doc_sport = np.array([0, 0, 6, 5])
+
+def cosine(a, b):
+    return a @ b / (np.linalg.norm(a) * np.linalg.norm(b))
+
+print(f"\ncos(ML, ML-long)  = {cosine(doc_ml, doc_ml2):.3f}  <- same topic despite different length")
+print(f"cos(ML, cricket)  = {cosine(doc_ml, doc_sport):.3f}  <- unrelated")
+print(f"Euclidean(ML, ML-long) = {np.linalg.norm(doc_ml - doc_ml2):.2f}, Euclidean(ML, cricket) = {np.linalg.norm(doc_ml - doc_sport):.2f}")
+```
+{/* output:start */}
+```output
+weighted sum z = 0.70   (same as x @ w + b = 0.70)
+
+Euclidean distance = 2.236   (= sqrt(2² + 1²) = sqrt(5))
+Manhattan distance = 3       (= |2-4| + |4-3|)
+
+cos(ML, ML-long)  = 0.995  <- same topic despite different length
+cos(ML, cricket)  = 0.000  <- unrelated
+Euclidean(ML, ML-long) = 5.92, Euclidean(ML, cricket) = 10.10
+```
+{/* output:end */}
+
+:::fromnotes[Euclidean and Manhattan distance (notes p. 25)]
+Your worked example uses the points (2, 4) and (4, 3) but writes the second term as $(1-3)^2$. Subtract the **matching coordinates**: $\sqrt{(2-4)^2 + (4-3)^2} = \sqrt{4 + 1} = \sqrt{5} \approx 2.24$. The general **Minkowski** formula in your notes, $\left(\sum \lvert a_i - b_i\rvert^p\right)^{1/p}$, is correct: $p = 2$ gives Euclidean and $p = 1$ Manhattan.
+:::
+
+:::usecase[Cosine similarity powers semantic search]
+In Part 9 every document chunk becomes an **embedding** vector of ~1,000 numbers. A question is embedded the same way, and the chunks with the highest **cosine similarity** are retrieved for the LLM. Cosine is preferred over Euclidean distance because it compares **direction (meaning)**, not length (document size) — exactly what the example above shows.
+:::
+
+## 🔲 Matrices: the language of models
+
+### Matrix multiplication
+
+$(m \times n)\,@\,(n \times p) \rightarrow (m \times p)$ — the **inner** dimensions must match. Each output cell is the dot product of a row of the first matrix with a column of the second.
+
+```python title="matmul.py" run
+import numpy as np
+
+# 4 houses × 3 features (area in 1000 sq ft, bedrooms, age in decades)
+X = np.array([[1.2, 2, 0.5],
+              [2.0, 3, 1.0],
+              [0.8, 1, 2.5],
+              [1.5, 3, 0.2]])
+w = np.array([40.0, 5.0, -3.0])      # learned weights (₹ lakh per unit)
+b = 10.0
+
+y_hat = X @ w + b                    # (4×3) @ (3,) -> (4,)  one prediction per house
+print("predicted prices:", y_hat)
+
+# A dense neural-network layer: 3 inputs -> 2 neurons, for the whole batch at once
+W = np.array([[0.2, -0.5],
+              [0.1,  0.3],
+              [-0.4, 0.8]])          # (3×2): one column per neuron
+bias = np.array([0.0, 0.1])
+Z = X @ W + bias                     # (4×3) @ (3×2) -> (4×2)
+print("\nlayer output shape:", Z.shape)
+print(np.round(Z, 2))
+
+# Element-wise (*) vs matrix (@) product — a classic bug
+A = np.array([[1, 2], [3, 4]])
+B = np.array([[10, 20], [30, 40]])
+print("\nA * B (element-wise):\n", A * B)
+print("A @ B (matrix product):\n", A @ B)
+```
+{/* output:start */}
+```output
+predicted prices: [ 66.5 102.   39.5  84.4]
+
+layer output shape: (4, 2)
+[[ 0.24  0.5 ]
+ [ 0.3   0.8 ]
+ [-0.74  2.  ]
+ [ 0.52  0.41]]
+
+A * B (element-wise):
+ [[ 10  40]
+ [ 90 160]]
+A @ B (matrix product):
+ [[ 70 100]
+ [150 220]]
+```
+{/* output:end */}
+
+| Concept | NumPy | Why it matters |
+|---|---|---|
+| Transpose $A^T$ | `A.T` | swap rows/columns; appears in every gradient formula |
+| Identity $I$ | `np.eye(n)` | "1" of matrices: $AI = A$ |
+| Inverse $A^{-1}$ | `np.linalg.inv(A)` | $A^{-1}A = I$; exists only if $\det(A) \ne 0$ |
+| Determinant | `np.linalg.det(A)` | 0 → matrix is singular (columns are linearly dependent) |
+| Solve $Ax = b$ | `np.linalg.solve(A, b)` | faster and more stable than computing the inverse |
+
+### Linear regression with the normal equation
+
+Linear regression finds the weights $\mathbf{w}$ minimising squared error. It has a closed-form solution:
+
+$$\mathbf{w} = (X^T X)^{-1} X^T \mathbf{y}$$
+
+```python title="normal_equation.py" run
+import numpy as np
+from sklearn.linear_model import LinearRegression
+
+rng = np.random.default_rng(0)
+n = 200
+area = rng.uniform(0.6, 2.5, n)                  # 1000 sq ft
+age = rng.uniform(0, 4, n)                       # decades
+price = 15 + 42 * area - 4 * age + rng.normal(0, 5, n)
+
+X = np.column_stack([np.ones(n), area, age])     # add a column of 1s for the intercept
+
+w_normal = np.linalg.inv(X.T @ X) @ X.T @ price             # textbook formula
+w_lstsq, *_ = np.linalg.lstsq(X, price, rcond=None)          # numerically safer
+model = LinearRegression().fit(np.column_stack([area, age]), price)
+
+print("normal equation :", np.round(w_normal, 3))
+print("np.linalg.lstsq :", np.round(w_lstsq, 3))
+print("scikit-learn    :", np.round([model.intercept_, *model.coef_], 3))
+```
+{/* output:start */}
+```output
+normal equation : [14.756 41.906 -3.728]
+np.linalg.lstsq : [14.756 41.906 -3.728]
+scikit-learn    : [14.756 41.906 -3.728]
+```
+{/* output:end */}
+
+All three agree with the true values (15, 42, −4) up to noise. When features are **perfectly correlated** (multicollinearity), $X^TX$ becomes singular and the inverse blows up — one more reason to check VIF (4.7) and to prefer `lstsq` or regularisation (5.4).
+
+## 🧭 Eigenvectors, eigenvalues and PCA
+
+An **eigenvector** of a matrix $A$ is a direction that $A$ only stretches, never rotates: $A\mathbf{v} = \lambda\mathbf{v}$. The stretch factor $\lambda$ is its **eigenvalue**.
+
+For the **covariance matrix** of a dataset, the eigenvectors are the directions of maximum spread — the **principal components** — and the eigenvalues are the variance along each one. That is all PCA is.
+
+```python title="pca_by_hand.py" run caption="Principal components of correlated 2-D data (arrow length ∝ √eigenvalue)"
+import numpy as np
+import matplotlib.pyplot as plt
+from sklearn.decomposition import PCA
+
+rng = np.random.default_rng(3)
+height = rng.normal(170, 8, 300)
+weight = 0.9 * (height - 170) + 68 + rng.normal(0, 5, 300)
+data = np.column_stack([height, weight])
+centered = data - data.mean(axis=0)
+
+cov = np.cov(centered, rowvar=False)                  # 2×2 covariance matrix
+eigvals, eigvecs = np.linalg.eigh(cov)                # eigh: for symmetric matrices
+order = np.argsort(eigvals)[::-1]                     # largest variance first
+eigvals, eigvecs = eigvals[order], eigvecs[:, order]
+
+print("eigenvalues (variance along each PC):", np.round(eigvals, 2))
+print("explained variance ratio (by hand) :", np.round(eigvals / eigvals.sum(), 3))
+print("explained variance ratio (sklearn) :", np.round(PCA().fit(data).explained_variance_ratio_, 3))
+print("PC1 direction:", np.round(eigvecs[:, 0], 3), " PC2 direction:", np.round(eigvecs[:, 1], 3))
+print("PC1 · PC2 =", round(float(eigvecs[:, 0] @ eigvecs[:, 1]), 6), "(orthogonal)")
+
+fig, ax = plt.subplots(figsize=(6, 5))
+ax.scatter(*data.T, s=10, color="#c4b5fd")
+mean = data.mean(axis=0)
+for i, color in zip(range(2), ["#7c3aed", "#ec4899"]):
+    vec = eigvecs[:, i] * 2.5 * np.sqrt(eigvals[i])
+    ax.annotate("", xy=mean + vec, xytext=mean, arrowprops=dict(arrowstyle="->", lw=2.5, color=color))
+    ax.text(*(mean + vec * 1.08), f"PC{i + 1}", color=color, fontsize=11, weight="bold")
+ax.set(xlabel="height (cm)", ylabel="weight (kg)", title="PCA = eigenvectors of the covariance matrix")
+ax.set_aspect("equal")
+plt.tight_layout()
+plt.show()
+```
+{/* output:start */}
+```output
+eigenvalues (variance along each PC): [136.93  11.35]
+explained variance ratio (by hand) : [0.923 0.077]
+explained variance ratio (sklearn) : [0.923 0.077]
+PC1 direction: [0.658 0.753]  PC2 direction: [-0.753  0.658]
+PC1 · PC2 = 0.0 (orthogonal)
+```
+<Figure src="/img/generated/03-math-stats-04-linear-algebra-calculus/fig-01.png" caption="Principal components of correlated 2-D data (arrow length ∝ √eigenvalue)" />
+{/* output:end */}
+
+:::fromnotes[PCA (notes p. 36)]
+Your notes summarise PCA well: components point in the **direction of maximum variance**, **eigenvectors** give the directions and **eigenvalues** the variance, and the components are perpendicular (your 90° sketch — confirmed by PC1 · PC2 = 0 above). Your explained-variance example (60% + 10% + 5% + 4% + 2% = 81% for five components) is exactly how you choose how many components to keep. Module 4.9 applies PCA to real high-dimensional data.
+:::
+
+## 📈 Calculus: derivatives and gradients
+
+A **derivative** is the slope of a function at a point — how fast the output changes when you nudge the input:
+
+$$f'(x) = \lim_{h \to 0} \frac{f(x + h) - f(x)}{h}$$
+
+In ML, the function is the **loss**, the inputs are the **weights**, and the derivative tells us **which way to move each weight to reduce the loss**.
+
+| Function $f(x)$ | Derivative $f'(x)$ | Where you'll see it |
+|---|---|---|
+| $c$ (constant) | $0$ | bias terms |
+| $x^n$ | $n\,x^{n-1}$ | squared error: $(y-\hat{y})^2$ |
+| $e^x$ | $e^x$ | softmax, sigmoid |
+| $\ln x$ | $1/x$ | log loss / cross-entropy |
+| $\sigma(x) = \frac{1}{1+e^{-x}}$ | $\sigma(x)\,(1-\sigma(x))$ | logistic regression, gates in LSTMs |
+| $\tanh(x)$ | $1 - \tanh^2(x)$ | RNNs |
+| $\mathrm{ReLU}(x) = \max(0, x)$ | $1$ if $x > 0$, else $0$ | hidden layers of neural networks |
+
+- A **partial derivative** $\partial f / \partial w_i$ changes one input while holding the others fixed.
+- The **gradient** $\nabla f$ collects all partial derivatives into a vector — it points **uphill**, so we step in the **opposite** direction.
+- The **chain rule** differentiates nested functions: if $y = f(g(x))$ then $\dfrac{dy}{dx} = f'(g(x)) \cdot g'(x)$. A neural network is a long chain of nested functions, and **backpropagation** (6.2) is the chain rule applied layer by layer.
+
+```python title="derivatives.py" run
+import numpy as np
+
+def numerical_derivative(f, x, h=1e-6):
+    return (f(x + h) - f(x - h)) / (2 * h)            # central difference
+
+sigmoid = lambda x: 1 / (1 + np.exp(-x))
+
+for x in (-2.0, 0.0, 3.0):
+    numeric = numerical_derivative(sigmoid, x)
+    analytic = sigmoid(x) * (1 - sigmoid(x))
+    print(f"x={x:+.1f}: sigmoid'(x) numeric={numeric:.6f}  analytic={analytic:.6f}")
+
+# Chain rule: y = (3x + 1)^2  ->  dy/dx = 2(3x + 1) * 3
+f = lambda x: (3 * x + 1) ** 2
+x = 2.0
+print(f"\nchain rule at x=2: analytic {2 * (3 * x + 1) * 3:.1f}, numeric {numerical_derivative(f, x):.4f}")
+
+# Gradient of L(w1, w2) = w1^2 + 3*w2^2 at (1, 2): [2*w1, 6*w2]
+L = lambda w: w[0] ** 2 + 3 * w[1] ** 2
+w = np.array([1.0, 2.0])
+grad = np.array([numerical_derivative(lambda t: L([t, w[1]]), w[0]),
+                 numerical_derivative(lambda t: L([w[0], t]), w[1])])
+print(f"gradient at (1, 2): {np.round(grad, 4)}  (expected [2, 12])")
+```
+{/* output:start */}
+```output
+x=-2.0: sigmoid'(x) numeric=0.104994  analytic=0.104994
+x=+0.0: sigmoid'(x) numeric=0.250000  analytic=0.250000
+x=+3.0: sigmoid'(x) numeric=0.045177  analytic=0.045177
+
+chain rule at x=2: analytic 42.0, numeric 42.0000
+gradient at (1, 2): [ 2. 12.]  (expected [2, 12])
+```
+{/* output:end */}
+
+:::tip[Vanishing gradients in one line]
+The sigmoid's derivative is at most **0.25** (at x = 0) and almost 0 for large |x|. Multiply many of those together through the chain rule — a deep network or a long RNN — and the gradient **vanishes**. That is why modern networks use **ReLU** in hidden layers and why LSTMs/GRUs were invented (6.9).
+:::
+
+## ⛰️ Gradient descent from scratch
+
+To fit $\hat{y} = m x + c$ we minimise the mean squared error $L = \frac{1}{n}\sum (y_i - \hat{y}_i)^2$. Its partial derivatives are:
+
+$$\frac{\partial L}{\partial m} = -\frac{2}{n}\sum x_i\,(y_i - \hat{y}_i) \qquad \frac{\partial L}{\partial c} = -\frac{2}{n}\sum (y_i - \hat{y}_i)$$
+
+and each step updates the parameters against the gradient, scaled by the **learning rate** $\eta$:
+
+$$m \leftarrow m - \eta\,\frac{\partial L}{\partial m} \qquad c \leftarrow c - \eta\,\frac{\partial L}{\partial c}$$
+
+```python title="gradient_descent.py" run caption="Learning rate too small, just right, and too large"
+import numpy as np
+import matplotlib.pyplot as plt
+
+rng = np.random.default_rng(0)
+x = rng.uniform(0, 10, 50)                      # years of experience
+y = 3 + 1.2 * x + rng.normal(0, 1, 50)          # salary (₹ lakh)
+
+def gradient_descent(lr, epochs=3000):
+    m, c, history = 0.0, 0.0, []
+    for _ in range(epochs):
+        y_hat = m * x + c
+        error = y - y_hat
+        loss = np.mean(error ** 2)
+        history.append(loss)
+        if not np.isfinite(loss) or loss > 1e6:      # diverged — stop early
+            break
+        dm = -2 * np.mean(x * error)                 # ∂L/∂m
+        dc = -2 * np.mean(error)                     # ∂L/∂c
+        m -= lr * dm                                 # step downhill
+        c -= lr * dc
+    return m, c, history
+
+ols_m, ols_c = np.polyfit(x, y, 1)
+print(f"Closed-form (OLS) solution: m = {ols_m:.3f}, c = {ols_c:.3f}\n")
+
+fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12, 4))
+for lr, color in [(0.001, "#a78bfa"), (0.01, "#16a34a"), (0.03, "#ef4444")]:
+    m, c, hist = gradient_descent(lr)
+    status = "diverged!" if hist[-1] > 1e6 else f"m = {m:.3f}, c = {c:.3f}, final MSE = {hist[-1]:.3f}"
+    print(f"lr = {lr:<6} after {len(hist):>4} epochs: {status}")
+    ax1.plot(hist, color=color, lw=2, label=f"lr = {lr}")
+    if hist[-1] < 1e6:
+        xs = np.linspace(0, 10, 2)
+        ax2.plot(xs, m * xs + c, color=color, lw=2, label=f"lr = {lr}")
+ax1.set(yscale="log", xlabel="epoch", ylabel="MSE (log scale)", title="Loss curves")
+ax1.legend()
+ax2.scatter(x, y, s=14, color="#64748b")
+ax2.set(xlabel="experience (years)", ylabel="salary (₹ lakh)", title="Fitted lines after 3,000 epochs")
+ax2.legend()
+plt.tight_layout()
+plt.show()
+```
+{/* output:start */}
+```output
+Closed-form (OLS) solution: m = 1.252, c = 2.757
+
+lr = 0.001  after 3000 epochs: m = 1.345, c = 2.122, final MSE = 1.088
+lr = 0.01   after 3000 epochs: m = 1.252, c = 2.757, final MSE = 0.993
+lr = 0.03   after   25 epochs: diverged!
+```
+<Figure src="/img/generated/03-math-stats-04-linear-algebra-calculus/fig-02.png" caption="Learning rate too small, just right, and too large" />
+{/* output:end */}
+
+<CardGrid
+  min={200}
+  cards={[
+    {icon: '🐢', title: 'Too small (0.001)', text: 'Every step is safe but tiny: after 3,000 epochs the line still has not reached the best fit.', color: '#7c3aed'},
+    {icon: '🎯', title: 'Just right (0.01)', text: 'Loss drops quickly and settles at the same m and c as the closed-form solution.', color: '#16a34a'},
+    {icon: '💥', title: 'Too large (0.03)', text: 'Each step overshoots the minimum by more than the last — the loss explodes within a few dozen epochs.', color: '#dc2626'},
+  ]}
+/>
+
+:::fromnotes[Gradient descent (notes pp. 18 & 57)]
+Your notes capture the idea perfectly — iterate, adjusting $m$ and $c$ with $\partial \text{loss}/\partial m$ and $\partial \text{loss}/\partial c$, and $W_{new} = W_{old} - \eta\,\partial L/\partial W$, with a learning rate that is too high (skips the minimum) or too low (slow). Two corrections:
+
+- p. 18 titles this "**gradient descent boosting**". **Gradient descent** is an *optimisation algorithm* (this section); **gradient boosting** is an *ensemble of decision trees* (5.7). They share the word "gradient" but are different things.
+- p. 57 says the global minimum is "where loss = 0". The global minimum is the **lowest achievable** loss — with noisy data it is above zero (≈1.0 MSE here).
+:::
+
+## 🔁 exp, log, sigmoid and softmax
+
+| Function | Formula | Output | Used for |
+|---|---|---|---|
+| **Exponential** | $e^x$ | $(0, \infty)$ | turns any number into a positive one |
+| **Natural log** | $\ln x$ | $(-\infty, \infty)$ | undoes $e^x$; turns products into sums; log-transforms skewed data |
+| **Sigmoid** | $\sigma(z) = \frac{1}{1 + e^{-z}}$ | $(0, 1)$ | probability for **binary** classification |
+| **Softmax** | $\frac{e^{z_i}}{\sum_j e^{z_j}}$ | probabilities summing to 1 | **multi-class** classification, LLM next-token probabilities |
+| **Log-odds (logit)** | $\ln \frac{p}{1-p}$ | $(-\infty, \infty)$ | what logistic regression models linearly |
+
+```python title="sigmoid_softmax.py" run
+import numpy as np
+
+sigmoid = lambda z: 1 / (1 + np.exp(-z))
+
+# Logistic regression: log-odds are linear in x
+b0, b1 = -3.0, 0.8                          # intercept, coefficient (e.g. per mmol/L of blood sugar)
+for x in (2, 3, 4):
+    log_odds = b0 + b1 * x
+    p = sigmoid(log_odds)
+    print(f"x={x}: log-odds={log_odds:+.2f}  odds={np.exp(log_odds):.3f}  p={p:.3f}")
+print(f"+1 unit of x adds {b1} to the log-odds = multiplies the odds by e^{b1} = {np.exp(b1):.2f}")
+
+# Softmax with the max-subtraction trick (avoids overflow for large scores)
+def softmax(z):
+    z = z - np.max(z)
+    e = np.exp(z)
+    return e / e.sum()
+
+logits = np.array([2.0, 1.0, 0.1])          # raw scores for cat, dog, bird
+print("\nsoftmax:", np.round(softmax(logits), 3), "sum =", softmax(logits).sum())
+print("large logits are safe:", np.round(softmax(np.array([1000.0, 999.0, 998.0])), 3))
+
+# Temperature: dividing logits by T sharpens (T<1) or flattens (T>1) the distribution — as in LLM sampling
+for T in (0.5, 1.0, 2.0):
+    print(f"T={T}: {np.round(softmax(logits / T), 3)}")
+```
+{/* output:start */}
+```output
+x=2: log-odds=-1.40  odds=0.247  p=0.198
+x=3: log-odds=-0.60  odds=0.549  p=0.354
+x=4: log-odds=+0.20  odds=1.221  p=0.550
++1 unit of x adds 0.8 to the log-odds = multiplies the odds by e^0.8 = 2.23
+
+softmax: [0.659 0.242 0.099] sum = 1.0
+large logits are safe: [0.665 0.245 0.09 ]
+T=0.5: [0.864 0.117 0.019]
+T=1.0: [0.659 0.242 0.099]
+T=2.0: [0.502 0.304 0.194]
+```
+{/* output:end */}
+
+:::fromnotes[Odds and log-odds (notes p. 20)]
+Your derivation $p = \frac{e^y}{1+e^y}$, odds $= \frac{p}{1-p}$ and $\ln\frac{p}{1-p} = mx + c$ is correct. Two fixes in the diabetes example:
+
+- A probability of **0.20 is 20%**, not 0.20%; and $1 - 0.20 = 0.80$ is **80%**, not 0.8%.
+- "1 unit increase in x → log of odds increased by m **times**" — it is **increased by m** (added), which means the **odds are multiplied by $e^m$** (shown in the output above: +0.8 log-odds = odds × 2.23).
+:::
+
+:::lab
+1. In `gradient_descent.py`, try `lr = 0.02` and `lr = 0.027`. Where exactly does training start to diverge?
+2. Standardise `x` (`(x - x.mean()) / x.std()`) and re-run all three learning rates. Why does scaling make gradient descent so much easier? (Preview of 4.5.)
+3. Add a third feature to `normal_equation.py` that is exactly `2 * area`. What happens to `np.linalg.inv`?
+:::
+
+## ✅ Recap
+
+:::recap
+- Data are **tensors**: scalar → vector → matrix → higher ranks. Always check `.shape`.
+- The **dot product** is a weighted sum — a linear model or a neuron. **Norms** measure length; **cosine similarity** compares direction (embeddings).
+- **Matrix multiplication** `X @ W + b` computes predictions for a whole batch; inner dimensions must match. `*` is element-wise.
+- Linear regression has a closed form $\mathbf{w} = (X^TX)^{-1}X^T\mathbf{y}$; singular when features are collinear.
+- **Eigenvectors** of the covariance matrix = principal components; **eigenvalues** = variance explained.
+- **Derivative** = slope; **gradient** = vector of partial derivatives; **chain rule** → backpropagation.
+- **Gradient descent**: $w \leftarrow w - \eta\,\nabla L$; learning rate too small = slow, too large = divergence.
+- **Sigmoid** → binary probability, **softmax** → class probabilities (temperature controls sharpness), **log-odds** are linear in logistic regression.
+:::
+
+<Quiz
+  questions={[
+    {q: 'X has shape (64, 784) and W has shape (784, 10). What is the shape of X @ W?', options: ['(784, 784)', '(64, 10)', '(10, 64)', 'error'], answer: 1, explain: '(64×784) @ (784×10) → (64×10): 64 samples, 10 outputs each.'},
+    {q: 'Two embedding vectors point in exactly the same direction but one is twice as long. Their cosine similarity is…', options: ['0', '0.5', '1', '2'], answer: 2, explain: 'Cosine similarity depends only on the angle, which is 0°, so cos = 1.'},
+    {q: 'What does an eigenvalue of the covariance matrix represent in PCA?', options: ['The direction of a component', 'The variance along that component', 'The number of features', 'The mean'], answer: 1, explain: 'Eigenvectors give directions; eigenvalues give the variance captured along them.'},
+    {q: 'The derivative of the sigmoid σ(x) is…', options: ['σ(x)²', '1 − σ(x)', 'σ(x)(1 − σ(x))', 'e^x'], answer: 2, explain: 'σ\'(x) = σ(x)(1 − σ(x)), with a maximum of 0.25 at x = 0.'},
+    {q: 'Gradient descent\'s loss grows larger every epoch. The most likely cause is…', options: ['Learning rate too small', 'Learning rate too large', 'Too much data', 'Too few features'], answer: 1, explain: 'Steps overshoot the minimum and the error compounds — reduce the learning rate (and scale features).'},
+    {q: 'In logistic regression, a coefficient of 0.7 means one more unit of x…', options: ['adds 0.7 to the probability', 'multiplies the probability by 0.7', 'adds 0.7 to the log-odds (odds × e^0.7)', 'has no interpretation'], answer: 2, explain: 'Coefficients act linearly on the log-odds; on the odds scale they are multiplicative (e^0.7 ≈ 2.01).'},
+  ]}
+/>

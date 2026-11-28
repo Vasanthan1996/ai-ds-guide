@@ -1,0 +1,286 @@
+---
+title: "SQL for Data Science & Python"
+sidebar_label: "2.12 · SQL for Data Science"
+hide_title: true
+part: 2
+module: "2.12"
+level: Advanced
+time: "100 min"
+sources: [pg, extra]
+description: "Build ML-ready feature tables (RFM, cohorts) in T-SQL, connect Python to SQL Server with pyodbc and SQLAlchemy, load results into pandas safely, write predictions back — plus the classic SQL interview problems."
+goals:
+  - 'Engineer **customer features** (RFM, tenure, category mix) directly in SQL'
+  - 'Connect Python to SQL Server with **pyodbc / SQLAlchemy** and read into **pandas**'
+  - 'Use **parameters** (never string formatting) to avoid **SQL injection**'
+  - 'Write model scores back with **to_sql** and decide what to do in SQL vs Python'
+  - 'Solve the **classic SQL interview problems**'
+---
+
+## 🧭 SQL ↔ Python: who does what?
+
+<Flow
+  title="🔁 The analytics workflow"
+  steps={[
+    {icon: '🗄️', title: 'SQL Server', text: 'filter, join, aggregate', detail: 'Do heavy filtering, joins and aggregations where the data lives — the database is built for it and only the small result travels over the network.'},
+    {icon: '🐍', title: 'pandas', text: 'read_sql', detail: 'Pull the feature table into a DataFrame with pd.read_sql and a parameterised query.'},
+    {icon: '🤖', title: 'Model', text: 'scikit-learn', detail: 'Train / score in Python (Parts 4–5).'},
+    {icon: '💾', title: 'Write back', text: 'to_sql', detail: 'Store predictions in a table (e.g. ml.ChurnScores) so reports and apps can use them.'},
+    {icon: '📊', title: 'Consume', text: 'Power BI / apps', detail: 'Dashboards and applications join scores with business data in SQL.'},
+  ]}
+/>
+
+| Do it in SQL | Do it in Python |
+|---|---|
+| Filtering, joins, group-by aggregates over large tables | Statistical modelling, ML, complex reshaping |
+| Window features (recency, running totals, lags) | Feature transforms (scaling, encoding, text features) |
+| Anything that reduces rows before transfer | Visualisation, experimentation, notebooks |
+
+## 🧱 Building a customer feature table (RFM)
+
+**RFM** — **R**ecency (days since last purchase), **F**requency (number of orders) and **M**onetary value (total spend) — is the classic starting point for churn and segmentation models.
+
+```sql title="rfm_features.sql" run
+DECLARE @AsOf DATE = '2025-07-01';                         -- the "today" of the snapshot
+
+WITH valid_orders AS (
+    SELECT o.OrderID, o.CustomerID, o.OrderDate,
+           SUM(oi.Quantity * oi.UnitPrice * (1 - oi.Discount)) AS OrderValue
+    FROM dbo.Orders o
+    JOIN dbo.OrderItems oi ON oi.OrderID = o.OrderID
+    WHERE o.Status NOT IN ('Cancelled', 'Returned')
+    GROUP BY o.OrderID, o.CustomerID, o.OrderDate
+),
+rfm AS (
+    SELECT CustomerID,
+           DATEDIFF(day, MAX(OrderDate), @AsOf)                 AS RecencyDays,
+           COUNT(*)                                             AS Frequency,
+           CAST(SUM(OrderValue) AS DECIMAL(12, 2))              AS Monetary,
+           CAST(AVG(OrderValue) AS DECIMAL(12, 2))              AS AvgOrderValue
+    FROM valid_orders
+    GROUP BY CustomerID
+)
+SELECT c.CustomerID,
+       c.Segment,
+       DATEDIFF(day, c.JoinDate, @AsOf)                         AS TenureDays,
+       ISNULL(r.RecencyDays, DATEDIFF(day, c.JoinDate, @AsOf))  AS RecencyDays,   -- never ordered → since joining
+       ISNULL(r.Frequency, 0)                                   AS Frequency,
+       ISNULL(r.Monetary, 0)                                    AS Monetary,
+       ISNULL(r.AvgOrderValue, 0)                               AS AvgOrderValue,
+       NTILE(3) OVER (ORDER BY ISNULL(r.Monetary, 0) DESC, c.CustomerID) AS ValueTier,  -- 1 = top third
+       CASE WHEN c.Email LIKE '%@mail.com' THEN 1 ELSE 0 END    AS PersonalEmail
+FROM dbo.Customers c
+LEFT JOIN rfm r ON r.CustomerID = c.CustomerID
+ORDER BY Monetary DESC;
+```
+{/* output:start */}
+<SqlResult data={{"sets": [{"columns": ["CustomerID", "Segment", "TenureDays", "RecencyDays", "Frequency", "Monetary", "AvgOrderValue", "ValueTier", "PersonalEmail"], "rows": [["5", "Corporate", "543", "30", "2", "313667.15", "156833.58", "1", "0"], ["2", "Corporate", "852", "83", "2", "216898.00", "108449.00", "1", "0"], ["1", "Consumer", "898", "3", "3", "97695.10", "32565.03", "1", "1"], ["3", "Small Business", "773", "12", "2", "8122.00", "4061.00", "2", "0"], ["7", "Consumer", "336", "47", "1", "1599.00", "1599.00", "2", "1"], ["4", "Consumer", "690", "690", "0", "0.00", "0.00", "2", "0"], ["6", "Consumer", "499", "499", "0", "0.00", "0.00", "3", "1"], ["8", "Small Business", "170", "170", "0", "0.00", "0.00", "3", "0"]], "total": 8}], "messages": ["(8 rows affected)"]}} />
+{/* output:end */}
+
+:::tip[Snapshot dates prevent leakage]
+Always compute features **as of a fixed date** (`@AsOf`) and build the label from what happens **after** it (e.g., "ordered again within 90 days"). Using `GETDATE()` or future data in features is **data leakage** — the model looks great in testing and fails in production (Part 4.10).
+:::
+
+### Category mix features with conditional aggregation
+
+```sql title="category_mix.sql" run
+SELECT o.CustomerID,
+       CAST(100.0 * SUM(CASE WHEN p.Category = 'Electronics' THEN oi.Quantity ELSE 0 END)
+            / SUM(oi.Quantity) AS DECIMAL(5, 1)) AS PctElectronicsUnits,
+       CAST(100.0 * SUM(CASE WHEN p.Category = 'Furniture'   THEN oi.Quantity ELSE 0 END)
+            / SUM(oi.Quantity) AS DECIMAL(5, 1)) AS PctFurnitureUnits,
+       COUNT(DISTINCT p.Category)                AS CategoriesBought,
+       MAX(oi.Discount)                          AS MaxDiscountUsed
+FROM dbo.Orders o
+JOIN dbo.OrderItems oi ON oi.OrderID = o.OrderID
+JOIN dbo.Products p ON p.ProductID = oi.ProductID
+GROUP BY o.CustomerID
+ORDER BY o.CustomerID;
+```
+{/* output:start */}
+<SqlResult data={{"sets": [{"columns": ["CustomerID", "PctElectronicsUnits", "PctFurnitureUnits", "CategoriesBought", "MaxDiscountUsed"], "rows": [["1", "60.0", "0.0", "2", "0.05"], ["2", "50.0", "50.0", "2", "0.10"], ["3", "15.8", "0.0", "2", "0.05"], ["4", "0.0", "100.0", "1", "0.00"], ["5", "54.5", "45.5", "2", "0.08"], ["6", "100.0", "0.0", "1", "0.00"], ["7", "33.3", "0.0", "2", "0.00"]], "total": 7}], "messages": ["(7 rows affected)"]}} />
+{/* output:end */}
+
+## 🐍 Connecting Python to SQL Server
+
+```bash title="install"
+pip install pyodbc sqlalchemy pandas
+# plus Microsoft's "ODBC Driver 18 for SQL Server" (installer on Windows; apt/brew packages on Linux/macOS)
+```
+
+```python title="connect.py"
+import os
+import pandas as pd
+from sqlalchemy import create_engine, text
+from sqlalchemy.engine import URL
+
+# Windows authentication (trusted connection) to a local server
+url = URL.create(
+    "mssql+pyodbc",
+    host="localhost",
+    database="RetailDB",
+    query={
+        "driver": "ODBC Driver 18 for SQL Server",
+        "trusted_connection": "yes",
+        "TrustServerCertificate": "yes",     # local dev only
+    },
+)
+# SQL authentication instead: URL.create("mssql+pyodbc", username=os.getenv("DB_USER"),
+#                                         password=os.getenv("DB_PASSWORD"), host=..., database=..., query={...})
+engine = create_engine(url)
+
+# ✅ Parameterised query — values are sent separately from the SQL text
+query = text("""
+    SELECT o.OrderID, o.OrderDate, c.FullName, c.Segment
+    FROM dbo.Orders o
+    JOIN dbo.Customers c ON c.CustomerID = o.CustomerID
+    WHERE o.OrderDate >= :from_date AND c.Segment = :segment
+""")
+df = pd.read_sql(query, engine, params={"from_date": "2025-01-01", "segment": "Corporate"},
+                 parse_dates=["OrderDate"])
+print(df.head())
+```
+
+:::danger[SQL injection]
+Never build SQL with f-strings from user input: `f"... WHERE FullName = '{name}'"`. A "name" like `x'; DROP TABLE dbo.Orders; --` would run as code. Use **parameters** (`:name` with SQLAlchemy `text()`, `?` with pyodbc) — the driver sends values separately so they can never become SQL.
+:::
+
+```python title="large_extracts_and_write_back.py"
+# Stream a big extract in chunks instead of loading everything at once
+for chunk in pd.read_sql(text("SELECT * FROM dbo.OrderItems"), engine, chunksize=50_000):
+    process(chunk)                       # e.g. aggregate, write to Parquet
+
+# Write model scores back to SQL Server
+scores = pd.DataFrame({"CustomerID": [1, 2, 3], "ChurnProbability": [0.12, 0.08, 0.61],
+                       "ScoredAt": pd.Timestamp("2025-07-01")})
+scores.to_sql("ChurnScores", engine, schema="dbo", if_exists="append", index=False,
+              chunksize=1000)            # creates the table on first run
+```
+
+:::tip[Faster bulk inserts]
+For large `to_sql` writes with pyodbc, create the engine with `create_engine(url, fast_executemany=True)` — it batches rows and can be dramatically faster. For very large loads, use `bcp` / BULK INSERT or SSIS.
+:::
+
+## 🎤 Classic SQL interview problems
+
+### 1 · Second-highest salary
+
+```sql title="second_highest.sql" run
+WITH ranked AS (
+    SELECT FullName, Salary, DENSE_RANK() OVER (ORDER BY Salary DESC) AS rnk
+    FROM dbo.Employees
+)
+SELECT FullName, Salary FROM ranked WHERE rnk = 2;
+-- Classic alternative: SELECT MAX(Salary) FROM dbo.Employees WHERE Salary < (SELECT MAX(Salary) FROM dbo.Employees);
+```
+{/* output:start */}
+<SqlResult data={{"sets": [{"columns": ["FullName", "Salary"], "rows": [["Arjun Mehta", "180000.00"]], "total": 1}], "messages": ["(1 row affected)"]}} />
+{/* output:end */}
+
+### 2 · Find duplicates
+
+```sql title="duplicates.sql" run
+SELECT City, COUNT(*) AS Customers
+FROM dbo.Customers
+WHERE City IS NOT NULL
+GROUP BY City
+HAVING COUNT(*) > 1
+ORDER BY Customers DESC, City;
+```
+{/* output:start */}
+<SqlResult data={{"sets": [{"columns": ["City", "Customers"], "rows": [["Bengaluru", "2"], ["Chennai", "2"]], "total": 2}], "messages": ["(2 rows affected)"]}} />
+{/* output:end */}
+
+### 3 · Customers who bought product A but never product B
+
+```sql title="bought_a_not_b.sql" run
+SELECT DISTINCT c.FullName
+FROM dbo.Customers c
+JOIN dbo.Orders o ON o.CustomerID = c.CustomerID
+JOIN dbo.OrderItems oi ON oi.OrderID = o.OrderID
+WHERE oi.ProductID = 1                                  -- bought the laptop…
+  AND NOT EXISTS (                                      -- …but never the mouse
+      SELECT 1
+      FROM dbo.Orders o2
+      JOIN dbo.OrderItems oi2 ON oi2.OrderID = o2.OrderID
+      WHERE o2.CustomerID = c.CustomerID AND oi2.ProductID = 2
+  );
+```
+{/* output:start */}
+<SqlResult data={{"sets": [{"columns": ["FullName"], "rows": [["Fatima Sheikh"]], "total": 1}], "messages": ["(1 row affected)"]}} />
+{/* output:end */}
+
+### 4 · Each employee's salary vs their manager's
+
+```sql title="vs_manager.sql" run
+SELECT e.FullName, e.Salary, m.FullName AS Manager, m.Salary AS ManagerSalary,
+       CAST(e.Salary * 100.0 / m.Salary AS DECIMAL(5, 1)) AS PctOfManager
+FROM dbo.Employees e
+JOIN dbo.Employees m ON m.EmpID = e.ManagerID
+ORDER BY PctOfManager DESC;
+```
+{/* output:start */}
+<SqlResult data={{"sets": [{"columns": ["FullName", "Salary", "Manager", "ManagerSalary", "PctOfManager"], "rows": [["Arjun Mehta", "180000.00", "Lakshmi Narayanan", "250000.00", "72.0"], ["Priya Sharma", "120000.00", "Arjun Mehta", "180000.00", "66.7"], ["Sneha Iyer", "140000.00", "Lakshmi Narayanan", "250000.00", "56.0"], ["Mohammed Irfan", "135000.00", "Lakshmi Narayanan", "250000.00", "54.0"], ["Divya Nair", "68000.00", "Sneha Iyer", "140000.00", "48.6"], ["Karthik Raja", "85000.00", "Arjun Mehta", "180000.00", "47.2"], ["Rahul Verma", "65000.00", "Sneha Iyer", "140000.00", "46.4"], ["Anitha Kumar", "95000.00", "Lakshmi Narayanan", "250000.00", "38.0"], ["Vikram Singh", "25000.00", "Lakshmi Narayanan", "250000.00", "10.0"]], "total": 9}], "messages": ["(9 rows affected)"]}} />
+{/* output:end */}
+
+### 5 · First and latest order per customer, in one pass
+
+```sql title="first_last.sql" run
+SELECT DISTINCT
+       c.FullName,
+       FIRST_VALUE(o.OrderID) OVER (PARTITION BY o.CustomerID ORDER BY o.OrderDate)            AS FirstOrder,
+       LAST_VALUE(o.OrderID)  OVER (PARTITION BY o.CustomerID ORDER BY o.OrderDate
+                                    ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING) AS LatestOrder
+FROM dbo.Orders o
+JOIN dbo.Customers c ON c.CustomerID = o.CustomerID
+ORDER BY c.FullName;
+```
+{/* output:start */}
+<SqlResult data={{"sets": [{"columns": ["FullName", "FirstOrder", "LatestOrder"], "rows": [["Asha Reddy", "1001", "1012"], ["Fatima Sheikh", "1005", "1010"], ["John Mathew", "1006", "1006"], ["Kavya Menon", "1009", "1009"], ["Meena Krishnan", "1004", "1011"], ["Ravi Shankar", "1002", "1007"], ["Suresh Babu", "1008", "1008"]], "total": 7}], "messages": ["(7 rows affected)"]}} />
+{/* output:end */}
+
+### 6 · Cumulative share of revenue (Pareto / 80-20)
+
+```sql title="pareto.sql" run
+WITH product_rev AS (
+    SELECT p.ProductName, SUM(oi.Quantity * oi.UnitPrice * (1 - oi.Discount)) AS Revenue
+    FROM dbo.OrderItems oi
+    JOIN dbo.Products p ON p.ProductID = oi.ProductID
+    GROUP BY p.ProductName
+)
+SELECT ProductName,
+       CAST(Revenue AS DECIMAL(12, 2)) AS Revenue,
+       CAST(100.0 * SUM(Revenue) OVER (ORDER BY Revenue DESC ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW)
+            / SUM(Revenue) OVER () AS DECIMAL(5, 1)) AS CumulativePct
+FROM product_rev
+ORDER BY Revenue DESC;
+```
+{/* output:start */}
+<SqlResult data={{"sets": [{"columns": ["ProductName", "Revenue", "CumulativePct"], "rows": [["Laptop Pro 14", "396720.00", "59.9"], ["Ergonomic Chair", "102300.00", "75.3"], ["Standing Desk", "88000.00", "88.6"], ["Noise-Cancelling Headphones", "60743.25", "97.8"], ["Notebook Pack (5)", "7525.00", "98.9"], ["Wireless Mouse", "7192.00", "100.0"]], "total": 6}], "messages": ["(6 rows affected)"]}} />
+{/* output:end */}
+
+The laptop alone brings ~60% of revenue — a typical Pareto pattern that drives inventory and marketing decisions.
+
+:::interview[How would you speed up a slow feature-extraction query?]
+Check the execution plan; make predicates SARGable; filter and aggregate early (CTEs/temp tables); select only needed columns; add a covering or columnstore index for the access pattern; and compute features incrementally (only new days) instead of re-scanning history every run.
+:::
+
+## ✅ Recap
+
+:::recap
+- Push **filtering, joins and aggregation** to SQL Server; do modelling in Python.
+- Build features **as of a snapshot date**: RFM (recency, frequency, monetary), tenure, category mix, flags.
+- Connect with **SQLAlchemy + pyodbc** (`mssql+pyodbc`, ODBC Driver 18); read with `pd.read_sql(text(...), engine, params=...)`.
+- **Always parameterise** — never format user input into SQL.
+- Stream big extracts with `chunksize`; write predictions with `to_sql` (`fast_executemany=True`).
+- Interview staples: Nth highest (DENSE_RANK), duplicates (GROUP BY/HAVING), anti-joins (NOT EXISTS), self-joins, FIRST/LAST_VALUE, cumulative shares.
+:::
+
+<Quiz
+  questions={[
+    {q: 'Why compute features "as of" a fixed snapshot date?', options: ['It is faster', 'To avoid using future information (data leakage)', 'SQL Server requires it', 'To reduce storage'], answer: 1, explain: 'Features must only use information available at prediction time.'},
+    {q: 'Which is the safe way to pass a user-supplied city into a query?', options: ["f\"WHERE City = '{city}'\"", 'Parameters: text("WHERE City = :city") with params={"city": city}', 'String concatenation', 'Upper-case it first'], answer: 1, explain: 'Parameters keep data separate from SQL code, preventing injection.'},
+    {q: 'Best function for "second highest salary" when salaries can tie?', options: ['ROW_NUMBER', 'DENSE_RANK', 'NTILE', 'COUNT'], answer: 1, explain: 'DENSE_RANK gives tied salaries the same rank without gaps.'},
+    {q: 'You need 30 million rows in pandas. What helps?', options: ['SELECT * without filters', 'Aggregate in SQL first and/or read with chunksize', 'Use FLOAT everywhere', 'Disable indexes'], answer: 1, explain: 'Reduce rows in the database and stream what remains in chunks.'},
+    {q: 'Which pandas method writes a DataFrame to a SQL Server table?', options: ['df.to_csv', 'df.to_sql', 'pd.read_sql', 'df.merge'], answer: 1, explain: 'to_sql(name, engine, schema=..., if_exists="append") writes rows to a table.'},
+  ]}
+/>

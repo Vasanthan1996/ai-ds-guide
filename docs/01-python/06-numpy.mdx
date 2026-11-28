@@ -1,0 +1,531 @@
+---
+title: "NumPy for Numerical Computing"
+sidebar_label: "1.6 · NumPy"
+hide_title: true
+part: 1
+module: "1.6"
+level: Intermediate
+time: "120 min"
+sources: [notes, pg, extra]
+description: "Fast n-dimensional arrays: creation, dtypes, indexing, reshaping, axes, broadcasting, vectorized maths, linear algebra and images as arrays — the engine under pandas, scikit-learn and deep learning."
+goals:
+  - 'Explain **why NumPy is fast** (vectorization) and measure it'
+  - 'Create arrays and inspect **shape, ndim, dtype**'
+  - 'Use **indexing, slicing, boolean masks** and **fancy indexing**'
+  - '**Reshape** data (e.g. MNIST `(60000, 28, 28)` → `(60000, 784)`)'
+  - 'Reason about **`axis`** and **broadcasting** rules'
+  - 'Implement **sigmoid, softmax, MSE and a line fit** with vectorized maths'
+  - 'Treat **images as arrays** and normalise pixel values'
+---
+
+## ⚡ Why NumPy?
+
+Python lists are flexible but slow for maths: each element is a full Python object scattered in memory. A **NumPy array** stores numbers of **one type** in one **contiguous block**, and operations run in optimised C code over the whole array at once — this is called **vectorization**.
+
+:::analogy[Bus vs auto-rickshaws]
+Adding two Python lists element by element is like sending 1,000,000 auto-rickshaws one by one. A NumPy operation is a single bus carrying everyone at once — same journey, a tiny fraction of the overhead.
+:::
+
+```python title="speed_test.py" run
+import time
+import numpy as np
+
+n = 1_000_000
+a_list, b_list = list(range(n)), list(range(n))
+a_arr, b_arr = np.arange(n), np.arange(n)
+
+t0 = time.perf_counter()
+c_list = [x + y for x, y in zip(a_list, b_list)]      # Python loop
+t1 = time.perf_counter()
+c_arr = a_arr + b_arr                                 # one vectorized operation
+t2 = time.perf_counter()
+
+print(f"Python loop : {(t1 - t0) * 1000:7.1f} ms")
+print(f"NumPy       : {(t2 - t1) * 1000:7.1f} ms")
+print(f"speed-up    : ~{(t1 - t0) / (t2 - t1):.0f}x  (same result: {c_list[-1] == c_arr[-1]})")
+```
+{/* output:start */}
+```output
+Python loop :    49.1 ms
+NumPy       :     4.2 ms
+speed-up    : ~12x  (same result: True)
+```
+{/* output:end */}
+
+## 🧱 Creating arrays
+
+```python title="creating.py" run
+import numpy as np
+
+a = np.array([1, 2, 3])                     # from a list
+m = np.array([[1, 2, 3], [4, 5, 6]])        # 2-D (matrix)
+print(np.zeros((2, 3)))                     # all zeros
+print(np.ones(3, dtype=int))                # all ones
+print(np.full((2, 2), 7))                   # constant value
+print(np.arange(0, 10, 2))                  # like range(): start, stop, step
+print(np.linspace(0, 1, 5))                 # 5 evenly spaced points INCLUDING both ends
+print(np.eye(3, dtype=int))                 # identity matrix
+
+rng = np.random.default_rng(seed=42)        # modern, reproducible random generator
+print(rng.integers(1, 7, size=5))           # dice rolls
+print(rng.normal(loc=0, scale=1, size=3).round(3))
+```
+{/* output:start */}
+```output
+[[0. 0. 0.]
+ [0. 0. 0.]]
+[1 1 1]
+[[7 7]
+ [7 7]]
+[0 2 4 6 8]
+[0.   0.25 0.5  0.75 1.  ]
+[[1 0 0]
+ [0 1 0]
+ [0 0 1]]
+[1 5 4 3 3]
+[ 0.941 -1.951 -1.302]
+```
+{/* output:end */}
+
+### Anatomy of an array
+
+```python title="attributes.py" run
+import numpy as np
+
+x = np.arange(24, dtype=np.float32).reshape(2, 3, 4)
+print("ndim    :", x.ndim)          # number of dimensions (axes)
+print("shape   :", x.shape)         # size along each axis
+print("size    :", x.size)          # total elements
+print("dtype   :", x.dtype)         # element type
+print("itemsize:", x.itemsize, "bytes per element →", x.nbytes, "bytes total")
+```
+{/* output:start */}
+```output
+ndim    : 3
+shape   : (2, 3, 4)
+size    : 24
+dtype   : float32
+itemsize: 4 bytes per element → 96 bytes total
+```
+{/* output:end */}
+
+```text title="how to picture shapes"
+shape (4,)        →  a vector             [■ ■ ■ ■]
+shape (2, 4)      →  a matrix: 2 rows × 4 columns
+shape (2, 3, 4)   →  2 "pages", each 3 rows × 4 columns
+shape (N, 28, 28) →  N grayscale images of 28×28 pixels   (MNIST)
+shape (N, 32, 32, 3) → N colour images, 3 channels (RGB)  (CIFAR-10)
+```
+
+### dtypes matter
+
+| dtype | Bytes | Typical use |
+|---|---|---|
+| `int64` / `int32` | 8 / 4 | counts, IDs, labels |
+| `float64` | 8 | default for scientific computing |
+| `float32` | 4 | **deep learning** (half the memory, GPUs prefer it) |
+| `uint8` | 1 | raw image pixels 0–255 |
+| `bool` | 1 | masks |
+
+```python title="dtypes.py" run
+import numpy as np
+
+pixels = np.array([0, 128, 255], dtype=np.uint8)
+print(pixels.dtype, pixels + 1)                       # uint8 wraps around at 256!
+as_float = pixels.astype("float32") / 255             # convert, then normalise
+print(as_float.dtype, as_float)
+```
+{/* output:start */}
+```output
+uint8 [  1 129   0]
+float32 [0.        0.5019608 1.       ]
+```
+{/* output:end */}
+
+:::fromnotes[Preprocessing MNIST (notes p. 51)]
+Your notes convert the images with `x_train.astype('float32')` and then divide by 255 — exactly right. ✏️ **Why the order matters:** raw pixels are `uint8`, which can only hold 0–255 and **wraps around** on overflow (255 + 1 = 0, as shown above). Convert to `float32` *first*, then scale to 0–1.
+:::
+
+## 🎯 Indexing, slicing and masks
+
+```python title="indexing.py" run
+import numpy as np
+
+m = np.array([[10, 11, 12, 13],
+              [20, 21, 22, 23],
+              [30, 31, 32, 33]])
+
+print(m[1, 2])          # row 1, column 2 → 22
+print(m[0])             # first row
+print(m[:, 1])          # second column (all rows)
+print(m[:2, 1:3])       # rows 0-1, columns 1-2
+print(m[-1, ::-1])      # last row reversed
+```
+{/* output:start */}
+```output
+22
+[10 11 12 13]
+[11 21 31]
+[[11 12]
+ [21 22]]
+[33 32 31 30]
+```
+{/* output:end */}
+
+**Boolean masking** — select by a condition. This is how you filter data in NumPy *and* pandas:
+
+```python title="masks.py" run
+import numpy as np
+
+scores = np.array([45, 82, 67, 91, 38, 74])
+mask = scores >= 60
+print(mask)
+print(scores[mask])                                  # keep passing scores
+print(scores[(scores >= 60) & (scores < 80)])        # & = and, | = or  (use brackets!)
+print(np.where(scores >= 60, "pass", "fail"))        # vectorized if/else
+print(np.clip(scores, 50, 90))                       # cap values into a range
+print(scores[[0, 3, 5]])                             # fancy indexing with a list of positions
+```
+{/* output:start */}
+```output
+[False  True  True  True False  True]
+[82 67 91 74]
+[67 74]
+['fail' 'pass' 'pass' 'pass' 'fail' 'pass']
+[50 82 67 90 50 74]
+[45 91 74]
+```
+{/* output:end */}
+
+:::mistake[`and` / `or` with arrays]
+`(scores > 60) and (scores < 80)` raises *"The truth value of an array … is ambiguous"*. Use the element-wise operators **`&`, `|`, `~`** and wrap each condition in parentheses.
+:::
+
+## 🔄 Reshaping
+
+```python title="reshape.py" run
+import numpy as np
+
+a = np.arange(12)
+print(a.reshape(3, 4))
+print(a.reshape(2, -1).shape)        # -1 = "work it out for me" → (2, 6)
+print(a.reshape(3, 4).T.shape)       # transpose swaps axes → (4, 3)
+
+images = np.zeros((60000, 28, 28), dtype=np.uint8)       # MNIST-shaped data
+flat = images.reshape(len(images), -1)                    # flatten each image
+print(images.shape, "→", flat.shape)
+
+v = np.array([1, 2, 3])
+print(v[:, np.newaxis].shape, v[np.newaxis, :].shape)    # column vs row vector
+print(np.expand_dims(v, axis=0).shape)                    # add a batch dimension
+```
+{/* output:start */}
+```output
+[[ 0  1  2  3]
+ [ 4  5  6  7]
+ [ 8  9 10 11]]
+(2, 6)
+(4, 3)
+(60000, 28, 28) → (60000, 784)
+(3, 1) (1, 3)
+(1, 3)
+```
+{/* output:end */}
+
+:::fromnotes[Flattening 28×28 images (notes p. 51)]
+Your notes write `x_train.reshape(60000, 28*28)` → shape `(60000, 784)`. ✏️ Prefer `x_train.reshape(len(x_train), -1)`: it works for **any** number of images (train, test or a single batch) without hard-coding 60000.
+:::
+
+## 🧭 Understanding `axis`
+
+`axis` tells an aggregation **which dimension to collapse**. It confuses everyone at first — play with it:
+
+<AxisDemo />
+
+```python title="axis.py" run
+import numpy as np
+
+arr = np.array([[1, 2, 3, 4],
+                [5, 6, 7, 8],
+                [9, 10, 11, 12]])
+print("sum all     :", arr.sum())
+print("axis=0 (↓)  :", arr.sum(axis=0))       # one value per column
+print("axis=1 (→)  :", arr.sum(axis=1))       # one value per row
+print("mean per col:", arr.mean(axis=0))
+print("max per row :", arr.max(axis=1))
+print("argmax row  :", arr.argmax(axis=1))   # POSITION of the max in each row
+print("cumsum      :", np.cumsum([1, 2, 3, 4]))
+```
+{/* output:start */}
+```output
+sum all     : 78
+axis=0 (↓)  : [15 18 21 24]
+axis=1 (→)  : [10 26 42]
+mean per col: [5. 6. 7. 8.]
+max per row : [ 4  8 12]
+argmax row  : [3 3 3]
+cumsum      : [ 1  3  6 10]
+```
+{/* output:end */}
+
+:::usecase[`argmax` turns probabilities into a prediction]
+A classifier outputs one probability per class, e.g. `[0.02, 0.91, 0.07]`. `np.argmax(probs, axis=1)` returns the index of the most likely class for every sample — exactly what your notes do after `model.predict()` on MNIST (p. 56).
+:::
+
+## 📡 Broadcasting
+
+**Broadcasting** lets NumPy combine arrays of different shapes without copying data. Rule: compare shapes **from the right**; two dimensions are compatible if they are **equal** or one of them is **1**.
+
+<BroadcastingDemo />
+
+```python title="broadcasting.py" run
+import numpy as np
+
+a = np.array([[1], [2], [3]])          # shape (3, 1)
+b = np.array([10, 20, 30, 40])         # shape (4,) → treated as (1, 4)
+print((a + b).shape)
+print(a + b)
+print(np.array([1, 2, 3]) * 10)        # a scalar broadcasts to every element
+```
+{/* output:start */}
+```output
+(3, 4)
+[[11 21 31 41]
+ [12 22 32 42]
+ [13 23 33 43]]
+[10 20 30]
+```
+{/* output:end */}
+
+The most common use in ML — **standardising every column** of a dataset in one line:
+
+```python title="standardise.py" run
+import numpy as np
+
+rng = np.random.default_rng(0)
+X = rng.normal(loc=[50, 5000], scale=[10, 800], size=(1000, 2))   # age-like & salary-like columns
+
+mean = X.mean(axis=0)            # shape (2,)
+std = X.std(axis=0)              # shape (2,)
+Z = (X - mean) / std             # (1000, 2) op (2,) → broadcasting!
+
+print("before:", mean.round(1), std.round(1))
+print("after :", Z.mean(axis=0).round(6), Z.std(axis=0).round(6))
+```
+{/* output:start */}
+```output
+before: [  49.7 4979.1] [ 10.2 784.6]
+after : [-0. -0.] [1. 1.]
+```
+{/* output:end */}
+
+:::fromnotes[z-score (notes p. 3)]
+Your formula **z = (x − μ) / σ** is exactly the line `Z = (X - mean) / std` above — broadcasting applies it to every value of every column at once. After the transform each column has mean ≈ 0 and standard deviation 1 (Part 4 covers when to use it).
+:::
+
+## 🧮 Vectorized maths for ML
+
+```python title="ml_functions.py" run
+import numpy as np
+
+def sigmoid(z):
+    return 1 / (1 + np.exp(-z))
+
+def relu(z):
+    return np.maximum(0, z)
+
+def softmax(z):
+    e = np.exp(z - z.max(axis=-1, keepdims=True))   # subtract max for numerical stability
+    return e / e.sum(axis=-1, keepdims=True)
+
+def mse(y_true, y_pred):
+    return np.mean((y_true - y_pred) ** 2)
+
+z = np.array([-2.0, 0.0, 3.0])
+print("sigmoid:", sigmoid(z).round(3))
+print("relu   :", relu(z))
+probs = softmax(np.array([[2.0, 1.0, 0.1]]))
+print("softmax:", probs.round(3), "sum =", probs.sum())
+print("mse    :", mse(np.array([3.0, 5.0]), np.array([2.5, 5.5])))
+```
+{/* output:start */}
+```output
+sigmoid: [0.119 0.5   0.953]
+relu   : [0. 0. 3.]
+softmax: [[0.659 0.242 0.099]] sum = 1.0
+mse    : 0.25
+```
+{/* output:end */}
+
+## 📐 Linear algebra
+
+```python title="linalg.py" run
+import numpy as np
+
+A = np.array([[2, 1], [1, 3]])
+v = np.array([1, 2])
+print("A @ v   :", A @ v)                     # matrix–vector product
+print("v · v   :", np.dot(v, v))              # dot product
+print("det(A)  :", round(np.linalg.det(A), 3))
+print("inv(A)  :\n", np.linalg.inv(A).round(3))
+vals, vecs = np.linalg.eig(A)                 # eigen-decomposition → used by PCA (Part 4)
+print("eigvals :", vals.round(3))
+print("solve   :", np.linalg.solve(A, np.array([5, 10])))   # solve A x = b
+```
+{/* output:start */}
+```output
+A @ v   : [4 7]
+v · v   : 5
+det(A)  : 5.0
+inv(A)  :
+ [[ 0.6 -0.2]
+ [-0.2  0.4]]
+eigvals : [1.382+0.j 3.618+0.j]
+solve   : [1. 3.]
+```
+{/* output:end */}
+
+| Operation | Shapes | Result shape |
+|---|---|---|
+| `A @ B` (matrix multiply) | `(m, n) @ (n, p)` | `(m, p)` — inner dimensions must match |
+| `A * B` (element-wise) | same shape (or broadcastable) | same shape |
+| `A.T` | `(m, n)` | `(n, m)` |
+
+### Mini project — fit a line with the normal equation
+
+Linear regression (Part 5) finds the line `y = m·x + c` that minimises squared error. With matrices, the best weights are **w = (XᵀX)⁻¹ Xᵀy**:
+
+```python title="line_fit.py" run caption="Least-squares line fitted with pure NumPy"
+import numpy as np
+import matplotlib.pyplot as plt
+
+rng = np.random.default_rng(42)
+experience = rng.uniform(0, 10, 40)                              # years
+salary = 25 + 4.2 * experience + rng.normal(0, 3, 40)           # ₹ thousands / month
+
+X = np.column_stack([np.ones_like(experience), experience])     # add a column of 1s for c
+c, m = np.linalg.inv(X.T @ X) @ X.T @ salary                    # normal equation
+print(f"learned line: salary = {m:.2f} × experience + {c:.2f}")
+
+xs = np.linspace(0, 10, 100)
+plt.figure(figsize=(7, 4))
+plt.scatter(experience, salary, alpha=0.7, label="employees")
+plt.plot(xs, m * xs + c, color="crimson", linewidth=2.5, label=f"fit: y = {m:.1f}x + {c:.1f}")
+plt.xlabel("Experience (years)")
+plt.ylabel("Salary (₹ thousand / month)")
+plt.title("Linear regression with the normal equation")
+plt.legend()
+plt.grid(alpha=0.3)
+plt.show()
+```
+{/* output:start */}
+```output
+learned line: salary = 4.02 × experience + 25.98
+```
+<Figure src="/img/generated/01-python-06-numpy/fig-01.png" caption="Least-squares line fitted with pure NumPy" />
+{/* output:end */}
+
+The true slope was 4.2 and the intercept 25 — NumPy recovered them from noisy data in one line of linear algebra.
+
+## 🖼️ Images are just arrays
+
+```python title="images.py" run caption="Real 8×8 handwritten digits from scikit-learn — each image is a 2-D NumPy array"
+import numpy as np
+import matplotlib.pyplot as plt
+from sklearn.datasets import load_digits
+
+digits = load_digits()                   # 1,797 tiny 8×8 grayscale images (bundled, no download)
+images = digits.images                   # shape (1797, 8, 8), values 0–16
+print("shape:", images.shape, "| dtype:", images.dtype, "| range:", images.min(), "→", images.max())
+print("first image as numbers:\n", images[0].astype(int))
+
+fig, axes = plt.subplots(2, 6, figsize=(9, 3.4))
+for ax, img, label in zip(axes.flat, images, digits.target):
+    ax.imshow(img, cmap="gray_r")
+    ax.set_title(f"label {label}")
+    ax.axis("off")
+axes[1, 5].imshow(images[0].max() - images[0], cmap="gray_r")     # vectorized inversion
+axes[1, 5].set_title("inverted 0")
+plt.tight_layout()
+plt.show()
+```
+{/* output:start */}
+```output
+shape: (1797, 8, 8) | dtype: float64 | range: 0.0 → 16.0
+first image as numbers:
+ [[ 0  0  5 13  9  1  0  0]
+ [ 0  0 13 15 10 15  5  0]
+ [ 0  3 15  2  0 11  8  0]
+ [ 0  4 12  0  0  8  8  0]
+ [ 0  5  8  0  0  9  8  0]
+ [ 0  4 11  0  1 12  7  0]
+ [ 0  2 14  5 10 12  0  0]
+ [ 0  0  6 13 10  0  0  0]]
+```
+<Figure src="/img/generated/01-python-06-numpy/fig-02.png" caption="Real 8×8 handwritten digits from scikit-learn — each image is a 2-D NumPy array" />
+{/* output:end */}
+
+## 🧩 More essentials
+
+```python title="stack_split_copy.py" run
+import numpy as np
+
+a, b = np.array([1, 2]), np.array([3, 4])
+print(np.concatenate([a, b]))          # join along an existing axis
+print(np.vstack([a, b]))               # stack as rows → (2, 2)
+print(np.hstack([a, b]))               # stack side by side
+print(np.split(np.arange(6), 3))       # split into equal parts
+
+rng = np.random.default_rng(7)
+idx = rng.permutation(10)              # shuffled indices → manual train/test split
+train_idx, test_idx = idx[:8], idx[8:]
+print("train:", train_idx, "| test:", test_idx)
+
+original = np.arange(5)
+view = original[1:4]                   # slicing returns a VIEW, not a copy!
+view[0] = 99
+print("original changed:", original)
+safe = original[1:4].copy()            # explicit copy is independent
+safe[0] = -1
+print("original intact :", original)
+```
+{/* output:start */}
+```output
+[1 2 3 4]
+[[1 2]
+ [3 4]]
+[1 2 3 4]
+[array([0, 1]), array([2, 3]), array([4, 5])]
+train: [8 0 7 1 3 6 2 4] | test: [5 9]
+original changed: [ 0 99  2  3  4]
+original intact : [ 0 99  2  3  4]
+```
+{/* output:end */}
+
+:::mistake[Views vs copies]
+Slices of NumPy arrays are **views** that share memory with the original — modifying the slice modifies the original. Call `.copy()` when you need an independent array. (Boolean masks and fancy indexing already return copies.)
+:::
+
+## ✅ Recap
+
+:::recap
+- NumPy arrays are **typed, contiguous** and **vectorized** — often 10–100× faster than Python loops.
+- Know your **shape / ndim / dtype**; use `float32` for deep learning; convert `uint8` images before maths.
+- Select with slices `m[r, c]`, **boolean masks** (`&`, `|`, parentheses!) and `np.where`.
+- `reshape(n, -1)` flattens images; `np.newaxis` / `expand_dims` add axes.
+- `axis=0` collapses rows (one result per column); `axis=1` collapses columns (one per row).
+- **Broadcasting**: compare shapes from the right — equal or 1. Standardise with `(X - X.mean(0)) / X.std(0)`.
+- `@` for matrix multiplication; `np.linalg` for inverse, eigen-decomposition, solving systems.
+- Slices are **views** — `.copy()` when needed.
+:::
+
+<Quiz
+  questions={[
+    {q: 'What is the shape of `np.zeros((60000, 28, 28)).reshape(60000, -1)`?', options: ['(60000, 28)', '(60000, 784)', '(784, 60000)', '(60000, 28, 28)'], answer: 1, explain: '-1 lets NumPy compute 28 × 28 = 784 for the remaining dimension.'},
+    {q: 'For a (3, 4) array, what is the shape of `arr.sum(axis=0)`?', options: ['(3,)', '(4,)', '(3, 4)', '()'], answer: 1, explain: 'axis=0 collapses the 3 rows, leaving one value per column → 4 values.'},
+    {q: 'Can shapes (5, 1) and (1, 3) be broadcast together?', options: ['No', 'Yes → (5, 3)', 'Yes → (5, 1)', 'Only with reshape'], answer: 1, explain: 'Compare from the right: 1 vs 3 ✓, 5 vs 1 ✓ → result (5, 3).'},
+    {q: 'Which expression correctly keeps values between 60 and 80?', options: ['x[x > 60 and x < 80]', 'x[(x > 60) & (x < 80)]', 'x[x > 60 & x < 80]', 'x[60 < x < 80]'], answer: 1, explain: 'Use & with parentheses around each comparison for element-wise logic.'},
+    {q: 'Why convert uint8 pixels to float32 before dividing by 255?', options: ['float32 is faster to print', 'uint8 cannot represent fractions and wraps around on overflow', 'Keras requires strings', 'It reduces the image size'], answer: 1, explain: 'uint8 holds only whole numbers 0–255; normalised values like 0.5 need a float type.'},
+    {q: '`np.argmax([[0.1, 0.7, 0.2]], axis=1)` returns…', options: ['[0.7]', '[1]', '[2]', '0.7'], answer: 1, explain: 'argmax returns the POSITION of the maximum: index 1.'},
+  ]}
+/>

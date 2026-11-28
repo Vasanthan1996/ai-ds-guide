@@ -1,0 +1,179 @@
+---
+title: "DDL: Tables, Data Types & Constraints"
+sidebar_label: "2.2 · DDL: Tables & Constraints"
+hide_title: true
+part: 2
+module: "2.2"
+level: Beginner
+time: "70 min"
+sources: [extra]
+description: "Choose the right SQL Server data types, create tables with keys and constraints, use IDENTITY and computed columns, and change structures safely with ALTER, DROP and TRUNCATE."
+goals:
+  - 'Pick the right **data type** for numbers, text, dates and flags'
+  - 'Explain **VARCHAR vs NVARCHAR** and when the `N` prefix matters'
+  - 'Create tables with **PRIMARY KEY, FOREIGN KEY, UNIQUE, CHECK, DEFAULT, NOT NULL**'
+  - 'Generate keys with **IDENTITY** and derive values with **computed columns**'
+  - 'Change structures with **ALTER TABLE**; know **DROP vs TRUNCATE vs DELETE**'
+---
+
+## 🔢 SQL Server data types
+
+Choosing the right type keeps data **correct** (no letters in a price), **small** (faster queries) and **comparable** (dates sort as dates).
+
+| Category | Type | Range / size | Use for |
+|---|---|---|---|
+| Whole numbers | `TINYINT` · `SMALLINT` · `INT` · `BIGINT` | 0–255 · ±32K · ±2.1 billion · ±9.2 quintillion | ages, quantities, IDs (`INT`), big counters (`BIGINT`) |
+| Exact decimals | `DECIMAL(p, s)` = `NUMERIC(p, s)` | `p` total digits, `s` after the point | **money, prices, rates** — e.g. `DECIMAL(10,2)` |
+| Approximate | `FLOAT` · `REAL` | scientific range, rounding errors | measurements, ML scores — **never money** |
+| Boolean | `BIT` | 0 / 1 / NULL | flags (`IsActive`) |
+| Text (ASCII) | `CHAR(n)` · `VARCHAR(n)` · `VARCHAR(MAX)` | 1 byte per char | codes, emails |
+| Text (Unicode) | `NCHAR(n)` · `NVARCHAR(n)` · `NVARCHAR(MAX)` | 2 bytes per char | **names, addresses, any human text** |
+| Dates & times | `DATE` · `TIME` · `DATETIME2(p)` · `DATETIMEOFFSET` | `DATETIME2` is the modern timestamp | birthdays, order dates, event timestamps (with time zone) |
+| Other | `UNIQUEIDENTIFIER` · `VARBINARY(MAX)` · `XML` / JSON text | GUIDs, files, documents | |
+
+:::mistake[Storing Tamil, Hindi or emoji in VARCHAR]
+`VARCHAR` (in a non-UTF-8 collation) cannot hold most non-Latin characters — they turn into `?`. Use **`NVARCHAR`** columns **and** prefix Unicode literals with **`N`**: `INSERT ... VALUES (N'தமிழ் செல்வி')`. Without the `N`, the text is converted to `?` *before* it reaches the column.
+:::
+
+:::tip[Sizing rules of thumb]
+`DECIMAL(10,2)` for prices up to 99,999,999.99 · `NVARCHAR(100)` for names · `VARCHAR(254)` for emails · `DATE` (not `DATETIME`) when time of day is irrelevant · `DATETIME2(0)` for timestamps to the second. Avoid `(MAX)` types unless values really can be huge — they cannot be indexed normally.
+:::
+
+## 🏗️ CREATE TABLE with constraints
+
+**Constraints** are rules the database enforces on every insert and update — your last line of defence against bad data.
+
+```sql title="create_reviews.sql"
+USE RetailDB;
+GO
+CREATE TABLE dbo.Reviews (
+    ReviewID     INT IDENTITY(1, 1)   NOT NULL,           -- auto-numbered 1, 2, 3, ...
+    ProductID    INT                  NOT NULL,
+    CustomerID   INT                  NOT NULL,
+    Rating       TINYINT              NOT NULL,
+    Title        NVARCHAR(120)        NULL,
+    Body         NVARCHAR(2000)       NULL,
+    ReviewedAt   DATETIME2(0)         NOT NULL CONSTRAINT DF_Reviews_ReviewedAt DEFAULT SYSDATETIME(),
+    IsVerified   BIT                  NOT NULL CONSTRAINT DF_Reviews_IsVerified DEFAULT 0,
+
+    CONSTRAINT PK_Reviews PRIMARY KEY (ReviewID),
+    CONSTRAINT FK_Reviews_Products FOREIGN KEY (ProductID) REFERENCES dbo.Products (ProductID),
+    CONSTRAINT FK_Reviews_Customers FOREIGN KEY (CustomerID) REFERENCES dbo.Customers (CustomerID)
+        ON DELETE CASCADE,                                -- deleting a customer deletes their reviews
+    CONSTRAINT CK_Reviews_Rating CHECK (Rating BETWEEN 1 AND 5),
+    CONSTRAINT UQ_Reviews_OnePerCustomer UNIQUE (ProductID, CustomerID)
+);
+```
+
+SSMS answers in the Messages tab with **`Commands completed successfully.`** Refresh *Tables* in Object Explorer (F5) to see `dbo.Reviews`.
+
+| Constraint | Enforces | Example above |
+|---|---|---|
+| `NOT NULL` | a value must be present | `Rating` |
+| `PRIMARY KEY` | unique + not null; one per table (can be multi-column) | `ReviewID` |
+| `FOREIGN KEY` | value must exist in the referenced table | `ProductID → Products` |
+| `UNIQUE` | no duplicates (one NULL allowed) | one review per customer per product |
+| `CHECK` | a condition must be true | `Rating BETWEEN 1 AND 5` |
+| `DEFAULT` | value used when none is supplied | `ReviewedAt = SYSDATETIME()` |
+
+:::tip[Name your constraints]
+`CONSTRAINT CK_Reviews_Rating CHECK (...)` gives the rule a readable name. Unnamed constraints get system names like `CK__Reviews__Rating__5EBF139D`, which make error messages and later `ALTER ... DROP CONSTRAINT` scripts painful.
+:::
+
+### What a violation looks like
+
+```sql title="violations.sql"
+INSERT INTO dbo.Reviews (ProductID, CustomerID, Rating) VALUES (1, 1, 7);    -- rating out of range
+INSERT INTO dbo.Reviews (ProductID, CustomerID, Rating) VALUES (99, 1, 5);   -- product 99 doesn't exist
+```
+
+SSMS rejects each statement with a red message in the **Messages** tab, similar to:
+
+```text title="Messages (SQL Server error text)"
+Msg 547, Level 16, State 0, Line 1
+The INSERT statement conflicted with the CHECK constraint "CK_Reviews_Rating".
+The conflict occurred in database "RetailDB", table "dbo.Reviews", column 'Rating'.
+
+Msg 547, Level 16, State 0, Line 2
+The INSERT statement conflicted with the FOREIGN KEY constraint "FK_Reviews_Products".
+The conflict occurred in database "RetailDB", table "dbo.Products", column 'ProductID'.
+```
+
+:::interview[Primary key vs unique constraint?]
+Both prevent duplicates and create a unique index. A table has **one** primary key, which **cannot be NULL** and is the row's identity (usually the clustered index). A table can have **many** `UNIQUE` constraints, and a unique column may contain one NULL.
+:::
+
+## 🔢 IDENTITY and computed columns
+
+```sql title="identity_computed.sql"
+CREATE TABLE dbo.Invoices (
+    InvoiceID   INT IDENTITY(5001, 1) PRIMARY KEY,         -- starts at 5001, step 1
+    OrderID     INT NOT NULL REFERENCES dbo.Orders (OrderID),
+    Subtotal    DECIMAL(12, 2) NOT NULL,
+    GstRate     DECIMAL(4, 2)  NOT NULL DEFAULT 0.18,
+    GstAmount   AS CAST(Subtotal * GstRate AS DECIMAL(12, 2)) PERSISTED,   -- computed column
+    Total       AS CAST(Subtotal * (1 + GstRate) AS DECIMAL(12, 2)) PERSISTED
+);
+
+INSERT INTO dbo.Invoices (OrderID, Subtotal) VALUES (1001, 70198.00);
+SELECT InvoiceID, Subtotal, GstAmount, Total, SCOPE_IDENTITY() AS NewID FROM dbo.Invoices;
+```
+
+- **IDENTITY(seed, increment)** generates the key — you never insert it yourself. `SCOPE_IDENTITY()` returns the value just created in your session.
+- A **computed column** is derived from other columns; **`PERSISTED`** stores it so it can be indexed.
+- Gaps in IDENTITY values are normal (failed inserts and rollbacks consume numbers) — never assume they are consecutive.
+
+## 🛠️ Changing structure: ALTER, DROP, TRUNCATE
+
+```sql title="alter.sql"
+ALTER TABLE dbo.Customers ADD Phone VARCHAR(20) NULL;                       -- add a column
+ALTER TABLE dbo.Customers ALTER COLUMN Phone VARCHAR(25) NULL;              -- change its type/size
+ALTER TABLE dbo.Customers ADD CONSTRAINT CK_Customers_Phone
+      CHECK (Phone NOT LIKE '%[^0-9+ -]%');                                 -- only digits, +, space, -
+ALTER TABLE dbo.Customers DROP CONSTRAINT CK_Customers_Phone;               -- remove the rule
+ALTER TABLE dbo.Customers DROP COLUMN Phone;                                -- remove the column
+EXEC sp_rename 'dbo.Reviews.Title', 'Headline', 'COLUMN';                   -- rename a column
+DROP TABLE IF EXISTS dbo.Invoices;                                          -- delete table + data
+CREATE SCHEMA staging;                                                      -- a separate namespace
+```
+
+| Command | Removes | Keeps the table? | Logged / can filter? | Resets IDENTITY? |
+|---|---|---|---|---|
+| `DELETE FROM t WHERE …` | selected rows | ✅ | row-by-row, `WHERE` allowed | ❌ |
+| `TRUNCATE TABLE t` | **all** rows | ✅ | minimal logging, no `WHERE`; fails if referenced by an FK | ✅ |
+| `DROP TABLE t` | rows **and** the table definition | ❌ | — | — |
+
+:::danger[Production safety]
+DDL on production tables can lock them and break applications. Teams script changes, review them, run them first on a copy, and **back up** before `DROP`. Never run `DROP` or `TRUNCATE` from muscle memory.
+:::
+
+## 🧱 Normalisation in one picture
+
+```mermaid
+flowchart LR
+  A["❌ One wide sheet<br/>OrderID · CustomerName · CustomerCity · Product1 · Product2 · Price1 …"] -->|"split repeating groups (1NF)"| B["Orders + OrderItems"]
+  B -->|"move customer facts to their own table (2NF/3NF)"| C["✅ Customers · Orders · OrderItems · Products<br/>each fact stored once, linked by keys"]
+```
+
+:::usecase[Why analysts care about DDL]
+Even if engineers own production schemas, data scientists create **staging tables, feature tables and model-score tables** (`staging.CustomerFeatures`, `ml.ChurnScores`). Correct types and constraints there prevent silent garbage — e.g., a `CHECK (Score BETWEEN 0 AND 1)` catches a pipeline bug before it reaches a dashboard.
+:::
+
+## ✅ Recap
+
+:::recap
+- `DECIMAL(p,s)` for money, `INT/BIGINT` for counts and IDs, `NVARCHAR` + `N'...'` for human text, `DATE`/`DATETIME2` for time.
+- Constraints: `NOT NULL`, `PRIMARY KEY`, `FOREIGN KEY` (with optional `ON DELETE CASCADE`), `UNIQUE`, `CHECK`, `DEFAULT` — name them.
+- `IDENTITY(seed, step)` auto-numbers keys; `SCOPE_IDENTITY()` returns the new value; computed columns can be `PERSISTED`.
+- `ALTER TABLE` adds/changes/drops columns and constraints; `DELETE` (rows, filterable) vs `TRUNCATE` (all rows, fast, resets identity) vs `DROP` (table gone).
+:::
+
+<Quiz
+  questions={[
+    {q: 'Which type should store product prices?', options: ['FLOAT', 'DECIMAL(10,2)', 'VARCHAR(10)', 'INT'], answer: 1, explain: 'DECIMAL is exact; FLOAT introduces rounding errors that are unacceptable for money.'},
+    {q: 'A Tamil customer name is stored as "????". What is the most likely cause?', options: ['The table is too small', 'VARCHAR column and/or missing N prefix on the literal', 'The PRIMARY KEY', 'TRUNCATE was used'], answer: 1, explain: 'Use NVARCHAR columns and N\'...\' Unicode literals.'},
+    {q: 'Which constraint enforces "Rating must be between 1 and 5"?', options: ['UNIQUE', 'DEFAULT', 'CHECK', 'FOREIGN KEY'], answer: 2, explain: 'CHECK validates a condition on every insert and update.'},
+    {q: 'You need to remove ALL rows quickly and reset IDENTITY, keeping the table. Use…', options: ['DROP TABLE', 'DELETE without WHERE', 'TRUNCATE TABLE', 'ALTER TABLE'], answer: 2, explain: 'TRUNCATE removes all rows with minimal logging and resets the identity seed.'},
+    {q: 'What does ON DELETE CASCADE on Reviews.CustomerID do?', options: ['Prevents deleting customers', 'Deletes the customer\'s reviews automatically when the customer is deleted', 'Sets CustomerID to NULL', 'Nothing'], answer: 1, explain: 'CASCADE propagates the delete to referencing rows.'},
+  ]}
+/>

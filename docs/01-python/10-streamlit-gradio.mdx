@@ -1,0 +1,314 @@
+---
+title: "AI Apps with Streamlit & Gradio"
+sidebar_label: "1.10 · Streamlit & Gradio"
+hide_title: true
+part: 1
+module: "1.10"
+level: Intermediate
+time: "90 min"
+sources: [pg, agentic, extra]
+description: "Turn Python scripts and models into interactive web apps: Streamlit dashboards and chat UIs, Gradio demos and chat interfaces, and how they connect to a FastAPI backend."
+goals:
+  - 'Choose between **Streamlit, Gradio and a FastAPI + custom front-end**'
+  - 'Explain Streamlit''s **rerun model**, `session_state` and caching'
+  - 'Build an **interactive model dashboard** with widgets, metrics, tabs and charts'
+  - 'Build a **streaming chat UI** with `st.chat_message` and `st.write_stream`'
+  - 'Wrap a model in a **Gradio Interface** and a **ChatInterface**'
+  - 'Connect a UI to a **FastAPI backend** and deploy a demo'
+---
+
+## 🖥️ Why UI frameworks for AI?
+
+A model in a notebook helps one person. A small web app lets **anyone** try it — stakeholders, testers, customers. Streamlit and Gradio let you build those apps **in pure Python**, without HTML, CSS or JavaScript.
+
+| | **Streamlit** | **Gradio** | **FastAPI + React/Next.js** |
+|---|---|---|---|
+| Best for | data apps, dashboards, internal tools, chat apps | quick ML demos, input → output, Hugging Face Spaces | production products with custom design |
+| Learning curve | very low | very low | high (two codebases) |
+| Layout control | good (columns, tabs, sidebar) | good (`Blocks`) | total |
+| Chat UI | `st.chat_message`, `st.chat_input` | `gr.ChatInterface` | build yourself |
+| Sharing | Streamlit Community Cloud, Docker | `share=True` link, HF Spaces | any host (Vercel, cloud) |
+
+## 🔁 How Streamlit works — the rerun model
+
+Streamlit's big idea: your script **runs top to bottom on every interaction**. Move a slider → the whole script reruns with the new value. That makes code simple — but you must **cache** expensive work and keep state in **`st.session_state`**.
+
+<Flow
+  title="🔁 Streamlit's execution model"
+  steps={[
+    {icon: '▶️', title: 'Script runs', text: 'top → bottom', detail: 'When the page loads, Streamlit executes your app.py from the first line to the last and renders every st.* call.'},
+    {icon: '🎚️', title: 'User interacts', text: 'slider, button, chat', detail: 'Any widget change (slider moved, button clicked, message typed) triggers a rerun.'},
+    {icon: '🔁', title: 'Full rerun', text: 'with new values', detail: 'The whole script runs again; widgets now return their new values. Local variables start fresh each time.'},
+    {icon: '⚡', title: 'Cache hits', text: 'skip slow work', detail: '@st.cache_resource (models, DB connections) and @st.cache_data (DataFrames) return stored results instead of recomputing.'},
+    {icon: '🧠', title: 'session_state', text: 'remembers', detail: 'st.session_state is a dict that survives reruns — use it for chat history, counters, logged-in user, etc.'},
+  ]}
+/>
+
+```bash title="install & run"
+pip install streamlit
+streamlit run app.py            # opens http://localhost:8501
+```
+
+## 🌸 Streamlit app 1 — interactive model dashboard
+
+```python title="app.py" file=app.py
+import numpy as np
+import pandas as pd
+import streamlit as st
+from sklearn.datasets import load_iris
+from sklearn.ensemble import RandomForestClassifier
+
+st.set_page_config(page_title="Iris Predictor", page_icon="🌸", layout="wide")
+
+
+@st.cache_resource                        # runs ONCE per server process, shared by all users
+def load_model():
+    iris = load_iris(as_frame=True)
+    model = RandomForestClassifier(n_estimators=200, random_state=42)
+    model.fit(iris.data, iris.target)
+    return model, iris
+
+
+model, iris = load_model()
+names = list(iris.target_names)
+
+st.title("🌸 Iris species predictor")
+st.caption("Move the sliders in the sidebar — the prediction updates instantly.")
+
+with st.sidebar:                          # everything in this block goes to the sidebar
+    st.header("Flower measurements (cm)")
+    sepal_length = st.slider("Sepal length", 4.0, 8.0, 6.1, 0.1)
+    sepal_width = st.slider("Sepal width", 2.0, 4.5, 2.9, 0.1)
+    petal_length = st.slider("Petal length", 1.0, 7.0, 4.7, 0.1)
+    petal_width = st.slider("Petal width", 0.1, 2.5, 1.4, 0.1)
+
+x = pd.DataFrame([[sepal_length, sepal_width, petal_length, petal_width]], columns=iris.data.columns)
+probs = model.predict_proba(x)[0]
+best = int(np.argmax(probs))
+
+col1, col2, col3 = st.columns(3)
+col1.metric("Predicted species", names[best])
+col2.metric("Confidence", f"{probs[best]:.0%}")
+col3.metric("Training samples", len(iris.data))
+
+tab1, tab2 = st.tabs(["📊 Probabilities", "🗂️ Training data"])
+with tab1:
+    st.bar_chart(pd.Series(probs, index=names, name="probability"))
+with tab2:
+    st.dataframe(iris.frame.sample(8, random_state=1), width="stretch")
+```
+
+<Figure src="/img/screenshots/streamlit-dashboard.png" caption="The app above running in Streamlit (real screenshot)" />
+
+| Widget | Returns | Example |
+|---|---|---|
+| `st.slider` | number / range | `st.slider("Age", 18, 60, 30)` |
+| `st.selectbox` / `st.multiselect` | one / many options | `st.selectbox("Model", ["RF", "XGB"])` |
+| `st.text_input` / `st.text_area` | string | `st.text_input("Name")` |
+| `st.number_input` | number | `st.number_input("Qty", min_value=1)` |
+| `st.file_uploader` | uploaded file or `None` | `st.file_uploader("CSV", type="csv")` |
+| `st.button` | `True` on the click rerun | `if st.button("Predict"): ...` |
+| `st.toggle` / `st.checkbox` | bool | `st.toggle("Show raw data")` |
+
+| Display | Use |
+|---|---|
+| `st.write` / `st.markdown` | text, Markdown, almost anything |
+| `st.metric` | KPI tiles with optional delta |
+| `st.dataframe` / `st.table` | interactive / static tables |
+| `st.line_chart`, `st.bar_chart`, `st.pyplot`, `st.plotly_chart` | charts |
+| `st.columns`, `st.tabs`, `st.sidebar`, `st.expander` | layout |
+| `st.spinner`, `st.progress`, `st.toast`, `st.error` | feedback |
+
+:::mistake[Training or loading inside the script without caching]
+Because the script reruns on every click, an uncached `model.fit(...)` or `pd.read_csv("big.csv")` runs **every time a slider moves**. Wrap models and connections in `@st.cache_resource` and data loading in `@st.cache_data`.
+:::
+
+## 💬 Streamlit app 2 — a streaming chat UI
+
+```python title="chat_app.py" file=chat_app.py
+import time
+
+import streamlit as st
+
+st.set_page_config(page_title="AI Tutor Chat", page_icon="💬")
+st.title("💬 AI Tutor (demo)")
+
+if "messages" not in st.session_state:            # session_state survives reruns
+    st.session_state.messages = [
+        {"role": "assistant", "content": "Hi! Ask me anything about Python or machine learning."}
+    ]
+
+for msg in st.session_state.messages:             # replay the conversation on every rerun
+    with st.chat_message(msg["role"]):
+        st.markdown(msg["content"])
+
+
+def fake_llm(prompt: str):
+    """Stand-in for a real LLM call (Part 8) — yields the answer word by word."""
+    answer = (f"Great question about **{prompt}** 👍  Start with small, runnable examples, "
+              "then build one end-to-end project and explain it to someone else.")
+    for word in answer.split(" "):
+        yield word + " "
+        time.sleep(0.03)
+
+
+if prompt := st.chat_input("Type your question…"):
+    st.session_state.messages.append({"role": "user", "content": prompt})
+    with st.chat_message("user"):
+        st.markdown(prompt)
+    with st.chat_message("assistant"):
+        reply = st.write_stream(fake_llm(prompt))   # renders tokens as they arrive
+    st.session_state.messages.append({"role": "assistant", "content": reply})
+```
+
+<Figure src="/img/screenshots/streamlit-chat.png" caption="The chat app after sending a question — answer streamed word by word (real screenshot)" />
+
+:::tip[From fake to real LLM]
+Replace `fake_llm` with a streaming call to an LLM SDK (Part 8 shows OpenAI, Anthropic and local models). Everything else — history in `session_state`, `st.chat_message`, `st.write_stream` — stays the same.
+:::
+
+## 🎛️ Gradio — demos in a few lines
+
+**Gradio** maps a Python function's **inputs and outputs** to UI components automatically.
+
+```python title="gradio_app.py" file=gradio_app.py
+import gradio as gr
+from sklearn.datasets import load_iris
+from sklearn.ensemble import RandomForestClassifier
+
+iris = load_iris()
+model = RandomForestClassifier(n_estimators=200, random_state=42).fit(iris.data, iris.target)
+
+
+def predict(sepal_length, sepal_width, petal_length, petal_width):
+    probs = model.predict_proba([[sepal_length, sepal_width, petal_length, petal_width]])[0]
+    return {name: float(p) for name, p in zip(iris.target_names, probs)}   # gr.Label shows a dict as bars
+
+
+demo = gr.Interface(
+    fn=predict,
+    inputs=[
+        gr.Slider(4, 8, value=6.7, step=0.1, label="Sepal length (cm)"),
+        gr.Slider(2, 4.5, value=3.0, step=0.1, label="Sepal width (cm)"),
+        gr.Slider(1, 7, value=5.2, step=0.1, label="Petal length (cm)"),
+        gr.Slider(0.1, 2.5, value=2.3, step=0.1, label="Petal width (cm)"),
+    ],
+    outputs=gr.Label(num_top_classes=3, label="Species probability"),
+    examples=[[5.1, 3.5, 1.4, 0.2], [5.9, 2.8, 4.3, 1.3], [6.7, 3.0, 5.2, 2.3]],
+    title="🌸 Iris classifier",
+    description="A scikit-learn model wrapped in a web UI with a dozen lines of Gradio.",
+)
+
+if __name__ == "__main__":
+    demo.launch()            # demo.launch(share=True) → temporary public link
+```
+
+<Figure src="/img/screenshots/gradio-interface.png" caption="The Gradio Interface above after clicking Submit (real screenshot)" />
+
+### Gradio ChatInterface and Blocks
+
+```python title="gradio_chat.py"
+import time
+import gradio as gr
+
+def respond(message, history):
+    """history = list of previous {"role": ..., "content": ...} messages."""
+    reply = f"You asked: {message}. Here is a step-by-step answer…"
+    for i in range(1, len(reply) + 1):
+        time.sleep(0.01)
+        yield reply[:i]                 # yielding growing text = streaming
+
+gr.ChatInterface(respond, title="💬 Study buddy").launch()
+```
+
+```python title="gradio_blocks.py"
+import gradio as gr
+
+with gr.Blocks() as demo:                       # full layout control
+    gr.Markdown("## 🔤 Text tools")
+    with gr.Row():
+        text = gr.Textbox(label="Input text", lines=4)
+        out = gr.Textbox(label="Result", lines=4)
+    with gr.Row():
+        gr.Button("UPPER").click(lambda t: t.upper(), inputs=text, outputs=out)
+        gr.Button("Word count").click(lambda t: f"{len(t.split())} words", inputs=text, outputs=out)
+
+demo.launch()
+```
+
+## 🔗 Connecting a UI to a FastAPI backend
+
+In production the UI should not contain the model — it calls an **API** (Module 1.9). Then several front-ends (Streamlit, mobile, other services) share one tested backend.
+
+```mermaid
+flowchart LR
+  subgraph UI["🖥️ Front-end"]
+    S["Streamlit / Gradio"]
+  end
+  subgraph API["⚡ Backend"]
+    F["FastAPI<br/>/predict · /chat"]
+  end
+  subgraph AI["🧠 Models & data"]
+    M["scikit-learn model"]
+    L["LLM provider"]
+    D[("SQL Server")]
+  end
+  S -- "requests.post(JSON)" --> F
+  F --> M
+  F --> L
+  F --> D
+```
+
+```python title="streamlit_client.py"
+import requests
+import streamlit as st
+
+API_URL = st.secrets.get("API_URL", "http://localhost:8000")     # configurable, not hard-coded
+
+with st.form("flower"):
+    values = {k: st.number_input(k.replace("_", " "), value=v)
+              for k, v in {"sepal_length": 5.1, "sepal_width": 3.5,
+                           "petal_length": 1.4, "petal_width": 0.2}.items()}
+    submitted = st.form_submit_button("Predict")                 # forms rerun only on submit
+
+if submitted:
+    with st.spinner("Calling the model API…"):
+        r = requests.post(f"{API_URL}/predict", json=values, timeout=10)
+    if r.ok:
+        st.success(f"🌸 {r.json()['species']} ({r.json()['confidence']:.0%})")
+    else:
+        st.error(f"API error {r.status_code}: {r.text}")
+```
+
+## 🚀 Sharing and deploying
+
+| Option | How | Good for |
+|---|---|---|
+| **Streamlit Community Cloud** | connect a public GitHub repo, pick `app.py` | free demos of Streamlit apps |
+| **Hugging Face Spaces** | create a Space (Gradio or Streamlit SDK), push the code | ML demos with a public URL |
+| **Gradio `share=True`** | `demo.launch(share=True)` | a temporary public link from your laptop |
+| **Docker on any cloud** | `streamlit run app.py --server.port 8080` in a container (Part 12) | internal tools, production |
+
+:::usecase[Where these tools are used]
+Data teams ship **internal tools** with Streamlit (a forecast-review app for planners, a data-quality dashboard, a model-monitoring page). ML researchers publish **Gradio demos** on Hugging Face Spaces. LLM teams prototype **chat assistants** in Streamlit before investing in a custom front-end.
+:::
+
+## ✅ Recap
+
+:::recap
+- **Streamlit** reruns the script on every interaction — cache with `@st.cache_resource` / `@st.cache_data`, remember with `st.session_state`.
+- Build dashboards with **widgets + `st.metric` + `st.columns/tabs/sidebar` + charts**.
+- Chat UIs: `st.chat_message`, `st.chat_input`, `st.write_stream` + history in `session_state`.
+- **Gradio**: `gr.Interface(fn, inputs, outputs)` for input → output demos; `gr.ChatInterface` for chat; `gr.Blocks` for custom layouts; `share=True` for a public link.
+- In production, keep the model behind **FastAPI** and let the UI call it with `requests`.
+:::
+
+<Quiz
+  questions={[
+    {q: 'What happens in Streamlit when a user moves a slider?', options: ['Only the slider line runs', 'The whole script reruns top to bottom', 'Nothing until you press F5', 'A new server starts'], answer: 1, explain: 'Every interaction triggers a full rerun with the widget values updated.'},
+    {q: 'Which decorator should wrap loading a trained model in Streamlit?', options: ['@st.cache_data', '@st.cache_resource', '@st.experimental', '@st.session_state'], answer: 1, explain: 'cache_resource is for global resources (models, DB connections) shared across reruns and users.'},
+    {q: 'Where should chat history live in a Streamlit chat app?', options: ['A local variable', 'st.session_state', 'A global constant', 'st.cache_data'], answer: 1, explain: 'Local variables reset on each rerun; session_state persists for the user session.'},
+    {q: 'Which Gradio class creates an input → output demo from a function?', options: ['gr.App', 'gr.Interface', 'gr.Server', 'gr.Router'], answer: 1, explain: 'gr.Interface(fn, inputs, outputs) builds the UI automatically.'},
+    {q: 'Why put the model behind FastAPI instead of inside the Streamlit app in production?', options: ['Streamlit cannot import scikit-learn', 'One tested backend can serve many front-ends and scale separately', 'FastAPI makes models more accurate', 'It is required by Gradio'], answer: 1, explain: 'Separating UI and model service improves reuse, testing, security and scaling.'},
+  ]}
+/>

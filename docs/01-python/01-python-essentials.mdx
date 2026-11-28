@@ -1,0 +1,588 @@
+---
+title: "Python Essentials"
+sidebar_label: "1.1 · Python Essentials"
+hide_title: true
+part: 1
+module: "1.1"
+level: Beginner
+time: "90 min"
+sources: [pg, agentic, extra]
+description: "Variables, data types, operators, input/output, strings and f-strings — the vocabulary every AI script is written in."
+goals:
+  - 'Write, run and comment a **Python script**'
+  - 'Use **variables** and the core **data types** (`int`, `float`, `str`, `bool`, `None`)'
+  - 'Apply **arithmetic, comparison, logical, membership and identity** operators'
+  - '**Convert** between types and explain truthy / falsy values'
+  - '**Index, slice** and transform strings with methods'
+  - 'Format professional output with **f-strings**'
+---
+
+## 🐍 Why Python dominates AI
+
+<CardGrid
+  cards={[
+    {icon: '📖', title: 'Readable', text: 'Code reads almost like English, so you focus on the problem — not on syntax.', color: '#2563eb'},
+    {icon: '🧰', title: 'Huge AI ecosystem', text: 'NumPy, pandas, scikit-learn, PyTorch, TensorFlow, Hugging Face, LangChain — all Python-first.', color: '#16a34a'},
+    {icon: '🔗', title: 'Glue language', text: 'Talks easily to databases, APIs, C/C++ and GPU code, so heavy maths runs fast.', color: '#ea580c'},
+    {icon: '🌍', title: 'Community', text: 'Millions of developers, tutorials and answers for every error message you will meet.', color: '#a855f7'},
+  ]}
+/>
+
+| Layer of the AI stack | Python library | Part of this guide |
+|---|---|---|
+| Numerical computing | NumPy | 1.6 |
+| Data wrangling | pandas | 1.7 |
+| Visualization | Matplotlib, Seaborn | 1.8 |
+| Classic machine learning | scikit-learn, XGBoost | 5 |
+| Deep learning | TensorFlow/Keras, PyTorch | 6 |
+| NLP & LLMs | Hugging Face, OpenAI / Anthropic SDKs | 7 – 9 |
+| Agents | LangChain, LangGraph, CrewAI | 10 |
+| Serving | FastAPI, Streamlit, Gradio | 1.9 – 1.10 |
+
+### ⚙️ How Python runs your code
+
+<Flow
+  compact
+  title="From .py file to result"
+  steps={[
+    {icon: '📝', title: 'You write', text: 'hello.py', detail: 'A plain-text file containing Python source code.'},
+    {icon: '🔤', title: 'Compile', text: 'to bytecode', detail: 'The interpreter (CPython) checks the syntax and compiles the file into compact bytecode (.pyc files in __pycache__).'},
+    {icon: '⚙️', title: 'Execute', text: 'Python VM', detail: 'The Python Virtual Machine runs the bytecode line by line — that is why Python is called an interpreted language.'},
+    {icon: '📤', title: 'Output', text: 'results / errors', detail: 'Results are printed; if something is wrong you get a traceback that tells you the file, line and error type.'},
+  ]}
+/>
+
+## 👋 Your first program
+
+```python title="hello.py" file=hello.py
+# This is a comment — Python ignores everything after #
+print("Hello, AI world!")
+print("Python can do maths:", 7 * 6)
+```
+
+Save the code above as `hello.py` and run it from the terminal:
+
+```bash title="terminal" run
+python3 hello.py
+```
+{/* output:start */}
+```output
+Hello, AI world!
+Python can do maths: 42
+```
+{/* output:end */}
+
+:::tip[Two ways to run Python]
+**Scripts** (`python hello.py`) run a whole file top to bottom — used for real applications. **Notebooks** (Jupyter) run small cells interactively — perfect for exploring data. You will use both.
+:::
+
+## 📦 Variables — names for values
+
+A **variable** is a *name* that refers to a *value*. Python creates it the moment you assign with `=`; you never declare a type — Python works it out (**dynamic typing**).
+
+```python title="variables.py" run
+student = "Priya"            # str  (text)
+age = 24                     # int  (whole number)
+cgpa = 8.75                  # float (decimal number)
+is_enrolled = True           # bool (True / False)
+mentor = None                # NoneType (no value yet)
+
+print(student, age, cgpa, is_enrolled, mentor)
+
+# Multiple assignment and the famous one-line swap
+x, y = 10, 20
+x, y = y, x
+print("x =", x, "| y =", y)
+
+# A variable can be re-assigned to a different type (dynamic typing)
+age = "twenty-four"
+print(age, type(age))
+```
+{/* output:start */}
+```output
+Priya 24 8.75 True None
+x = 20 | y = 10
+twenty-four <class 'str'>
+```
+{/* output:end */}
+
+### 🏷️ Naming rules and conventions
+
+| ✅ Valid | ❌ Invalid | Why invalid |
+|---|---|---|
+| `total_sales` | `total sales` | Spaces are not allowed |
+| `sales_2024` | `2024_sales` | Cannot start with a digit |
+| `_temp` | `class` | `class` is a reserved keyword |
+| `learningRate` (works, but not Pythonic) | `learning-rate` | `-` means minus |
+
+| Convention (PEP 8) | Used for | Example |
+|---|---|---|
+| `snake_case` | variables, functions | `max_iterations` |
+| `UPPER_SNAKE_CASE` | constants | `GST_RATE = 0.18` |
+| `PascalCase` | classes | `RandomForestModel` |
+| `_leading_underscore` | "internal" names | `_cache` |
+
+:::mistake[Shadowing built-in names]
+`list = [1, 2, 3]` or `sum = 10` silently replaces Python's built-in `list()` and `sum()` functions — later code like `sum(values)` then fails with *"'int' object is not callable"*. Use names like `items` and `total` instead.
+:::
+
+## 🔢 Core data types
+
+```python title="types.py" run
+values = [42, 3.14, 2 + 3j, "AI", True, None]
+for v in values:
+    print(f"{v!r:>8}  →  {type(v).__name__}")
+
+print(isinstance(3.14, float))          # check a type
+print(isinstance(True, int))            # surprise: bool is a subclass of int!
+```
+{/* output:start */}
+```output
+      42  →  int
+    3.14  →  float
+  (2+3j)  →  complex
+    'AI'  →  str
+    True  →  bool
+    None  →  NoneType
+True
+True
+```
+{/* output:end */}
+
+| Type | Example | Notes |
+|---|---|---|
+| `int` | `42`, `-7`, `1_000_000` | Unlimited size; `_` separators improve readability |
+| `float` | `3.14`, `1e-3` | 64-bit decimal approximation (see the precision trap below) |
+| `complex` | `2 + 3j` | Used in signal processing |
+| `str` | `"AI"`, `'ML'` | Immutable text (Unicode — Tamil, Hindi and emoji all work) |
+| `bool` | `True`, `False` | Results of comparisons; behaves like `1` / `0` in maths |
+| `NoneType` | `None` | "No value" — the default return of functions |
+
+## ➕ Operators
+
+### Arithmetic
+
+```python title="arithmetic.py" run
+a, b = 17, 5
+print("a + b  =", a + b)     # addition
+print("a - b  =", a - b)     # subtraction
+print("a * b  =", a * b)     # multiplication
+print("a / b  =", a / b)     # TRUE division → always a float
+print("a // b =", a // b)    # FLOOR division → rounds down
+print("a % b  =", a % b)     # modulo → remainder
+print("a ** b =", a ** b)    # power
+print("-17 // 5 =", -17 // 5) # floor goes DOWN, not toward zero!
+```
+{/* output:start */}
+```output
+a + b  = 22
+a - b  = 12
+a * b  = 85
+a / b  = 3.4
+a // b = 3
+a % b  = 2
+a ** b = 1419857
+-17 // 5 = -4
+```
+{/* output:end */}
+
+:::mistake[Floating-point surprises]
+Computers store decimals in binary, so some values cannot be represented exactly:
+:::
+
+```python title="float_precision.py" run
+import math
+from decimal import Decimal
+
+print(0.1 + 0.2)                             # not exactly 0.3!
+print(0.1 + 0.2 == 0.3)                      # False
+print(math.isclose(0.1 + 0.2, 0.3))          # ✅ compare floats with a tolerance
+print(round(0.1 + 0.2, 2))                   # ✅ round for display
+print(Decimal("0.1") + Decimal("0.2"))       # ✅ exact decimals for money
+```
+{/* output:start */}
+```output
+0.30000000000000004
+False
+True
+0.3
+0.3
+```
+{/* output:end */}
+
+### Comparison, logical, membership and identity
+
+```python title="operators.py" run
+score = 72
+print(score >= 60 and score < 80)    # logical AND
+print(60 <= score < 80)              # ✅ Python allows chained comparisons
+print(not score > 90)                # logical NOT
+print("ML" in "AI and ML")           # membership in a string
+print(3 in [1, 2, 3])                # membership in a list
+
+result = None
+print(result is None)                # ✅ identity check — always use `is` for None
+a = [1, 2]
+b = [1, 2]
+print(a == b, a is b)                # same VALUE, but two different OBJECTS
+```
+{/* output:start */}
+```output
+True
+True
+True
+True
+True
+True
+True False
+```
+{/* output:end */}
+
+| Category | Operators | Returns |
+|---|---|---|
+| Comparison | `==` `!=` `>` `>=` `<` `<=` | `bool` |
+| Logical | `and` `or` `not` | value / `bool` |
+| Membership | `in`, `not in` | `bool` |
+| Identity | `is`, `is not` | `bool` — same object in memory? |
+| Assignment | `=` `+=` `-=` `*=` `/=` `//=` `**=` | — |
+
+:::interview[What is the difference between `==` and `is`?]
+`==` compares **values** (do they look equal?). `is` compares **identity** (are they the very same object in memory?). Two separate lists `[1, 2]` are `==` but not `is`. Use `is` only for singletons such as `None`, `True` and `False`.
+:::
+
+### Operator precedence (highest → lowest)
+
+| Order | Operators |
+|---|---|
+| 1 | `()` parentheses |
+| 2 | `**` |
+| 3 | unary `+x`, `-x` |
+| 4 | `*` `/` `//` `%` |
+| 5 | `+` `-` |
+| 6 | comparisons `==` `<` `in` `is` … |
+| 7 | `not` → `and` → `or` |
+
+When in doubt, **add parentheses** — they cost nothing and make intent obvious: `(price * qty) + shipping`.
+
+## 🔄 Type conversion & truthiness
+
+```python title="conversion.py" run
+print(int("42") + 1)           # str → int
+print(float("3.5") * 2)        # str → float
+print(str(2024) + " batch")    # int → str (needed to join with text)
+print(int(9.99))               # float → int TRUNCATES (no rounding)
+print(round(9.99))             # use round() to round
+print(bool(0), bool(""), bool([]), bool(None))   # falsy values
+print(bool(5), bool("0"), bool([0]))             # truthy values
+```
+{/* output:start */}
+```output
+43
+7.0
+2024 batch
+9
+10
+False False False False
+True True True
+```
+{/* output:end */}
+
+| Falsy (behave like `False`) | Truthy (behave like `True`) |
+|---|---|
+| `0`, `0.0`, `""`, `[]`, `{}`, `()`, `set()`, `None`, `False` | everything else — including `"0"`, `" "`, `[0]` |
+
+Converting text that is *not* a number raises an error — read the last line of the traceback, it tells you exactly what went wrong:
+
+```python title="bad_conversion.py" run error
+age = int("twenty")
+```
+{/* output:start */}
+```error
+Traceback (most recent call last):
+  File "main.py", line 1, in <module>
+ValueError: invalid literal for int() with base 10: 'twenty'
+```
+{/* output:end */}
+
+## ⌨️ Input and output
+
+`print()` accepts several values and two handy options, `sep` and `end`:
+
+```python title="printing.py" run
+print("Python", "SQL", "ML", sep=" → ")
+print("Loading", end="")
+print("...", end="")
+print(" done ✅")
+```
+{/* output:start */}
+```output
+Python → SQL → ML
+Loading... done ✅
+```
+{/* output:end */}
+
+`input()` always returns a **string** — convert it before doing maths:
+
+```python title="input_demo.py"
+name = input("Your name: ")              # e.g. Arjun
+hours = float(input("Study hours/day: "))  # e.g. 2.5
+print(f"{name}, that's {hours * 7:.1f} hours per week!")
+```
+
+:::mistake[Forgetting that input() returns text]
+`hours = input("Hours: ")` then `hours * 7` gives `"2.52.52.52.52.52.52.5"` — string repetition! Always wrap numeric input with `int()` or `float()`.
+:::
+
+## 🔤 Strings
+
+### Creating strings
+
+```python title="strings_create.py" run
+single = 'Machine Learning'
+double = "Data Science"
+multi = """Line one
+Line two"""
+path = r"C:\new\data.csv"          # raw string: backslashes are literal
+escaped = "Tab:\tNew line:\nQuote: \" "
+print(single, "|", double)
+print(multi)
+print(path)
+print(escaped)
+print(len("Vanakkam 🙏"))           # Unicode-aware length
+```
+{/* output:start */}
+```output
+Machine Learning | Data Science
+Line one
+Line two
+C:\new\data.csv
+Tab:	New line:
+Quote: " 
+10
+```
+{/* output:end */}
+
+### Indexing & slicing — play with it! 🔪
+
+Every character has a **positive index** (from the left, starting at `0`) and a **negative index** (from the right, starting at `-1`). Slicing uses `text[start:stop:step]` — **`stop` is never included**.
+
+<SlicingPlayground value="PYTHON" name="s" />
+
+```python title="slicing.py" run
+s = "PYTHON"
+print(s[0], s[-1])        # first and last
+print(s[1:4])             # positions 1, 2, 3
+print(s[:3], s[3:])       # first three | the rest
+print(s[::2])             # every second character
+print(s[::-1])            # reversed
+```
+{/* output:start */}
+```output
+P N
+YTH
+PYT HON
+PTO
+NOHTYP
+```
+{/* output:end */}
+
+Strings are **immutable** — you cannot change a character in place. Build a new string instead:
+
+```python title="immutability.py" run error
+s = "PYTHON"
+s[0] = "J"
+```
+{/* output:start */}
+```error
+Traceback (most recent call last):
+  File "main.py", line 2, in <module>
+TypeError: 'str' object does not support item assignment
+```
+{/* output:end */}
+
+```python title="immutability_fix.py" run
+s = "PYTHON"
+s = "J" + s[1:]           # create a NEW string
+print(s)
+```
+{/* output:start */}
+```output
+JYTHON
+```
+{/* output:end */}
+
+### Essential string methods
+
+```python title="string_methods.py" run
+raw = "   Mean Squared Error, MAE, RMSE   "
+clean = raw.strip()                            # remove surrounding spaces
+print(clean)
+print(clean.lower())
+print(clean.upper())
+print(clean.title())
+print(clean.replace("Error", "Err"))
+print(clean.split(", "))                       # → list of parts
+print(" | ".join(["MAE", "MSE", "RMSE"]))       # list → string
+print(clean.startswith("Mean"), clean.endswith("RMSE"))
+print(clean.find("MAE"), clean.count("E"))     # position, occurrences
+print("2024".isdigit(), "ML-101".isalnum())
+```
+{/* output:start */}
+```output
+Mean Squared Error, MAE, RMSE
+mean squared error, mae, rmse
+MEAN SQUARED ERROR, MAE, RMSE
+Mean Squared Error, Mae, Rmse
+Mean Squared Err, MAE, RMSE
+['Mean Squared Error', 'MAE', 'RMSE']
+MAE | MSE | RMSE
+True True
+20 3
+True False
+```
+{/* output:end */}
+
+| Method | Purpose | Example → Result |
+|---|---|---|
+| `.strip()` / `.lstrip()` / `.rstrip()` | Remove whitespace | `"  hi ".strip()` → `"hi"` |
+| `.lower()` / `.upper()` / `.title()` | Change case | `"ai".upper()` → `"AI"` |
+| `.replace(a, b)` | Replace text | `"a-b".replace("-", "_")` → `"a_b"` |
+| `.split(sep)` | String → list | `"a,b".split(",")` → `['a', 'b']` |
+| `sep.join(list)` | List → string | `"-".join(["a", "b"])` → `"a-b"` |
+| `.find(x)` | Index of `x` (or `-1`) | `"data".find("t")` → `2` |
+| `.startswith()` / `.endswith()` | Prefix / suffix test | `"x.csv".endswith(".csv")` → `True` |
+| `.isdigit()` / `.isalpha()` | Content checks | `"42".isdigit()` → `True` |
+
+### ✨ f-strings — formatting like a pro
+
+```python title="fstrings.py" run
+model = "RandomForest"
+accuracy = 0.93456
+samples = 1250000
+loss = 0.0004567
+
+print(f"Model: {model}")
+print(f"Accuracy: {accuracy:.2f}")          # 2 decimal places
+print(f"Accuracy: {accuracy:.1%}")          # as a percentage
+print(f"Samples: {samples:,}")              # thousands separator
+print(f"Loss: {loss:.2e}")                  # scientific notation
+print(f"|{model:<15}|{model:>15}|{model:^15}|")   # align left / right / centre
+print(f"{accuracy = :.3f}")                 # self-documenting (great for debugging)
+print(f"Epoch {7:03d}")                     # zero-padding
+```
+{/* output:start */}
+```output
+Model: RandomForest
+Accuracy: 0.93
+Accuracy: 93.5%
+Samples: 1,250,000
+Loss: 4.57e-04
+|RandomForest   |   RandomForest| RandomForest  |
+accuracy = 0.935
+Epoch 007
+```
+{/* output:end */}
+
+:::syntax[The format mini-language]
+`{value:[align][width][,][.precision][type]}` — e.g. `{x:>10,.2f}` = right-aligned, 10 wide, thousands separator, 2 decimals, fixed-point. Types: `d` integer, `f` fixed, `e` scientific, `%` percentage.
+:::
+
+## 🏭 Use case: cleaning messy customer data
+
+Data typed by humans is messy. Here is the kind of clean-up you will do constantly before analysis:
+
+```python title="clean_names.py" run
+raw_names = ["  aSHA kumar ", "RAVI  SHANKAR", "meena.s ", "john_doe"]
+
+for raw in raw_names:
+    name = raw.strip().replace(".", " ").replace("_", " ")
+    name = " ".join(name.split())        # collapse repeated spaces
+    name = name.title()
+    print(f"{raw!r:<18} → {name}")
+```
+{/* output:start */}
+```output
+'  aSHA kumar '    → Asha Kumar
+'RAVI  SHANKAR'    → Ravi Shankar
+'meena.s '         → Meena S
+'john_doe'         → John Doe
+```
+{/* output:end */}
+
+:::usecase[Where this matters]
+CRM exports, survey responses and Excel sheets shared by different branches all contain inconsistent spacing and casing. If `"Ravi Shankar"` and `"RAVI  SHANKAR"` are not normalised, a group-by counts them as **two different customers** — and every downstream report is wrong.
+:::
+
+## 🧾 Mini project — GST invoice calculator
+
+```python title="invoice.py" run
+GST_RATE = 0.18                       # constant → UPPER_SNAKE_CASE
+
+item = "Data Science Course"
+price = 24999.00
+quantity = 2
+discount_pct = 10
+
+subtotal = price * quantity
+discount = subtotal * discount_pct / 100
+taxable = subtotal - discount
+gst = taxable * GST_RATE
+total = taxable + gst
+
+line = "─" * 42
+print(line)
+print(f"{'INVOICE':^42}")
+print(line)
+print(f"{'Item':<22}{item:>20}")
+print(f"{'Price × Qty':<22}{f'₹{price:,.2f} × {quantity}':>20}")
+print(f"{'Subtotal':<22}{f'₹{subtotal:,.2f}':>20}")
+print(f"{f'Discount ({discount_pct}%)':<22}{f'-₹{discount:,.2f}':>20}")
+print(f"{f'GST ({GST_RATE:.0%})':<22}{f'₹{gst:,.2f}':>20}")
+print(line)
+print(f"{'TOTAL':<22}{f'₹{total:,.2f}':>20}")
+print(line)
+```
+{/* output:start */}
+```output
+──────────────────────────────────────────
+                 INVOICE                  
+──────────────────────────────────────────
+Item                   Data Science Course
+Price × Qty                 ₹24,999.00 × 2
+Subtotal                        ₹49,998.00
+Discount (10%)                  -₹4,999.80
+GST (18%)                        ₹8,099.68
+──────────────────────────────────────────
+TOTAL                           ₹53,097.88
+──────────────────────────────────────────
+```
+{/* output:end */}
+
+:::lab
+1. Change `quantity` to `5` and `discount_pct` to `15` — re-run and check the numbers by hand.
+2. Add a line that prints how much the customer **saved** in total.
+3. Ask the user for the price with `input()` (remember to convert to `float`).
+:::
+
+## ✅ Recap
+
+:::recap
+- Variables are **names pointing to values**; Python infers the type (**dynamic typing**). Use `snake_case`.
+- Core types: `int`, `float`, `str`, `bool`, `None`. Check with `type()` / `isinstance()`.
+- `/` always gives a float, `//` floors, `%` gives the remainder. Compare floats with `math.isclose`, money with `Decimal`.
+- `==` compares values, `is` compares identity (use it for `None`).
+- `input()` returns a **string** — convert with `int()` / `float()`.
+- Strings are **immutable**; slice with `s[start:stop:step]` (stop excluded); clean with `.strip()`, `.split()`, `.join()`, `.replace()`.
+- **f-strings** format everything: `f"{x:,.2f}"`, `f"{p:.1%}"`, `f"{name:>10}"`.
+:::
+
+<Quiz
+  questions={[
+    {q: 'What does `17 // 5` evaluate to?', options: ['3.4', '3', '2', '4'], answer: 1, explain: '`//` is floor division: 17 ÷ 5 = 3.4, rounded DOWN to 3.'},
+    {q: 'What is printed?', code: 's = "MACHINE"\nprint(s[2:5])', options: ['ACH', 'CHI', 'CHIN', 'ACHI'], answer: 1, explain: 'Indexes 2, 3 and 4 → C, H, I. The stop index 5 is excluded.'},
+    {q: 'Which value is truthy?', options: ['0', '""', '"0"', 'None'], answer: 2, explain: 'Any non-empty string is truthy — even "0". The others are all falsy.'},
+    {q: 'What is the output of `f"{0.875:.1%}"`?', options: ['0.9%', '87.5%', '87.0%', '0.88'], answer: 1, explain: 'The % type multiplies by 100 and shows 1 decimal: 0.875 → 87.5%.'},
+    {q: 'How should you check whether a variable is None?', options: ['x == None', 'x is None', 'x = None', 'type(x) == "None"'], answer: 1, explain: 'None is a singleton, so the idiomatic check is identity: `x is None`.'},
+    {q: '`hours = input("Hours: ")` and the user types 3. What is `hours * 2`?', options: ['6', '"33"', 'Error', '3.0'], answer: 1, explain: 'input() returns the string "3"; multiplying a string repeats it → "33". Convert with int(input(...)).'},
+  ]}
+/>

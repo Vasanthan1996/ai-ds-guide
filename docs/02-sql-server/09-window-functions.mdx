@@ -1,0 +1,241 @@
+---
+title: "Window Functions"
+sidebar_label: "2.9 · Window Functions"
+hide_title: true
+part: 2
+module: "2.9"
+level: Advanced
+time: "90 min"
+sources: [extra]
+description: "OVER(), PARTITION BY and ORDER BY; ranking (ROW_NUMBER, RANK, DENSE_RANK, NTILE); running totals and moving averages with frames; LAG/LEAD for period-over-period; top-N per group and de-duplication."
+goals:
+  - 'Explain how a **window function** differs from GROUP BY'
+  - 'Rank rows with **ROW_NUMBER, RANK, DENSE_RANK, NTILE**'
+  - 'Compute **running totals, moving averages and shares** with windowed aggregates and **frames**'
+  - 'Compare periods with **LAG / LEAD** (month-over-month growth)'
+  - 'Solve **top-N per group** and **remove duplicates** — classic interview tasks'
+---
+
+## 🪟 What is a window function?
+
+`GROUP BY` **collapses** rows into one per group. A **window function** computes a value over a set of related rows (the *window*) **but keeps every row**.
+
+```text
+GROUP BY DeptID                         SUM(Salary) OVER (PARTITION BY DeptID)
+┌────────┬──────────┐                   ┌──────────────┬────────┬──────────┬──────────┐
+│ DeptID │ Total    │                   │ FullName     │ DeptID │ Salary   │ DeptTotal│
+├────────┼──────────┤                   ├──────────────┼────────┼──────────┼──────────┤
+│ 1      │ 385000   │   ← one row        │ Arjun Mehta  │ 1      │ 180000   │ 385000   │
+│ 2      │ 273000   │     per group      │ Priya Sharma │ 1      │ 120000   │ 385000   │  ← every row kept,
+└────────┴──────────┘                   │ Karthik Raja │ 1      │  85000   │ 385000   │    group value attached
+                                        └──────────────┴────────┴──────────┴──────────┘
+```
+
+:::syntax[The OVER clause]
+`function(...) OVER ( [PARTITION BY cols] [ORDER BY cols] [ROWS|RANGE BETWEEN … AND …] )`
+- **PARTITION BY** — split rows into independent windows (like GROUP BY, without collapsing).
+- **ORDER BY** — order inside each window (required for ranking, LAG/LEAD, running totals).
+- **Frame** (`ROWS BETWEEN …`) — which rows around the current one to include.
+:::
+
+```sql title="window_basics.sql" run
+SELECT FullName,
+       DeptID,
+       Salary,
+       SUM(Salary) OVER (PARTITION BY DeptID)                         AS DeptTotal,
+       CAST(Salary * 100.0 / SUM(Salary) OVER (PARTITION BY DeptID) AS DECIMAL(5, 1)) AS PctOfDept,
+       CAST(AVG(Salary) OVER () AS DECIMAL(12, 2))                    AS CompanyAvg      -- empty OVER() = all rows
+FROM dbo.Employees
+WHERE DeptID IN (1, 2)
+ORDER BY DeptID, Salary DESC;
+```
+{/* output:start */}
+<SqlResult data={{"sets": [{"columns": ["FullName", "DeptID", "Salary", "DeptTotal", "PctOfDept", "CompanyAvg"], "rows": [["Arjun Mehta", "1", "180000.00", "385000.00", "46.8", "109666.67"], ["Priya Sharma", "1", "120000.00", "385000.00", "31.2", "109666.67"], ["Karthik Raja", "1", "85000.00", "385000.00", "22.1", "109666.67"], ["Sneha Iyer", "2", "140000.00", "273000.00", "51.3", "109666.67"], ["Divya Nair", "2", "68000.00", "273000.00", "24.9", "109666.67"], ["Rahul Verma", "2", "65000.00", "273000.00", "23.8", "109666.67"]], "total": 6}], "messages": ["(6 rows affected)"]}} />
+{/* output:end */}
+
+## 🏅 Ranking functions
+
+```sql title="ranking.sql" run
+SELECT ProductID,
+       SUM(Quantity)                                    AS Units,
+       ROW_NUMBER() OVER (ORDER BY SUM(Quantity) DESC, ProductID) AS RowNum,  -- unique (ProductID breaks ties)
+       RANK()       OVER (ORDER BY SUM(Quantity) DESC)  AS Rnk,        -- ties share; gaps after ties
+       DENSE_RANK() OVER (ORDER BY SUM(Quantity) DESC)  AS DenseRnk,   -- ties share; no gaps
+       NTILE(3)     OVER (ORDER BY SUM(Quantity) DESC, ProductID) AS Tercile   -- 3 equal buckets
+FROM dbo.OrderItems
+GROUP BY ProductID
+ORDER BY Units DESC, ProductID;
+```
+{/* output:start */}
+<SqlResult data={{"sets": [{"columns": ["ProductID", "Units", "RowNum", "Rnk", "DenseRnk", "Tercile"], "rows": [["6", "22", "1", "1", "1", "1"], ["2", "8", "2", "2", "2", "1"], ["3", "7", "3", "3", "3", "2"], ["4", "7", "4", "3", "3", "2"], ["1", "6", "5", "5", "4", "3"], ["5", "3", "6", "6", "5", "3"]], "total": 6}], "messages": ["(6 rows affected)"]}} />
+{/* output:end */}
+
+| Units (DESC) | 22 | 8 | 7 | 7 | 6 | 3 |
+|---|---|---|---|---|---|---|
+| `ROW_NUMBER()` | 1 | 2 | 3 | 4 | 5 | 6 |
+| `RANK()` | 1 | 2 | 3 | 3 | **5** | 6 |
+| `DENSE_RANK()` | 1 | 2 | 3 | 3 | **4** | 5 |
+
+:::interview[RANK vs DENSE_RANK vs ROW_NUMBER?]
+All number rows in a given order. **ROW_NUMBER** is always unique (ties broken arbitrarily — add a tie-breaker column). **RANK** gives ties the same number and then **skips** (1, 2, 2, 4). **DENSE_RANK** gives ties the same number **without gaps** (1, 2, 2, 3) — use it for "Nth highest salary".
+:::
+
+### Top-N per group
+
+```sql title="top_n_per_group.sql" run
+WITH ranked AS (
+    SELECT d.DeptName, e.FullName, e.Salary,
+           ROW_NUMBER() OVER (PARTITION BY e.DeptID ORDER BY e.Salary DESC) AS rn
+    FROM dbo.Employees e
+    JOIN dbo.Departments d ON d.DeptID = e.DeptID
+)
+SELECT DeptName, FullName, Salary
+FROM ranked
+WHERE rn <= 2                         -- top 2 earners in every department
+ORDER BY DeptName, Salary DESC;
+```
+{/* output:start */}
+<SqlResult data={{"sets": [{"columns": ["DeptName", "FullName", "Salary"], "rows": [["Data Science", "Arjun Mehta", "180000.00"], ["Data Science", "Priya Sharma", "120000.00"], ["Engineering", "Lakshmi Narayanan", "250000.00"], ["Engineering", "Mohammed Irfan", "135000.00"], ["HR", "Anitha Kumar", "95000.00"], ["Sales", "Sneha Iyer", "140000.00"], ["Sales", "Divya Nair", "68000.00"]], "total": 7}], "messages": ["(7 rows affected)"]}} />
+{/* output:end */}
+
+:::tip[Why the CTE?]
+Window functions are computed in the **SELECT** step, after `WHERE`, so you cannot write `WHERE ROW_NUMBER() OVER (…) <= 2`. Compute the rank in a CTE/derived table, then filter outside.
+:::
+
+### Removing duplicates
+
+```sql title="dedupe.sql" run
+-- Simulate a messy import with duplicate rows
+SELECT * INTO #signups FROM (VALUES
+    ('asha.r@mail.com',  '2025-01-02'),
+    ('asha.r@mail.com',  '2025-01-09'),
+    ('ravi@techcorp.in', '2025-01-03'),
+    ('kavya.m@mail.com', '2025-01-05'),
+    ('kavya.m@mail.com', '2025-01-05')
+) AS v (Email, SignupDate);
+
+WITH numbered AS (
+    SELECT Email, SignupDate,
+           ROW_NUMBER() OVER (PARTITION BY Email ORDER BY SignupDate) AS rn
+    FROM #signups
+)
+SELECT Email, SignupDate AS FirstSignup        -- keep the earliest row per email
+FROM numbered
+WHERE rn = 1
+ORDER BY Email;
+```
+{/* output:start */}
+<SqlResult data={{"sets": [{"columns": ["Email", "FirstSignup"], "rows": [["asha.r@mail.com", "2025-01-02"], ["kavya.m@mail.com", "2025-01-05"], ["ravi@techcorp.in", "2025-01-03"]], "total": 3}], "messages": ["(5 rows affected)", "(3 rows affected)"]}} />
+{/* output:end */}
+
+In SQL Server you can delete the extra rows directly through the CTE: `WITH numbered AS (…) DELETE FROM numbered WHERE rn > 1;`
+
+## 📈 Running totals and moving averages
+
+```sql title="running_total.sql" run
+WITH daily AS (
+    SELECT o.OrderDate,
+           SUM(oi.Quantity * oi.UnitPrice * (1 - oi.Discount)) AS Revenue
+    FROM dbo.Orders o
+    JOIN dbo.OrderItems oi ON oi.OrderID = o.OrderID
+    WHERE o.Status NOT IN ('Cancelled', 'Returned')
+    GROUP BY o.OrderDate
+)
+SELECT OrderDate,
+       CAST(Revenue AS DECIMAL(12, 2))                                                        AS Revenue,
+       CAST(SUM(Revenue) OVER (ORDER BY OrderDate
+                               ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS DECIMAL(12, 2)) AS RunningTotal,
+       CAST(AVG(Revenue) OVER (ORDER BY OrderDate
+                               ROWS BETWEEN 2 PRECEDING AND CURRENT ROW) AS DECIMAL(12, 2))       AS MovingAvg3
+FROM daily
+ORDER BY OrderDate;
+```
+{/* output:start */}
+<SqlResult data={{"sets": [{"columns": ["OrderDate", "Revenue", "RunningTotal", "MovingAvg3"], "rows": [["2025-01-05", "70198.00", "70198.00", "70198.00"], ["2025-01-18", "85500.00", "155698.00", "77849.00"], ["2025-02-02", "10399.00", "166097.00", "55365.67"], ["2025-02-14", "6022.00", "172119.00", "33973.67"], ["2025-03-03", "224367.15", "396486.15", "80262.72"], ["2025-04-09", "131398.00", "527884.15", "120595.72"], ["2025-05-15", "1599.00", "529483.15", "119121.38"], ["2025-06-01", "89300.00", "618783.15", "74099.00"], ["2025-06-19", "2100.00", "620883.15", "30999.67"], ["2025-06-28", "17098.10", "637981.25", "36166.03"]], "total": 10}], "messages": ["(10 rows affected)"]}} />
+{/* output:end */}
+
+```text title="how the frames move"
+ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW      ROWS BETWEEN 2 PRECEDING AND CURRENT ROW
+row 1  [■]                                            row 1  [■]
+row 2  [■ ■]                                          row 2  [■ ■]
+row 3  [■ ■ ■]                                        row 3  [■ ■ ■]
+row 4  [■ ■ ■ ■]   ← grows forever                    row 4    [■ ■ ■]   ← slides along
+```
+
+:::warning[Default frame surprise]
+With `ORDER BY` but **no frame**, SQL Server uses `RANGE BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW` — rows with the **same** order value are added together, and `RANGE` is slower. Write `ROWS BETWEEN …` explicitly for running totals. The same default frame makes `LAST_VALUE()` look broken — specify `ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING`.
+:::
+
+## ⏮️ LAG and LEAD — period over period
+
+```sql title="lag_lead.sql" run
+WITH monthly AS (
+    SELECT DATEFROMPARTS(YEAR(o.OrderDate), MONTH(o.OrderDate), 1) AS MonthStart,
+           SUM(oi.Quantity * oi.UnitPrice * (1 - oi.Discount))       AS Revenue
+    FROM dbo.Orders o
+    JOIN dbo.OrderItems oi ON oi.OrderID = o.OrderID
+    WHERE o.Status NOT IN ('Cancelled', 'Returned')
+    GROUP BY DATEFROMPARTS(YEAR(o.OrderDate), MONTH(o.OrderDate), 1)
+)
+SELECT FORMAT(MonthStart, 'yyyy-MM')                                AS OrderMonth,
+       CAST(Revenue AS DECIMAL(12, 2))                              AS Revenue,
+       CAST(LAG(Revenue) OVER (ORDER BY MonthStart) AS DECIMAL(12, 2)) AS PrevMonth,
+       CAST((Revenue - LAG(Revenue) OVER (ORDER BY MonthStart)) * 100.0
+            / NULLIF(LAG(Revenue) OVER (ORDER BY MonthStart), 0) AS DECIMAL(8, 1)) AS MoM_Pct,
+       CAST(LEAD(Revenue) OVER (ORDER BY MonthStart) AS DECIMAL(12, 2)) AS NextMonth
+FROM monthly
+ORDER BY MonthStart;
+```
+{/* output:start */}
+<SqlResult data={{"sets": [{"columns": ["OrderMonth", "Revenue", "PrevMonth", "MoM_Pct", "NextMonth"], "rows": [["2025-01", "155698.00", "NULL", "NULL", "16421.00"], ["2025-02", "16421.00", "155698.00", "-89.5", "224367.15"], ["2025-03", "224367.15", "16421.00", "1266.3", "131398.00"], ["2025-04", "131398.00", "224367.15", "-41.4", "1599.00"], ["2025-05", "1599.00", "131398.00", "-98.8", "108498.10"], ["2025-06", "108498.10", "1599.00", "6685.4", "NULL"]], "total": 6}], "messages": ["(6 rows affected)"]}} />
+{/* output:end */}
+
+| Function | Returns |
+|---|---|
+| `LAG(col, n, default)` | value from **n rows before** (default 1) |
+| `LEAD(col, n, default)` | value from **n rows after** |
+| `FIRST_VALUE(col)` / `LAST_VALUE(col)` | first / last value in the frame |
+| `PERCENT_RANK()` / `CUME_DIST()` | relative position 0–1 (percentiles) |
+
+### Customer behaviour: days between orders
+
+```sql title="days_between_orders.sql" run
+SELECT c.FullName,
+       o.OrderID,
+       o.OrderDate,
+       LAG(o.OrderDate) OVER (PARTITION BY o.CustomerID ORDER BY o.OrderDate)                     AS PrevOrder,
+       DATEDIFF(day, LAG(o.OrderDate) OVER (PARTITION BY o.CustomerID ORDER BY o.OrderDate), o.OrderDate) AS DaysSincePrev,
+       ROW_NUMBER() OVER (PARTITION BY o.CustomerID ORDER BY o.OrderDate)                          AS OrderSeq
+FROM dbo.Orders o
+JOIN dbo.Customers c ON c.CustomerID = o.CustomerID
+WHERE o.CustomerID IN (1, 3, 5)
+ORDER BY c.FullName, o.OrderDate;
+```
+{/* output:start */}
+<SqlResult data={{"sets": [{"columns": ["FullName", "OrderID", "OrderDate", "PrevOrder", "DaysSincePrev", "OrderSeq"], "rows": [["Asha Reddy", "1001", "2025-01-05", "NULL", "NULL", "1"], ["Asha Reddy", "1003", "2025-02-02", "2025-01-05", "28", "2"], ["Asha Reddy", "1012", "2025-06-28", "2025-02-02", "146", "3"], ["Fatima Sheikh", "1005", "2025-03-03", "NULL", "NULL", "1"], ["Fatima Sheikh", "1010", "2025-06-01", "2025-03-03", "90", "2"], ["Meena Krishnan", "1004", "2025-02-14", "NULL", "NULL", "1"], ["Meena Krishnan", "1011", "2025-06-19", "2025-02-14", "125", "2"]], "total": 7}], "messages": ["(7 rows affected)"]}} />
+{/* output:end */}
+
+:::usecase[Window functions power analytics features]
+**Recency & frequency** (`LAG` days between orders), **customer lifetime value** (running totals), **churn signals** (gap since last order vs the customer's usual gap), **sessionisation** of web logs, **percentile buckets** (`NTILE(10)` deciles for lead scoring) and **de-duplicating** CDC/ETL loads — all with one pass over the data.
+:::
+
+## ✅ Recap
+
+:::recap
+- Window functions keep every row: `f() OVER (PARTITION BY … ORDER BY … ROWS BETWEEN …)`.
+- Ranking: `ROW_NUMBER` (unique), `RANK` (gaps), `DENSE_RANK` (no gaps), `NTILE(n)` (buckets).
+- Top-N per group / de-dup: `ROW_NUMBER() OVER (PARTITION BY g ORDER BY …)` in a CTE, then filter `rn`.
+- Running totals: `SUM(x) OVER (ORDER BY d ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW)`; moving average: `… 2 PRECEDING …`.
+- `LAG` / `LEAD` compare with previous / next rows — month-over-month growth, days between events.
+- You can't filter on a window function in `WHERE` — wrap it first.
+:::
+
+<Quiz
+  questions={[
+    {q: 'Salaries 300, 200, 200, 100 ordered DESC. What does DENSE_RANK give the 100 row?', options: ['3', '4', '2', '1'], answer: 0, explain: 'DENSE_RANK: 1, 2, 2, 3 — no gap after the tie.'},
+    {q: 'Which function returns the previous month\'s revenue on each row?', options: ['LEAD', 'LAG', 'FIRST_VALUE', 'NTILE'], answer: 1, explain: 'LAG looks backwards n rows (default 1).'},
+    {q: 'Why can\'t you write `WHERE ROW_NUMBER() OVER (…) = 1`?', options: ['Syntax for SQL 2025 only', 'Window functions are computed in SELECT, after WHERE', 'ROW_NUMBER needs GROUP BY', 'It works fine'], answer: 1, explain: 'Compute the window in a CTE/derived table, then filter outside.'},
+    {q: 'What frame gives a 3-row moving average?', options: ['ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW', 'ROWS BETWEEN 2 PRECEDING AND CURRENT ROW', 'RANGE UNBOUNDED', 'PARTITION BY 3'], answer: 1, explain: 'Current row plus the 2 before it = 3 rows.'},
+    {q: 'GROUP BY vs window function — which keeps one output row per input row?', options: ['GROUP BY', 'Window function', 'Both', 'Neither'], answer: 1, explain: 'Window functions attach the computed value to every row.'},
+  ]}
+/>

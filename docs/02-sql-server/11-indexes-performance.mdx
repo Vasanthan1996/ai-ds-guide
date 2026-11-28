@@ -1,0 +1,165 @@
+---
+title: "Indexes & Query Performance"
+sidebar_label: "2.11 · Indexes & Performance"
+hide_title: true
+part: 2
+module: "2.11"
+level: Advanced
+time: "80 min"
+sources: [extra]
+description: "How SQL Server stores and finds rows: heaps, clustered and nonclustered B-tree indexes, covering and filtered indexes, reading execution plans (seek vs scan), SARGable predicates, statistics and a tuning checklist."
+goals:
+  - 'Explain **heap vs clustered vs nonclustered** indexes'
+  - 'Design **composite, covering (INCLUDE) and filtered** indexes'
+  - 'Read an **execution plan**: seek vs scan, key lookups, estimated vs actual rows'
+  - 'Rewrite **non-SARGable** predicates so indexes can be used'
+  - 'Measure with **SET STATISTICS IO/TIME** and follow a tuning checklist'
+---
+
+## 📚 The phone-book analogy
+
+:::analogy[Indexes are sorted lookups]
+Finding "Ravi Shankar" in a **phone book sorted by surname** takes seconds — that's a **clustered index** (the data itself is stored in that order). Finding everyone **living on MG Road** in the same book means reading every page — a **scan** — unless there is a separate *street → page numbers* list at the back: a **nonclustered index**.
+:::
+
+```mermaid
+flowchart TD
+  R["🌳 Root page<br/>1 … 500 | 501 … 1000"] --> I1["Intermediate<br/>1 … 250 | 251 … 500"]
+  R --> I2["Intermediate<br/>501 … 750 | 751 … 1000"]
+  I1 --> L1["🍃 Leaf pages<br/>rows 1 … 250"]
+  I1 --> L2["🍃 Leaf pages<br/>rows 251 … 500"]
+  I2 --> L3["🍃 Leaf pages<br/>rows 501 … 750"]
+  I2 --> L4["🍃 Leaf pages<br/>rows 751 … 1000"]
+```
+
+SQL Server stores data in **8 KB pages**. A **B-tree index** lets it jump from the root to the right leaf in a few page reads (**seek**) instead of reading every page (**scan**).
+
+| Structure | What it is | Per table |
+|---|---|---|
+| **Heap** | table with no clustered index — rows in no particular order | — |
+| **Clustered index** | the table itself, sorted by the key (usually the primary key) | **1** |
+| **Nonclustered index** | a separate sorted structure: key columns + a pointer to the row | many |
+| **Columnstore index** | column-wise, compressed storage for analytics over millions of rows | — |
+
+## 🛠️ Creating indexes
+
+```sql title="indexes.sql"
+-- Speed up "orders of a customer" lookups and the join Orders → Customers
+CREATE NONCLUSTERED INDEX IX_Orders_CustomerID_OrderDate
+    ON dbo.Orders (CustomerID, OrderDate)          -- composite key: equality column first, then range/sort column
+    INCLUDE (Status);                              -- covering: Status is stored in the leaf, no lookup needed
+
+-- Index only the rows a hot query touches
+CREATE NONCLUSTERED INDEX IX_Orders_Open
+    ON dbo.Orders (OrderDate)
+    WHERE Status IN ('Placed', 'Shipped');         -- filtered index: small and cheap to maintain
+
+-- Analytics on big fact tables
+CREATE NONCLUSTERED COLUMNSTORE INDEX NCCI_OrderItems
+    ON dbo.OrderItems (OrderID, ProductID, Quantity, UnitPrice, Discount);
+```
+
+:::tip[Column order in composite indexes]
+An index on `(CustomerID, OrderDate)` helps `WHERE CustomerID = 5` and `WHERE CustomerID = 5 AND OrderDate >= '2025-03-01'` — but **not** `WHERE OrderDate >= '2025-03-01'` alone (like a phone book sorted by surname can't find first names). Put **equality** columns first, then **range / ORDER BY** columns.
+:::
+
+## 🔍 Reading an execution plan
+
+Press **Ctrl + M** (*Include Actual Execution Plan*) before running a query; the **Execution plan** tab appears next to Results. Plans are read **right to left**, and arrow thickness shows row counts.
+
+```mermaid
+flowchart RL
+  S1["🔎 Index Seek<br/>IX_Orders_CustomerID_OrderDate<br/>CustomerID = 5 · 2 rows"] --> NL["🔁 Nested Loops<br/>(Inner Join)"]
+  S2["🔎 Clustered Index Seek<br/>PK_Customers<br/>1 row"] --> NL
+  NL --> SEL["📤 SELECT<br/>cost 100%"]
+```
+
+| Operator | Meaning | Good or bad? |
+|---|---|---|
+| **Index Seek** | jumps straight to matching rows | ✅ usually good |
+| **Index / Table Scan** | reads every row | ⚠️ fine for small tables or when most rows are needed |
+| **Key Lookup** | fetches extra columns from the clustered index per row | ⚠️ costly in loops → add columns to `INCLUDE` |
+| **Sort** | sorts rows (memory, may spill to tempdb) | ⚠️ an index in the right order can remove it |
+| **Hash Match** | builds a hash table for joins/aggregates | OK for large sets |
+| Thick arrows / estimated ≠ actual rows | stale statistics or bad cardinality estimates | 🔍 investigate |
+
+### Measuring work: STATISTICS IO / TIME
+
+```sql title="measure.sql"
+SET STATISTICS IO, TIME ON;          -- per-table page reads + CPU / elapsed time in the Messages tab
+
+SELECT OrderID, OrderDate, Status
+FROM dbo.Orders
+WHERE CustomerID = 5;
+```
+
+```text title="Messages tab (format of the output)"
+Table 'Orders'. Scan count 1, logical reads 2, physical reads 0, ...
+ SQL Server Execution Times:
+   CPU time = 0 ms,  elapsed time = 0 ms.
+```
+
+**Logical reads** (8 KB pages read from memory) is the most reliable number to compare two versions of a query: fewer reads = less work.
+
+## 🧷 SARGable queries
+
+A predicate is **SARGable** (*Search ARGument-able*) when SQL Server can use an index seek for it. Wrapping the **column** in a function or calculation usually prevents that.
+
+| ❌ Non-SARGable (forces a scan) | ✅ SARGable rewrite |
+|---|---|
+| `WHERE YEAR(OrderDate) = 2025` | `WHERE OrderDate >= '2025-01-01' AND OrderDate < '2026-01-01'` |
+| `WHERE CONVERT(VARCHAR(10), OrderDate, 23) = '2025-06-01'` | `WHERE OrderDate = '2025-06-01'` |
+| `WHERE UnitPrice * 1.18 > 20000` | `WHERE UnitPrice > 20000 / 1.18` |
+| `WHERE LEFT(FullName, 4) = 'Asha'` | `WHERE FullName LIKE 'Asha%'` |
+| `WHERE ISNULL(City, '') = 'Chennai'` | `WHERE City = 'Chennai'` |
+| `WHERE CustomerCode = 12345` (column is `VARCHAR`) | `WHERE CustomerCode = '12345'` — avoid implicit conversions |
+| `WHERE Email LIKE '%@mail.com'` (leading wildcard) | store the domain in its own column, or use full-text search |
+
+:::mistake[Implicit conversions]
+Comparing a `VARCHAR` column with a number (or, with many collations, an `NVARCHAR` parameter) makes SQL Server convert the **column value of every row**, which often turns a seek into a scan. The plan shows a warning triangle (⚠️ *Type conversion in expression…*). Match parameter types to column types.
+:::
+
+## 📊 Statistics, maintenance and trade-offs
+
+- **Statistics** describe the distribution of values; the optimiser uses them to estimate row counts. They update automatically, but after big loads run `UPDATE STATISTICS dbo.Orders;`.
+- **Fragmentation** builds up as rows are inserted/updated: `ALTER INDEX ALL ON dbo.Orders REORGANIZE;` (light) or `REBUILD;` (heavy) — usually scheduled.
+- **Every index slows writes**: each `INSERT/UPDATE/DELETE` must maintain all indexes. Don't index every column; index for your **most important queries**.
+
+## ✅ Tuning checklist
+
+<Flow
+  compact
+  title="🩺 When a query is slow"
+  steps={[
+    {icon: '📏', title: 'Measure', text: 'STATISTICS IO/TIME', detail: 'Get a baseline: logical reads, CPU and elapsed time.'},
+    {icon: '🗺️', title: 'Read the plan', text: 'Ctrl + M', detail: 'Find the most expensive operator, scans on big tables, key lookups and estimated vs actual row mismatches.'},
+    {icon: '🧷', title: 'Fix predicates', text: 'SARGable, types', detail: 'Remove functions on columns, fix implicit conversions, select only needed columns.'},
+    {icon: '🛠️', title: 'Index', text: 'seek + INCLUDE', detail: 'Add or adjust a composite / covering / filtered index for the query pattern.'},
+    {icon: '🔁', title: 'Re-measure', text: 'compare reads', detail: 'Confirm the improvement and check that writes did not get noticeably slower.'},
+  ]}
+/>
+
+:::usecase[Why data scientists care]
+Feature-extraction queries over years of transactions can take hours on unindexed tables and block the production system. A covering index on `(CustomerID, OrderDate) INCLUDE (Amount)` or a **columnstore** index often turns a 40-minute extract into seconds — and keeps the DBA happy.
+:::
+
+## ✅ Recap
+
+:::recap
+- Data lives in 8 KB pages; B-tree indexes enable **seeks** instead of **scans**.
+- One **clustered** index (the table order, usually the PK); many **nonclustered** indexes; **columnstore** for analytics.
+- Composite keys: **equality first, then range/sort**; `INCLUDE` makes an index **covering**; `WHERE` makes it **filtered**.
+- Read plans right-to-left; watch scans, key lookups, sorts and estimate mismatches; measure with **logical reads**.
+- Write **SARGable** predicates — no functions on columns, no implicit conversions, no leading `%`.
+- Indexes speed reads but slow writes — index for the important queries.
+:::
+
+<Quiz
+  questions={[
+    {q: 'How many clustered indexes can a table have?', options: ['Unlimited', '1', '249', '0'], answer: 1, explain: 'The clustered index IS the table\'s physical order, so there can be only one.'},
+    {q: 'Which predicate is SARGable on an index over OrderDate?', options: ['YEAR(OrderDate) = 2025', "OrderDate >= '2025-01-01' AND OrderDate < '2026-01-01'", "CONVERT(VARCHAR, OrderDate) LIKE '2025%'", 'DATEADD(day, 1, OrderDate) > GETDATE()'], answer: 1, explain: 'Comparing the bare column with a range allows an index seek.'},
+    {q: 'An index on (CustomerID, OrderDate) helps which query most?', options: ["WHERE OrderDate = '2025-06-01'", 'WHERE CustomerID = 5 ORDER BY OrderDate', 'WHERE Status = \'Placed\'', 'SELECT COUNT(*) FROM Products'], answer: 1, explain: 'Leading column equality plus ordering on the second column matches the index exactly.'},
+    {q: 'A plan shows thousands of Key Lookups. A common fix is…', options: ['Drop the clustered index', 'Add the needed columns to the nonclustered index with INCLUDE', 'Use NOLOCK', 'Add DISTINCT'], answer: 1, explain: 'A covering index stores the extra columns in its leaf, removing lookups.'},
+    {q: 'What is the main cost of adding many indexes?', options: ['Slower SELECTs', 'Slower INSERT/UPDATE/DELETE and more storage', 'Data loss', 'Nothing'], answer: 1, explain: 'Every index must be maintained on every write.'},
+  ]}
+/>

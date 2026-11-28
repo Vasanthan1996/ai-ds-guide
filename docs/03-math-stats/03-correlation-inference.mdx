@@ -1,0 +1,440 @@
+---
+title: "Correlation & Statistical Inference"
+sidebar_label: "3.3 · Correlation & Inference"
+hide_title: true
+part: 3
+module: "3.3"
+level: Intermediate
+time: "120 min"
+sources: [notes, pg, extra]
+description: "Measure relationships with covariance, Pearson, Spearman and Kendall; avoid the correlation-causation trap; quantify uncertainty with confidence intervals and the bootstrap; and run the hypothesis tests data scientists use daily — t-tests, chi-square, ANOVA, Mann–Whitney and an end-to-end A/B test."
+goals:
+  - 'Compute and interpret **covariance, Pearson, Spearman and Kendall** correlation'
+  - 'Explain why **correlation is not causation** and spot **confounders**'
+  - 'Build **confidence intervals** with formulas and with the **bootstrap**'
+  - 'Run the **hypothesis-testing workflow**: H₀/H₁, test statistic, p-value, α, Type I/II errors'
+  - 'Choose and run the right test: **t-tests, chi-square, ANOVA, Mann–Whitney**'
+  - 'Analyse an **A/B test** end to end, including **power and sample size**'
+---
+
+## 🔗 Covariance and correlation
+
+**Covariance** tells you whether two variables move together:
+
+$$\mathrm{cov}(X, Y) = \frac{\sum (x_i - \bar{x})(y_i - \bar{y})}{n - 1}$$
+
+Positive → they rise together; negative → one rises as the other falls. But its size depends on the **units** (rupees vs lakhs), so we standardise it into the **Pearson correlation coefficient**:
+
+$$r = \frac{\mathrm{cov}(X, Y)}{s_X\, s_Y} \qquad -1 \le r \le 1$$
+
+| Coefficient | Measures | Use when |
+|---|---|---|
+| **Pearson r** | strength of a **linear** relationship | both variables numeric, roughly linear, few outliers |
+| **Spearman ρ** | strength of a **monotonic** relationship (on ranks) | skewed data, outliers, ordinal data, curved-but-increasing relationships |
+| **Kendall τ** | agreement of pair orderings | small samples, many ties |
+
+| \|r\| (rule of thumb) | Strength |
+|---|---|
+| 0.0 – 0.1 | negligible |
+| 0.1 – 0.3 | weak |
+| 0.3 – 0.5 | moderate |
+| 0.5 – 0.7 | strong |
+| 0.7 – 1.0 | very strong |
+
+```python title="correlation_shapes.py" run caption="Pearson r vs Spearman ρ on five different relationships"
+import numpy as np
+import matplotlib.pyplot as plt
+from scipy import stats
+
+rng = np.random.default_rng(8)
+x = rng.uniform(0, 10, 200)
+cases = {
+    "Strong positive": 2 * x + rng.normal(0, 2, 200),
+    "Negative": -1.5 * x + rng.normal(0, 4, 200),
+    "No relationship": rng.normal(0, 5, 200),
+    "U-shaped (non-linear)": (x - 5) ** 2 + rng.normal(0, 1.5, 200),
+    "Monotonic, curved": np.exp(x / 2) + rng.normal(0, 3, 200),
+}
+
+fig, axes = plt.subplots(1, 5, figsize=(16, 3.4))
+for ax, (name, y) in zip(axes, cases.items()):
+    r, _ = stats.pearsonr(x, y)
+    rho, _ = stats.spearmanr(x, y)
+    ax.scatter(x, y, s=10, color="#8b5cf6", alpha=0.6)
+    ax.set_title(f"{name}\nPearson r = {r:+.2f} · Spearman ρ = {rho:+.2f}", fontsize=9)
+    ax.set_xticks([]); ax.set_yticks([])
+plt.tight_layout()
+plt.show()
+```
+{/* output:start */}
+<Figure src="/img/generated/03-math-stats-03-correlation-inference/fig-01.png" caption="Pearson r vs Spearman ρ on five different relationships" />
+{/* output:end */}
+
+Look at the **U-shape**: a strong relationship, yet $r \approx 0$ — Pearson only detects **straight-line** patterns. The curved monotonic case shows Spearman reaching nearly 1 while Pearson lags behind. **Always plot before you trust a correlation** (remember Anscombe's quartet in 1.8).
+
+:::fromnotes[Pearson correlation (notes p. 13)]
+Your notes are right that `df.corr()` returns Pearson coefficients between −1 and 1, with negative values for negative and positive values for positive correlation. One important refinement: **r = 0 means no *linear* relationship — not "no relationship"** (see the U-shape above). Use `df.corr(method="spearman")` for monotonic or skewed data.
+:::
+
+### Correlation matrix and heatmap
+
+```python title="correlation_heatmap.py" run caption="Correlation heatmap of a housing dataset"
+import numpy as np
+import pandas as pd
+import seaborn as sns
+import matplotlib.pyplot as plt
+
+rng = np.random.default_rng(21)
+n = 500
+area = rng.normal(1400, 400, n).clip(500)                       # sq ft
+bedrooms = np.round(area / 500 + rng.normal(0, 0.6, n)).clip(1, 6)
+age = rng.uniform(0, 40, n)                                     # years
+distance = rng.gamma(2, 4, n)                                   # km to city centre
+price = 0.05 * area - 1.2 * distance - 0.4 * age + rng.normal(0, 10, n)   # ₹ lakh (synthetic)
+houses = pd.DataFrame({"area": area, "bedrooms": bedrooms, "age": age,
+                       "distance_km": distance, "price": price})
+
+corr = houses.corr()
+print(corr["price"].drop("price").sort_values(ascending=False).round(2))
+
+fig, ax = plt.subplots(figsize=(6.5, 5))
+mask = np.triu(np.ones_like(corr, dtype=bool), k=1)             # hide the duplicate upper triangle
+sns.heatmap(corr, mask=mask, annot=True, fmt=".2f", cmap="RdBu_r", vmin=-1, vmax=1,
+            square=True, linewidths=0.5, ax=ax)
+ax.set_title("Pearson correlation")
+plt.tight_layout()
+plt.show()
+```
+{/* output:start */}
+```output
+area           0.81
+bedrooms       0.61
+age           -0.17
+distance_km   -0.27
+Name: price, dtype: float64
+```
+<Figure src="/img/generated/03-math-stats-03-correlation-inference/fig-02.png" caption="Correlation heatmap of a housing dataset" />
+{/* output:end */}
+
+:::tip[Two ways to read a correlation matrix]
+1. **Feature ↔ target** (`price` row): which features carry signal for the model?
+2. **Feature ↔ feature** (`area` ↔ `bedrooms`): highly correlated inputs are **redundant** and cause **multicollinearity** in linear models — handled with VIF in 4.7 (your notes p. 8).
+:::
+
+## ⚠️ Correlation is not causation
+
+Ice-cream sales and drowning incidents are strongly correlated. Ice cream doesn't cause drowning — **hot weather** drives both. A variable that influences both X and Y is a **confounder**.
+
+```mermaid
+flowchart TD
+  T["🌡️ Temperature<br/>(confounder)"] --> I["🍦 Ice-cream sales"]
+  T --> D["🏊 Swimming → drownings"]
+  I -. "correlated, NOT causal" .- D
+```
+
+```python title="confounder.py" run
+import numpy as np
+from scipy import stats
+
+rng = np.random.default_rng(4)
+temp = rng.uniform(20, 42, 365)                                  # daily max temperature (°C)
+ice_cream = 50 * temp + rng.normal(0, 120, 365)                  # cups sold
+drownings = 0.15 * temp + rng.normal(0, 0.9, 365)                # incidents
+
+r, p = stats.pearsonr(ice_cream, drownings)
+print(f"Raw correlation ice-cream vs drownings: r = {r:.2f} (p = {p:.1e})")
+
+# Partial correlation: remove the effect of temperature from both, then correlate the residuals
+res_ice = ice_cream - np.polyval(np.polyfit(temp, ice_cream, 1), temp)
+res_drown = drownings - np.polyval(np.polyfit(temp, drownings, 1), temp)
+r_partial, p_partial = stats.pearsonr(res_ice, res_drown)
+print(f"After controlling for temperature:      r = {r_partial:.2f} (p = {p_partial:.2f})")
+```
+{/* output:start */}
+```output
+Raw correlation ice-cream vs drownings: r = 0.66 (p = 1.4e-47)
+After controlling for temperature:      r = 0.03 (p = 0.52)
+```
+{/* output:end */}
+
+Once temperature is controlled for, the relationship disappears. Establishing **causation** needs a **randomised experiment** (an A/B test — below) or careful causal-inference methods.
+
+## 📏 From sample to population: estimation
+
+You almost never see the whole population, so every statistic is an **estimate** with uncertainty.
+
+- **Standard error (SE)** of the mean: $SE = s/\sqrt{n}$ — how much $\bar{x}$ would vary between samples (the CLT from 3.2).
+- **Confidence interval (CI)**: a range that captures the true parameter in a stated share of repeated samples. A 95% CI for the mean: $\bar{x} \pm t_{0.975,\,n-1} \cdot SE$.
+- **Bootstrap**: resample your own data **with replacement** thousands of times and read the CI from the percentiles — works for medians, ratios, anything.
+
+```python title="confidence_intervals.py" run
+import numpy as np
+from scipy import stats
+
+rng = np.random.default_rng(10)
+delivery = rng.gamma(shape=6, scale=5, size=120)        # a sample of 120 delivery times (min)
+
+mean, se = delivery.mean(), stats.sem(delivery)          # sem = s / sqrt(n)
+low, high = stats.t.interval(0.95, df=len(delivery) - 1, loc=mean, scale=se)
+print(f"Sample mean = {mean:.2f} min, SE = {se:.2f}")
+print(f"95% t-interval for the mean      : [{low:.2f}, {high:.2f}]")
+
+# Bootstrap: resample with replacement 10,000 times
+boot_means = np.array([rng.choice(delivery, size=len(delivery), replace=True).mean()
+                       for _ in range(10_000)])
+boot_medians = np.array([np.median(rng.choice(delivery, size=len(delivery), replace=True))
+                         for _ in range(10_000)])
+print(f"95% bootstrap interval for mean  : [{np.percentile(boot_means, 2.5):.2f}, {np.percentile(boot_means, 97.5):.2f}]")
+print(f"95% bootstrap interval for median: [{np.percentile(boot_medians, 2.5):.2f}, {np.percentile(boot_medians, 97.5):.2f}]")
+```
+{/* output:start */}
+```output
+Sample mean = 28.20 min, SE = 0.98
+95% t-interval for the mean      : [26.25, 30.15]
+95% bootstrap interval for mean  : [26.30, 30.15]
+95% bootstrap interval for median: [24.94, 27.53]
+```
+{/* output:end */}
+
+:::warning[What a 95% CI does NOT mean]
+It does **not** mean "there is a 95% probability the true mean is in *this* interval". It means the **method** captures the true mean in 95% of repeated samples. In reports, "we are 95% confident the average delivery time is between 26.3 and 30.2 minutes" is the accepted plain-English phrasing.
+:::
+
+## 🔬 Hypothesis testing
+
+A hypothesis test asks: *"if nothing interesting were going on, how surprising would my data be?"*
+
+<Flow
+  title="🧪 The hypothesis-testing workflow"
+  steps={[
+    {icon: '❓', title: 'State hypotheses', text: 'H₀ vs H₁', detail: 'H₀ (null): no effect / no difference, e.g. "the new route does not change mean delivery time". H₁ (alternative): there is an effect.'},
+    {icon: '🎚️', title: 'Choose α', text: 'usually 0.05', detail: 'The significance level = the false-positive rate you accept. Fix it BEFORE looking at the data.'},
+    {icon: '🧮', title: 'Pick a test', text: 't, χ², ANOVA…', detail: 'Depends on the data type, number of groups, pairing and assumptions (see the table below).'},
+    {icon: '📉', title: 'Compute p-value', text: 'scipy.stats', detail: 'p-value = probability of data at least this extreme IF H₀ were true.'},
+    {icon: '⚖️', title: 'Decide', text: 'p < α → reject H₀', detail: 'Reject H₀ if p < α; otherwise "fail to reject" (not the same as proving H₀).'},
+    {icon: '📢', title: 'Report', text: 'effect size + CI', detail: 'Statistical significance ≠ practical importance: report the size of the effect and its confidence interval.'},
+  ]}
+/>
+
+| | H₀ actually true | H₀ actually false |
+|---|---|---|
+| **Reject H₀** | ❌ **Type I error** (false positive), probability α | ✅ correct (probability = **power**, 1 − β) |
+| **Fail to reject H₀** | ✅ correct | ❌ **Type II error** (false negative), probability β |
+
+:::analogy[A courtroom]
+H₀ = "the accused is innocent". A **Type I error** convicts an innocent person; a **Type II error** lets a guilty one go free. The court demands strong evidence (small α) because convicting the innocent is considered worse. "Not guilty" doesn't prove innocence — just as "fail to reject H₀" doesn't prove H₀.
+:::
+
+### Choosing a test
+
+| Question | Data | Test | `scipy.stats` |
+|---|---|---|---|
+| Is the mean different from a target value? | 1 numeric sample | one-sample t-test | `ttest_1samp` |
+| Do two independent groups differ in mean? | numeric, 2 groups | **Welch's t-test** | `ttest_ind(a, b, equal_var=False)` |
+| Did the same subjects change (before/after)? | numeric, paired | paired t-test | `ttest_rel` |
+| Do 3+ groups differ in mean? | numeric, 3+ groups | one-way ANOVA | `f_oneway` |
+| Two groups, skewed data / outliers / ordinal? | numeric or ordinal | Mann–Whitney U | `mannwhitneyu` |
+| Are two categorical variables related? | counts in a table | chi-square test of independence | `chi2_contingency` |
+| Is a correlation different from 0? | 2 numeric variables | Pearson / Spearman test | `pearsonr`, `spearmanr` |
+| Is the data normally distributed? | 1 numeric sample | Shapiro–Wilk | `shapiro` |
+
+```python title="t_tests.py" run
+import numpy as np
+from scipy import stats
+
+rng = np.random.default_rng(12)
+
+# 1) Welch's two-sample t-test — did the new delivery route reduce delivery time?
+old_route = rng.normal(34, 6, 80)
+new_route = rng.normal(31, 6, 75)
+t, p = stats.ttest_ind(new_route, old_route, equal_var=False)
+print(f"Welch t-test     : mean old={old_route.mean():.1f}, new={new_route.mean():.1f}, t={t:.2f}, p={p:.4f}")
+
+# Effect size (Cohen's d): difference in means in units of pooled standard deviation
+pooled_sd = np.sqrt((old_route.var(ddof=1) + new_route.var(ddof=1)) / 2)
+print(f"Cohen's d        : {(old_route.mean() - new_route.mean()) / pooled_sd:.2f}  (0.2 small, 0.5 medium, 0.8 large)")
+
+# 2) Paired t-test — same 25 employees' test scores before and after training
+before = rng.normal(62, 9, 25)
+after = before + rng.normal(4, 5, 25)
+t, p = stats.ttest_rel(after, before)
+print(f"Paired t-test    : mean gain={np.mean(after - before):.1f} points, t={t:.2f}, p={p:.4f}")
+
+# 3) Mann–Whitney U — skewed session durations for two app versions
+v1 = rng.exponential(5.0, 200)
+v2 = rng.exponential(6.5, 200)
+u, p = stats.mannwhitneyu(v2, v1, alternative="two-sided")
+print(f"Mann–Whitney U   : median v1={np.median(v1):.2f}, v2={np.median(v2):.2f}, p={p:.4f}")
+```
+{/* output:start */}
+```output
+Welch t-test     : mean old=34.3, new=30.9, t=-3.68, p=0.0003
+Cohen's d        : 0.59  (0.2 small, 0.5 medium, 0.8 large)
+Paired t-test    : mean gain=3.9 points, t=3.88, p=0.0007
+Mann–Whitney U   : median v1=3.99, v2=4.55, p=0.5429
+```
+{/* output:end */}
+
+The Mann–Whitney result is **not** significant even though the medians differ: with such widely spread (exponential) session times, 200 users per version is simply not enough evidence. That is a **power** problem, not proof that the versions are equal — see *Power and sample size* below.
+
+```python title="chi_square_anova.py" run
+import numpy as np
+import pandas as pd
+from scipy import stats
+
+# 4) Chi-square test of independence — is payment method related to region?
+table = pd.DataFrame({"UPI": [320, 280, 150], "Card": [110, 160, 90], "Cash": [70, 60, 160]},
+                     index=["South", "West", "North"])
+chi2, p, dof, expected = stats.chi2_contingency(table)
+print(table, "\n")
+print(f"Chi-square = {chi2:.1f}, dof = {dof}, p = {p:.2e}")
+print("Expected counts if independent:\n", pd.DataFrame(expected, index=table.index, columns=table.columns).round(0))
+
+# 5) One-way ANOVA — do three store layouts produce different average daily sales?
+rng = np.random.default_rng(2)
+layout_a = rng.normal(52, 8, 30)
+layout_b = rng.normal(55, 8, 30)
+layout_c = rng.normal(61, 8, 30)
+f, p = stats.f_oneway(layout_a, layout_b, layout_c)
+print(f"\nANOVA: F = {f:.2f}, p = {p:.4f}")
+```
+{/* output:start */}
+```output
+       UPI  Card  Cash
+South  320   110    70
+West   280   160    60
+North  150    90   160 
+
+Chi-square = 143.0, dof = 4, p = 6.45e-30
+Expected counts if independent:
+          UPI   Card   Cash
+South  268.0  129.0  104.0
+West   268.0  129.0  104.0
+North  214.0  103.0   83.0
+
+ANOVA: F = 9.74, p = 0.0002
+```
+{/* output:end */}
+
+:::tip[After a significant ANOVA]
+ANOVA only says "at least one group differs". To find **which** pairs differ, run a post-hoc test such as **Tukey's HSD**: `scipy.stats.tukey_hsd(layout_a, layout_b, layout_c)`.
+:::
+
+## 🅰️🅱️ End-to-end A/B test
+
+An online store tests a new checkout button. Visitors are **randomly** assigned to control (A) or variant (B) — randomisation is what lets us claim **causation**.
+
+```python title="ab_test.py" run
+import numpy as np
+from statsmodels.stats.proportion import proportions_ztest, confint_proportions_2indep
+
+conversions = np.array([262, 220])        # B (variant), A (control)
+visitors = np.array([2000, 2000])
+rate_b, rate_a = conversions / visitors
+
+z, p = proportions_ztest(conversions, visitors)               # two-sided test of equal proportions
+low, high = confint_proportions_2indep(conversions[0], visitors[0], conversions[1], visitors[1])
+
+print(f"Conversion A = {rate_a:.2%}, B = {rate_b:.2%}, lift = {(rate_b - rate_a) / rate_a:+.1%}")
+print(f"z = {z:.2f}, p-value = {p:.4f}")
+print(f"95% CI for the difference (B - A): [{low:+.2%}, {high:+.2%}]")
+print("Decision at α = 0.05:", "reject H0 — B converts better" if p < 0.05 else "fail to reject H0")
+```
+{/* output:start */}
+```output
+Conversion A = 11.00%, B = 13.10%, lift = +19.1%
+z = 2.04, p-value = 0.0414
+95% CI for the difference (B - A): [+0.08%, +4.12%]
+Decision at α = 0.05: reject H0 — B converts better
+```
+{/* output:end */}
+
+The test is significant, but look at the confidence interval: the true improvement could be as small as **+0.1 percentage points** or as large as **+4.1**. Before rolling out, ask whether the *low* end of that range would still justify the change.
+
+### Power and sample size — plan before you test
+
+**Power** is the probability of detecting an effect **if it really exists**. Under-powered tests miss real improvements; the standard target is **80% power**. Decide the **minimum detectable effect** first, then compute how many visitors you need:
+
+```python title="sample_size.py" run
+from statsmodels.stats.power import NormalIndPower
+from statsmodels.stats.proportion import proportion_effectsize
+
+baseline, target = 0.11, 0.12                        # we want to detect 11% -> 12%
+effect = proportion_effectsize(target, baseline)      # Cohen's h
+n = NormalIndPower().solve_power(effect_size=effect, alpha=0.05, power=0.8, alternative="two-sided")
+print(f"Visitors needed per group to detect 11% -> 12%: {n:,.0f}")
+
+for target in (0.13, 0.15):
+    n = NormalIndPower().solve_power(proportion_effectsize(target, baseline), alpha=0.05, power=0.8)
+    print(f"Visitors needed per group to detect 11% -> {target:.0%}: {n:,.0f}")
+```
+{/* output:start */}
+```output
+Visitors needed per group to detect 11% -> 12%: 15,969
+Visitors needed per group to detect 11% -> 13%: 4,138
+Visitors needed per group to detect 11% -> 15%: 1,104
+```
+{/* output:end */}
+
+Small improvements need **a lot** of traffic — one of the most common surprises in experimentation.
+
+### The multiple-comparisons trap
+
+Run 20 tests on pure noise at α = 0.05 and you should expect about **one** "significant" result by chance. Testing many metrics, segments or variants without correction is called **p-hacking**.
+
+```python title="multiple_testing.py" run
+import numpy as np
+from scipy import stats
+
+rng = np.random.default_rng(99)
+p_values = np.array([stats.ttest_ind(rng.normal(0, 1, 50), rng.normal(0, 1, 50)).pvalue
+                     for _ in range(100)])                 # 100 tests where H0 is TRUE
+
+print(f"'Significant' at 0.05 with no correction : {np.sum(p_values < 0.05)} of 100")
+print(f"Significant with Bonferroni (0.05 / 100) : {np.sum(p_values < 0.05 / 100)} of 100")
+```
+{/* output:start */}
+```output
+'Significant' at 0.05 with no correction : 7 of 100
+Significant with Bonferroni (0.05 / 100) : 0 of 100
+```
+{/* output:end */}
+
+:::mistake[Peeking at an A/B test]
+Checking the p-value every day and stopping as soon as it dips below 0.05 inflates the false-positive rate far above 5%. Fix the sample size in advance (power analysis), or use sequential-testing methods designed for peeking.
+:::
+
+:::usecase[Where you'll use inference in ML work]
+- **Model comparison**: is model B's accuracy really better, or noise? (paired tests on cross-validation folds, bootstrap CIs on the metric)
+- **Data-drift monitoring** (12.x): has the distribution of a feature in production changed? (Kolmogorov–Smirnov, chi-square, PSI)
+- **Feature screening**: chi-square / ANOVA F-tests rank features by their relationship to the target (`SelectKBest`, 4.7).
+:::
+
+:::lab
+1. In `ab_test.py`, change B's conversions to 240. Is the result still significant? What does the CI tell you?
+2. In `t_tests.py`, shrink each route sample to 15 orders. What happens to the p-value — and why?
+3. Use `sample_size.py` to find how many visitors you need for 80% vs 90% power for 11% → 13%.
+:::
+
+## ✅ Recap
+
+:::recap
+- **Pearson** = linear, **Spearman** = monotonic (ranks), **Kendall** = pair ordering; all lie in [−1, 1]. r ≈ 0 does **not** mean no relationship.
+- **Correlation ≠ causation**: look for **confounders**; randomised experiments establish causation.
+- **SE = s/√n**; 95% CI ≈ estimate ± t × SE; the **bootstrap** gives CIs for any statistic.
+- Hypothesis testing: H₀/H₁ → α → test → **p-value** → decision → report **effect size + CI**.
+- **Type I** = false positive (α), **Type II** = false negative (β); **power** = 1 − β.
+- Tests: Welch t (2 groups), paired t (before/after), ANOVA (3+ groups), Mann–Whitney (skewed), chi-square (categorical).
+- A/B tests: randomise, size the test with a **power analysis**, don't peek, correct for multiple comparisons.
+:::
+
+<Quiz
+  questions={[
+    {q: 'r between two features is 0.02. What can you conclude?', options: ['They are independent', 'There is no linear relationship', 'One causes the other', 'They are identical'], answer: 1, explain: 'Pearson only measures linear association; a non-linear relationship can still exist.'},
+    {q: 'p-value = 0.03 with α = 0.05. The correct conclusion is…', options: ['H0 is true', 'Reject H0', 'There is a 3% chance H1 is false', 'The effect is large'], answer: 1, explain: 'p < α, so we reject H0. The p-value says nothing directly about the size of the effect.'},
+    {q: 'Which test compares the same students\' scores before and after a course?', options: ['Welch t-test', 'Paired t-test', 'Chi-square', 'ANOVA'], answer: 1, explain: 'Measurements on the same subjects are paired.'},
+    {q: 'A Type I error is…', options: ['missing a real effect', 'a false positive', 'using the wrong test', 'a small sample'], answer: 1, explain: 'Rejecting a true H0 = declaring an effect that is not there.'},
+    {q: 'You want to know whether city and preferred product category are related. Which test?', options: ['t-test', 'Pearson correlation', 'Chi-square test of independence', 'Shapiro–Wilk'], answer: 2, explain: 'Both variables are categorical → contingency table → chi-square.'},
+    {q: 'Why run a power analysis before an A/B test?', options: ['To get a smaller p-value', 'To know how many samples are needed to detect the effect you care about', 'To avoid randomisation', 'To choose α'], answer: 1, explain: 'It sets the sample size so a real effect of the chosen size is detected with high probability (e.g. 80%).'},
+  ]}
+/>

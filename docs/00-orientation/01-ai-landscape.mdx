@@ -1,0 +1,245 @@
+---
+title: "The AI Landscape & Career Map"
+sidebar_label: "0.1 · The AI Landscape"
+hide_title: true
+part: 0
+module: "0.1"
+level: Beginner
+time: "45 min"
+sources: [pg, agentic, extra]
+description: "AI, Machine Learning, Deep Learning, Generative AI and Agentic AI — what each one is, how they fit together, and where they are used."
+goals:
+  - 'Explain the difference between **AI, ML, DL, GenAI and Agentic AI** in one sentence each'
+  - 'Describe how **machine learning differs from traditional programming**'
+  - 'Name the **types of machine learning** with an example of each'
+  - 'Walk through the **data science lifecycle** (CRISP-DM)'
+  - 'Map **AI job roles** to the skills and parts of this guide'
+---
+
+## 🎯 Where everything fits
+
+People use "AI" to mean many different things. The easiest way to keep the terms straight is to see them as **nested circles** — each one is a more specialised subset of the one around it. Tap the circles below.
+
+<AIVenn />
+
+| Term | One-line definition | Everyday example | Typical tools |
+|---|---|---|---|
+| **Artificial Intelligence (AI)** | Any technique that lets a machine perform tasks that normally need human intelligence | A chess engine, a rule-based fraud filter | Search, rules, logic, all of the below |
+| **Machine Learning (ML)** | Algorithms that **learn patterns from data** instead of following hand-written rules | Predicting which customers will cancel a subscription | scikit-learn, XGBoost, LightGBM |
+| **Deep Learning (DL)** | ML using **neural networks with many layers** — great for images, audio and text | Detecting scratches on machined parts from camera images | TensorFlow / Keras, PyTorch |
+| **Generative AI (GenAI)** | Deep models that **create new content** — text, code, images, audio | An LLM drafting a reply to a customer email | GPT, Claude, Gemini, Llama, Stable Diffusion |
+| **Agentic AI** | An LLM placed in a **loop with tools, memory and planning** so it can complete multi-step goals | An agent that reads a ticket, checks the order DB, issues a refund and emails the customer | LangGraph, CrewAI, AutoGen, MCP |
+
+:::analogy[Think of a hospital]
+**AI** is the whole hospital. **ML** is the diagnostics department that learns from thousands of past cases. **Deep Learning** is the radiology unit that reads scans. **Generative AI** is the doctor who can *write* a discharge summary. **Agentic AI** is a doctor who can also *order tests, check results, update the record and book the follow-up* — taking actions, not just talking.
+:::
+
+## 🔁 Traditional programming vs machine learning
+
+This is the single most important idea in the whole course.
+
+```mermaid
+flowchart LR
+  subgraph T["🧑‍💻 Traditional programming"]
+    direction LR
+    R1["📜 Rules<br/>(written by you)"] --> P1(("⚙️ Program"))
+    D1["📊 Data"] --> P1
+    P1 --> A1["✅ Answers"]
+  end
+  subgraph M["🤖 Machine learning"]
+    direction LR
+    D2["📊 Data"] --> P2(("🧠 Learning<br/>algorithm"))
+    A2["✅ Answers<br/>(labels)"] --> P2
+    P2 --> R2["📜 Rules<br/>(a trained model)"]
+  end
+```
+
+In **traditional programming** you write the rules. In **machine learning** you provide *examples with answers*, and the algorithm discovers the rules for you. Let's see both, on a tiny spam-filter problem.
+
+```python title="traditional_rule.py" run
+# Traditional programming: a human writes the rule
+def is_spam(num_links: int, has_word_free: bool) -> bool:
+    return num_links > 3 or has_word_free
+
+print(is_spam(5, False))   # many links  → spam
+print(is_spam(0, False))   # clean email → not spam
+```
+{/* output:start */}
+```output
+True
+False
+```
+{/* output:end */}
+
+Now the machine-learning way: we give the computer **labelled examples** and let a decision tree learn the rule.
+
+```python title="learned_rule.py" run
+from sklearn.tree import DecisionTreeClassifier, export_text
+
+# Each row = one email: [number_of_links, contains_word_free (0/1)]
+X = [[0, 0], [1, 0], [5, 0], [7, 1], [0, 1], [2, 1], [6, 0], [1, 0]]
+y = [0, 0, 1, 1, 1, 1, 1, 0]          # the answers: 1 = spam, 0 = not spam
+
+model = DecisionTreeClassifier(random_state=42)
+model.fit(X, y)                       # ← learning happens here
+
+print("Rules the model discovered:")
+print(export_text(model, feature_names=["num_links", "has_word_free"]))
+print("New email with 4 links, no 'free' →", model.predict([[4, 0]])[0])
+```
+{/* output:start */}
+```output
+Rules the model discovered:
+|--- num_links <= 1.50
+|   |--- has_word_free <= 0.50
+|   |   |--- class: 0
+|   |--- has_word_free >  0.50
+|   |   |--- class: 1
+|--- num_links >  1.50
+|   |--- class: 1
+
+New email with 4 links, no 'free' → 1
+```
+{/* output:end */}
+
+The model found a threshold on `num_links` and a rule for `has_word_free` **by itself** — nobody typed those numbers. With 8 emails it is a toy; with 8 million emails the same idea powers real spam filters.
+
+:::tip[When should you NOT use ML?]
+If the rule is simple, stable and known (e.g., *"orders above ₹50,000 need manager approval"*), write the rule. Use ML when the rules are **too complex to write by hand**, **change over time**, or are **hidden in data** (fraud patterns, customer behaviour, images).
+:::
+
+## 🕰️ A short history of AI
+
+<Timeline
+  items={[
+    {year: '1950', icon: '🧩', title: 'Turing asks "Can machines think?"', text: 'Alan Turing proposes the imitation game (Turing test).'},
+    {year: '1956', icon: '🎓', title: 'The term "Artificial Intelligence" is born', text: 'Dartmouth workshop — the founding event of AI as a field.'},
+    {year: '1958', icon: '🔌', title: 'The perceptron', text: 'Frank Rosenblatt builds a single artificial neuron — the ancestor of deep learning.'},
+    {year: '1986', icon: '🔁', title: 'Backpropagation popularised', text: 'Rumelhart, Hinton & Williams show how to train multi-layer networks.'},
+    {year: '1997', icon: '♟️', title: 'Deep Blue beats Kasparov', text: 'Search + hand-crafted evaluation defeat the world chess champion.'},
+    {year: '2012', icon: '🖼️', title: 'AlexNet wins ImageNet', text: 'GPUs + deep CNNs cut image-recognition errors dramatically — the deep learning boom begins.'},
+    {year: '2014', icon: '🎨', title: 'GANs', text: 'Generative Adversarial Networks learn to generate realistic images.'},
+    {year: '2016', icon: '⚫', title: 'AlphaGo beats Lee Sedol', text: 'Deep RL masters Go, long considered too hard for computers.'},
+    {year: '2017', icon: '⚡', title: '"Attention Is All You Need"', text: 'The Transformer architecture — the foundation of every modern LLM.'},
+    {year: '2018–20', icon: '📚', title: 'BERT and GPT-3', text: 'Pre-trained language models show that scale + Transformers = powerful general text skills.'},
+    {year: '2022', icon: '💬', title: 'ChatGPT', text: 'Instruction-tuned LLMs reach the public; Generative AI goes mainstream.'},
+    {year: '2023–24', icon: '🔎', title: 'RAG, tool use & multimodal models', text: 'LLMs get access to documents, APIs and images. Anthropic introduces the Model Context Protocol (MCP) in late 2024.'},
+    {year: '2025+', icon: '🕹️', title: 'The agentic era', text: 'Agents that plan, use tools and collaborate (A2A, MCP) move into production.'},
+  ]}
+/>
+
+## 🧭 Types of machine learning
+
+```mermaid
+mindmap
+  root((Machine<br/>Learning))
+    Supervised
+      Regression
+        House price
+        Demand forecast
+      Classification
+        Spam or not
+        Defect OK / NOK
+    Unsupervised
+      Clustering
+        Customer segments
+      Association rules
+        Market basket
+      Dimensionality reduction
+        PCA
+    Reinforcement
+      Game playing
+      Robotics
+      Ad bidding
+    Self-supervised
+      LLM pre-training
+      Image embeddings
+```
+
+<CardGrid
+  cards={[
+    {icon: '🏷️', title: 'Supervised learning', tag: 'Has labels', text: 'Learn from examples WITH the correct answer. Regression predicts a number; classification predicts a category.', items: ['Predict sales next month (regression)', 'Approve / reject a loan (classification)'], color: '#16a34a'},
+    {icon: '🔍', title: 'Unsupervised learning', tag: 'No labels', text: 'Find structure in data WITHOUT answers.', items: ['Group customers into segments', 'Find products bought together'], color: '#0ea5e9'},
+    {icon: '🎮', title: 'Reinforcement learning', tag: 'Rewards', text: 'An agent learns by trial and error, maximising a reward signal.', items: ['Game-playing AIs', 'Warehouse robot navigation'], color: '#f59e0b'},
+    {icon: '🧩', title: 'Self-supervised learning', tag: 'Labels from data', text: 'The data creates its own labels — e.g. "predict the next word". This is how LLMs are pre-trained.', items: ['GPT-style next-token prediction', 'BERT-style masked words'], color: '#a855f7'},
+  ]}
+/>
+
+## 🔄 The data science lifecycle (CRISP-DM)
+
+Real projects are not "train a model and done". They follow a loop — the industry-standard version is called **CRISP-DM** (Cross-Industry Standard Process for Data Mining).
+
+<Flow
+  loop
+  title="🔄 CRISP-DM — the project loop"
+  steps={[
+    {icon: '💼', title: 'Business understanding', text: 'What problem? Which KPI?', detail: 'Define the goal in business terms ("reduce churn by 5%") and how success will be measured. Most failed projects fail here.'},
+    {icon: '🔎', title: 'Data understanding', text: 'Collect & explore', detail: 'Find the data sources (SQL tables, files, APIs), explore distributions, check quality and spot problems early.'},
+    {icon: '🧹', title: 'Data preparation', text: 'Clean & engineer', detail: 'Handle missing values and outliers, encode categories, scale features, create new features. Often 60–80% of the effort.'},
+    {icon: '🤖', title: 'Modeling', text: 'Train & tune', detail: 'Try several algorithms, tune hyperparameters with cross-validation and pick the best candidate.'},
+    {icon: '📏', title: 'Evaluation', text: 'Does it meet the goal?', detail: 'Measure on unseen test data with the right metric, and check the result against the original business goal.'},
+    {icon: '🚀', title: 'Deployment', text: 'Ship & monitor', detail: 'Serve the model via an API or batch job, monitor its performance and data drift — then loop back as the world changes.'},
+  ]}
+/>
+
+:::usecase[Churn prediction at a telecom company]
+**Business:** reduce customer churn. **Data:** 2 years of billing, usage and complaint records from SQL Server. **Preparation:** monthly usage features, tenure, complaint counts. **Model:** gradient boosting classifier. **Evaluation:** recall on churners and the money saved by retention offers. **Deployment:** a nightly batch job scores every customer; the CRM shows a "risk" badge to the retention team.
+:::
+
+## 💼 Career map — who does what?
+
+<CardGrid
+  min={240}
+  cards={[
+    {icon: '📊', title: 'Data Analyst', tag: 'Insight', text: 'Turns data into reports and dashboards that answer business questions.', items: ['SQL, Excel, Power BI / Tableau', 'Statistics, storytelling'], color: '#0ea5e9'},
+    {icon: '🔬', title: 'Data Scientist', tag: 'Prediction', text: 'Builds statistical and ML models to predict and explain outcomes.', items: ['Python, statistics, ML', 'Experimentation, communication'], color: '#16a34a'},
+    {icon: '🛠️', title: 'Data Engineer', tag: 'Pipelines', text: 'Builds reliable pipelines that move and transform data at scale.', items: ['SQL, Python, Spark', 'Cloud warehouses, orchestration'], color: '#64748b'},
+    {icon: '⚙️', title: 'ML Engineer', tag: 'Production ML', text: 'Takes models from notebooks to production systems.', items: ['Python, APIs, Docker', 'MLOps, monitoring'], color: '#ea580c'},
+    {icon: '✨', title: 'AI / LLM Engineer', tag: 'GenAI apps', text: 'Builds applications on top of LLMs: RAG, tool use, evaluation.', items: ['LLM APIs, prompting', 'Vector DBs, LangChain, evals'], color: '#7c3aed'},
+    {icon: '🕹️', title: 'Agentic AI Engineer', tag: 'Autonomy', text: 'Designs multi-step, tool-using agents and multi-agent systems.', items: ['LangGraph, CrewAI, MCP', 'Guardrails, tracing, deployment'], color: '#d97706'},
+    {icon: '🚀', title: 'MLOps / LLMOps Engineer', tag: 'Reliability', text: 'Owns the lifecycle: CI/CD, serving, monitoring, governance.', items: ['Docker, CI/CD, cloud', 'Observability, drift detection'], color: '#1d4ed8'},
+  ]}
+/>
+
+| Role | Focus on these parts of the guide |
+|---|---|
+| Data Analyst | 1 (Python, Pandas, visualization) · 2 (SQL Server) · 3 (statistics) · 4 |
+| Data Scientist | 1 · 2 · 3 · 4 · **5 (ML)** · 6 · 7 |
+| ML Engineer | 1 · 4 · 5 · 6 · **12 (MLOps)** |
+| AI / LLM Engineer | 1 · 7 · **8 (GenAI)** · **9 (RAG & LLM apps)** · 12 |
+| Agentic AI Engineer | 1 · 8 · 9 · **10 (Agents)** · 11 · 12 · 14 |
+
+## 🏭 Where AI is used today
+
+| Industry | Classic ML | Deep Learning | GenAI & Agents |
+|---|---|---|---|
+| 🏦 Banking & fintech | Credit scoring, fraud detection | Cheque & document OCR | KYC document Q&A, analyst copilots |
+| 🛒 Retail & e-commerce | Demand forecasting, recommendations | Visual search | Product-description generation, returns-triage agents |
+| 🏭 Manufacturing | Predictive maintenance, test-bench outlier detection | Visual defect inspection (OK / NOK) | Root-cause-analysis assistants over work instructions |
+| 🏥 Healthcare | Readmission risk | Medical-image analysis | Clinical-note summarisation |
+| 🚚 Logistics | Delivery-time prediction, route optimisation | Parcel damage detection | Customer-service agents tracking shipments |
+| 🧑‍💼 HR & operations | Attrition prediction | CV parsing | Policy chatbots, interview scheduling agents |
+
+:::interview[What is the difference between AI, ML and Deep Learning?]
+**AI** is the broad goal of making machines act intelligently. **ML** is a subset of AI where systems learn patterns from data instead of following explicit rules. **Deep Learning** is a subset of ML that uses multi-layer neural networks, which is what makes images, speech and language tractable. Generative AI and Agentic AI are built on top of deep learning.
+:::
+
+## ✅ Recap
+
+:::recap
+- AI ⊃ ML ⊃ Deep Learning ⊃ Generative AI; **Agentic AI** wraps an LLM with tools, memory and planning.
+- Traditional programming: **rules + data → answers**. Machine learning: **data + answers → rules (a model)**.
+- Four learning types: **supervised** (labels), **unsupervised** (no labels), **reinforcement** (rewards), **self-supervised** (labels made from the data itself — how LLMs pre-train).
+- Projects follow a loop — **CRISP-DM**: business → data understanding → preparation → modeling → evaluation → deployment.
+- Choose your focus parts based on the role you want; Parts 1–5 are common to all of them.
+:::
+
+<Quiz
+  questions={[
+    {q: 'Which statement best describes machine learning?', options: ['The programmer writes every rule by hand', 'The algorithm learns rules from examples (data + answers)', 'It only works with images', 'It is the same thing as a database'], answer: 1, explain: 'In ML we provide data and the correct answers; the learning algorithm produces the rules (the model).'},
+    {q: 'A model that groups customers into segments WITHOUT any labels is an example of…', options: ['Supervised learning', 'Reinforcement learning', 'Unsupervised learning', 'Generative AI'], answer: 2, explain: 'No labels → unsupervised learning. Clustering is its most common form.'},
+    {q: 'Predicting tomorrow\'s sales quantity (a number) is a…', options: ['Classification problem', 'Regression problem', 'Clustering problem', 'Association problem'], answer: 1, explain: 'Regression predicts a continuous number; classification predicts a category.'},
+    {q: 'What turns a Generative AI model into an "agent"?', options: ['A bigger model', 'A loop with tools, memory and planning', 'Training on images', 'Using SQL'], answer: 1, explain: 'Agentic AI = LLM + tools + memory + planning, running in a loop until a goal is reached.'},
+    {q: 'In CRISP-DM, which phase usually takes the MOST effort?', options: ['Deployment', 'Data preparation', 'Writing the report', 'Choosing a laptop'], answer: 1, explain: 'Cleaning and preparing data typically takes 60–80% of project time.'},
+  ]}
+/>

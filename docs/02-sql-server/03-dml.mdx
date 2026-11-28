@@ -1,0 +1,231 @@
+---
+title: "DML: Insert, Update, Delete & Merge"
+sidebar_label: "2.3 · DML: Insert, Update, Delete"
+hide_title: true
+part: 2
+module: "2.3"
+level: Beginner
+time: "60 min"
+sources: [extra]
+description: "Change data safely: single and multi-row INSERT, INSERT…SELECT, UPDATE and DELETE with WHERE, UPDATE with joins, MERGE (upsert), OUTPUT and the test-in-a-transaction habit."
+goals:
+  - 'Insert one or many rows, and copy rows with **INSERT … SELECT** / **SELECT … INTO**'
+  - 'Change and remove rows with **UPDATE** and **DELETE** — always with a `WHERE`'
+  - 'Update rows using values from **another table**'
+  - 'Upsert with **MERGE**'
+  - 'Use the **transaction + SELECT-first** routine to make changes safely'
+---
+
+:::info[Following along]
+Each runnable block below changes the RetailDB data **in sequence** (just like running them one after another in the same SSMS window). Re-run `RetailDB.sql` any time to reset the database.
+:::
+
+## ➕ INSERT
+
+```sql title="insert_one.sql" run
+INSERT INTO dbo.Products (ProductID, ProductName, Category, UnitPrice, IsActive)
+VALUES (8, N'USB-C Hub', N'Electronics', 2499.00, 1);
+
+SELECT ProductID, ProductName, Category, UnitPrice
+FROM dbo.Products
+WHERE ProductID = 8;
+```
+{/* output:start */}
+<SqlResult data={{"sets": [{"columns": ["ProductID", "ProductName", "Category", "UnitPrice"], "rows": [["8", "USB-C Hub", "Electronics", "2499.00"]], "total": 1}], "messages": ["(1 row affected)", "(1 row affected)"]}} />
+{/* output:end */}
+
+```sql title="insert_many.sql" run
+INSERT INTO dbo.Products (ProductID, ProductName, Category, UnitPrice, IsActive)
+VALUES (9,  N'Webcam 1080p',  N'Electronics', 3499.00, 1),
+       (10, N'Desk Lamp',     N'Furniture',   1899.00, 1),
+       (11, N'Sticky Notes',  N'Stationery',   120.00, 1);
+
+SELECT COUNT(*) AS ProductCount FROM dbo.Products;
+```
+{/* output:start */}
+<SqlResult data={{"sets": [{"columns": ["ProductCount"], "rows": [["11"]], "total": 1}], "messages": ["(3 rows affected)", "(1 row affected)"]}} />
+{/* output:end */}
+
+:::tip[Always list the columns]
+`INSERT INTO dbo.Products VALUES (...)` without a column list breaks the day someone adds a column. Naming the columns also documents your intent.
+:::
+
+### Copying rows
+
+```sql title="select_into.sql" run
+-- SELECT ... INTO creates a NEW table from a query (great for backups and staging)
+SELECT ProductID, ProductName, UnitPrice
+INTO dbo.Products_Backup
+FROM dbo.Products;
+
+-- INSERT ... SELECT appends query results to an EXISTING table
+INSERT INTO dbo.Products_Backup (ProductID, ProductName, UnitPrice)
+SELECT ProductID + 100, CONCAT(ProductName, N' (refurbished)'), UnitPrice * 0.7
+FROM dbo.Products
+WHERE Category = N'Electronics' AND ProductID <= 3;
+
+SELECT ProductID, ProductName, UnitPrice FROM dbo.Products_Backup WHERE ProductID > 100 ORDER BY ProductID;
+```
+{/* output:start */}
+<SqlResult data={{"sets": [{"columns": ["ProductID", "ProductName", "UnitPrice"], "rows": [["101", "Laptop Pro 14 (refurbished)", "50400.00"], ["102", "Wireless Mouse (refurbished)", "629.30"], ["103", "Noise-Cancelling Headphones (refurbished)", "6299.30"]], "total": 3}], "messages": ["(11 rows affected)", "(3 rows affected)", "(3 rows affected)"]}} />
+{/* output:end */}
+
+## ✏️ UPDATE
+
+```sql title="update.sql" run
+-- 1. SELECT first: which rows will change?
+SELECT ProductID, ProductName, UnitPrice FROM dbo.Products WHERE Category = N'Furniture';
+
+-- 2. Then UPDATE with the SAME WHERE clause
+UPDATE dbo.Products
+SET UnitPrice = UnitPrice * 1.05            -- 5% price increase
+WHERE Category = N'Furniture';
+
+SELECT ProductID, ProductName, UnitPrice FROM dbo.Products WHERE Category = N'Furniture';
+```
+{/* output:start */}
+<SqlResult data={{"sets": [{"columns": ["ProductID", "ProductName", "UnitPrice"], "rows": [["4", "Ergonomic Chair", "15500.00"], ["5", "Standing Desk", "32000.00"], ["10", "Desk Lamp", "1899.00"]], "total": 3}, {"columns": ["ProductID", "ProductName", "UnitPrice"], "rows": [["4", "Ergonomic Chair", "16275.00"], ["5", "Standing Desk", "33600.00"], ["10", "Desk Lamp", "1993.95"]], "total": 3}], "messages": ["(3 rows affected)", "(3 rows affected)", "(3 rows affected)"]}} />
+{/* output:end */}
+
+:::danger[UPDATE or DELETE without WHERE]
+`UPDATE dbo.Products SET UnitPrice = 0;` changes **every row** — and SSMS will happily do it. Build the habit: write the `WHERE` first, run it as a `SELECT`, check the row count, *then* turn it into an `UPDATE`.
+:::
+
+### UPDATE using another table
+
+Set every *Placed* order from a **Corporate** customer to *Priority*:
+
+```sql title="update_from_join.sql"
+-- T-SQL's UPDATE ... FROM ... JOIN form (common in SQL Server code)
+UPDATE o
+SET o.Status = 'Priority'
+FROM dbo.Orders AS o
+JOIN dbo.Customers AS c ON c.CustomerID = o.CustomerID
+WHERE c.Segment = 'Corporate' AND o.Status = 'Placed';
+```
+
+The same change written with a subquery (portable to every database):
+
+```sql title="update_with_subquery.sql" run
+UPDATE dbo.Orders
+SET Status = 'Priority'
+WHERE Status = 'Shipped'
+  AND CustomerID IN (SELECT CustomerID FROM dbo.Customers WHERE Segment = 'Corporate');
+
+SELECT OrderID, CustomerID, Status FROM dbo.Orders WHERE Status = 'Priority';
+```
+{/* output:start */}
+<SqlResult data={{"sets": [{"columns": ["OrderID", "CustomerID", "Status"], "rows": [["1010", "5", "Priority"]], "total": 1}], "messages": ["(1 row affected)", "(1 row affected)"]}} />
+{/* output:end */}
+
+## 🗑️ DELETE
+
+```sql title="delete.sql" run
+DELETE FROM dbo.Products_Backup
+WHERE ProductID > 100;                  -- remove the refurbished copies
+
+SELECT COUNT(*) AS RowsLeft FROM dbo.Products_Backup;
+```
+{/* output:start */}
+<SqlResult data={{"sets": [{"columns": ["RowsLeft"], "rows": [["11"]], "total": 1}], "messages": ["(3 rows affected)", "(1 row affected)"]}} />
+{/* output:end */}
+
+:::mistake[Deleting a parent row that children reference]
+`DELETE FROM dbo.Customers WHERE CustomerID = 1;` fails with *"The DELETE statement conflicted with the REFERENCE constraint…"* because orders still point to customer 1. Delete (or reassign) the child rows first, or design the FK with `ON DELETE CASCADE` if that is the business rule.
+:::
+
+## 🔀 MERGE — insert or update in one statement (upsert)
+
+A supplier sends a new price list: some products exist (update the price), some are new (insert them).
+
+```sql title="merge.sql" run
+MERGE dbo.Products AS target
+USING (VALUES
+        (2,  N'Wireless Mouse',      N'Electronics', 949.00),    -- existing → update
+        (12, N'Laptop Stand',        N'Furniture',  2199.00)     -- new      → insert
+      ) AS source (ProductID, ProductName, Category, UnitPrice)
+ON target.ProductID = source.ProductID
+WHEN MATCHED AND target.UnitPrice <> source.UnitPrice THEN
+    UPDATE SET UnitPrice = source.UnitPrice
+WHEN NOT MATCHED BY TARGET THEN
+    INSERT (ProductID, ProductName, Category, UnitPrice, IsActive)
+    VALUES (source.ProductID, source.ProductName, source.Category, source.UnitPrice, 1);
+
+SELECT ProductID, ProductName, UnitPrice FROM dbo.Products WHERE ProductID IN (2, 12) ORDER BY ProductID;
+```
+{/* output:start */}
+<SqlResult data={{"sets": [{"columns": ["ProductID", "ProductName", "UnitPrice"], "rows": [["2", "Wireless Mouse", "949.00"], ["12", "Laptop Stand", "2199.00"]], "total": 2}], "messages": ["(2 rows affected)", "(2 rows affected)"]}} />
+{/* output:end */}
+
+```mermaid
+flowchart LR
+  S["📦 source rows<br/>(price list)"] --> M{"ON target.ProductID<br/>= source.ProductID"}
+  M -- "match found" --> U["✏️ WHEN MATCHED<br/>UPDATE price"]
+  M -- "no match in target" --> I["➕ WHEN NOT MATCHED BY TARGET<br/>INSERT new product"]
+  M -. "in target, not in source" .-> D["🗑️ WHEN NOT MATCHED BY SOURCE<br/>(optional) DELETE / deactivate"]
+```
+
+## 📤 OUTPUT — see what changed
+
+T-SQL can return the affected rows from any DML statement — perfect for audit logs:
+
+```sql title="output.sql"
+UPDATE dbo.Products
+SET IsActive = 0
+OUTPUT deleted.ProductID, deleted.IsActive AS OldValue, inserted.IsActive AS NewValue
+WHERE ProductID = 11;
+```
+
+`deleted.*` holds the values **before** the change and `inserted.*` the values **after** (an `INSERT` only has `inserted`, a `DELETE` only `deleted`).
+
+## 🛡️ The safe-change routine
+
+```sql title="safe_change.sql"
+BEGIN TRANSACTION;                       -- 1. open a transaction
+
+UPDATE dbo.Orders
+SET Status = 'Cancelled'
+WHERE OrderID = 1011;                    -- 2. make the change
+
+SELECT OrderID, Status FROM dbo.Orders WHERE OrderID = 1011;   -- 3. verify
+-- (1 row affected) … looks right?
+
+ROLLBACK TRANSACTION;                    -- 4a. undo while testing
+-- COMMIT TRANSACTION;                   -- 4b. or make it permanent
+```
+
+<Flow
+  compact
+  title="🛡️ Changing production data"
+  steps={[
+    {icon: '🔎', title: 'SELECT first', text: 'same WHERE', detail: 'Write the WHERE clause as a SELECT and check exactly which rows (and how many) match.'},
+    {icon: '🔒', title: 'BEGIN TRAN', text: 'open a transaction', detail: 'Wrap the change so it can be undone.'},
+    {icon: '✏️', title: 'Change', text: 'UPDATE / DELETE', detail: 'Run the DML. Compare "(n rows affected)" with the count from step 1.'},
+    {icon: '✅', title: 'Verify', text: 'SELECT again', detail: 'Query the changed rows. Unexpected count? ROLLBACK.'},
+    {icon: '💾', title: 'COMMIT', text: 'or ROLLBACK', detail: 'Commit only when everything matches. Keep transactions short — they hold locks.'},
+  ]}
+/>
+
+:::usecase[Where DML appears in data work]
+ETL jobs **MERGE** daily extracts into dimension tables; ML pipelines **INSERT** model scores into a `ChurnScores` table each night; data-quality scripts **UPDATE** standardised city names; GDPR requests **DELETE** a customer's personal data across tables inside one transaction.
+:::
+
+## ✅ Recap
+
+:::recap
+- `INSERT INTO t (cols) VALUES (...), (...)`; `INSERT … SELECT` appends query results; `SELECT … INTO` creates a new table.
+- `UPDATE … SET … WHERE` and `DELETE FROM … WHERE` — **SELECT first, then change**.
+- T-SQL supports `UPDATE alias SET … FROM … JOIN …`; subqueries work everywhere.
+- `MERGE` = upsert (`WHEN MATCHED` / `WHEN NOT MATCHED BY TARGET` / `BY SOURCE`).
+- `OUTPUT inserted.* / deleted.*` shows changed rows; wrap risky changes in `BEGIN TRAN … ROLLBACK/COMMIT`.
+:::
+
+<Quiz
+  questions={[
+    {q: 'What happens with `UPDATE dbo.Products SET UnitPrice = 0;`?', options: ['Error: WHERE required', 'Every product price becomes 0', 'Only the first row changes', 'Nothing until COMMIT in autocommit mode'], answer: 1, explain: 'Without WHERE, UPDATE affects all rows (and in autocommit mode it is permanent immediately).'},
+    {q: 'Which statement creates a NEW table from a query?', options: ['INSERT INTO … SELECT', 'SELECT … INTO', 'MERGE', 'UPDATE … FROM'], answer: 1, explain: 'SELECT … INTO new_table creates the table and fills it in one step.'},
+    {q: 'In a MERGE, which clause handles rows that exist in the source but not in the target?', options: ['WHEN MATCHED', 'WHEN NOT MATCHED BY TARGET', 'WHEN NOT MATCHED BY SOURCE', 'OUTPUT'], answer: 1, explain: 'NOT MATCHED BY TARGET = new rows to INSERT.'},
+    {q: 'In an UPDATE with OUTPUT, `deleted.UnitPrice` is…', options: ['The new value', 'The old value before the update', 'Always NULL', 'The deleted row count'], answer: 1, explain: 'deleted.* holds pre-change values; inserted.* holds post-change values.'},
+    {q: 'You ran an UPDATE inside BEGIN TRAN and the row count is wrong. What next?', options: ['COMMIT', 'ROLLBACK', 'TRUNCATE', 'Close SSMS'], answer: 1, explain: 'ROLLBACK undoes everything since BEGIN TRAN.'},
+  ]}
+/>

@@ -1,0 +1,575 @@
+---
+title: "Object-Oriented Programming"
+sidebar_label: "1.3 · Object-Oriented Programming"
+hide_title: true
+part: 1
+module: "1.3"
+level: Intermediate
+time: "110 min"
+sources: [pg, extra]
+description: "Classes and objects, the four pillars (encapsulation, inheritance, polymorphism, abstraction), dunder methods and dataclasses — and how scikit-learn uses all of them."
+goals:
+  - 'Define **classes**, create **objects** and explain `self` and `__init__`'
+  - 'Distinguish **instance vs class attributes** and **instance / class / static methods**'
+  - 'Protect data with **encapsulation** and `@property`'
+  - 'Reuse code with **inheritance** and `super()`; use **polymorphism** and **abstract classes**'
+  - 'Make objects feel native with **dunder methods**; save boilerplate with **dataclasses**'
+  - 'Recognise the **fit / predict** design used by every scikit-learn model'
+---
+
+## 🏗️ Why object-oriented programming?
+
+As programs grow, keeping **data** and the **functions that act on it** together becomes essential. A class bundles both into one reusable blueprint.
+
+:::analogy[Blueprint and houses]
+A **class** is an architect's blueprint; an **object** (instance) is a house built from it. Every house has the same *structure* (rooms = attributes, things you can do = methods) but its own *values* (paint colour, owner). `self` simply means "**this** particular house".
+:::
+
+```mermaid
+classDiagram
+  class Product {
+    +str name
+    +float price
+    +int stock
+    +sell(qty) float
+    +restock(qty) None
+  }
+  class laptop["laptop : Product"]
+  class mouse["mouse : Product"]
+  Product <.. laptop : instance of
+  Product <.. mouse : instance of
+```
+
+## 🧱 Classes and objects
+
+```python title="product.py" run
+class Product:
+    """A product in a shop's inventory."""
+
+    def __init__(self, name: str, price: float, stock: int = 0):
+        # __init__ runs automatically when an object is created
+        self.name = name          # instance attributes — unique to each object
+        self.price = price
+        self.stock = stock
+
+    def sell(self, qty: int) -> float:
+        """Reduce stock and return the bill amount."""
+        if qty > self.stock:
+            raise ValueError(f"Only {self.stock} {self.name}(s) left")
+        self.stock -= qty
+        return qty * self.price
+
+    def restock(self, qty: int) -> None:
+        self.stock += qty
+
+
+laptop = Product("Laptop", 55000, stock=5)    # create objects (instances)
+mouse = Product("Mouse", 499)
+
+bill = laptop.sell(2)
+mouse.restock(50)
+print(f"Bill: ₹{bill:,} | laptops left: {laptop.stock} | mice: {mouse.stock}")
+print(type(laptop).__name__, isinstance(mouse, Product))
+```
+{/* output:start */}
+```output
+Bill: ₹110,000 | laptops left: 3 | mice: 50
+Product True
+```
+{/* output:end */}
+
+:::info[What is `self`?]
+`laptop.sell(2)` is translated by Python into `Product.sell(laptop, 2)`. So `self` is just the object the method was called on. The name `self` is a convention — but always use it.
+:::
+
+## 🔢 Instance vs class attributes
+
+```python title="class_attributes.py" run
+class Employee:
+    company = "Acme Analytics"        # CLASS attribute — shared by all objects
+    headcount = 0
+
+    def __init__(self, name: str, salary: float):
+        self.name = name              # INSTANCE attributes — one per object
+        self.salary = salary
+        Employee.headcount += 1       # update the shared counter
+
+e1 = Employee("Asha", 90000)
+e2 = Employee("Ravi", 75000)
+print(e1.company, "|", e2.company)
+print("headcount:", Employee.headcount)
+```
+{/* output:start */}
+```output
+Acme Analytics | Acme Analytics
+headcount: 2
+```
+{/* output:end */}
+
+## 🛠️ Three kinds of methods
+
+```python title="method_types.py" run
+from datetime import date
+
+class Student:
+    min_age = 17
+
+    def __init__(self, name: str, birth_year: int):
+        self.name = name
+        self.birth_year = birth_year
+
+    def age(self) -> int:                                # instance method → uses self
+        return date.today().year - self.birth_year
+
+    @classmethod
+    def from_csv_row(cls, row: str) -> "Student":        # class method → alternative constructor
+        name, year = row.split(",")
+        return cls(name.strip(), int(year))
+
+    @staticmethod
+    def is_valid_email(email: str) -> bool:              # static method → utility, no self/cls
+        return "@" in email and "." in email.split("@")[-1]
+
+s = Student.from_csv_row("Meena, 2004")
+print(s.name, s.birth_year, s.age() >= Student.min_age)
+print(Student.is_valid_email("meena@uni.edu"), Student.is_valid_email("meena@uni"))
+```
+{/* output:start */}
+```output
+Meena 2004 True
+True False
+```
+{/* output:end */}
+
+| Method type | First parameter | Can access | Typical use |
+|---|---|---|---|
+| Instance method | `self` | the object + its class | behaviour of one object |
+| `@classmethod` | `cls` | the class | alternative constructors (`from_csv`, `from_dict`) |
+| `@staticmethod` | — | nothing automatic | helper related to the class |
+
+## 🧬 The four pillars of OOP
+
+<CardGrid
+  cards={[
+    {icon: '💊', title: 'Encapsulation', text: 'Bundle data with methods and control how the data may change.', color: '#2563eb'},
+    {icon: '🧬', title: 'Inheritance', text: 'Build a specialised class on top of a general one and reuse its code.', color: '#16a34a'},
+    {icon: '🎭', title: 'Polymorphism', text: 'Different classes respond to the same method call in their own way.', color: '#db2777'},
+    {icon: '🧊', title: 'Abstraction', text: 'Expose WHAT an object does, hide HOW — and enforce a common interface.', color: '#ea580c'},
+  ]}
+/>
+
+### 💊 Encapsulation with `@property`
+
+Python has no `private` keyword. By convention a single underscore `_x` means "internal, please don't touch"; a double underscore `__x` triggers **name mangling**. The professional tool is **`@property`**, which lets you validate values while keeping simple attribute syntax.
+
+```python title="encapsulation.py" run
+class BankAccount:
+    def __init__(self, owner: str, balance: float = 0):
+        self.owner = owner
+        self._balance = balance          # "protected" by convention
+
+    @property
+    def balance(self) -> float:          # read like an attribute: acc.balance
+        return self._balance
+
+    def deposit(self, amount: float) -> None:
+        if amount <= 0:
+            raise ValueError("Deposit must be positive")
+        self._balance += amount
+
+acc = BankAccount("Asha", 1000)
+acc.deposit(500)
+print(acc.balance)
+```
+{/* output:start */}
+```output
+1500
+```
+{/* output:end */}
+
+```python title="property_setter.py" run error
+class Product:
+    def __init__(self, name: str, price: float):
+        self.name = name
+        self.price = price               # goes through the setter below ✅
+
+    @property
+    def price(self) -> float:
+        return self._price
+
+    @price.setter
+    def price(self, value: float) -> None:
+        if value < 0:
+            raise ValueError("price cannot be negative")
+        self._price = value
+
+p = Product("Keyboard", 1200)
+print("price ok:", p.price)
+p.price = -50                            # validation kicks in
+```
+{/* output:start */}
+```output
+price ok: 1200
+```
+```error
+Traceback (most recent call last):
+  File "main.py", line 13, in <module>
+ValueError: price cannot be negative
+```
+{/* output:end */}
+
+### 🧬 Inheritance and `super()`
+
+```python title="inheritance.py" run
+class Employee:
+    def __init__(self, name: str, salary: float):
+        self.name = name
+        self.salary = salary
+
+    def annual_pay(self) -> float:
+        return self.salary * 12
+
+    def describe(self) -> str:
+        return f"{self.name} earns ₹{self.annual_pay():,.0f}/year"
+
+
+class Manager(Employee):                     # Manager IS-A Employee
+    def __init__(self, name: str, salary: float, team_size: int):
+        super().__init__(name, salary)       # reuse the parent's __init__
+        self.team_size = team_size
+
+    def annual_pay(self) -> float:           # OVERRIDE the parent method
+        bonus = 5000 * self.team_size
+        return super().annual_pay() + bonus
+
+
+staff = [Employee("Ravi", 60000), Manager("Asha", 95000, team_size=6)]
+for person in staff:
+    print(person.describe())                 # describe() is inherited, annual_pay() differs
+print(isinstance(staff[1], Employee), issubclass(Manager, Employee))
+```
+{/* output:start */}
+```output
+Ravi earns ₹720,000/year
+Asha earns ₹1,170,000/year
+True True
+```
+{/* output:end */}
+
+```mermaid
+classDiagram
+  Employee <|-- Manager
+  Employee <|-- Intern
+  class Employee {
+    +name
+    +salary
+    +annual_pay()
+    +describe()
+  }
+  class Manager {
+    +team_size
+    +annual_pay()  overridden
+  }
+  class Intern {
+    +stipend
+    +annual_pay()  overridden
+  }
+```
+
+### 🎭 Polymorphism and duck typing
+
+> *"If it walks like a duck and quacks like a duck, it's a duck."*
+> Python cares whether an object **has the method**, not what class it is.
+
+```python title="polymorphism.py" run
+class CSVLoader:
+    def load(self):
+        return "rows from a CSV file"
+
+class SQLLoader:
+    def load(self):
+        return "rows from SQL Server"
+
+class APILoader:
+    def load(self):
+        return "JSON from a REST API"
+
+for loader in [CSVLoader(), SQLLoader(), APILoader()]:
+    print(type(loader).__name__, "→", loader.load())     # same call, different behaviour
+
+print(len("text"), len([1, 2, 3]), len({"a": 1}))         # built-in polymorphism
+```
+{/* output:start */}
+```output
+CSVLoader → rows from a CSV file
+SQLLoader → rows from SQL Server
+APILoader → JSON from a REST API
+4 3 1
+```
+{/* output:end */}
+
+### 🧊 Abstraction with abstract base classes
+
+An **abstract class** defines a contract: "every subclass **must** implement these methods". You cannot instantiate it directly.
+
+```python title="abstraction.py" run error
+from abc import ABC, abstractmethod
+
+class Notifier(ABC):
+    @abstractmethod
+    def send(self, message: str) -> str: ...
+
+class EmailNotifier(Notifier):
+    def send(self, message: str) -> str:
+        return f"📧 email sent: {message}"
+
+class SlackNotifier(Notifier):
+    def send(self, message: str) -> str:
+        return f"💬 slack message: {message}"
+
+for n in [EmailNotifier(), SlackNotifier()]:
+    print(n.send("model retrained"))
+
+Notifier()          # ❌ abstract classes cannot be instantiated
+```
+{/* output:start */}
+```output
+📧 email sent: model retrained
+💬 slack message: model retrained
+```
+```error
+Traceback (most recent call last):
+  File "main.py", line 18, in <module>
+TypeError: Can't instantiate abstract class Notifier without an implementation for abstract method 'send'
+```
+{/* output:end */}
+
+## ✨ Dunder (magic) methods
+
+Methods named `__like_this__` let your objects work with Python's built-in syntax — `print()`, `len()`, `==`, `+`, `<`, sorting…
+
+```python title="dunder.py" run
+class Vector:
+    def __init__(self, x: float, y: float):
+        self.x, self.y = x, y
+
+    def __repr__(self) -> str:                 # developer-friendly representation
+        return f"Vector({self.x}, {self.y})"
+
+    def __add__(self, other: "Vector") -> "Vector":   # v1 + v2
+        return Vector(self.x + other.x, self.y + other.y)
+
+    def __mul__(self, k: float) -> "Vector":   # v * 3
+        return Vector(self.x * k, self.y * k)
+
+    def __eq__(self, other) -> bool:           # v1 == v2
+        return (self.x, self.y) == (other.x, other.y)
+
+    def __abs__(self) -> float:                # abs(v) → length
+        return (self.x ** 2 + self.y ** 2) ** 0.5
+
+    def __lt__(self, other) -> bool:           # enables sorted()
+        return abs(self) < abs(other)
+
+v1, v2 = Vector(3, 4), Vector(1, 1)
+print(v1 + v2, v1 * 2, abs(v1), v1 == Vector(3, 4))
+print(sorted([v1, v2, Vector(0, 2)]))
+```
+{/* output:start */}
+```output
+Vector(4, 5) Vector(6, 8) 5.0 True
+[Vector(1, 1), Vector(0, 2), Vector(3, 4)]
+```
+{/* output:end */}
+
+| Dunder | Triggered by | Dunder | Triggered by |
+|---|---|---|---|
+| `__init__` | `Cls(...)` | `__len__` | `len(obj)` |
+| `__repr__` / `__str__` | `repr()` / `print()` | `__getitem__` | `obj[i]` |
+| `__eq__` / `__lt__` | `==` / `<`, `sorted()` | `__iter__` | `for x in obj` |
+| `__add__` / `__mul__` | `+` / `*` | `__call__` | `obj()` |
+| `__enter__` / `__exit__` | `with obj:` (Module 1.4) | `__contains__` | `x in obj` |
+
+## 📦 Dataclasses — classes without boilerplate
+
+When a class mainly **holds data**, `@dataclass` writes `__init__`, `__repr__` and `__eq__` for you.
+
+```python title="dataclasses_demo.py" run
+from dataclasses import dataclass, field, asdict
+
+@dataclass(order=True)
+class Experiment:
+    accuracy: float                       # first field → used for ordering
+    name: str = field(compare=False)
+    params: dict = field(default_factory=dict, compare=False)   # ✅ safe mutable default
+    tags: list[str] = field(default_factory=list, compare=False)
+
+runs = [
+    Experiment(0.81, "baseline"),
+    Experiment(0.88, "xgboost", {"max_depth": 6}, ["boosting"]),
+    Experiment(0.85, "random_forest", {"n_estimators": 300}),
+]
+best = max(runs)                          # order=True makes comparisons work
+print(best)
+print(asdict(best))                       # → plain dict, ready for JSON
+
+
+@dataclass(frozen=True)
+class Point:
+    lat: float
+    lon: float
+
+print(Point(13.08, 80.27) == Point(13.08, 80.27))
+```
+{/* output:start */}
+```output
+Experiment(accuracy=0.88, name='xgboost', params={'max_depth': 6}, tags=['boosting'])
+{'accuracy': 0.88, 'name': 'xgboost', 'params': {'max_depth': 6}, 'tags': ['boosting']}
+True
+```
+{/* output:end */}
+
+:::tip[Composition over inheritance]
+Use inheritance only for true **is-a** relationships (a `Manager` *is an* `Employee`). For **has-a** relationships, put objects inside other objects: a `Car` *has an* `Engine`. Composition keeps classes small and easy to change.
+:::
+
+## 🤖 How scikit-learn uses OOP — build your own model
+
+Every scikit-learn model follows the same interface: **`fit(X, y)`** learns from data and stores the learned values in attributes ending with `_`; **`predict(X)`** uses them. Let's build two tiny models on that contract.
+
+```mermaid
+classDiagram
+  BaseModel <|-- MajorityClassifier
+  BaseModel <|-- KNNClassifier
+  class BaseModel {
+    <<abstract>>
+    +fit(X, y)*
+    +predict(X)*
+    +score(X, y) float
+  }
+  class MajorityClassifier {
+    +majority_
+  }
+  class KNNClassifier {
+    +k
+    +X_
+    +y_
+  }
+```
+
+```python title="mini_sklearn.py" run
+from abc import ABC, abstractmethod
+from collections import Counter
+
+class BaseModel(ABC):
+    """The contract every model must follow (like sklearn's BaseEstimator)."""
+
+    @abstractmethod
+    def fit(self, X, y): ...
+
+    @abstractmethod
+    def predict(self, X): ...
+
+    def score(self, X, y) -> float:                 # shared by ALL subclasses
+        preds = self.predict(X)
+        return sum(p == t for p, t in zip(preds, y)) / len(y)
+
+    def __repr__(self):
+        params = ", ".join(f"{k}={v!r}" for k, v in vars(self).items() if not k.endswith("_"))
+        return f"{type(self).__name__}({params})"
+
+
+class MajorityClassifier(BaseModel):
+    """Always predicts the most common class — the simplest possible baseline."""
+
+    def fit(self, X, y):
+        self.majority_ = Counter(y).most_common(1)[0][0]
+        return self                                 # returning self allows chaining
+
+    def predict(self, X):
+        return [self.majority_ for _ in X]
+
+
+class KNNClassifier(BaseModel):
+    """k-nearest neighbours: vote among the k closest training points."""
+
+    def __init__(self, k: int = 3):
+        self.k = k
+
+    def fit(self, X, y):
+        self.X_, self.y_ = list(X), list(y)         # KNN is a 'lazy learner' — it just memorises
+        return self
+
+    def predict(self, X):
+        preds = []
+        for x in X:
+            dists = [sum((a - b) ** 2 for a, b in zip(x, xt)) ** 0.5 for xt in self.X_]
+            nearest = sorted(range(len(dists)), key=dists.__getitem__)[: self.k]
+            preds.append(Counter(self.y_[i] for i in nearest).most_common(1)[0][0])
+        return preds
+
+
+# [hours_studied, practice_tests] → passed (1) / failed (0)
+X_train = [[1, 0], [2, 1], [3, 1], [6, 3], [7, 4], [8, 4], [2, 0], [9, 5]]
+y_train = [0, 0, 0, 1, 1, 1, 0, 1]
+X_test, y_test = [[1, 1], [7, 3], [5, 2]], [0, 1, 1]
+
+for model in [MajorityClassifier(), KNNClassifier(k=3)]:
+    model.fit(X_train, y_train)
+    print(f"{model!r:<22} predictions={model.predict(X_test)}  accuracy={model.score(X_test, y_test):.2f}")
+```
+{/* output:start */}
+```output
+MajorityClassifier()   predictions=[0, 0, 0]  accuracy=0.33
+KNNClassifier(k=3)     predictions=[0, 1, 1]  accuracy=1.00
+```
+{/* output:end */}
+
+Now the real thing — notice the **identical interface**:
+
+```python title="real_sklearn.py" run
+from sklearn.neighbors import KNeighborsClassifier
+
+model = KNeighborsClassifier(n_neighbors=3)
+model.fit(X_train, y_train)
+print(model)
+print("predictions:", model.predict(X_test).tolist())
+print("accuracy   :", model.score(X_test, y_test))
+```
+{/* output:start */}
+```output
+KNeighborsClassifier(n_neighbors=3)
+predictions: [0, 1, 1]
+accuracy   : 1.0
+```
+{/* output:end */}
+
+:::usecase[Why this matters in industry]
+Because every scikit-learn model shares `fit / predict / score`, tools like `Pipeline`, `GridSearchCV` and `cross_val_score` (Part 5) work with **any** model — including ones you write. Teams create custom transformers and models as classes that plug straight into these tools.
+:::
+
+:::interview[Explain the four pillars of OOP with an example]
+**Encapsulation** — `BankAccount` hides `_balance` and only changes it through `deposit()`. **Inheritance** — `Manager(Employee)` reuses `Employee` code. **Polymorphism** — `CSVLoader`, `SQLLoader` and `APILoader` all respond to `load()` differently. **Abstraction** — an abstract `Notifier` defines `send()` that every subclass must implement.
+:::
+
+## ✅ Recap
+
+:::recap
+- A **class** is a blueprint; an **object** is an instance. `__init__` sets up instance attributes on `self`.
+- **Class attributes** are shared; **instance attributes** are per object.
+- `@classmethod` → alternative constructors; `@staticmethod` → helpers; `@property` → validated attributes.
+- **Inheritance** + `super()` reuses code; **overriding** changes behaviour; **polymorphism** = same call, different behaviour; **ABCs** enforce interfaces.
+- **Dunder methods** integrate objects with Python syntax; **dataclasses** remove boilerplate.
+- scikit-learn models are classes with **`fit` / `predict` / `score`**; learned attributes end with `_`.
+:::
+
+<Quiz
+  questions={[
+    {q: 'What does `self` refer to inside a method?', options: ['The class itself', 'The object the method was called on', 'The parent class', 'A global variable'], answer: 1, explain: '`obj.method()` is called as `Class.method(obj)`, so self is that particular object.'},
+    {q: 'Which decorator is best for an alternative constructor like `Student.from_csv_row(...)`?', options: ['@staticmethod', '@property', '@classmethod', '@abstractmethod'], answer: 2, explain: 'A classmethod receives `cls`, so it can build and return an instance of the (sub)class.'},
+    {q: 'What happens when you call `Notifier()` on an ABC with an abstract method?', options: ['It returns None', 'TypeError: cannot instantiate abstract class', 'It works normally', 'SyntaxError'], answer: 1, explain: 'Classes with unimplemented abstract methods cannot be instantiated.'},
+    {q: 'Which dunder method makes `obj1 + obj2` work?', options: ['__plus__', '__add__', '__sum__', '__init__'], answer: 1, explain: '`a + b` calls `a.__add__(b)`.'},
+    {q: 'In scikit-learn, what does a trailing underscore (e.g. `coef_`) signal?', options: ['A private attribute', 'A value learned during fit()', 'A deprecated attribute', 'A class attribute'], answer: 1, explain: 'By convention, attributes set by fit() end with an underscore.'},
+    {q: 'A Car has an Engine. Which design fits best?', options: ['class Car(Engine)', 'Composition: Car stores an Engine object', 'Make Engine a static method', 'Multiple inheritance'], answer: 1, explain: '"Has-a" relationships are modelled with composition, not inheritance.'},
+  ]}
+/>
