@@ -1,0 +1,372 @@
+---
+title: "Text Representation: BoW & TF-IDF"
+sidebar_label: "7.2 · BoW & TF-IDF"
+hide_title: true
+part: 7
+module: "7.2"
+level: Intermediate
+time: "120 min"
+sources: [pg, agentic, extra]
+description: "Turning text into numbers: bag-of-words and n-grams, sparse matrices, TF-IDF computed by hand and with scikit-learn, cosine similarity, a news search engine with TF-IDF and BM25 evaluated on Reuters, near-duplicate detection, topic modelling with NMF, and the limits that lead to embeddings."
+goals:
+  - 'Build **bag-of-words** and **n-gram** features and explain why they are stored as **sparse** matrices'
+  - 'Compute **TF-IDF** by hand and match scikit-learn exactly'
+  - 'Rank documents with **cosine similarity** and **BM25**, and evaluate a search engine'
+  - 'Find **near-duplicates** and discover **topics** with NMF'
+  - 'Explain what bag-of-words models cannot capture — and why embeddings came next'
+---
+
+## 🧮 Text as numbers
+
+Models need numbers. The simplest idea: count words. A **bag-of-words (BoW)** represents each document as a vector with one position per vocabulary word, holding how often that word occurs — order is ignored, like emptying the words into a bag.
+
+```python title="bag_of_words.py" run
+import numpy as np
+import pandas as pd
+from sklearn.feature_extraction.text import CountVectorizer
+
+corpus = [
+    "the delivery was fast and the food was hot",
+    "the food was cold and the delivery was late",
+    "fast delivery, hot food, happy customer",
+    "late delivery again, cold food, unhappy customer",
+]
+bow = CountVectorizer()                          # lowercases and tokenizes words of 2+ characters
+X_bow = bow.fit_transform(corpus)                # learn the vocabulary, then count
+pd.DataFrame(X_bow.toarray(), columns=bow.get_feature_names_out(), index=[f"doc {i}" for i in range(4)])
+```
+{/* output:start */}
+<DataFrame data={{"kind": "DataFrame", "columns": ["again", "and", "cold", "customer", "delivery", "fast", "food", "happy", "hot", "late", "the", "unhappy", "was"], "index": ["doc 0", "doc 1", "doc 2", "doc 3"], "indexName": "", "rows": [["0", "1", "0", "0", "1", "1", "1", "0", "1", "0", "2", "0", "2"], ["0", "1", "1", "0", "1", "0", "1", "0", "0", "1", "2", "0", "2"], ["0", "0", "0", "1", "1", "1", "1", "1", "1", "0", "0", "0", "0"], ["1", "0", "1", "1", "1", "0", "1", "0", "0", "1", "0", "1", "0"]], "shape": [4, 13], "truncated": false}} />
+{/* output:end */}
+
+Each row is a document, each column a vocabulary word — a **document–term matrix**. Ignoring order loses meaning, which **n-grams** (sequences of *n* words) partly restore:
+
+```python title="ngrams.py" run
+same_words = ["dog bites man", "man bites dog"]
+uni = CountVectorizer().fit(same_words)
+bi = CountVectorizer(ngram_range=(1, 2)).fit(same_words)
+print("unigram vectors identical?", (uni.transform(same_words)[0] != uni.transform(same_words)[1]).nnz == 0)
+print("with bigrams               :", bi.get_feature_names_out())
+print("bigram vectors identical?  ", (bi.transform(same_words)[0] != bi.transform(same_words)[1]).nnz == 0)
+
+bigrams = CountVectorizer(ngram_range=(1, 2)).fit(corpus)
+print(f"\nfood-delivery corpus: {len(bow.vocabulary_)} unigrams → {len(bigrams.vocabulary_)} unigrams + bigrams")
+```
+{/* output:start */}
+```output
+unigram vectors identical? True
+with bigrams               : ['bites' 'bites dog' 'bites man' 'dog' 'dog bites' 'man' 'man bites']
+bigram vectors identical?   False
+
+food-delivery corpus: 13 unigrams → 35 unigrams + bigrams
+```
+{/* output:end */}
+
+## 🕳️ Real corpora are sparse
+
+Now a real collection: **Reuters-21578**, 10,788 news articles from 1987 with 90 topic labels.
+
+```python title="reuters.py" run
+import html
+from nltk.corpus import reuters
+
+fids = reuters.fileids()
+docs = [html.unescape(reuters.raw(f)) for f in fids]                 # '&lt;' → '<'
+titles = [d.strip().split("\n")[0].title() for d in docs]           # the first line is the headline
+cats = [reuters.categories(f) for f in fids]
+print(f"{len(docs):,} articles, {sum(len(d.split()) for d in docs):,} words")
+print("example:", titles[0], cats[0])
+
+counts_vec = CountVectorizer(stop_words="english", min_df=2)        # drop words seen in only one article
+X_counts = counts_vec.fit_transform(docs)
+dense_mb = X_counts.shape[0] * X_counts.shape[1] * 8 / 1e6
+sparse_mb = (X_counts.data.nbytes + X_counts.indices.nbytes + X_counts.indptr.nbytes) / 1e6
+print(f"matrix: {X_counts.shape[0]:,} × {X_counts.shape[1]:,}, non-zeros {X_counts.nnz:,} "
+      f"({X_counts.nnz / np.prod(X_counts.shape):.2%} filled)")
+print(f"memory: dense {dense_mb:,.0f} MB vs sparse {sparse_mb:.1f} MB")
+```
+{/* output:start */}
+```output
+10,788 articles, 1,378,305 words
+example: Asian Exporters Fear Damage From U.S.-Japan Rift ['trade']
+matrix: 10,788 × 17,416, non-zeros 565,267 (0.30% filled)
+memory: dense 1,503 MB vs sparse 6.8 MB
+```
+{/* output:end */}
+
+Over 99% of the entries are zero — a typical article uses a few dozen of the 17,000 vocabulary words. scikit-learn returns **sparse matrices** (`scipy.sparse.csr_matrix`) that store only the non-zeros; keep them sparse (avoid `.toarray()` on big data) and use models that accept sparse input (linear models, Naive Bayes, SVMs).
+
+## ⚖️ TF-IDF: weighting words by how informative they are
+
+Raw counts favour words that are frequent **everywhere** ("said", "pct", "year"). **TF-IDF** multiplies a word's count in a document (term frequency) by how **rare** the word is across documents (inverse document frequency):
+
+$$
+\text{tfidf}(t, d) = \text{tf}(t, d) \times \text{idf}(t), \qquad \text{idf}(t) = \ln\frac{1 + n}{1 + \text{df}(t)} + 1
+$$
+
+where $n$ is the number of documents and $\text{df}(t)$ how many contain term $t$ (this is scikit-learn's smoothed formula). Each document vector is then scaled to length 1 (**L2 normalisation**) so long documents don't dominate. Let's compute it by hand and check against scikit-learn:
+
+```python title="tfidf_by_hand.py" run
+from sklearn.feature_extraction.text import TfidfVectorizer
+
+n = len(corpus)
+tf = X_bow.toarray()                                         # counts from the bag-of-words above
+df = (tf > 0).sum(axis=0)                                    # documents containing each word
+idf = np.log((1 + n) / (1 + df)) + 1
+manual = tf * idf
+manual = manual / np.linalg.norm(manual, axis=1, keepdims=True)
+
+X_tfidf = TfidfVectorizer().fit_transform(corpus).toarray()
+print("matches scikit-learn:", np.allclose(manual, X_tfidf))
+pd.DataFrame({"documents containing": df, "idf": idf.round(3), "count in doc 0": tf[0], "tf-idf in doc 0": X_tfidf[0].round(3)},
+             index=bow.get_feature_names_out()).sort_values("tf-idf in doc 0", ascending=False).head(8)
+```
+{/* output:start */}
+```output
+matches scikit-learn: True
+```
+<DataFrame data={{"kind": "DataFrame", "columns": ["documents containing", "idf", "count in doc 0", "tf-idf in doc 0"], "index": ["was", "the", "fast", "hot", "and", "food", "delivery", "again"], "indexName": "", "rows": [["2", "1.511", "2", "0.580"], ["2", "1.511", "2", "0.580"], ["2", "1.511", "1", "0.290"], ["2", "1.511", "1", "0.290"], ["2", "1.511", "1", "0.290"], ["4", "1.000", "1", "0.192"], ["4", "1.000", "1", "0.192"], ["1", "1.916", "0", "0.000"]], "shape": [8, 4], "truncated": false}} />
+{/* output:end */}
+
+In document 0, "was" and "the" score highest — each appears twice there and in only two of the four documents (we didn't remove stopwords in this toy example). "fast", "hot" and "and" come next. "delivery" and "food" occur in **every** document, so they get the minimum IDF and contribute least: they don't help tell documents apart.
+
+## 📐 Cosine similarity
+
+With documents as vectors, similarity is the **cosine of the angle** between them: 1 = same direction (same word mix), 0 = no words in common.
+
+$$
+\cos(\mathbf{a}, \mathbf{b}) = \frac{\mathbf{a} \cdot \mathbf{b}}{\|\mathbf{a}\| \, \|\mathbf{b}\|}
+$$
+
+```python title="cosine.py" run
+from sklearn.metrics.pairwise import cosine_similarity
+
+labels = ["0 fast & hot", "1 cold & late", "2 happy", "3 unhappy"]
+pd.DataFrame(cosine_similarity(X_tfidf), index=labels, columns=labels).round(2)
+```
+{/* output:start */}
+<DataFrame data={{"kind": "DataFrame", "columns": ["0 fast & hot", "1 cold & late", "2 happy", "3 unhappy"], "index": ["0 fast & hot", "1 cold & late", "2 happy", "3 unhappy"], "indexName": "", "rows": [["1.00", "0.83", "0.36", "0.10"], ["0.83", "1.00", "0.11", "0.31"], ["0.36", "0.11", "1.00", "0.30"], ["0.10", "0.31", "0.30", "1.00"]], "shape": [4, 4], "truncated": false}} />
+{/* output:end */}
+
+Because TF-IDF vectors are already length 1, cosine similarity is just a **dot product** — which makes search fast.
+
+## 🔎 A news search engine
+
+Index all 10,788 articles with TF-IDF; to search, vectorise the query with the **same** vectorizer and rank articles by cosine similarity:
+
+```python title="search.py" run
+tfidf = TfidfVectorizer(stop_words="english", min_df=2)
+X_news = tfidf.fit_transform(docs)                                   # the "index"
+
+def search(query, k=5):
+    scores = (X_news @ tfidf.transform([query]).T).toarray().ravel()   # cosine = dot product
+    top = np.argsort(scores)[::-1][:k]
+    return pd.DataFrame({"score": scores[top].round(3), "headline": [titles[i] for i in top],
+                         "topics": [", ".join(cats[i]) for i in top]})
+
+search("oil prices opec output")
+```
+{/* output:start */}
+<DataFrame data={{"kind": "DataFrame", "columns": ["score", "headline", "topics"], "index": ["0", "1", "2", "3", "4"], "indexName": "", "rows": [["0.614", "Opec May Have To Meet To Firm Prices - Analysts", "crude"], ["0.556", "Opec Reaffirms Commitment To Fixed Prices, Ceiling", "crude"], ["0.551", "Pemex Official Says Opec Output Critical To Price", "crude"], ["0.530", "Opec Differentials Not Seen Posing Major Problems", "crude"], ["0.528", "Norway Extends 7.5 Pct Oil Output Cut - Ministry", "crude"]], "shape": [5, 3], "truncated": false}} />
+{/* output:end */}
+
+```python title="search2.py" run
+search("coffee export quotas brazil")
+```
+{/* output:start */}
+<DataFrame data={{"kind": "DataFrame", "columns": ["score", "headline", "topics"], "index": ["0", "1", "2", "3", "4"], "indexName": "", "rows": [["0.633", "Coffee Traders Expect Selloff After Ico Talks Fail", "coffee"], ["0.559", "India Reduces Export Duty On Coffee", "coffee"], ["0.554", "Colombia Helpful But Coffee Quotas Uncertain--U.S.", "coffee"], ["0.534", "Producer Split Heats Up Coffee Quota Talks", "coffee"], ["0.500", "Thai Traders Oppose Reimposition Of Coffee Quotas", "coffee"]], "shape": [5, 3], "truncated": false}} />
+{/* output:end */}
+
+Not bad for twenty lines: every result is on topic.
+
+### BM25: the search engines' favourite
+
+**BM25** (Best Match 25) refines TF-IDF in two ways: extra occurrences of a word give **diminishing returns** (the 10th "oil" adds less than the 2nd), and long documents are **normalised by length**. It has been the default ranking in Lucene, Elasticsearch and OpenSearch for years, and it's the keyword half of **hybrid search** in RAG systems (Part 9).
+
+$$
+\text{BM25}(q, d) = \sum_{t \in q} \text{idf}(t) \cdot \frac{f(t, d)\,(k_1 + 1)}{f(t, d) + k_1 \left(1 - b + b \frac{|d|}{\text{avgdl}}\right)}
+$$
+
+with $f(t, d)$ the count of $t$ in $d$, $|d|$ the document length, and typical $k_1 = 1.5$, $b = 0.75$. Because the score is a sum over query terms, we can precompute a weight per (document, term) pair and score any query with one sparse matrix product:
+
+```python title="bm25.py" run
+from scipy import sparse
+
+C = X_counts.tocoo()                                                        # raw counts, 10,788 × V
+N_docs = C.shape[0]
+doc_len = np.asarray(X_counts.sum(axis=1)).ravel()
+avgdl = doc_len.mean()
+df_terms = np.bincount(C.col, minlength=C.shape[1])                     # documents containing each term
+idf_bm25 = np.log((N_docs - df_terms + 0.5) / (df_terms + 0.5) + 1)
+k1, b = 1.5, 0.75
+weights = C.data * (k1 + 1) / (C.data + k1 * (1 - b + b * doc_len[C.row] / avgdl)) * idf_bm25[C.col]
+W_bm25 = sparse.csr_matrix((weights, (C.row, C.col)), shape=C.shape)
+
+def bm25_scores(query):
+    q = (counts_vec.transform([query]) > 0).astype(float)               # which vocabulary terms are in the query
+    return (W_bm25 @ q.T).toarray().ravel()
+
+scores = bm25_scores("oil prices opec output")
+top = np.argsort(scores)[::-1][:5]
+pd.DataFrame({"BM25": scores[top].round(2), "headline": [titles[i] for i in top]})
+```
+{/* output:start */}
+<DataFrame data={{"kind": "DataFrame", "columns": ["BM25", "headline"], "index": ["0", "1", "2", "3", "4"], "indexName": "", "rows": [["21.39", "Pemex Official Says Opec Output Critical To Price"], ["21.34", "Norway Extends 7.5 Pct Oil Output Cut - Ministry"], ["20.54", "Saudi Arabia Reiterates Commitment To Opec Accord"], ["20.54", "Kuwait Says Opec 2.4 Mln Bpd Below Ceiling"], ["20.54", "Kuwait Says Opec 2.4 Mln Bpd Below Ceiling"]], "shape": [5, 2], "truncated": false}} />
+{/* output:end */}
+
+BM25 surfaces a slightly different set of on-topic articles. Notice the **identical headline** twice — the collection contains duplicates, a common data-quality problem we'll measure below.
+{/* output:start */}
+<DataFrame data={{"kind": "DataFrame", "columns": ["BM25", "headline"], "index": ["0", "1", "2", "3", "4"], "indexName": "", "rows": [["21.39", "Pemex Official Says Opec Output Critical To Price"], ["21.34", "Norway Extends 7.5 Pct Oil Output Cut - Ministry"], ["20.54", "Saudi Arabia Reiterates Commitment To Opec Accord"], ["20.54", "Kuwait Says Opec 2.4 Mln Bpd Below Ceiling"], ["20.54", "Kuwait Says Opec 2.4 Mln Bpd Below Ceiling"]], "shape": [5, 2], "truncated": false}} />
+{/* output:end */}
+
+Which ranking is better? Search engines are evaluated with **relevance judgements**. Reuters has none, but its topic labels give a usable proxy: use 300 headlines as queries and count how many of the top 10 results share a topic with the query's article (**precision@10**). We draw the queries from articles outside the two giant topics, "earn" and "acq" — with 40% of articles about earnings, almost any result would share that label and every method would look good.
+
+```python title="evaluate_search.py" run
+from sklearn.preprocessing import normalize
+
+rng = np.random.default_rng(0)
+pool = [i for i, c in enumerate(cats) if not set(c) & {"earn", "acq"}]
+queries = rng.choice(pool, 300, replace=False)
+X_counts_n = normalize(X_counts.astype(float))                          # raw counts, cosine
+
+def precision_at_10(score_fn):
+    hits = []
+    for i in queries:
+        s = score_fn(titles[i])
+        s[i] = -np.inf                                                  # don't count the article itself
+        top = np.argsort(s)[::-1][:10]
+        hits.append(np.mean([bool(set(cats[j]) & set(cats[i])) for j in top]))
+    return np.mean(hits)
+
+pd.Series({
+    "raw counts + cosine": precision_at_10(lambda q: (X_counts_n @ normalize(counts_vec.transform([q]).astype(float)).T).toarray().ravel()),
+    "TF-IDF + cosine": precision_at_10(lambda q: (X_news @ tfidf.transform([q]).T).toarray().ravel()),
+    "BM25": precision_at_10(bm25_scores),
+}, name="precision@10").round(3).to_frame()
+```
+{/* output:start */}
+<DataFrame data={{"kind": "DataFrame", "columns": ["precision@10"], "index": ["raw counts + cosine", "TF-IDF + cosine", "BM25"], "indexName": "", "rows": [["0.622"], ["0.662"], ["0.672"]], "shape": [3, 1], "truncated": false}} />
+{/* output:end */}
+
+The ordering matches decades of information-retrieval experience: **BM25 > TF-IDF > raw counts**. Absolute numbers depend on this proxy, but comparing methods on the **same** queries and judgements is exactly how search teams decide what to ship.
+
+## 👯 Near-duplicate detection
+
+The same cosine similarity finds duplicates — repeated tickets, copied product descriptions, re-sent news:
+
+```python title="duplicates.py" run
+from sklearn.neighbors import NearestNeighbors
+
+nn = NearestNeighbors(n_neighbors=3, metric="cosine").fit(X_news)
+dist, idx = nn.kneighbors(X_news)                       # 3 nearest articles for every article (itself included)
+best_sim, best_j = np.zeros(N_docs), np.zeros(N_docs, dtype=int)
+for i in range(N_docs):
+    j, d = next((j, d) for j, d in zip(idx[i], dist[i]) if j != i)   # nearest article other than itself
+    best_sim[i], best_j[i] = 1 - d, j
+
+for threshold in (0.99, 0.95, 0.90):
+    print(f"articles with a twin at cosine ≥ {threshold}: {(best_sim >= threshold).sum():,}")
+i = int(np.argmax((best_sim >= 0.95) & (best_sim < 0.99)))
+print(f"\nexample pair (cosine {best_sim[i]:.3f}):\n  {fids[i]}: {titles[i]}\n  {fids[best_j[i]]}: {titles[best_j[i]]}")
+split = lambda f: f.split("/")[0]                       # Reuters ids look like 'training/123' or 'test/456'
+cross = sum(1 for i in range(N_docs) if best_sim[i] >= 0.95 and split(fids[i]) != split(fids[best_j[i]]))
+print(f"\ntest articles with a near-twin (≥ 0.95) in the training split, or vice versa: {cross}")
+```
+{/* output:start */}
+```output
+articles with a twin at cosine ≥ 0.99: 385
+articles with a twin at cosine ≥ 0.95: 560
+articles with a twin at cosine ≥ 0.9: 774
+
+example pair (cosine 0.983):
+  test/14881: Japan Given Little Hope Of Avoiding U.S. Sanctions
+  test/14912: Japan Given Little Hope Of Avoiding U.S. Sanctions
+
+test articles with a near-twin (≥ 0.95) in the training split, or vice versa: 40
+```
+{/* output:end */}
+
+Several hundred articles have a near-identical twin — and some twins sit in Reuters' official **training** and **test** splits at the same time, which inflates test scores. Deduplicate *before* splitting, exactly as with tabular data (4.10).
+
+## 🗂️ Topic modelling with NMF
+
+**Topic models** discover themes without labels. **Non-negative matrix factorisation (NMF)** approximates the document–term matrix as (documents × topics) × (topics × terms); each topic is a weighted list of words, each document a mix of topics.
+
+```python title="topics.py" run rows=12
+from sklearn.decomposition import NMF
+
+topic_vec = TfidfVectorizer(stop_words="english", min_df=5, max_df=0.5,
+                            token_pattern=r"(?u)\b[a-zA-Z][a-zA-Z]+\b")      # words only — no numbers
+X_topics = topic_vec.fit_transform(docs)
+nmf = NMF(n_components=12, init="nndsvda", max_iter=400, random_state=0)
+doc_topics = nmf.fit_transform(X_topics)                                   # 10,788 × 12 topic weights
+terms = topic_vec.get_feature_names_out()
+pd.DataFrame({"top words": [" ".join(terms[np.argsort(c)[::-1][:8]]) for c in nmf.components_],
+              "articles (main topic)": np.bincount(doc_topics.argmax(axis=1), minlength=12)},
+             index=[f"topic {k}" for k in range(12)])
+```
+{/* output:start */}
+<DataFrame data={{"kind": "DataFrame", "columns": ["top words", "articles (main topic)"], "index": ["topic 0", "topic 1", "topic 2", "topic 3", "topic 4", "topic 5", "topic 6", "topic 7", "topic 8", "topic 9", "topic 10", "topic 11"], "indexName": "", "rows": [["vs cts net shr revs qtr avg shrs", "921"], ["cts qtly div record pay prior april dividend", "644"], ["trade japan dollar oil yen japanese bank foreign", "1511"], ["loss vs revs cts shr year includes note", "428"], ["mln vs dlrs year net includes tax sales", "778"], ["stg bank money market england bills band assistance", "405"], ["billion dlrs surplus deficit reserves francs fed loans", "613"], ["tonnes wheat sugar corn export grain ec usda", "1143"], ["pct february january year rose rise rate index", "1242"], ["oper dlrs excludes quarter year share gain net", "491"], ["profit vs nil tax ct pretax year group", "349"], ["shares stock company share common corp split dlrs", "2263"]], "shape": [12, 2], "truncated": false}} />
+{/* output:end */}
+
+You name the topics by reading their words — financial-results jargon (`cts`, `shr`, `qtr`, `div`), money markets, mergers and shares, trade and commodities, economic indicators. **LDA** (`LatentDirichletAllocation`, on raw counts) is the classic probabilistic alternative; **BERTopic** clusters sentence embeddings (7.3) and usually gives cleaner topics on short texts.
+
+## 🛠️ Vectorizer options cheat-sheet
+
+| Parameter | Effect | Typical value |
+|---|---|---|
+| `ngram_range` | include word pairs/triples | `(1, 2)` for classification |
+| `min_df` / `max_df` | drop very rare / very common terms | `min_df=2`, `max_df=0.9` |
+| `max_features` | keep only the most frequent terms | 20,000–200,000 |
+| `stop_words` | built-in English list or your own | `"english"` for search/topics, `None` for sentiment |
+| `sublinear_tf` | use $1 + \ln(\text{tf})$ instead of raw counts | try both; it helps some tasks, hurts others |
+| `binary` | presence/absence instead of counts | short texts |
+| `token_pattern` / `tokenizer` | how words are found | custom function for hashtags, codes, other languages |
+| `HashingVectorizer` | no stored vocabulary; hashes words into a fixed size | streaming or huge data; can't map features back to words |
+
+## 🧱 What bag-of-words can't do
+
+```python title="limits.py" run
+pair = ["car accident on the highway", "automobile crash on the motorway"]
+v = TfidfVectorizer(stop_words="english").fit(pair)
+print("same meaning, TF-IDF cosine:", round(cosine_similarity(v.transform(pair))[0, 1], 3))
+```
+{/* output:start */}
+```output
+same meaning, TF-IDF cosine: 0.0
+```
+{/* output:end */}
+
+Zero: the two sentences share no words, so TF-IDF sees nothing in common. Bag-of-words also ignores **word order** beyond short n-grams, treats "good" and "great" as unrelated, and needs a new column for every new word. **Embeddings** (7.3) fix this by placing words — and later whole sentences — in a space where similar meanings are close together.
+
+:::usecase[Where TF-IDF still wins]
+Keyword search over product catalogues, legal and policy documents; near-duplicate detection; quick, explainable text classifiers (7.4); and **hybrid search** — BM25 plus embeddings — in production RAG systems, because exact matches on IDs, codes and rare terms are where embeddings are weakest.
+:::
+
+:::lab
+1. Add `ngram_range=(1, 2)` to the search vectorizer and re-run the evaluation. Does precision@10 improve?
+2. Tune BM25: try $k_1 \in \{0.9, 1.2, 2.0\}$ and $b \in \{0.5, 0.75, 1.0\}$. Which pair works best on these queries?
+3. Remove near-duplicates (keep one article per pair with cosine ≥ 0.95), then re-run the topic model. Do the topic sizes change?
+4. Build a search engine over your own documents (policies, notes, product descriptions) with the `search` function.
+:::
+
+## ✅ Recap
+
+:::recap
+- **Bag-of-words** counts words per document; **n-grams** keep a little word order; results are **sparse** matrices.
+- **TF-IDF** = term frequency × inverse document frequency, then L2-normalised — common-everywhere words get low weight.
+- **Cosine similarity** compares documents; with normalised TF-IDF it's a dot product.
+- **BM25** adds saturation and length normalisation — the standard keyword ranker and half of hybrid search.
+- Evaluate search with relevance judgements (precision@k); **deduplicate** before splitting data.
+- **NMF/LDA** discover topics without labels. Bag-of-words can't see **synonyms** or meaning → embeddings.
+:::
+
+<Quiz
+  questions={[
+    {q: 'A word appears in every document of a collection. Its TF-IDF weight is…', options: ['The highest possible', 'The lowest possible (minimum IDF)', 'Undefined', 'Equal to its raw count'], answer: 1, explain: 'Words that appear everywhere don\'t help distinguish documents, so IDF is at its minimum.'},
+    {q: 'Why does scikit-learn return sparse matrices for text features?', options: ['They are more accurate', 'Most entries are zero, so storing only non-zeros saves huge amounts of memory', 'Sparse matrices are required by all models', 'To remove stopwords'], answer: 1, explain: 'A document uses a tiny fraction of the vocabulary.'},
+    {q: 'What does BM25 add compared with plain TF-IDF?', options: ['Word embeddings', 'Diminishing returns for repeated terms and document-length normalisation', 'Stemming', 'Deep learning'], answer: 1, explain: 'k₁ controls term-frequency saturation; b controls length normalisation.'},
+    {q: '"dog bites man" and "man bites dog" have identical vectors with…', options: ['Unigram bag-of-words', 'Bigrams', 'Character n-grams', 'All representations'], answer: 0, explain: 'Unigrams ignore order; bigrams such as "dog bites" vs "man bites" differ.'},
+    {q: 'TF-IDF gives cosine 0 for "car accident" vs "automobile crash" because…', options: ['The sentences are too short', 'They share no words, and BoW has no notion of synonyms', 'Stopwords were removed', 'IDF is negative'], answer: 1, explain: 'Each word is an independent dimension; meaning similarity needs embeddings.'},
+  ]}
+/>

@@ -1,0 +1,352 @@
+---
+title: "Ensemble Methods & Boosting"
+sidebar_label: "5.7 · Ensembles & Boosting"
+hide_title: true
+part: 5
+module: "5.7"
+level: Advanced
+time: "140 min"
+sources: [notes, pg, extra]
+description: "Why many weak models beat one strong one: bootstrap aggregation and random forests (with out-of-bag scores), boosting from AdaBoost to gradient boosting built by hand, the modern libraries XGBoost, LightGBM, CatBoost and HistGradientBoosting with early stopping, and voting and stacking ensembles."
+goals:
+  - 'Explain **bagging** and the **bootstrap**, and use **random forests** with **OOB** scores'
+  - 'Explain **boosting**: AdaBoost re-weighting and gradient boosting fitting **residuals**'
+  - 'Build gradient boosting **by hand** for three rounds'
+  - 'Train and tune **XGBoost, LightGBM, CatBoost, HistGradientBoosting** with **early stopping**'
+  - 'Combine models with **voting** and **stacking**'
+---
+
+## 🤝 Why ensembles work
+
+An ensemble combines many models. If their errors are **not perfectly correlated**, averaging cancels much of the noise — the "wisdom of crowds".
+
+| Family | How models are built | Combines by | Mainly reduces | Examples |
+|---|---|---|---|---|
+| **Bagging** | in **parallel**, each on a bootstrap sample | voting / averaging | **variance** | Random forest, ExtraTrees, BaggingClassifier |
+| **Boosting** | **sequentially**, each fixing the previous models' errors | weighted sum | **bias** (and variance) | AdaBoost, Gradient Boosting, XGBoost, LightGBM, CatBoost |
+| **Stacking** | different model types in parallel | a **meta-model** learns how to combine them | both | StackingClassifier |
+| **Voting** | different model types in parallel | majority vote / average probability | variance | VotingClassifier |
+
+## 🎒 Bagging and the bootstrap
+
+A **bootstrap sample** draws *n* rows **with replacement** from *n* rows — some rows appear several times, about **36.8%** don't appear at all. Those left-out rows are **out-of-bag (OOB)** and act as a free validation set for that tree.
+
+```python title="bootstrap.py" run
+import numpy as np
+
+rng = np.random.default_rng(0)
+n = 10_000
+sample = rng.integers(0, n, size=n)                      # draw n row indices WITH replacement
+unique_share = len(np.unique(sample)) / n
+print(f"unique rows in a bootstrap sample: {unique_share:.1%}  (theory: 1 − 1/e = {1 - np.exp(-1):.1%})")
+print(f"out-of-bag rows: {1 - unique_share:.1%}")
+print("first 12 drawn indices of a 12-row dataset:", np.sort(rng.integers(0, 12, 12)))
+```
+{/* output:start */}
+```output
+unique rows in a bootstrap sample: 63.5%  (theory: 1 − 1/e = 63.2%)
+out-of-bag rows: 36.5%
+first 12 drawn indices of a 12-row dataset: [ 0  1  3  5  5  8  8  8  8  8 10 10]
+```
+{/* output:end */}
+
+A **random forest** = bagging of decision trees **plus** a random subset of features at every split (`max_features`). The extra randomness makes the trees **less correlated**, so averaging helps more.
+
+```python title="forest.py" run
+import pandas as pd
+from sklearn.compose import ColumnTransformer
+from sklearn.ensemble import BaggingClassifier, RandomForestClassifier
+from sklearn.impute import SimpleImputer
+from sklearn.model_selection import StratifiedKFold, cross_val_score, train_test_split
+from sklearn.pipeline import Pipeline, make_pipeline
+from sklearn.preprocessing import OneHotEncoder, OrdinalEncoder
+from sklearn.tree import DecisionTreeClassifier
+
+df = pd.read_csv("data/customers_churn_clean.csv")
+X, y = df.drop(columns=["customer_id", "signup_date", "churned"]), df["churned"]
+X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.25, random_state=42, stratify=y)
+numeric = ["age", "tenure_months", "monthly_charges", "total_charges", "support_tickets", "last_login_days", "satisfaction"]
+prep = ColumnTransformer([                                       # trees: no scaling needed
+    ("num", SimpleImputer(strategy="median"), numeric),
+    ("cat", OneHotEncoder(handle_unknown="ignore"), ["gender", "city", "payment_method"]),
+    ("ord", OrdinalEncoder(categories=[["Basic", "Standard", "Premium"], ["Monthly", "Quarterly", "Yearly"]]),
+     ["plan", "contract"]),
+])
+cv = StratifiedKFold(5, shuffle=True, random_state=0)
+
+def cv_auc(model):
+    return cross_val_score(Pipeline([("prep", prep), ("m", model)]), X_train, y_train, cv=cv, scoring="roc_auc", n_jobs=-1).mean()
+
+print(f"single deep tree            CV AUC {cv_auc(DecisionTreeClassifier(random_state=0)):.3f}")
+print(f"bagged trees (300)          CV AUC {cv_auc(BaggingClassifier(DecisionTreeClassifier(), n_estimators=300, random_state=0)):.3f}")
+print(f"random forest (300)         CV AUC {cv_auc(RandomForestClassifier(n_estimators=300, random_state=0)):.3f}")
+print(f"random forest, tuned leaves CV AUC {cv_auc(RandomForestClassifier(n_estimators=300, min_samples_leaf=10, max_features='sqrt', random_state=0)):.3f}")
+
+rf = Pipeline([("prep", prep), ("m", RandomForestClassifier(n_estimators=300, min_samples_leaf=10, oob_score=True,
+                                                            random_state=0, n_jobs=-1))]).fit(X_train, y_train)
+print(f"\nOOB accuracy (free validation): {rf.named_steps['m'].oob_score_:.3f}")
+```
+{/* output:start */}
+```output
+single deep tree            CV AUC 0.616
+bagged trees (300)          CV AUC 0.795
+random forest (300)         CV AUC 0.810
+random forest, tuned leaves CV AUC 0.824
+
+OOB accuracy (free validation): 0.803
+```
+{/* output:end */}
+
+```python title="n_trees.py" run caption="More trees never hurts accuracy — it just stops helping"
+import matplotlib.pyplot as plt
+
+sizes = [1, 5, 10, 25, 50, 100, 200, 400]
+aucs = [cv_auc(RandomForestClassifier(n_estimators=k, min_samples_leaf=10, random_state=0)) for k in sizes]
+fig, ax = plt.subplots(figsize=(8, 3.4))
+ax.plot(sizes, aucs, "o-", color="#16a34a")
+ax.set(xscale="log", xlabel="number of trees (n_estimators)", ylabel="CV ROC-AUC", title="Random forest: accuracy plateaus as trees are added")
+plt.tight_layout()
+plt.show()
+print({k: round(float(a), 3) for k, a in zip(sizes, aucs)})
+```
+{/* output:start */}
+```output
+{1: 0.7, 5: 0.777, 10: 0.806, 25: 0.819, 50: 0.825, 100: 0.822, 200: 0.824, 400: 0.824}
+```
+<Figure src="/img/generated/05-machine-learning-07-ensembles/fig-01.png" caption="More trees never hurts accuracy — it just stops helping" />
+{/* output:end */}
+
+| Random-forest hyper-parameter | Effect |
+|---|---|
+| `n_estimators` | number of **trees**; more = more stable, slower (no overfitting from more trees) |
+| `max_features` | features tried per split (`"sqrt"` default for classification); lower = more diverse trees |
+| `max_depth`, `min_samples_leaf` | tree size; larger leaves = smoother predictions |
+| `class_weight` | `"balanced"` / `"balanced_subsample"` for imbalance |
+| `oob_score` | free validation estimate from out-of-bag rows |
+
+:::fromnotes[Random forest (notes pp. 17, 23)]
+Your notes describe a random forest correctly as an **ensemble (collection) of decision trees** built by **bagging**, whose outputs are combined by **majority vote** (Win 3 : Loss 2 → Win), with `n_estimators` defaulting to 100, `criterion="gini"`, and `random_state` fixing the result. Two corrections:
+
+- `n_estimators` is the **number of trees**, not "how many splits we will provide".
+- The bags are **not** disjoint chunks (100 records → 5 bags of 20). Each tree gets a **bootstrap sample the same size as the data, drawn with replacement** (~63% unique rows), and each **split** also considers only a random subset of features. Both kinds of randomness make the trees different from each other — the source of the forest's strength.
+:::
+
+## 🚀 Boosting: learn from mistakes
+
+Boosting builds models **one after another**, each focusing on what the previous ones got wrong.
+
+- **AdaBoost** increases the **weights** of misclassified rows, so the next weak learner (often a depth-1 "stump") concentrates on them; the final model is a weighted vote.
+- **Gradient boosting** fits each new tree to the **residuals** (more generally, the negative gradient of the loss) of the current ensemble, and adds it with a small **learning rate**:
+
+$$F_m(x) = F_{m-1}(x) + \eta \cdot h_m(x), \qquad h_m \approx y - F_{m-1}(x)$$
+
+### Gradient boosting by hand
+
+```python title="boosting_by_hand.py" run caption="Each round fits a small tree to the residuals of the previous rounds"
+from sklearn.tree import DecisionTreeRegressor
+
+rng = np.random.default_rng(2)
+x = np.sort(rng.uniform(0, 10, 120))
+y_reg = np.sin(x) * 3 + 0.4 * x + rng.normal(0, 0.5, 120)
+X1 = x.reshape(-1, 1)
+
+lr = 0.5
+pred = np.full_like(y_reg, y_reg.mean())                 # round 0: predict the mean
+stages = {0: pred.copy()}
+for m in range(1, 51):
+    residual = y_reg - pred                               # what we still get wrong
+    tree = DecisionTreeRegressor(max_depth=2).fit(X1, residual)
+    pred = pred + lr * tree.predict(X1)                   # take a small step towards fixing it
+    stages[m] = pred.copy()
+    if m in (1, 2, 3, 10, 50):
+        print(f"round {m:>2}: training MSE = {np.mean((y_reg - pred) ** 2):.3f}")
+
+fig, axes = plt.subplots(1, 4, figsize=(16, 3.4), sharey=True)
+for ax, m in zip(axes, [1, 3, 10, 50]):
+    ax.scatter(x, y_reg, s=8, color="#94a3b8")
+    ax.plot(x, stages[m], color="#dc2626", lw=2)
+    ax.set_title(f"after {m} round{'s' if m > 1 else ''}")
+plt.tight_layout()
+plt.show()
+```
+{/* output:start */}
+```output
+round  1: training MSE = 2.339
+round  2: training MSE = 1.291
+round  3: training MSE = 0.869
+round 10: training MSE = 0.216
+round 50: training MSE = 0.048
+```
+<Figure src="/img/generated/05-machine-learning-07-ensembles/fig-02.png" caption="Each round fits a small tree to the residuals of the previous rounds" />
+{/* output:end */}
+
+:::fromnotes[Boosting and ensembles (notes pp. 39–40)]
+Your overview is accurate — **bagging** (random forest) reduces **variance** and runs in **parallel**; **boosting** is **sequential** and reduces **bias**; **stacking** feeds base learners into a **meta-model**; boosting starts from a **decision stump** and gives more weight to the misclassified rows (3 of 8 wrong → re-weight → repeat). Corrections and refinements:
+
+- It is **CatBoost** (from Yandex), not AdaBoost, that is designed for **categorical** features. AdaBoost is simple and works with any weak learner.
+- Gradient boosting is not limited to "continuous variables": it handles **classification and regression** (it follows the gradient of whatever loss you choose).
+- Bagging vs boosting sampling: AdaBoost classically **re-weights all rows** rather than sampling; stochastic gradient boosting optionally **sub-samples rows without replacement** (`subsample < 1`).
+- In stacking, the meta-model is usually a **simple** model such as **logistic regression** (not AdaBoost) to avoid overfitting the base models' predictions.
+:::
+
+Each round removes part of the remaining error. Notice that by round 50 the training MSE (0.05) is far **below the noise level** in the data (0.5² = 0.25): the ensemble has started memorising noise — exactly why a small learning rate plus **early stopping** (below) matters.
+
+## 🏎️ The modern boosting libraries
+
+| Library | Origin | Highlights |
+|---|---|---|
+| **XGBoost** | 2014, T. Chen | regularised objective (L1/L2), sparsity-aware, very popular in competitions |
+| **LightGBM** | Microsoft | histogram-based, **leaf-wise** growth — very fast on large data |
+| **CatBoost** | Yandex | **native categorical** handling (ordered target statistics), robust defaults |
+| **HistGradientBoosting** | scikit-learn | LightGBM-style, built in, native `NaN` and categorical support |
+
+```python title="boosters.py" run
+import time
+from sklearn.ensemble import AdaBoostClassifier, GradientBoostingClassifier, HistGradientBoostingClassifier
+from sklearn.linear_model import LogisticRegression
+from sklearn.preprocessing import StandardScaler
+from xgboost import XGBClassifier
+from lightgbm import LGBMClassifier
+from catboost import CatBoostClassifier
+
+candidates = {
+    "Logistic regression (baseline)": make_pipeline(StandardScaler(), LogisticRegression(max_iter=2000)),
+    "Random forest": RandomForestClassifier(n_estimators=300, min_samples_leaf=10, random_state=0),
+    "AdaBoost (stumps)": AdaBoostClassifier(n_estimators=300, learning_rate=0.5, random_state=0),
+    "Gradient boosting (sklearn)": GradientBoostingClassifier(n_estimators=200, learning_rate=0.05, max_depth=3, random_state=0),
+    "HistGradientBoosting": HistGradientBoostingClassifier(learning_rate=0.05, max_iter=300, max_leaf_nodes=15, random_state=0),
+    "XGBoost": XGBClassifier(n_estimators=300, learning_rate=0.05, max_depth=3, subsample=0.8, colsample_bytree=0.8,
+                             reg_lambda=1.0, random_state=0, verbosity=0),
+    "LightGBM": LGBMClassifier(n_estimators=300, learning_rate=0.05, num_leaves=15, subsample=0.8, subsample_freq=1,
+                               colsample_bytree=0.8, random_state=0, verbose=-1),
+    "CatBoost": CatBoostClassifier(iterations=400, learning_rate=0.05, depth=4, random_seed=0, verbose=0),
+}
+rows = {}
+for name, model in candidates.items():
+    start = time.perf_counter()
+    rows[name] = {"CV ROC-AUC": cv_auc(model), "seconds": time.perf_counter() - start}
+pd.DataFrame(rows).T.sort_values("CV ROC-AUC", ascending=False).round(3)
+```
+{/* output:start */}
+<DataFrame data={{"kind": "DataFrame", "columns": ["CV ROC-AUC", "seconds"], "index": ["Logistic regression (baseline)", "AdaBoost (stumps)", "Random forest", "CatBoost", "Gradient boosting (sklearn)", "XGBoost", "HistGradientBoosting", "LightGBM"], "indexName": "", "rows": [["0.840", "0.126"], ["0.832", "2.138"], ["0.824", "1.645"], ["0.814", "1.010"], ["0.812", "1.688"], ["0.812", "0.331"], ["0.794", "1.136"], ["0.788", "1.010"]], "shape": [8, 2], "truncated": false}} />
+{/* output:end */}
+
+A humbling result: the churn data was generated from a mostly **linear log-odds** relationship, so plain logistic regression (0.84) is hard to beat, and the boosters reach 0.79–0.83 with these untuned settings (tuning in 5.8 narrows the gap). On real data with strong interactions and non-linearities, boosting usually wins clearly. **Always benchmark against a simple baseline.**
+
+### CatBoost with raw categorical columns
+
+```python title="catboost_native.py" run
+cat_cols = ["gender", "city", "plan", "contract", "payment_method"]
+X_cb_train, X_cb_test = X_train.copy(), X_test.copy()
+cb = CatBoostClassifier(iterations=400, learning_rate=0.05, depth=4, random_seed=0, verbose=0,
+                        cat_features=cat_cols)                       # no encoding needed!
+cb.fit(X_cb_train, y_train)
+from sklearn.metrics import roc_auc_score
+print(f"CatBoost on raw categories: test ROC-AUC {roc_auc_score(y_test, cb.predict_proba(X_cb_test)[:, 1]):.3f}")
+print(pd.Series(cb.get_feature_importance(), index=X_train.columns).sort_values(ascending=False).round(1).head(6).to_string())
+```
+{/* output:start */}
+```output
+CatBoost on raw categories: test ROC-AUC 0.842
+contract           17.0
+tenure_months      15.6
+last_login_days    12.5
+satisfaction       11.7
+support_tickets     7.0
+monthly_charges     6.6
+```
+{/* output:end */}
+
+### Early stopping
+
+Boosting adds trees until told to stop; too many trees overfit. **Early stopping** watches a validation set and stops when the score hasn't improved for a number of rounds.
+
+```python title="early_stopping.py" run caption="Validation loss bottoms out — early stopping keeps the best iteration"
+X_tr2, X_val, y_tr2, y_val = train_test_split(X_train, y_train, test_size=0.2, random_state=1, stratify=y_train)
+prep_fitted = prep.fit(X_tr2)
+xgb = XGBClassifier(n_estimators=2000, learning_rate=0.05, max_depth=4, subsample=0.8, colsample_bytree=0.8,
+                    eval_metric="logloss", early_stopping_rounds=50, random_state=0, verbosity=0)
+xgb.fit(prep_fitted.transform(X_tr2), y_tr2,
+        eval_set=[(prep_fitted.transform(X_tr2), y_tr2), (prep_fitted.transform(X_val), y_val)], verbose=False)
+history = xgb.evals_result()
+print(f"best iteration: {xgb.best_iteration} of 2000 allowed   "
+      f"test ROC-AUC {roc_auc_score(y_test, xgb.predict_proba(prep_fitted.transform(X_test))[:, 1]):.3f}")
+
+fig, ax = plt.subplots(figsize=(8, 3.4))
+ax.plot(history["validation_0"]["logloss"], label="training log loss", color="#2563eb")
+ax.plot(history["validation_1"]["logloss"], label="validation log loss", color="#dc2626")
+ax.axvline(xgb.best_iteration, color="#16a34a", ls="--", label=f"best iteration {xgb.best_iteration}")
+ax.set(xlabel="boosting round", ylabel="log loss")
+ax.legend()
+plt.tight_layout()
+plt.show()
+```
+{/* output:start */}
+```output
+best iteration: 79 of 2000 allowed   test ROC-AUC 0.842
+```
+<Figure src="/img/generated/05-machine-learning-07-ensembles/fig-03.png" caption="Validation loss bottoms out — early stopping keeps the best iteration" />
+{/* output:end */}
+
+| Key boosting hyper-parameters | Typical range | Effect |
+|---|---|---|
+| `learning_rate` (eta) | 0.01 – 0.3 | smaller = more trees needed, usually better generalisation |
+| `n_estimators` / `iterations` | 100 – 5,000 (with early stopping) | number of trees |
+| `max_depth` / `num_leaves` | 3 – 8 / 15 – 255 | tree complexity (interactions) |
+| `subsample`, `colsample_bytree` | 0.6 – 1.0 | row / feature sampling → less overfitting |
+| `reg_lambda`, `reg_alpha` | 0 – 10 | L2 / L1 penalties on leaf weights |
+| `min_child_weight` / `min_child_samples` | 1 – 100 | minimum data per leaf |
+| `scale_pos_weight` | ≈ negatives / positives | imbalanced classes |
+
+## 🗳️ Voting and stacking
+
+```python title="stacking.py" run
+from sklearn.ensemble import StackingClassifier, VotingClassifier
+
+base = [("lr", make_pipeline(StandardScaler(), LogisticRegression(max_iter=2000))),
+        ("rf", RandomForestClassifier(n_estimators=300, min_samples_leaf=10, random_state=0)),
+        ("lgbm", LGBMClassifier(n_estimators=300, learning_rate=0.05, num_leaves=15, random_state=0, verbose=-1))]
+voting = VotingClassifier(base, voting="soft")                               # average probabilities
+stacking = StackingClassifier(base, final_estimator=LogisticRegression(), cv=5)  # meta-model on CV predictions
+for name, m in [("soft voting", voting), ("stacking (LR meta-model)", stacking)]:
+    print(f"{name:26s} CV ROC-AUC {cv_auc(m):.3f}")
+```
+{/* output:start */}
+```output
+soft voting                CV ROC-AUC 0.830
+stacking (LR meta-model)   CV ROC-AUC 0.838
+```
+{/* output:end */}
+
+:::usecase[Which ensemble when?]
+- **Random forest**: robust first choice with almost no tuning; good OOB estimate; parallel.
+- **Gradient boosting (LightGBM / XGBoost / CatBoost)**: best accuracy on most tabular problems — credit scoring, churn, demand forecasting, click-through prediction — with early stopping and some tuning (5.8). CatBoost when there are many categorical columns.
+- **Stacking / voting**: squeezing the last 0.5–1% (competitions, high-value models); costs complexity and latency.
+:::
+
+:::lab
+1. Re-run `boosting_by_hand.py` with `lr = 1.0` and `lr = 0.1`. How do the stages and the final training MSE change?
+2. Use `HistGradientBoostingClassifier(categorical_features="from_dtype")` on `X_train` with the categorical columns converted to `category` dtype — no one-hot needed.
+3. Apply LightGBM to the **fraud** data with `scale_pos_weight` and compare PR-AUC with the logistic baseline of 4.6.
+:::
+
+## ✅ Recap
+
+:::recap
+- **Bagging**: bootstrap samples (~63% unique rows) + averaging → lower **variance**; **random forest** adds random feature subsets; **OOB** rows give free validation.
+- **Boosting**: sequential learners; **AdaBoost** re-weights errors, **gradient boosting** fits residuals with a **learning rate**.
+- **XGBoost, LightGBM, CatBoost, HistGradientBoosting**: fast, regularised, handle missing values; use **early stopping**.
+- **Voting** averages diverse models; **stacking** learns the combination with a simple meta-model.
+- Always compare with a simple **baseline** — on near-linear problems, logistic regression may already be as good.
+:::
+
+<Quiz
+  questions={[
+    {q: 'Roughly what share of rows is left out (out-of-bag) of a bootstrap sample?', options: ['0%', '10%', '37%', '50%'], answer: 2, explain: '(1 − 1/n)^n → 1/e ≈ 36.8% of rows are not drawn.'},
+    {q: 'What extra randomness does a random forest add on top of bagging?', options: ['Random labels', 'A random subset of features at each split', 'Random learning rates', 'Random depth'], answer: 1, explain: 'max_features decorrelates the trees.'},
+    {q: 'In gradient boosting, each new tree is fitted to…', options: ['The original target', 'The residuals (negative gradient) of the current ensemble', 'A bootstrap sample only', 'The test set'], answer: 1, explain: 'It learns what the ensemble still gets wrong.'},
+    {q: 'Which library is known for native categorical-feature handling?', options: ['XGBoost', 'CatBoost', 'AdaBoost', 'scikit-learn\'s GradientBoosting'], answer: 1, explain: 'CatBoost (Yandex) uses ordered target statistics for categories.'},
+    {q: 'Adding more trees to a random forest…', options: ['Causes overfitting', 'Stabilises predictions until accuracy plateaus', 'Always lowers accuracy', 'Changes the bias dramatically'], answer: 1, explain: 'More trees reduce variance of the average; returns diminish.'},
+    {q: 'What does early stopping do in boosting?', options: ['Stops data loading', 'Stops adding trees when the validation score stops improving', 'Stops at 100 trees', 'Removes features'], answer: 1, explain: 'It picks the number of boosting rounds automatically.'},
+  ]}
+/>

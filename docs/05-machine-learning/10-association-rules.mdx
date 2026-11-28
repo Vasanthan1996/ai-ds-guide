@@ -1,0 +1,238 @@
+---
+title: "Association Rule Mining"
+sidebar_label: "5.10 · Association Rules"
+hide_title: true
+part: 5
+module: "5.10"
+level: Intermediate
+time: "80 min"
+sources: [notes, pg, extra]
+description: "Market-basket analysis on 3,000 grocery baskets: support, confidence, lift, leverage and conviction computed by hand, frequent itemsets and rules with Apriori and FP-Growth (mlxtend), reading and filtering rules, and turning them into product recommendations."
+goals:
+  - 'Convert transactions into a **basket (one-hot) matrix**'
+  - 'Compute **support, confidence, lift, leverage and conviction** by hand'
+  - 'Mine **frequent itemsets** and **rules** with **Apriori** and **FP-Growth**'
+  - 'Filter and interpret rules (lift > 1, < 1) and avoid common traps'
+  - 'Build a simple **"customers also buy"** recommender'
+---
+
+## 🛒 Market-basket analysis
+
+**Association rules** find items that are bought together: `{pasta} → {pasta sauce}`. Retailers use them for shelf placement, bundles, cross-selling ("frequently bought together"), promotions and store layout; the same idea applies to web pages visited together, symptoms that co-occur and products used together in software.
+
+A rule $A \rightarrow B$ has an **antecedent** A (if…) and a **consequent** B (…then).
+
+```python title="baskets.py" run caption="The most frequently purchased items"
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+
+lines = pd.read_csv("data/grocery_baskets.csv")            # one row per (transaction, item)
+print(lines.head(6).to_string(index=False))
+print(f"\n{lines['transaction_id'].nunique():,} baskets, {lines['item'].nunique()} distinct items, "
+      f"{len(lines) / lines['transaction_id'].nunique():.1f} items per basket on average")
+
+basket = pd.crosstab(lines["transaction_id"], lines["item"]).astype(bool)    # transactions × items (True/False)
+support = basket.mean().sort_values(ascending=False)
+
+fig, ax = plt.subplots(figsize=(9, 4))
+support.head(15).iloc[::-1].plot.barh(ax=ax, color="#a855f7")
+ax.set(xlabel="support (share of baskets containing the item)", title="Top 15 items")
+plt.tight_layout()
+plt.show()
+```
+{/* output:start */}
+```output
+transaction_id     item
+       B100001 biscuits
+       B100001      dal
+       B100001    sugar
+       B100002 biscuits
+       B100002    bread
+       B100002   butter
+
+3,000 baskets, 23 distinct items, 4.8 items per basket on average
+```
+<Figure src="/img/generated/05-machine-learning-10-association-rules/fig-01.png" caption="The most frequently purchased items" />
+{/* output:end */}
+
+## 📐 The metrics
+
+For a rule $A \rightarrow B$ over $N$ transactions:
+
+| Metric | Formula | Meaning | Example reading |
+|---|---|---|---|
+| **Support** | $P(A \cap B) = \dfrac{\#\{A \text{ and } B\}}{N}$ | how common the pair is | 30% of baskets contain bread **and** butter |
+| **Confidence** | $P(B \mid A) = \dfrac{\text{support}(A \cap B)}{\text{support}(A)}$ | how often B appears when A does | 60% of bread baskets also have butter |
+| **Lift** | $\dfrac{\text{confidence}(A \rightarrow B)}{\text{support}(B)} = \dfrac{P(A \cap B)}{P(A)\,P(B)}$ | how much A raises the chance of B vs. B's base rate | bread makes butter 2× more likely |
+| **Leverage** | $P(A \cap B) - P(A)\,P(B)$ | extra co-occurrence vs. independence (absolute) | +15 percentage points |
+| **Conviction** | $\dfrac{1 - \text{support}(B)}{1 - \text{confidence}}$ | how much more often the rule would be wrong if A and B were independent | > 1 is good; ∞ for perfect rules |
+
+| Lift | Interpretation |
+|---|---|
+| **> 1** | positive association — items bought together more than by chance (complements) |
+| **= 1** | independent |
+| **< 1** | negative association — buying A makes B *less* likely (substitutes, e.g. tea vs coffee) |
+
+```python title="by_hand.py" run
+def rule_metrics(a, b):
+    sA, sB = basket[a].mean(), basket[b].mean()
+    sAB = (basket[a] & basket[b]).mean()                  # A AND B in the same basket
+    conf = sAB / sA
+    return {"support(A)": sA, "support(B)": sB, "support(A∩B)": sAB, "confidence": conf,
+            "lift": conf / sB, "leverage": sAB - sA * sB, "conviction": (1 - sB) / (1 - conf)}
+
+pd.DataFrame({f"{a} → {b}": rule_metrics(a, b) for a, b in
+              [("bread", "butter"), ("pasta", "pasta sauce"), ("milk", "bread"), ("tea", "coffee")]}).round(3)
+```
+{/* output:start */}
+<DataFrame data={{"kind": "DataFrame", "columns": ["bread → butter", "pasta → pasta sauce", "milk → bread", "tea → coffee"], "index": ["support(A)", "support(B)", "support(A∩B)", "confidence", "lift", "leverage", "conviction"], "indexName": "", "rows": [["0.506", "0.057", "0.467", "0.208"], ["0.299", "0.050", "0.506", "0.126"], ["0.299", "0.050", "0.290", "0.024"], ["0.592", "0.876", "0.621", "0.116"], ["1.976", "17.647", "1.227", "0.917"], ["0.148", "0.047", "0.054", "-0.002"], ["1.716", "7.693", "1.302", "0.988"]], "shape": [7, 4], "truncated": false}} />
+{/* output:end */}
+
+:::fromnotes[Support, confidence and lift (notes p. 32)]
+Your four transactions (egg/bread/milk, bread/butter, egg/bread, egg/bread/jam), the three algorithms — **Apriori** (slower), **FP-Growth** (faster) and **ECLAT** — and the support and confidence formulas are right in spirit. Corrections:
+
+- "Transactions with **A ∪ B**" should read **A ∩ B** (or "A **and** B"): we count baskets that contain **both** items. (In some textbooks "A ∪ B" denotes the *itemset* \{A, B\}, which causes exactly this confusion.)
+- **Lift** is not "transactions with A ∩ B ÷ support(B)". It is **confidence ÷ support(B)**. With your numbers — support(A∩B) = 80/100 = 0.80, support(bread) = 90/100, support(butter) = 85/100 — confidence = 0.80 / 0.90 = **0.889** and lift = 0.889 / 0.85 ≈ **1.05**: bread barely changes the chance of butter, because butter is in 85% of all baskets anyway.
+:::
+
+## ⚙️ Apriori and FP-Growth
+
+Counting every possible itemset is impossible (2ⁿ combinations). Both algorithms use the **Apriori principle**: *if an itemset is infrequent, all its supersets are infrequent too* — so they can prune the search.
+
+| Algorithm | Strategy | Speed |
+|---|---|---|
+| **Apriori** | level by level: frequent 1-itemsets → candidate 2-itemsets → … with repeated scans | slow on big data |
+| **FP-Growth** | compresses transactions into a **frequent-pattern tree**, mines it without candidate generation | much faster |
+| **ECLAT** | vertical format: each item → set of transaction IDs; intersect the sets | fast, memory-hungry |
+
+```python title="apriori.py" run
+import time
+from mlxtend.frequent_patterns import apriori, fpgrowth, association_rules
+
+start = time.perf_counter()
+itemsets = apriori(basket, min_support=0.02, use_colnames=True)
+t_apriori = time.perf_counter() - start
+start = time.perf_counter()
+itemsets_fp = fpgrowth(basket, min_support=0.02, use_colnames=True)
+t_fp = time.perf_counter() - start
+print(f"Apriori: {len(itemsets)} frequent itemsets in {t_apriori:.2f}s | FP-Growth: {len(itemsets_fp)} in {t_fp:.2f}s")
+
+itemsets["size"] = itemsets["itemsets"].apply(len)
+print(itemsets["size"].value_counts().sort_index().rename("itemsets by size").to_string())
+itemsets.sort_values("support", ascending=False).query("size >= 2").head(8).assign(
+    itemsets=lambda d: d["itemsets"].apply(lambda s: ", ".join(sorted(s)))).round(3)
+```
+{/* output:start */}
+```output
+Apriori: 626 frequent itemsets in 0.02s | FP-Growth: 626 in 0.03s
+size
+1     23
+2    154
+3    299
+4    139
+5     11
+```
+<DataFrame data={{"kind": "DataFrame", "columns": ["support", "itemsets", "size"], "index": ["57", "66", "163", "74", "158", "126", "55", "65"], "indexName": "", "rows": [["0.299", "bread, butter", "2"], ["0.290", "bread, milk", "2"], ["0.236", "onions, tomatoes", "2"], ["0.220", "bread, tomatoes", "2"], ["0.204", "milk, tomatoes", "2"], ["0.182", "dal, rice", "2"], ["0.156", "biscuits, tea", "2"], ["0.153", "bread, jam", "2"]], "shape": [8, 3], "truncated": false}} />
+{/* output:end */}
+
+```python title="rules.py" run rows=12
+rules = association_rules(itemsets, num_itemsets=len(basket), metric="lift", min_threshold=1.2)
+rules = rules[(rules["confidence"] >= 0.4) & (rules["support"] >= 0.02)]
+show = rules.assign(antecedents=rules["antecedents"].apply(lambda s: ", ".join(sorted(s))),
+                    consequents=rules["consequents"].apply(lambda s: ", ".join(sorted(s))))
+print(f"{len(rules)} rules with lift ≥ 1.2, confidence ≥ 0.4, support ≥ 2%")
+(show[["antecedents", "consequents", "support", "confidence", "lift", "leverage", "conviction"]]
+     .sort_values("lift", ascending=False).head(12).round(3).reset_index(drop=True))
+```
+{/* output:start */}
+```output
+786 rules with lift ≥ 1.2, confidence ≥ 0.4, support ≥ 2%
+```
+<DataFrame data={{"kind": "DataFrame", "columns": ["antecedents", "consequents", "support", "confidence", "lift", "leverage", "conviction"], "index": ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11"], "indexName": "", "rows": [["cheese", "pasta sauce", "0.032", "1.000", "20.134", "0.030", "inf"], ["cheese", "pasta, pasta sauce", "0.032", "1.000", "20.134", "0.030", "inf"], ["cheese, pasta", "pasta sauce", "0.032", "1.000", "20.134", "0.030", "inf"], ["pasta, pasta sauce", "cheese", "0.032", "0.644", "20.134", "0.030", "2.721"], ["pasta sauce", "cheese, pasta", "0.032", "0.644", "20.134", "0.030", "2.721"], ["pasta sauce", "cheese", "0.032", "0.644", "20.134", "0.030", "2.721"], ["bread, diapers", "baby wipes", "0.021", "0.875", "20.038", "0.020", "7.651"], ["baby wipes", "bread, diapers", "0.021", "0.481", "20.038", "0.020", "1.880"], ["baby wipes", "diapers", "0.044", "1.000", "19.608", "0.041", "inf"], ["baby wipes, bread", "diapers", "0.021", "1.000", "19.608", "0.020", "inf"], ["diapers", "baby wipes, bread", "0.021", "0.412", "19.608", "0.020", "1.664"], ["baby wipes, milk", "diapers", "0.020", "1.000", "19.608", "0.019", "inf"]], "shape": [12, 7], "truncated": false}} />
+{/* output:end */}
+
+```python title="rules_plot.py" run caption="Each rule plotted by support and confidence, coloured by lift"
+fig, ax = plt.subplots(figsize=(8, 4.5))
+sc = ax.scatter(rules["support"], rules["confidence"], c=rules["lift"], cmap="plasma", s=60, edgecolors="k")
+plt.colorbar(sc, label="lift")
+for _, r in rules.sort_values("lift", ascending=False).head(5).iterrows():
+    label = f"{', '.join(sorted(r['antecedents']))} → {', '.join(sorted(r['consequents']))}"
+    ax.annotate(label, (r["support"], r["confidence"]), fontsize=8, xytext=(5, 4), textcoords="offset points")
+ax.set(xlabel="support", ylabel="confidence", title="Strong, common rules sit top-right; lift shows how surprising they are")
+plt.tight_layout()
+plt.show()
+```
+{/* output:start */}
+<Figure src="/img/generated/05-machine-learning-10-association-rules/fig-02.png" caption="Each rule plotted by support and confidence, coloured by lift" />
+{/* output:end */}
+
+## 🧲 From rules to recommendations
+
+```python title="recommend.py" run
+def recommend(cart, rules, top=3):
+    """Suggest consequents of rules whose antecedents are all in the cart, ranked by lift × confidence."""
+    cart = set(cart)
+    hits = rules[rules["antecedents"].apply(lambda a: a <= cart)].copy()
+    hits = hits[hits["consequents"].apply(len) == 1]                         # one item per rule → its own metrics
+    hits = hits[hits["consequents"].apply(lambda c: not c <= cart)]          # don't suggest what's already there
+    hits["score"] = hits["lift"] * hits["confidence"]
+    out = []
+    for _, r in hits.sort_values("score", ascending=False).iterrows():
+        for item in r["consequents"] - cart:
+            if item not in [o[0] for o in out]:
+                out.append((item, round(r["confidence"], 2), round(r["lift"], 2)))
+    return out[:top]
+
+for cart in (["pasta"], ["tea"], ["chips"], ["diapers", "milk"]):
+    print(f"cart {cart} → suggest {recommend(cart, rules)}")
+```
+{/* output:start */}
+```output
+cart ['pasta'] → suggest [('pasta sauce', 0.88, 17.65), ('cheese', 0.56, 17.65)]
+cart ['tea'] → suggest [('biscuits', 0.75, 2.53), ('sugar', 0.58, 2.55)]
+cart ['chips'] → suggest [('soft drink', 0.85, 4.74)]
+cart ['diapers', 'milk'] → suggest [('baby wipes', 0.86, 19.61), ('bread', 0.62, 1.23)]
+```
+{/* output:end */}
+
+:::warning[Traps when reading rules]
+- **High confidence ≠ interesting**: `{anything} → {milk}` has high confidence simply because milk is in 47% of baskets. Check **lift**.
+- **Tiny support** rules are noise: a pair seen in 5 baskets can have huge lift by chance. Set a minimum support (and count).
+- **Correlation, not causation**: putting pasta sauce next to pasta may help, but a rule can't prove it — run an experiment (A/B test, 3.3).
+- **Too many rules**: thousands of rules overwhelm people. Filter by lift, confidence, support and business relevance; remove redundant rules.
+:::
+
+:::usecase[Beyond the supermarket]
+- **E-commerce**: "frequently bought together" bundles and checkout suggestions.
+- **Banking**: products held together (salary account → credit card → insurance) for next-best-offer models.
+- **Healthcare**: co-occurring diagnoses or medications.
+- **IT operations**: alerts that fire together → root-cause groups.
+- **Web analytics**: pages visited in the same session → navigation design.
+:::
+
+:::lab
+1. Lower `min_support` to 0.01. How many itemsets and rules do you get, and are the new rules useful?
+2. Find all rules whose **lift < 1** (`association_rules(..., metric="lift", min_threshold=0)` then filter). Which items look like substitutes?
+3. Add a `quantity` dimension: which pair of items has the highest **leverage**?
+:::
+
+## ✅ Recap
+
+:::recap
+- Turn transactions into a **basket matrix** (transactions × items, True/False).
+- **Support** = P(A∩B), **confidence** = P(B|A), **lift** = confidence / support(B) (> 1 complements, < 1 substitutes), plus **leverage** and **conviction**.
+- **Apriori** (level-wise with pruning), **FP-Growth** (FP-tree, faster), **ECLAT** (vertical tid-lists).
+- Filter by **minimum support, confidence and lift**; beware high-confidence rules on very common items and tiny-support flukes.
+- Rules power **recommendations, bundles and layouts** — validate their impact with experiments.
+:::
+
+<Quiz
+  questions={[
+    {q: 'In 1,000 baskets, 200 contain A, 100 contain both A and B. Confidence of A → B is…', options: ['0.1', '0.2', '0.5', '2.0'], answer: 2, explain: 'support(A∩B)/support(A) = 0.1 / 0.2 = 0.5.'},
+    {q: 'Same data, B appears in 250 baskets. The lift is…', options: ['0.5', '1.25', '2.0', '2.5'], answer: 2, explain: 'Lift = confidence / support(B) = 0.5 / 0.25 = 2.0.'},
+    {q: 'A lift of 0.7 suggests the items are…', options: ['Complements', 'Independent', 'Substitutes / negatively associated', 'Identical'], answer: 2, explain: 'Buying A makes B less likely than its base rate.'},
+    {q: 'Why is FP-Growth usually faster than Apriori?', options: ['It uses fewer items', 'It mines a compressed FP-tree without generating candidate itemsets', 'It skips support', 'It uses GPUs'], answer: 1, explain: 'Apriori generates and tests candidates with repeated scans; FP-Growth avoids that.'},
+    {q: 'The Apriori principle states that…', options: ['Frequent itemsets have frequent supersets', 'If an itemset is infrequent, all its supersets are infrequent', 'All items are independent', 'Lift is always above 1'], answer: 1, explain: 'This lets the algorithm prune large parts of the search space.'},
+  ]}
+/>

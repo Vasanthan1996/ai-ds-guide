@@ -1,0 +1,467 @@
+---
+title: "Transformers & Hugging Face"
+sidebar_label: "7.6 · Transformers"
+hide_title: true
+part: 7
+module: "7.6"
+level: Advanced
+time: "150 min"
+sources: [pg, agentic, extra]
+description: "The architecture behind every modern language model: self-attention computed by hand, causal masking, multi-head attention, positional encodings, the Transformer block with residuals and layer norm, a character-level GPT trained from scratch on Shakespeare, encoder vs decoder vs encoder–decoder models (BERT, GPT, T5) with real parameter counts, and the Hugging Face pipeline, tokenizer and fine-tuning workflow."
+goals:
+  - 'Compute **self-attention** (Q, K, V) and apply a **causal mask**'
+  - 'Explain **multi-head attention**, **positional encodings**, residual connections and layer norm'
+  - 'Build and train a small **GPT** from scratch in PyTorch and generate text'
+  - 'Distinguish **encoder (BERT)**, **decoder (GPT)** and **encoder–decoder (T5)** models and their training objectives'
+  - 'Use **Hugging Face** pipelines and fine-tune a pretrained model'
+---
+
+## ⚡ Attention is all you need
+
+In 2017 a Google team replaced recurrence entirely with attention. In a **Transformer**, every token looks at every other token of its own sequence (**self-attention**) in one parallel step, so training uses GPUs efficiently and long-range connections are one hop away instead of hundreds of RNN steps. Every modern LLM — GPT, Claude, Gemini, Llama — is a Transformer.
+
+```mermaid
+flowchart BT
+  T["tokens: 'the cat sat'"] --> E["token embeddings + positional encodings"]
+  E --> B1
+  subgraph B1["Transformer block × N"]
+    direction BT
+    LN1["LayerNorm"] --> MHA["multi-head self-attention"] --> R1(("+ residual"))
+    R1 --> LN2["LayerNorm"] --> FF["feed-forward network (MLP)"] --> R2(("+ residual"))
+  end
+  B1 --> OUT["final LayerNorm → linear → softmax over vocabulary"]
+```
+
+## 🔍 Self-attention by hand
+
+Each token's embedding $x_i$ is projected three ways with learned matrices: a **query** $q_i = x_i W_Q$ ("what am I looking for?"), a **key** $k_i = x_i W_K$ ("what do I contain?") and a **value** $v_i = x_i W_V$ ("what do I pass on?"). For a whole sequence at once:
+
+$$
+\text{Attention}(Q, K, V) = \text{softmax}\!\left(\frac{Q K^\top}{\sqrt{d_k}}\right) V
+$$
+
+Row $i$ of the softmax matrix says how much token $i$ attends to each token; the output for token $i$ is the weighted mix of all value vectors. Dividing by $\sqrt{d_k}$ keeps the scores from growing with dimension and saturating the softmax.
+
+```python title="self_attention.py" run
+import numpy as np
+import pandas as pd
+
+tokens = ["the", "bank", "of", "the", "river"]
+rng = np.random.default_rng(0)
+d_model, d_k = 8, 4
+X = rng.normal(size=(len(tokens), d_model))                    # token embeddings (normally learned)
+W_Q, W_K, W_V = (rng.normal(size=(d_model, d_k)) for _ in range(3))
+
+Q, K, V = X @ W_Q, X @ W_K, X @ W_V                            # (5, 4) each
+scores = Q @ K.T / np.sqrt(d_k)                                # (5, 5): every token vs every token
+weights = np.exp(scores - scores.max(axis=1, keepdims=True))
+weights /= weights.sum(axis=1, keepdims=True)                  # softmax per row
+output = weights @ V                                           # (5, 4): a new, context-mixed vector per token
+
+print("attention weights (row = token attending, column = token attended to):")
+print(pd.DataFrame(weights, index=tokens, columns=tokens).round(2).to_string())
+print("\noutput shape:", output.shape)
+```
+{/* output:start */}
+```output
+attention weights (row = token attending, column = token attended to):
+        the  bank    of   the  river
+the    0.00  0.13  0.00  0.87   0.00
+bank   0.97  0.00  0.00  0.00   0.03
+of     0.80  0.19  0.00  0.00   0.01
+the    0.00  0.01  0.98  0.01   0.00
+river  0.00  0.45  0.04  0.51   0.00
+
+output shape: (5, 4)
+```
+{/* output:end */}
+
+With random weights the pattern is arbitrary, but the mechanics are exactly what a trained model does. After training, the output vector for "bank" would mix in information from "river" — this is how Transformers build **contextual embeddings**, where "bank" in "bank of the river" and "bank loan" get different vectors (the problem static embeddings couldn't solve in 7.3).
+
+### Causal masking
+
+A model that generates text left to right must not peek at future tokens. A **causal mask** sets the scores above the diagonal to −∞ before the softmax, so each token attends only to itself and earlier tokens:
+
+```python title="causal_mask.py" run
+mask = np.triu(np.ones((5, 5), dtype=bool), k=1)               # True above the diagonal = future positions
+masked = np.where(mask, -np.inf, scores)
+causal = np.exp(masked - masked.max(axis=1, keepdims=True))
+causal /= causal.sum(axis=1, keepdims=True)
+print(pd.DataFrame(causal, index=tokens, columns=tokens).round(2).to_string())
+```
+{/* output:start */}
+```output
+        the  bank    of   the  river
+the    1.00  0.00  0.00  0.00    0.0
+bank   1.00  0.00  0.00  0.00    0.0
+of     0.81  0.19  0.00  0.00    0.0
+the    0.00  0.01  0.98  0.01    0.0
+river  0.00  0.45  0.04  0.51    0.0
+```
+{/* output:end */}
+
+The first token can only attend to itself; the last can see the whole sentence. Training a decoder this way lets one forward pass learn to predict **every** next token in the sequence in parallel.
+
+## 🧠 Multi-head attention
+
+One attention pattern can't capture everything — syntax, coreference, nearby words, topic. **Multi-head attention** runs $h$ attention operations in parallel on smaller projections (e.g. 12 heads of 64 dimensions instead of one of 768), concatenates the results and mixes them with a final linear layer. Different heads learn different relationships.
+
+```python title="multihead.py" run
+import torch
+from torch import nn
+
+torch.manual_seed(0)
+mha = nn.MultiheadAttention(embed_dim=64, num_heads=8, batch_first=True)
+x = torch.randn(2, 10, 64)                                     # (batch, sequence length, embedding)
+causal_mask = torch.triu(torch.ones(10, 10, dtype=torch.bool), diagonal=1)
+out, attn = mha(x, x, x, attn_mask=causal_mask, average_attn_weights=False)
+print("output:", tuple(out.shape), "| attention weights:", tuple(attn.shape), "→ (batch, heads, query position, key position)")
+print("parameters:", sum(p.numel() for p in mha.parameters()), "= 4 projection matrices (Q, K, V, output) of 64 × 64 + biases")
+```
+{/* output:start */}
+```output
+output: (2, 10, 64) | attention weights: (2, 8, 10, 10) → (batch, heads, query position, key position)
+parameters: 16640 = 4 projection matrices (Q, K, V, output) of 64 × 64 + biases
+```
+{/* output:end */}
+
+:::warning[The quadratic cost]
+Self-attention compares every token with every other token: cost and memory grow with the **square** of sequence length. Doubling a 64k-token context quadruples the attention work. Engineering such as FlashAttention, KV caching and sparse or sliding-window attention is what makes long context windows practical (Part 8).
+:::
+
+## 📍 Positional encodings
+
+Attention is a weighted **set** operation — shuffle the tokens and the outputs shuffle with them. Order must be injected. The original Transformer added fixed sine and cosine waves of different frequencies to the embeddings:
+
+$$
+PE_{(pos,\,2i)} = \sin\!\left(\frac{pos}{10000^{2i/d}}\right), \qquad PE_{(pos,\,2i+1)} = \cos\!\left(\frac{pos}{10000^{2i/d}}\right)
+$$
+
+```python title="positional_encoding.py" run caption="Sinusoidal positional encodings: each row is a position, each column a dimension; low dimensions change fast, high dimensions slowly"
+import matplotlib.pyplot as plt
+
+def sinusoidal(n_positions, d):
+    pos = np.arange(n_positions)[:, None]
+    i = np.arange(d // 2)[None, :]
+    angles = pos / 10000 ** (2 * i / d)
+    pe = np.zeros((n_positions, d))
+    pe[:, 0::2], pe[:, 1::2] = np.sin(angles), np.cos(angles)
+    return pe
+
+pe = sinusoidal(100, 64)
+fig, ax = plt.subplots(figsize=(10, 3.8))
+im = ax.imshow(pe, cmap="RdBu", aspect="auto")
+ax.set(xlabel="embedding dimension", ylabel="position in sequence")
+fig.colorbar(im, ax=ax, fraction=0.03)
+plt.tight_layout()
+plt.show()
+```
+{/* output:start */}
+<Figure src="/img/generated/07-nlp-06-transformers/fig-01.png" caption="Sinusoidal positional encodings: each row is a position, each column a dimension; low dimensions change fast, high dimensions slowly" />
+{/* output:end */}
+
+Every position gets a unique pattern, and nearby positions get similar ones. Modern models mostly use **learned** position embeddings (GPT-2) or **rotary position embeddings (RoPE)**, which rotate query and key vectors by position-dependent angles (Llama, Mistral, Qwen and many others) and extend better to long contexts.
+
+## 🎭 Build a GPT from scratch
+
+Now we assemble everything into a **decoder-only Transformer** — the GPT architecture — and train it to predict the next **character** of Shakespeare. Three plays from NLTK's Gutenberg collection give 375,000 characters:
+
+```python title="mini_gpt_data.py" run
+import time
+import torch.nn.functional as F
+from nltk.corpus import gutenberg
+
+text = "\n".join(gutenberg.raw(f) for f in ["shakespeare-caesar.txt", "shakespeare-hamlet.txt", "shakespeare-macbeth.txt"])
+chars = sorted(set(text))
+stoi = {c: i for i, c in enumerate(chars)}
+data = torch.tensor([stoi[c] for c in text])
+split = int(0.9 * len(data))
+train_data, val_data = data[:split], data[split:]
+print(f"{len(text):,} characters, vocabulary of {len(chars)} symbols")
+print(repr(text[3000:3200]))
+```
+{/* output:start */}
+```output
+375,544 characters, vocabulary of 74 symbols
+'toll,\nThis way will I: Disrobe the Images,\nIf you do finde them deckt with Ceremonies\n\n   Mur. May we do so?\nYou know it is the Feast of Lupercall\n\n   Fla. It is no matter, let no Images\nBe hung with '
+```
+{/* output:end */}
+
+The model: token and position embeddings, four Transformer blocks (each: LayerNorm → causal multi-head self-attention → residual, LayerNorm → MLP → residual), and a final projection to the 74 possible next characters.
+
+```python title="mini_gpt_model.py" run
+CONTEXT, D_MODEL, N_HEADS, N_LAYERS = 128, 128, 4, 4
+
+class Block(nn.Module):
+    def __init__(self):
+        super().__init__()
+        self.ln1, self.ln2 = nn.LayerNorm(D_MODEL), nn.LayerNorm(D_MODEL)
+        self.qkv = nn.Linear(D_MODEL, 3 * D_MODEL)                 # Q, K, V for all heads in one matrix
+        self.proj = nn.Linear(D_MODEL, D_MODEL)
+        self.mlp = nn.Sequential(nn.Linear(D_MODEL, 4 * D_MODEL), nn.GELU(), nn.Linear(4 * D_MODEL, D_MODEL))
+
+    def forward(self, x):
+        b, t, _ = x.shape
+        q, k, v = self.qkv(self.ln1(x)).split(D_MODEL, dim=2)
+        q, k, v = (z.view(b, t, N_HEADS, D_MODEL // N_HEADS).transpose(1, 2) for z in (q, k, v))  # (b, heads, t, d_head)
+        y = F.scaled_dot_product_attention(q, k, v, is_causal=True)    # softmax(QKᵀ/√d)·V with a causal mask
+        x = x + self.proj(y.transpose(1, 2).reshape(b, t, D_MODEL))    # residual connection
+        return x + self.mlp(self.ln2(x))                               # residual connection
+
+class MiniGPT(nn.Module):
+    def __init__(self, vocab_size):
+        super().__init__()
+        self.tok_emb = nn.Embedding(vocab_size, D_MODEL)
+        self.pos_emb = nn.Embedding(CONTEXT, D_MODEL)                  # learned positions, as in GPT-2
+        self.blocks = nn.Sequential(*[Block() for _ in range(N_LAYERS)])
+        self.ln_f = nn.LayerNorm(D_MODEL)
+        self.head = nn.Linear(D_MODEL, vocab_size)
+
+    def forward(self, idx):
+        x = self.tok_emb(idx) + self.pos_emb(torch.arange(idx.size(1)))
+        return self.head(self.ln_f(self.blocks(x)))                    # logits for the next token at every position
+
+    @torch.no_grad()
+    def generate(self, idx, n_new, temperature=0.8):
+        for _ in range(n_new):
+            logits = self(idx[:, -CONTEXT:])[:, -1] / temperature      # only the last position matters
+            next_id = torch.multinomial(logits.softmax(dim=-1), num_samples=1)
+            idx = torch.cat([idx, next_id], dim=1)
+        return idx
+
+torch.manual_seed(0)
+gpt = MiniGPT(len(chars))
+print(f"parameters: {sum(p.numel() for p in gpt.parameters()):,}")
+
+def write(model, prompt="HAMLET.\n", n=300, seed=1):
+    torch.manual_seed(seed)
+    ids = model.generate(torch.tensor([[stoi[c] for c in prompt]]), n)
+    return "".join(chars[i] for i in ids[0])
+
+print("\n--- before training ---\n" + write(gpt, n=150))
+```
+{/* output:start */}
+```output
+parameters: 828,746
+
+--- before training ---
+HAMLET.
+5)gcN0tQAmzqb]qh3!SeAa?vq:'V]&3L['x3CcMIgcb;O[
+Y]RSG0fcEkNMGa::ImAZZ11]kV1bG1aKJMD&'k,bI1DFvp'YHEwFvO5xruK;(lJC),f;pmAD);SRjy2G'AQk,u6hB6SWYao6rdP w;Z
+```
+{/* output:end */}
+
+Training is plain next-token prediction: take random 128-character windows, and at **every** position predict the following character with cross-entropy loss.
+
+```python title="mini_gpt_train.py" run caption="Training and validation loss of the mini-GPT (cross-entropy per character)"
+def get_batch(source, batch_size=32):
+    ix = torch.randint(len(source) - CONTEXT - 1, (batch_size,))
+    x = torch.stack([source[i:i + CONTEXT] for i in ix])
+    y = torch.stack([source[i + 1:i + CONTEXT + 1] for i in ix])       # the same windows shifted by one
+    return x, y
+
+STEPS = 1500
+optimizer = torch.optim.AdamW(gpt.parameters(), lr=3e-3, weight_decay=0.1)
+scheduler = torch.optim.lr_scheduler.OneCycleLR(optimizer, max_lr=3e-3, total_steps=STEPS, pct_start=0.1)
+log, start = [], time.perf_counter()
+for step in range(STEPS):
+    xb, yb = get_batch(train_data)
+    loss = F.cross_entropy(gpt(xb).reshape(-1, len(chars)), yb.reshape(-1))
+    optimizer.zero_grad()
+    loss.backward()
+    nn.utils.clip_grad_norm_(gpt.parameters(), 1.0)
+    optimizer.step()
+    scheduler.step()
+    if step % 100 == 0 or step == STEPS - 1:
+        gpt.eval()
+        with torch.no_grad():
+            val_loss = np.mean([F.cross_entropy(gpt(xv).reshape(-1, len(chars)), yv.reshape(-1)).item()
+                                for xv, yv in (get_batch(val_data) for _ in range(10))])
+        gpt.train()
+        log.append((step, loss.item(), val_loss))
+print(f"trained {STEPS} steps in {time.perf_counter() - start:.0f} s | final train loss {log[-1][1]:.2f} | validation loss {log[-1][2]:.2f}")
+print(f"(a model that guessed uniformly among {len(chars)} characters would score ln({len(chars)}) = {np.log(len(chars)):.2f})")
+
+steps_, train_l, val_l = zip(*log)
+fig, ax = plt.subplots(figsize=(9, 3.6))
+ax.plot(steps_, train_l, color="#7c3aed", lw=2, label="training batch")
+ax.plot(steps_, val_l, color="#f59e0b", lw=2, label="validation (unseen text)")
+ax.set(xlabel="training step", ylabel="cross-entropy loss")
+ax.legend()
+plt.tight_layout()
+plt.show()
+```
+{/* output:start */}
+```output
+trained 1500 steps in 262 s | final train loss 1.34 | validation loss 1.59
+(a model that guessed uniformly among 74 characters would score ln(74) = 4.30)
+```
+<Figure src="/img/generated/07-nlp-06-transformers/fig-02.png" caption="Training and validation loss of the mini-GPT (cross-entropy per character)" />
+{/* output:end */}
+
+```python title="mini_gpt_generate.py" run
+gpt.eval()
+print(write(gpt, n=500))
+```
+{/* output:start */}
+```output
+HAMLET.
+
+Scenatute that this a Soule, Ile street make him,
+Giue my last me guill of the May
+How begin his Fortune? With haue heare
+Lyon Adder him answer Prigations shall speake
+
+   Lenox. O dam I will no more this
+
+   1. It not heare then Darter?
+  Osr. So other me three to be such you well,
+But out a Capplaine of my selfe off that speakes and Cassius,
+And I will you can me too, and it not might vpon the
+
+   Bru. Will what where stay, I will promis'd
+To your Fathers of my Fines, and his power bread,
+Mak
+```
+{/* output:end */}
+
+From random characters to recognisable Shakespeare-shaped text in a few minutes on a CPU: speaker abbreviations ("Bru.", "Osr.", "Lenox."), verse-like line breaks, the old spellings of the source ("haue", "giue", "vpon") and mostly real words — though the meaning wanders. The model learned spelling, formatting and some local grammar purely from predicting the next character. **This is the same recipe as today's large language models**, scaled up by many orders of magnitude: subword tokens instead of characters, hundreds of billions of parameters instead of 0.8 million, trillions of training tokens instead of 375,000 characters — followed by instruction tuning and human-feedback training (Part 8).
+
+## 🏛️ Three families of Transformers
+
+| | Encoder-only | Decoder-only | Encoder–decoder |
+|---|---|---|---|
+| Example models | BERT, RoBERTa, DeBERTa | GPT, Claude, Llama, Gemma | T5, BART, Whisper |
+| Attention | bidirectional (sees the whole input) | causal (left to right) | encoder bidirectional + decoder causal with cross-attention |
+| Pretraining objective | **masked language modelling** — predict hidden words | **next-token prediction** | **span corruption / denoising** — rebuild masked spans |
+| Best at | understanding: classification, NER, embeddings, search | generation: chat, code, reasoning; now most general-purpose tasks | input → output transformation: translation, summarisation, speech-to-text |
+
+The Hugging Face `transformers` library defines all of them. Pretrained weights need a download, but the **architectures** can be built offline from their configurations — a quick way to see real model sizes:
+
+```python title="architectures.py" run
+from transformers import BertConfig, BertModel, GPT2Config, GPT2LMHeadModel, T5Config, T5ForConditionalGeneration
+from transformers.utils import logging as hf_logging
+
+hf_logging.set_verbosity_error()
+rows = []
+for name, model in [("BERT-base (encoder)", BertModel(BertConfig())),
+                    ("GPT-2 small (decoder)", GPT2LMHeadModel(GPT2Config())),
+                    ("T5-small (encoder–decoder)", T5ForConditionalGeneration(T5Config(d_model=512, d_ff=2048, num_layers=6, num_heads=8)))]:
+    cfg = model.config
+    rows.append({"model": name, "parameters (M)": round(sum(p.numel() for p in model.parameters()) / 1e6, 1),
+                 "layers": getattr(cfg, "num_hidden_layers", None) or cfg.num_layers,
+                 "hidden size": getattr(cfg, "hidden_size", None) or cfg.d_model,
+                 "heads": getattr(cfg, "num_attention_heads", None) or cfg.num_heads})
+rows.append({"model": "our mini-GPT", "parameters (M)": round(sum(p.numel() for p in gpt.parameters()) / 1e6, 2),
+             "layers": N_LAYERS, "hidden size": D_MODEL, "heads": N_HEADS})
+pd.DataFrame(rows).set_index("model")
+```
+{/* output:start */}
+<DataFrame data={{"kind": "DataFrame", "columns": ["parameters (M)", "layers", "hidden size", "heads"], "index": ["BERT-base (encoder)", "GPT-2 small (decoder)", "T5-small (encoder–decoder)", "our mini-GPT"], "indexName": "model", "rows": [["109.50", "12", "768", "12"], ["124.40", "12", "768", "12"], ["60.50", "6", "512", "8"], ["0.83", "4", "128", "4"]], "shape": [4, 4], "truncated": false}} />
+{/* output:end */}
+
+These randomly initialised copies have the right shapes but know nothing; `from_pretrained(...)` loads the trained weights instead.
+
+## 🤗 The Hugging Face workflow
+
+The examples below download models from the Hugging Face Hub, so run them on a machine with internet access (or a free Google Colab notebook). They aren't executed here.
+
+**Pipelines** wrap tokenizer + model + post-processing in one call:
+
+```python title="hf_pipelines.py — needs internet to download models"
+from transformers import pipeline
+
+sentiment = pipeline("sentiment-analysis")                                    # a DistilBERT fine-tuned on SST-2 by default
+print(sentiment(["The camera is superb.", "Battery life is a joke."]))
+
+ner = pipeline("ner", aggregation_strategy="simple")                         # groups word pieces into entities
+print(ner("Sundar Pichai announced the new office in Bengaluru."))
+
+zero_shot = pipeline("zero-shot-classification", model="facebook/bart-large-mnli")
+print(zero_shot("I was charged twice for one order", candidate_labels=["billing", "delivery", "technical issue"]))
+
+summarizer = pipeline("summarization", model="facebook/bart-large-cnn")
+print(summarizer(long_article_text, max_length=80, min_length=30))
+```
+
+Under the hood: a **tokenizer** turns text into IDs and an attention mask; the **model** turns them into contextual vectors (and, with a task head, into predictions):
+
+```python title="hf_tokenizer_model.py — needs internet to download models"
+from transformers import AutoTokenizer, AutoModel
+import torch
+
+tokenizer = AutoTokenizer.from_pretrained("bert-base-uncased")
+model = AutoModel.from_pretrained("bert-base-uncased")
+
+batch = tokenizer(["I deposited cash at the bank.", "We sat on the bank of the river."],
+                  padding=True, return_tensors="pt")
+print(tokenizer.convert_ids_to_tokens(batch["input_ids"][0]))   # ['[CLS]', 'i', 'deposited', …, '[SEP]']
+with torch.no_grad():
+    hidden = model(**batch).last_hidden_state                   # (2, tokens, 768) — one CONTEXTUAL vector per token
+# The vector for "bank" differs between the two sentences, unlike word2vec/GloVe.
+```
+
+**Fine-tuning** adapts a pretrained model to your labels — usually the most accurate option for classification when you have a few thousand examples:
+
+```python title="hf_finetune.py — needs internet and ideally a GPU (≈ 10–20 min on a free Colab T4)"
+import numpy as np
+from datasets import load_dataset
+from transformers import (AutoTokenizer, AutoModelForSequenceClassification, DataCollatorWithPadding,
+                          TrainingArguments, Trainer)
+
+dataset = load_dataset("imdb")                                       # 25k train / 25k test movie reviews
+checkpoint = "distilbert-base-uncased"
+tokenizer = AutoTokenizer.from_pretrained(checkpoint)
+tokenized = dataset.map(lambda b: tokenizer(b["text"], truncation=True, max_length=256), batched=True)
+
+model = AutoModelForSequenceClassification.from_pretrained(checkpoint, num_labels=2)   # new classification head
+
+def accuracy(eval_pred):
+    logits, labels = eval_pred
+    return {"accuracy": (np.argmax(logits, axis=-1) == labels).mean()}
+
+args = TrainingArguments(output_dir="distilbert-imdb", eval_strategy="epoch", save_strategy="epoch",
+                         learning_rate=2e-5, per_device_train_batch_size=16, num_train_epochs=2,
+                         weight_decay=0.01, load_best_model_at_end=True, report_to="none")
+trainer = Trainer(model=model, args=args, train_dataset=tokenized["train"], eval_dataset=tokenized["test"],
+                  processing_class=tokenizer, data_collator=DataCollatorWithPadding(tokenizer),
+                  compute_metrics=accuracy)
+trainer.train()
+trainer.save_model("distilbert-imdb")                                # reload later with pipeline("text-classification", model=...)
+```
+
+On IMDB, a fine-tuned DistilBERT reaches roughly 93% accuracy — several points above TF-IDF baselines (around 88–90% on the same data). For larger models, **parameter-efficient fine-tuning** (LoRA, QLoRA) trains only small adapter matrices — covered in 9.10.
+
+:::tip[Choosing a pretrained model]
+On the Hugging Face Hub, filter by **task** and **language**, check the **licence**, the model card's training data and evaluation, the download count, and the size (DistilBERT ≈ 66M parameters runs on a CPU; 7B+ models need a GPU). For Indian languages look at multilingual models (XLM-R, mBERT) and AI4Bharat's IndicBERT/IndicTrans families.
+:::
+
+:::lab
+1. Train the mini-GPT with `N_LAYERS = 2` and `N_LAYERS = 6` (same steps). Compare validation loss and samples.
+2. Generate with temperature 0.3, 0.8 and 1.5. How do repetition and creativity change?
+3. Remove the positional embedding (`self.pos_emb`) and retrain. What happens to the generated text — and why?
+4. Swap the character vocabulary for the BPE tokenizer from 7.3. How do the parameter count and samples change?
+5. On Colab, run the fine-tuning script on the 2,000 NLTK movie reviews and compare with the 0.87–0.88 TF-IDF accuracy from 7.4.
+:::
+
+## ✅ Recap
+
+:::recap
+- **Self-attention**: $\text{softmax}(QK^\top/\sqrt{d_k})\,V$ — every token mixes information from every other token, in parallel.
+- **Causal masking** blocks attention to future tokens, so decoders learn next-token prediction at every position at once.
+- **Multi-head** attention learns several relationship types; cost grows **quadratically** with sequence length.
+- Order comes from **positional encodings** — sinusoidal, learned, or rotary (RoPE).
+- A block = LayerNorm → attention → residual → LayerNorm → MLP → residual; stack N blocks → **GPT**.
+- **Encoder** (BERT, masked LM) for understanding; **decoder** (GPT, next token) for generation; **encoder–decoder** (T5) for transformation.
+- Hugging Face: `pipeline` for quick use, `AutoTokenizer`/`AutoModel` for control, `Trainer` for fine-tuning.
+:::
+
+<Quiz
+  questions={[
+    {q: 'In self-attention, why divide QKᵀ by √d_k?', options: ['To make the model smaller', 'To keep scores from growing with dimension and saturating the softmax', 'To add positional information', 'To apply the causal mask'], answer: 1, explain: 'Dot products grow with dimension; scaling keeps gradients healthy.'},
+    {q: 'What does a causal mask do?', options: ['Removes stopwords', 'Prevents each token from attending to later tokens', 'Doubles the number of heads', 'Normalises the embeddings'], answer: 1, explain: 'Scores for future positions are set to −∞ before the softmax.'},
+    {q: 'Why does a Transformer need positional encodings?', options: ['Attention by itself ignores token order', 'To reduce parameters', 'To speed up the softmax', 'They replace embeddings'], answer: 0, explain: 'Self-attention treats its input like a set; order must be added.'},
+    {q: 'BERT is pretrained with…', options: ['Next-token prediction', 'Masked language modelling', 'Image classification', 'Reinforcement learning only'], answer: 1, explain: 'It predicts hidden (masked) tokens using context on both sides.'},
+    {q: 'Doubling the sequence length makes full self-attention…', options: ['Twice as expensive', 'About four times as expensive', 'Equally expensive', 'Cheaper'], answer: 1, explain: 'Every token attends to every token: n² comparisons.'},
+  ]}
+/>

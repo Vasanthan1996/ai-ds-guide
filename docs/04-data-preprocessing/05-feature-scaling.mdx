@@ -1,0 +1,257 @@
+---
+title: "Feature Scaling & Transformation"
+sidebar_label: "4.5 · Feature Scaling"
+hide_title: true
+part: 4
+module: "4.5"
+level: Intermediate
+time: "80 min"
+sources: [notes, pg, extra]
+description: "Why distance- and gradient-based models need features on comparable scales; StandardScaler, MinMaxScaler, RobustScaler and MaxAbsScaler compared on data with outliers; log, Yeo-Johnson and quantile transforms for skewed features; row-wise normalisation; and which models need scaling at all."
+goals:
+  - 'Explain **why** KNN, SVM, K-Means, PCA, regularised and gradient-trained models need scaling'
+  - 'Choose between **standardisation, min-max, robust and max-abs** scaling'
+  - 'Fix **skewed** features with **log, Yeo-Johnson/Box-Cox and quantile** transforms'
+  - 'Fit scalers on **training data only** and handle out-of-range test values'
+  - 'Distinguish **column scaling** from **row normalisation** (`Normalizer`)'
+---
+
+## ⚖️ Why scale?
+
+Features measured in different units live on wildly different scales: income in rupees (10⁵–10⁶), age in years (10¹), number of tickets (10⁰). Any algorithm that **measures distances** or **adds up weighted features** lets the large-scale feature dominate.
+
+```python title="why_scale.py" run
+import numpy as np
+
+# Two customers: [annual income ₹, age years]
+a = np.array([620_000, 25])
+b = np.array([600_000, 60])          # very different age, almost the same income
+c = np.array([660_000, 26])          # almost the same age, a bit more income
+
+print(f"distance(a, b) = {np.linalg.norm(a - b):,.0f}   <- 35 years apart, yet 'close'")
+print(f"distance(a, c) = {np.linalg.norm(a - c):,.0f}   <- almost identical people, yet 'far'")
+
+# After standardising each column (income sd ≈ 150,000, age sd ≈ 12)
+scale = np.array([150_000, 12])
+print(f"\nscaled distance(a, b) = {np.linalg.norm((a - b) / scale):.2f}")
+print(f"scaled distance(a, c) = {np.linalg.norm((a - c) / scale):.2f}")
+```
+{/* output:start */}
+```output
+distance(a, b) = 20,000   <- 35 years apart, yet 'close'
+distance(a, c) = 40,000   <- almost identical people, yet 'far'
+
+scaled distance(a, b) = 2.92
+scaled distance(a, c) = 0.28
+```
+{/* output:end */}
+
+Without scaling, a KNN model would consider the 25-year-old and the 60-year-old **neighbours** because the age difference is invisible next to income.
+
+```python title="knn_scaling.py" run
+import pandas as pd
+from sklearn.model_selection import cross_val_score
+from sklearn.neighbors import KNeighborsClassifier
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
+from sklearn.impute import SimpleImputer
+
+df = pd.read_csv("data/customers_churn_clean.csv")
+X = df[["tenure_months", "monthly_charges", "total_charges", "support_tickets", "last_login_days", "satisfaction"]]
+y = df["churned"]
+
+raw_knn = make_pipeline(SimpleImputer(strategy="median"), KNeighborsClassifier(n_neighbors=25))
+scaled_knn = make_pipeline(SimpleImputer(strategy="median"), StandardScaler(), KNeighborsClassifier(n_neighbors=25))
+for name, model in [("KNN without scaling", raw_knn), ("KNN with StandardScaler", scaled_knn)]:
+    auc = cross_val_score(model, X, y, cv=5, scoring="roc_auc")
+    print(f"{name:25s} ROC-AUC = {auc.mean():.3f} ± {auc.std():.3f}")
+```
+{/* output:start */}
+```output
+KNN without scaling       ROC-AUC = 0.612 ± 0.028
+KNN with StandardScaler   ROC-AUC = 0.778 ± 0.022
+```
+{/* output:end */}
+
+`total_charges` (up to ~100,000) swamps everything else until the features are scaled.
+
+### Which models need scaling?
+
+| Needs scaling ✅ | Why | Doesn't need it ❌ | Why |
+|---|---|---|---|
+| KNN, K-Means, DBSCAN | distances | Decision trees | split thresholds on one feature at a time |
+| SVM | distances / margins | Random forest, gradient boosting (XGBoost, LightGBM) | same — trees are scale-invariant |
+| PCA | variance-based (large-unit features dominate) | Naive Bayes | per-feature probabilities |
+| Linear / logistic regression **with regularisation** (Ridge, Lasso) | the penalty treats all coefficients equally | Plain OLS (for predictions) | coefficients absorb the units — but scaling still helps interpretation & solvers |
+| Neural networks, anything trained by **gradient descent** | balanced gradients → faster, stable convergence (3.4) | | |
+
+## 📏 The four column scalers
+
+| Scaler | Formula | Result | Sensitive to outliers? | Typical use |
+|---|---|---|---|---|
+| **StandardScaler** | $z = \dfrac{x - \mu}{\sigma}$ | mean 0, std 1 (unbounded) | yes (mean, std) | default for most models, PCA, regularised regression |
+| **MinMaxScaler** | $\dfrac{x - \min}{\max - \min}$ | in [0, 1] | **very** (min, max) | bounded inputs: neural nets, image pixels (÷ 255), KNN |
+| **RobustScaler** | $\dfrac{x - \text{median}}{IQR}$ | median 0 | **no** | data with outliers |
+| **MaxAbsScaler** | $\dfrac{x}{\max\lvert x\rvert}$ | in [−1, 1], keeps zeros | yes | sparse data (keeps sparsity) |
+
+```python title="compare_scalers.py" run caption="The same skewed, outlier-heavy feature through different scalers"
+import matplotlib.pyplot as plt
+from sklearn.preprocessing import MinMaxScaler, RobustScaler, MaxAbsScaler, PowerTransformer, QuantileTransformer
+
+houses = pd.read_csv("data/house_prices.csv")
+area = houses[["area_sqft"]]                                   # includes 55 sq ft typos & 7,400 sq ft homes
+
+transformers = {
+    "original": None,
+    "StandardScaler": StandardScaler(),
+    "MinMaxScaler": MinMaxScaler(),
+    "RobustScaler": RobustScaler(),
+    "PowerTransformer (Yeo-Johnson)": PowerTransformer(),
+    "QuantileTransformer (normal)": QuantileTransformer(output_distribution="normal", n_quantiles=500),
+}
+fig, axes = plt.subplots(2, 3, figsize=(14, 6))
+rows = {}
+for ax, (name, tf) in zip(axes.ravel(), transformers.items()):
+    values = area.to_numpy().ravel() if tf is None else tf.fit_transform(area).ravel()
+    ax.hist(values, bins=60, color="#0ea5e9")
+    ax.set_title(name, fontsize=10)
+    rows[name] = {"min": values.min(), "median": np.median(values), "max": values.max(),
+                  "mean": values.mean(), "std": values.std(), "skew": pd.Series(values).skew()}
+plt.tight_layout()
+plt.show()
+pd.DataFrame(rows).T.round(2)
+```
+{/* output:start */}
+<DataFrame data={{"kind": "DataFrame", "columns": ["min", "median", "max", "mean", "std", "skew"], "index": ["original", "StandardScaler", "MinMaxScaler", "RobustScaler", "PowerTransformer (Yeo-Johnson)", "QuantileTransformer (normal)"], "indexName": "", "rows": [["55.00", "1090.00", "7400.00", "1187.77", "516.87", "3.82"], ["-2.19", "-0.19", "12.02", "0.00", "1.00", "3.82"], ["0.00", "0.14", "1.00", "0.15", "0.07", "3.82"], ["-1.94", "0.00", "11.85", "0.18", "0.97", "3.82"], ["-6.88", "-0.06", "5.59", "0.00", "1.00", "0.07"], ["-5.20", "0.01", "5.20", "-0.00", "1.02", "-0.09"]], "shape": [6, 6], "truncated": false}} />
+<Figure src="/img/generated/04-data-preprocessing-05-feature-scaling/fig-01.png" caption="The same skewed, outlier-heavy feature through different scalers" />
+{/* output:end */}
+
+What to notice:
+
+- **MinMaxScaler** squeezes 99% of flats into a narrow band near 0 because one 7,400 sq ft home defines the maximum.
+- **StandardScaler** keeps the shape — and the outliers — but centres and rescales.
+- **RobustScaler** centres on the median and scales by the IQR, so typical flats span a sensible range regardless of the extremes.
+- **PowerTransformer** and **QuantileTransformer** change the **shape** itself, producing a near-normal distribution.
+
+:::fromnotes[Normalisation vs standardisation (notes p. 5)]
+Your notes are correct: **normalisation (min-max)** maps to **0–1** and suits neural networks and KNN; **standardisation** centres data to **mean 0, variance 1** and suits PCA and regression. One correction: the "**[-3 to 3]**" range written next to StandardScaler is **not a bound**. Standardised values are unbounded — for roughly normal data about 99.7% fall within ±3 (the empirical rule, 3.1), but skewed features can produce z-values of 10 or more (see the max above).
+
+Also beware that "**normalisation**" means three different things: min-max scaling, scaling each **row** to unit length (`Normalizer`, below), and **batch normalisation** inside neural networks (6.6).
+:::
+
+## 🌊 Transforming skewed features
+
+Scaling changes the **units**; transformations change the **shape**. Many models (linear models especially) behave better when heavily skewed features are made more symmetric.
+
+| Transform | Works on | Notes |
+|---|---|---|
+| `np.log1p(x)` | x ≥ 0 | simple, interpretable; `log1p` handles zeros |
+| `np.sqrt(x)` | x ≥ 0 | milder than log (counts) |
+| **Box-Cox** (`PowerTransformer(method="box-cox")`) | x > 0 | finds the best power automatically |
+| **Yeo-Johnson** (`PowerTransformer()`, default) | any x | like Box-Cox but allows 0 and negatives; standardises the output too |
+| **QuantileTransformer** | any x | forces a uniform or normal shape; robust to outliers but non-linear (distorts distances) |
+
+```python title="skew_fix.py" run
+from scipy import stats
+
+skewed = df[["last_login_days", "support_tickets", "total_charges"]].copy()
+results = {}
+for col in skewed:
+    x = skewed[col].dropna()
+    results[col] = {
+        "original": stats.skew(x),
+        "log1p": stats.skew(np.log1p(x)),
+        "sqrt": stats.skew(np.sqrt(x)),
+        "yeo-johnson": stats.skew(PowerTransformer().fit_transform(x.to_frame()).ravel()),
+    }
+print("Skewness before and after transformation:")
+pd.DataFrame(results).T.round(2)
+```
+{/* output:start */}
+```output
+Skewness before and after transformation:
+```
+<DataFrame data={{"kind": "DataFrame", "columns": ["original", "log1p", "sqrt", "yeo-johnson"], "index": ["last_login_days", "support_tickets", "total_charges"], "indexName": "", "rows": [["3.59", "-0.07", "1.04", "-0.00"], ["1.10", "0.04", "-0.16", "0.01"], ["1.28", "-3.54", "0.23", "-0.08"]], "shape": [3, 4], "truncated": false}} />
+{/* output:end */}
+
+Check the result after every transform: `log1p` **over-corrects** `total_charges` (skew −3.5) because brand-new customers with ₹0 billed become an isolated spike at 0 — here `sqrt` or Yeo-Johnson is the better choice.
+
+:::tip[Transform the target too]
+For a right-skewed **target** such as house price, models often predict `log(price)` better. scikit-learn's `TransformedTargetRegressor(regressor=..., func=np.log1p, inverse_func=np.expm1)` trains on the log scale and returns predictions in rupees automatically (5.2).
+:::
+
+## 🔒 Fit on train, transform everything
+
+```python title="fit_transform.py" run
+from sklearn.model_selection import train_test_split
+
+train, test = train_test_split(houses[["area_sqft"]], test_size=0.2, random_state=1)
+mm = MinMaxScaler().fit(train)                                   # min & max learned on TRAIN only
+print("learned from train: min =", mm.data_min_[0], ", max =", mm.data_max_[0])
+
+# Production keeps sending data — including values outside the training range
+new_listings = pd.DataFrame({"area_sqft": [950, 8200, 40]})
+print("scaled new listings          :", mm.transform(new_listings).ravel().round(3), "  <- outside [0, 1]")
+
+mm_clip = MinMaxScaler(clip=True).fit(train)
+print("scaled with clip=True        :", mm_clip.transform(new_listings).ravel().round(3))
+```
+{/* output:start */}
+```output
+learned from train: min = 55.0 , max = 7400.0
+scaled new listings          : [ 0.122  1.109 -0.002]   <- outside [0, 1]
+scaled with clip=True        : [0.122 1.    0.   ]
+```
+{/* output:end */}
+
+:::danger[Never fit a scaler on the full dataset]
+`StandardScaler().fit_transform(X)` **before** splitting lets test-set statistics leak into training. Split first; fit on train; transform train, test and production with the **same fitted scaler** — or put the scaler in a `Pipeline` (4.10) so cross-validation does it correctly in every fold.
+:::
+
+## ↔️ Row normalisation (`Normalizer`)
+
+`Normalizer` works on **rows**, not columns: it rescales each sample to unit length. Use it when only the **direction** of a vector matters — text term-frequency vectors, embeddings — so that cosine similarity becomes a simple dot product (3.4).
+
+```python title="normalizer.py" run
+from sklearn.preprocessing import Normalizer
+
+docs = np.array([[5, 4, 0, 0],      # short ML article (word counts)
+                 [10, 8, 0, 1]])    # long ML article
+unit = Normalizer(norm="l2").fit_transform(docs)
+print(np.round(unit, 3))
+print("row lengths:", np.round(np.linalg.norm(unit, axis=1), 3))
+```
+{/* output:start */}
+```output
+[[0.781 0.625 0.    0.   ]
+ [0.778 0.623 0.    0.078]]
+row lengths: [1. 1.]
+```
+{/* output:end */}
+
+:::lab
+1. In `knn_scaling.py`, replace `StandardScaler` with `MinMaxScaler` and `RobustScaler`. Which scores best on this data?
+2. Apply `PowerTransformer(method="box-cox")` to `last_login_days`. Why does it fail — and how does adding 1 fix it?
+3. Plot `price_lakh` and `np.log1p(price_lakh)` side by side. Which would you rather predict with a linear model?
+:::
+
+## ✅ Recap
+
+:::recap
+- Scale for **distance-based** (KNN, K-Means, SVM), **variance-based** (PCA), **regularised** and **gradient-trained** models; trees don't need it.
+- **StandardScaler** (mean 0, sd 1) is the default; **MinMaxScaler** for bounded inputs; **RobustScaler** when outliers exist; **MaxAbsScaler** for sparse data.
+- Standardised values are **not** limited to [−3, 3].
+- Fix skew with **log1p, Box-Cox / Yeo-Johnson, quantile** transforms; consider transforming a skewed target.
+- **Fit on train only**; test values may fall outside the training range (`clip=True` for MinMax).
+- `Normalizer` scales **rows** to unit length — for text vectors and embeddings, not for ordinary tabular features.
+:::
+
+<Quiz
+  questions={[
+    {q: 'Which model does NOT benefit from feature scaling?', options: ['KNN', 'SVM', 'Random forest', 'Lasso regression'], answer: 2, explain: 'Tree-based models split on one feature at a time, so the scale of a feature does not change the splits.'},
+    {q: 'Your feature has a few extreme outliers. Which scaler is most appropriate?', options: ['MinMaxScaler', 'StandardScaler', 'RobustScaler', 'MaxAbsScaler'], answer: 2, explain: 'RobustScaler uses the median and IQR, which outliers barely affect.'},
+    {q: 'After StandardScaler, values are guaranteed to lie in…', options: ['[0, 1]', '[−1, 1]', '[−3, 3]', 'no fixed range'], answer: 3, explain: 'Standardised values are unbounded; ±3 only covers ~99.7% of normally distributed data.'},
+    {q: 'Which transform can handle zeros and negative values?', options: ['Box-Cox', 'Yeo-Johnson', 'log(x)', 'sqrt(x)'], answer: 1, explain: 'Yeo-Johnson extends Box-Cox to non-positive values.'},
+    {q: 'What does Normalizer do?', options: ['Scales each column to [0, 1]', 'Scales each row to unit length', 'Removes outliers', 'Applies a log transform'], answer: 1, explain: 'It normalises samples (rows), useful when only the direction of a vector matters.'},
+  ]}
+/>

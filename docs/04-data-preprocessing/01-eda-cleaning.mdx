@@ -1,0 +1,435 @@
+---
+title: "EDA & Data Cleaning"
+sidebar_label: "4.1 · EDA & Data Cleaning"
+hide_title: true
+part: 4
+module: "4.1"
+level: Beginner
+time: "120 min"
+sources: [pg, notes, extra]
+description: "A repeatable first-look and cleaning routine on a messy churn dataset: profiling, duplicates, inconsistent labels, mixed date formats, numbers stored as text, impossible values and typos — followed by univariate and bivariate EDA that surfaces real business insights."
+goals:
+  - 'Profile a new dataset in five minutes (`shape`, `info`, `describe`, `nunique`, `isna`)'
+  - 'Fix **duplicates, inconsistent categories, wrong data types and mixed date formats**'
+  - 'Detect **impossible values and typos** using domain rules'
+  - 'Run **univariate and bivariate EDA** and turn charts into insights'
+  - 'Package cleaning into a **reusable function**'
+---
+
+## 🧭 What EDA is for
+
+**Exploratory Data Analysis (EDA)** is the detective work before modelling: understand what each column means, how clean it is, how it is distributed and how it relates to the target. Cleaning and EDA are intertwined — every plot tends to reveal another problem.
+
+<CardGrid
+  min={190}
+  cards={[
+    {icon: '🧬', title: 'Structure', text: 'Rows, columns, data types, keys, granularity (one row = one what?).', color: '#2563eb'},
+    {icon: '🩺', title: 'Quality', text: 'Duplicates, missing values, typos, impossible values, inconsistent labels.', color: '#dc2626'},
+    {icon: '📊', title: 'Distributions', text: 'Centre, spread, skew and outliers of each feature (3.1).', color: '#7c3aed'},
+    {icon: '🔗', title: 'Relationships', text: 'How features relate to each other and to the target.', color: '#16a34a'},
+  ]}
+/>
+
+## 1️⃣ First look: profile the data
+
+```python title="first_look.py" run rows=5
+import pandas as pd
+
+raw = pd.read_csv("data/customers_churn.csv")
+print(f"Shape: {raw.shape[0]:,} rows × {raw.shape[1]} columns\n")
+raw.head()
+```
+{/* output:start */}
+```output
+Shape: 2,025 rows × 15 columns
+```
+<DataFrame data={{"kind": "DataFrame", "columns": ["customer_id", "signup_date", "age", "gender", "city", "plan", "contract", "tenure_months", "monthly_charges", "total_charges", "support_tickets", "last_login_days", "payment_method", "satisfaction", "churned"], "index": ["0", "1", "2", "3", "4"], "indexName": "", "rows": [["C11971", "2019-02-12", "51", "Female", "Bengaluru", "Premium", "Monthly", "77", "1214", "96303.6", "0", "8", "Debit Card", "5", "No"], ["C11727", "2024-12-06", "48", "Female", "Bengaluru", "Premium", "Quarterly", "6", "1220", "7591.58", "1", "10", "Credit Card", "5", "No"], ["C10528", "2020-12-05", "40", "Female", "Kolkata", "Premium", "Quarterly", "55", "1215", "68133.77", "1", "26", "UPI", "1", "Yes"], ["C10995", "2023-11-10", "NaN", "Female", "Pune", "Standard", "Quarterly", "19", "698", "13261.83", "3", "10", "UPI", "2", "No"], ["C11125", "2024-10-16", "56", "Female", "Mumbai", "Basic", "Quarterly", "8", "393", "3236.42", "1", "9", "UPI", "4", "No"]], "shape": [5, 15], "truncated": false}} />
+{/* output:end */}
+
+```python title="info.py" run
+raw.info()
+```
+{/* output:start */}
+```output
+<class 'pandas.DataFrame'>
+RangeIndex: 2025 entries, 0 to 2024
+Data columns (total 15 columns):
+ #   Column           Non-Null Count  Dtype  
+---  ------           --------------  -----  
+ 0   customer_id      2025 non-null   str    
+ 1   signup_date      2025 non-null   str    
+ 2   age              1903 non-null   float64
+ 3   gender           2025 non-null   str    
+ 4   city             2025 non-null   str    
+ 5   plan             2025 non-null   str    
+ 6   contract         2025 non-null   str    
+ 7   tenure_months    2025 non-null   int64  
+ 8   monthly_charges  2025 non-null   float64
+ 9   total_charges    2025 non-null   str    
+ 10  support_tickets  2025 non-null   int64  
+ 11  last_login_days  2025 non-null   float64
+ 12  payment_method   2025 non-null   str    
+ 13  satisfaction     1749 non-null   float64
+ 14  churned          2025 non-null   str    
+dtypes: float64(4), int64(2), str(9)
+memory usage: 353.0 KB
+```
+{/* output:end */}
+
+```python title="profile.py" run
+profile = pd.DataFrame({
+    "dtype": raw.dtypes.astype(str),
+    "missing": raw.isna().sum(),
+    "missing_%": (raw.isna().mean() * 100).round(1),
+    "unique": raw.nunique(),
+    "example": raw.iloc[0],
+})
+print(f"Exact duplicate rows: {raw.duplicated().sum()}")
+profile
+```
+{/* output:start */}
+```output
+Exact duplicate rows: 25
+```
+<DataFrame data={{"kind": "DataFrame", "columns": ["dtype", "missing", "missing_%", "unique", "example"], "index": ["customer_id", "signup_date", "age", "gender", "city", "plan", "contract", "tenure_months", "monthly_charges", "total_charges"], "indexName": "", "rows": [["str", "0", "0", "2000", "C11971"], ["str", "0", "0", "1383", "2019-02-12"], ["float64", "122", "6", "56", "51"], ["str", "0", "0", "6", "Female"], ["str", "0", "0", "35", "Bengaluru"], ["str", "0", "0", "3", "Premium"], ["str", "0", "0", "3", "Monthly"], ["int64", "0", "0", "79", "77"], ["float64", "0", "0", "681", "1214"], ["str", "0", "0", "1977", "96303.6"]], "shape": [15, 5], "truncated": true}} />
+{/* output:end */}
+
+```python title="describe.py" run
+raw.describe().round(1)
+```
+{/* output:start */}
+<DataFrame data={{"kind": "DataFrame", "columns": ["age", "tenure_months", "monthly_charges", "support_tickets", "last_login_days", "satisfaction"], "index": ["count", "mean", "std", "min", "25%", "50%", "75%", "max"], "indexName": "", "rows": [["1903.0", "2025.0", "2025.0", "2025.0", "2025.0", "1749.0"], ["39.6", "38.2", "700.5", "1.4", "12.7", "3.4"], ["39.5", "22.8", "491.3", "1.3", "15.9", "1.2"], ["18.0", "0.0", "214.0", "0.0", "0.0", "1.0"], ["31.0", "19.0", "400.0", "0.0", "3.0", "3.0"], ["38.0", "38.0", "676.0", "1.0", "8.0", "3.0"], ["45.0", "58.0", "816.0", "2.0", "16.0", "4.0"], ["999.0", "78.0", "12710.0", "8.0", "199.0", "5.0"]], "shape": [8, 6], "truncated": false}} />
+{/* output:end */}
+
+Already a lot of warning signs:
+
+| Symptom | Where | Problem |
+|---|---|---|
+| `total_charges` has dtype **str** | `info()` | numbers stored as **text** — something non-numeric is hiding in the column |
+| `age` max = **999** | `describe()` | **impossible value** (data-entry error) |
+| `monthly_charges` max far above the 75th percentile | `describe()` | likely **typo** (an extra zero) |
+| 25 duplicate rows | `duplicated()` | rows loaded twice |
+| `city` has more unique values than there are cities | `nunique()` | **inconsistent labels** |
+| `age`, `satisfaction` have missing values | `isna()` | handled in **4.2** |
+
+## 2️⃣ Duplicates
+
+```python title="duplicates.py" run
+df = raw.copy()                                   # never modify the raw data in place
+print("Duplicate rows       :", df.duplicated().sum())
+print("Duplicate customer_id:", df["customer_id"].duplicated().sum())
+
+df = df.drop_duplicates()
+print("Rows after drop      :", len(df))
+assert df["customer_id"].is_unique                 # fail loudly if the key is still not unique
+```
+{/* output:start */}
+```output
+Duplicate rows       : 25
+Duplicate customer_id: 25
+Rows after drop      : 2000
+```
+{/* output:end */}
+
+:::tip[Duplicate rows vs duplicate keys]
+`df.duplicated()` finds rows identical in **every** column. Also check the business key (`customer_id`): two *different* rows with the same ID mean conflicting records, which need a rule (keep the latest, merge, or investigate) — not a blind drop.
+:::
+
+## 3️⃣ Inconsistent categories
+
+```python title="categories.py" run
+print(f'{df["city"].nunique()} distinct city labels for 7 real cities, e.g.:')
+print(df["city"].value_counts().tail(10).to_string(), "\n")
+print(df["gender"].value_counts().to_string())
+```
+{/* output:start */}
+```output
+35 distinct city labels for 7 real cities, e.g.:
+city
+DELHI        3
+BENGALURU    3
+delhi        2
+bengaluru    2
+pune         2
+ Kolkata     2
+ Pune        2
+CHENNAI      1
+kolkata      1
+KOLKATA      1 
+
+gender
+Male      1034
+Female     936
+male        10
+M            8
+F            7
+female       5
+```
+{/* output:end */}
+
+```python title="fix_categories.py" run
+df["city"] = df["city"].str.strip().str.title()           # " chennai " -> "Chennai"
+df["gender"] = (df["gender"].str.strip().str.lower()
+                .map({"m": "Male", "male": "Male", "f": "Female", "female": "Female"}))
+
+print(df["city"].value_counts().to_string(), "\n")
+print(df["gender"].value_counts(dropna=False).to_string())
+```
+{/* output:start */}
+```output
+city
+Chennai      452
+Bengaluru    384
+Mumbai       319
+Delhi        258
+Hyderabad    252
+Pune         190
+Kolkata      145 
+
+gender
+Male      1052
+Female     948
+```
+{/* output:end */}
+
+:::mistake[Mapping without a safety net]
+`.map(dict)` turns any value **not** in the dictionary into `NaN`. Always follow it with `value_counts(dropna=False)` (as above) to make sure you didn't silently create missing values.
+:::
+
+## 4️⃣ Wrong data types
+
+### Numbers stored as text
+
+```python title="to_numeric.py" run
+bad = pd.to_numeric(df["total_charges"], errors="coerce").isna()
+print("Values that are not numbers:", df.loc[bad, "total_charges"].unique().tolist())
+print("Tenure of those customers  :", df.loc[bad, "tenure_months"].unique().tolist())
+
+df["total_charges"] = pd.to_numeric(df["total_charges"], errors="coerce")
+df.loc[df["tenure_months"] == 0, "total_charges"] = 0.0      # brand-new customers haven't been billed yet
+print("\ndtype now:", df["total_charges"].dtype, "| missing:", df["total_charges"].isna().sum())
+```
+{/* output:start */}
+```output
+Values that are not numbers: [' ']
+Tenure of those customers  : [0]
+
+dtype now: float64 | missing: 0
+```
+{/* output:end */}
+
+The blanks belong to customers with **0 months of tenure** — they simply haven't been billed. Filling them with **0** is a **domain decision**, not a statistical one. Always ask *why* a value is missing before choosing a fix.
+
+### Mixed date formats
+
+```python title="dates.py" run
+print("ISO examples      :", df["signup_date"].head(3).tolist())
+print("Day-first examples:", df.loc[df["signup_date"].str.contains("/"), "signup_date"].head(3).tolist())
+
+iso = pd.to_datetime(df["signup_date"], format="%Y-%m-%d", errors="coerce")   # 2024-12-06
+dmy = pd.to_datetime(df["signup_date"], format="%d/%m/%Y", errors="coerce")   # 06/12/2024
+print(f"ISO parsed: {iso.notna().sum()}, day-first parsed: {dmy.notna().sum()}")
+
+df["signup_date"] = iso.fillna(dmy)
+print("Unparsed dates left:", df["signup_date"].isna().sum())
+print("Range:", df["signup_date"].min().date(), "->", df["signup_date"].max().date())
+```
+{/* output:start */}
+```output
+ISO examples      : ['2019-02-12', '2024-12-06', '2020-12-05']
+Day-first examples: ['10/07/2022', '31/01/2022', '03/07/2019']
+ISO parsed: 1960, day-first parsed: 40
+Unparsed dates left: 0
+Range: 2019-01-06 -> 2025-07-01
+```
+{/* output:end */}
+
+:::warning[Never let pandas guess ambiguous dates]
+"03/04/2025" is 3 April in India and 4 March in the USA. Parse each known format **explicitly** with `format=` and `errors="coerce"`, then check how many values failed to parse.
+:::
+
+## 5️⃣ Impossible values and typos
+
+Use **domain rules** — things that cannot be true — before any statistical outlier method (4.3).
+
+```python title="domain_rules.py" run
+print("Ages outside 18–100:", df.loc[~df["age"].between(18, 100) & df["age"].notna(), "age"].tolist())
+df.loc[~df["age"].between(18, 100), "age"] = float("nan")     # unknown, not 999 — imputed in 4.2
+
+# Monthly charges: compare each customer with the typical charge for their plan
+plan_median = df.groupby("plan")["monthly_charges"].transform("median")
+typo = df["monthly_charges"] > 5 * plan_median
+print("\nSuspicious charges:")
+print(df.loc[typo, ["customer_id", "plan", "monthly_charges"]].assign(plan_median=plan_median[typo]).to_string(index=False))
+
+df.loc[typo, "monthly_charges"] = df.loc[typo, "monthly_charges"] / 10   # an extra zero was typed
+print("\nMax monthly charge now:", df["monthly_charges"].max())
+```
+{/* output:start */}
+```output
+Ages outside 18–100: [999.0, 999.0, 999.0]
+
+Suspicious charges:
+customer_id     plan  monthly_charges  plan_median
+     C10176 Standard           8450.0        750.5
+     C11237  Premium          12710.0       1247.0
+     C10170 Standard           7530.0        750.5
+     C10471    Basic           3760.0        394.0
+     C10743    Basic           4460.0        394.0
+
+Max monthly charge now: 1424.0
+```
+{/* output:end */}
+
+:::tip[Document every fix]
+Keep a cleaning log (in comments, a markdown cell or a data-quality report): *"5 monthly charges were 10× their plan median — divided by 10 after confirming with the billing team."* Future you — and auditors — will thank you.
+:::
+
+## 6️⃣ Package the cleaning as a function
+
+```python title="clean_customers.py" run
+import numpy as np
+
+def clean_customers(raw: pd.DataFrame) -> pd.DataFrame:
+    """Return a cleaned copy of the raw churn extract (missing values are handled later)."""
+    df = raw.drop_duplicates().copy()
+    df["city"] = df["city"].str.strip().str.title()
+    df["gender"] = (df["gender"].str.strip().str.lower()
+                    .map({"m": "Male", "male": "Male", "f": "Female", "female": "Female"}))
+    iso = pd.to_datetime(df["signup_date"], format="%Y-%m-%d", errors="coerce")
+    dmy = pd.to_datetime(df["signup_date"], format="%d/%m/%Y", errors="coerce")
+    df["signup_date"] = iso.fillna(dmy)
+    df["total_charges"] = pd.to_numeric(df["total_charges"], errors="coerce")
+    df.loc[df["tenure_months"] == 0, "total_charges"] = 0.0
+    df.loc[~df["age"].between(18, 100), "age"] = np.nan
+    plan_median = df.groupby("plan")["monthly_charges"].transform("median")
+    typo = df["monthly_charges"] > 5 * plan_median
+    df.loc[typo, "monthly_charges"] = df.loc[typo, "monthly_charges"] / 10
+    df["churned"] = (df["churned"] == "Yes").astype(int)           # target as 0/1
+    return df.reset_index(drop=True)
+
+customers = clean_customers(raw)
+print(customers.shape)
+print(customers.isna().sum()[lambda s: s > 0])
+customers.to_csv("customers_clean.csv", index=False)               # = data/customers_churn_clean.csv
+```
+{/* output:start */}
+```output
+(2000, 15)
+age             122
+satisfaction    272
+dtype: int64
+```
+{/* output:end */}
+
+## 7️⃣ Univariate EDA — one variable at a time
+
+```python title="univariate.py" run caption="Distributions of the main numeric features"
+import matplotlib.pyplot as plt
+
+numeric = ["age", "tenure_months", "monthly_charges", "support_tickets", "last_login_days", "satisfaction"]
+fig, axes = plt.subplots(2, 3, figsize=(13, 6))
+for ax, col in zip(axes.ravel(), numeric):
+    ax.hist(customers[col].dropna(), bins=30, color="#0ea5e9", edgecolor="white")
+    ax.set_title(f"{col}  (skew {customers[col].skew():+.2f})", fontsize=10)
+plt.tight_layout()
+plt.show()
+
+print("Churn rate:", f"{customers['churned'].mean():.1%}")
+```
+{/* output:start */}
+```output
+Churn rate: 23.8%
+```
+<Figure src="/img/generated/04-data-preprocessing-01-eda-cleaning/fig-01.png" caption="Distributions of the main numeric features" />
+{/* output:end */}
+
+Notice `monthly_charges` has **three peaks** — one per plan. A multimodal distribution usually means a hidden grouping variable; `last_login_days` and `support_tickets` are strongly right-skewed (candidates for a log transform in 4.5).
+{/* output:start */}
+```output
+Churn rate: 23.8%
+```
+<Figure src="/img/generated/04-data-preprocessing-01-eda-cleaning/fig-01.png" caption="Distributions of the main numeric features" />
+{/* output:end */}
+
+## 8️⃣ Bivariate EDA — features vs the target
+
+```python title="bivariate.py" run caption="Churn rate by contract, satisfaction and support tickets; tenure by churn status"
+fig, axes = plt.subplots(1, 4, figsize=(16, 3.8))
+
+rate = customers.groupby("contract")["churned"].mean().sort_values()
+axes[0].barh(rate.index, rate.values, color="#0ea5e9")
+axes[0].set_title("Churn rate by contract")
+
+rate = customers.groupby("satisfaction")["churned"].mean()
+axes[1].bar(rate.index.astype(int).astype(str), rate.values, color="#06b6d4")
+axes[1].set_title("Churn rate by satisfaction (1–5)")
+
+rate = customers.groupby(customers["support_tickets"].clip(upper=6))["churned"].mean()
+axes[2].plot(rate.index, rate.values, marker="o", color="#0284c7")
+axes[2].set(title="Churn rate by support tickets", xlabel="tickets (6 = 6+)")
+
+customers.boxplot(column="tenure_months", by="churned", ax=axes[3], grid=False)
+axes[3].set(title="Tenure by churn (0 = stayed, 1 = churned)", xlabel="")
+for ax in axes[:3]:
+    ax.xaxis.label.set_size(9)
+fig.suptitle("")
+plt.tight_layout()
+plt.show()
+```
+{/* output:start */}
+<Figure src="/img/generated/04-data-preprocessing-01-eda-cleaning/fig-02.png" caption="Churn rate by contract, satisfaction and support tickets; tenure by churn status" />
+{/* output:end */}
+
+```python title="segment_table.py" run
+(customers
+ .groupby(["contract", "plan"])
+ .agg(customers=("churned", "size"), churn_rate=("churned", "mean"), avg_charge=("monthly_charges", "mean"))
+ .round(3)
+ .sort_values("churn_rate", ascending=False)
+ .head(9))
+```
+{/* output:start */}
+<DataFrame data={{"kind": "DataFrame", "columns": ["customers", "churn_rate", "avg_charge"], "index": ["Monthly / Premium", "Monthly / Standard", "Monthly / Basic", "Quarterly / Premium", "Quarterly / Standard", "Yearly / Premium", "Yearly / Basic", "Quarterly / Basic", "Yearly / Standard"], "indexName": "contract / plan", "rows": [["226", "0.385", "1248.535"], ["379", "0.372", "748.480"], ["525", "0.297", "396.556"], ["71", "0.211", "1247.521"], ["126", "0.167", "748.429"], ["94", "0.106", "1252.351"], ["187", "0.086", "391.433"], ["207", "0.082", "397.048"], ["185", "0.076", "754.405"]], "shape": [9, 3], "truncated": false}} />
+{/* output:end */}
+
+:::usecase[From charts to insights]
+A good EDA ends with **sentences a manager can act on**, for example:
+- **Monthly-contract** customers churn several times more often than yearly ones → offer annual-plan discounts.
+- Churn rises steadily with **support tickets** and falls with **satisfaction** → route customers with 3+ tickets to a retention team.
+- Churners have much **shorter tenure** → the first months are the risk window; invest in onboarding.
+
+These are also hypotheses about which **features** will matter in the churn model (Part 5).
+:::
+
+:::tip[Automated EDA reports]
+Libraries such as **ydata-profiling** (`ProfileReport(df).to_file("report.html")`) and **sweetviz** generate a full HTML profile in one line — great for a first pass on a new dataset. They don't replace thinking about what the numbers mean.
+:::
+
+:::lab
+1. Add a column `signup_year` from `signup_date` and plot the churn rate by year.
+2. Which **payment method** has the highest churn rate? Is the difference large enough to matter?
+3. Write an `assert` that fails if any city outside the seven known cities appears after cleaning.
+:::
+
+## ✅ Recap
+
+:::recap
+- Profile first: `shape`, `head`, `info`, `describe`, `nunique`, `isna`, `duplicated`.
+- Clean in this order: **duplicates → labels → types → dates → impossible values/typos** (then missing values, 4.2).
+- Use `str.strip().str.title()` and explicit `map` dictionaries for labels; check with `value_counts(dropna=False)`.
+- `pd.to_numeric(errors="coerce")` and `pd.to_datetime(format=..., errors="coerce")` expose bad values instead of crashing.
+- Prefer **domain rules** (age 18–100, charge vs plan median) before statistical outlier methods.
+- Wrap cleaning in a **function** so it can be re-run on new extracts; keep a cleaning log.
+- EDA ends in **insights and hypotheses**, not just charts.
+:::
+
+<Quiz
+  questions={[
+    {q: 'A numeric column shows dtype "str" (object). The most likely cause is…', options: ['Too many rows', 'Some values are not valid numbers (e.g. blanks or text)', 'The column has outliers', 'pandas is broken'], answer: 1, explain: 'One non-numeric entry forces the whole column to text; find it with pd.to_numeric(errors="coerce").'},
+    {q: 'Why parse each date format explicitly instead of letting pandas infer it?', options: ['It is faster', 'Ambiguous dates like 03/04/2025 can be silently misread', 'pandas cannot parse dates', 'To save memory'], answer: 1, explain: 'Day-first vs month-first ambiguity silently corrupts dates; explicit formats + errors="coerce" make failures visible.'},
+    {q: 'After df["g"].map({"m": "Male", "f": "Female"}), a value "male" becomes…', options: ['"Male"', '"male"', 'NaN', 'an error'], answer: 2, explain: 'Values missing from the mapping dictionary become NaN — always check value_counts(dropna=False).'},
+    {q: 'Age = 999 should be treated as…', options: ['A genuine outlier to keep', 'An impossible value: set to missing (or correct it)', 'The maximum age', 'A category'], answer: 1, explain: 'Domain rules say it cannot be true; mark it missing and impute or correct it.'},
+    {q: 'What should EDA produce besides charts?', options: ['A trained model', 'Actionable insights and hypotheses about important features', 'A database', 'Nothing else'], answer: 1, explain: 'Good EDA ends with sentences that drive decisions and guide feature engineering.'},
+  ]}
+/>

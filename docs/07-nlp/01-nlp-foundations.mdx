@@ -1,0 +1,410 @@
+---
+title: "NLP Foundations & Text Preprocessing"
+sidebar_label: "7.1 · NLP Foundations"
+hide_title: true
+part: 7
+module: "7.1"
+level: Intermediate
+time: "120 min"
+sources: [pg, extra]
+description: "What NLP is and why language is hard; the classic text pipeline; cleaning messy real-world text with regular expressions and Unicode normalisation; tokenization with NLTK and spaCy; stopwords, stemming and lemmatization; part-of-speech tags, named entities and noun chunks; corpus statistics and Zipf's law; and a fast, reusable preprocessing function."
+goals:
+  - 'Name the main **NLP tasks** and explain why language is hard for computers'
+  - 'Clean messy text: HTML, URLs, emails, phone numbers, emoji and **Unicode** quirks'
+  - 'Tokenize with **NLTK** and **spaCy**, and choose between **stemming** and **lemmatization**'
+  - 'Extract **POS tags, named entities** and noun chunks with spaCy, and add custom entity rules'
+  - 'Explore a corpus with frequency counts, **Zipf''s law** and distinctive-word analysis'
+---
+
+## 💬 What is NLP?
+
+**Natural Language Processing (NLP)** is the part of AI that reads, understands and produces human language. You use it dozens of times a day:
+
+<CardGrid
+  min={200}
+  cards={[
+    {icon: '🏷️', title: 'Classification', text: 'Spam filters, sentiment of reviews, routing support tickets to the right team.', color: '#2563eb'},
+    {icon: '🔎', title: 'Information extraction', text: 'Pull names, dates, amounts and product codes out of emails, invoices and resumes.', color: '#7c3aed'},
+    {icon: '🔍', title: 'Search & retrieval', text: 'Find the most relevant documents for a query — the "R" in RAG.', color: '#0891b2'},
+    {icon: '🌐', title: 'Translation', text: 'English ↔ Tamil, Hindi, French… in apps, browsers and phones.', color: '#16a34a'},
+    {icon: '📝', title: 'Summarisation & QA', text: 'Condense reports; answer questions from documents.', color: '#d97706'},
+    {icon: '✍️', title: 'Generation', text: 'Chatbots, writing assistants, code completion — LLMs (Part 8).', color: '#db2777'},
+  ]}
+/>
+
+Language is hard for computers because meaning depends on context, knowledge and intent:
+
+| Challenge | Example |
+|---|---|
+| **Ambiguity** | "I saw her duck" — a bird, or ducking? |
+| **Context** | "bank" of a river vs a bank account |
+| **Negation & sarcasm** | "not bad at all" is positive; "great, another delay" is negative |
+| **Informal spelling** | "gr8", "plz", "sooo goooood", typos |
+| **Code-mixing** | "Romba nalla product, but delivery late" — Tamil and English in one sentence |
+| **World knowledge** | "The trophy didn't fit in the suitcase because **it** was too big" — what is "it"? |
+
+## 🔄 The classic NLP pipeline
+
+<Flow
+  title="From raw text to a model"
+  steps={[
+    {icon: '📥', title: 'Raw text', text: 'collect', detail: 'Reviews, tickets, emails, documents, transcripts.'},
+    {icon: '🧹', title: 'Clean', text: 'regex', detail: 'Remove HTML, URLs, noise; fix Unicode; mask personal data.'},
+    {icon: '✂️', title: 'Tokenize', text: 'split', detail: 'Break text into sentences and words (or subwords, 7.3).'},
+    {icon: '🔡', title: 'Normalise', text: 'reduce', detail: 'Lowercase, stopwords, stemming or lemmatization.'},
+    {icon: '🧮', title: 'Represent', text: 'vectors', detail: 'Bag-of-words, TF-IDF (7.2) or embeddings (7.3).'},
+    {icon: '🤖', title: 'Model', text: 'learn', detail: 'Classify, cluster, extract, search, generate (7.4–7.6).'},
+  ]}
+/>
+
+:::tip[Classic pipeline vs LLMs]
+Transformers and LLMs use their own **subword tokenizers on raw text** — don't strip stopwords, punctuation or casing before sending text to them. The steps in this module matter for **keyword search, analytics, fast classic models and data cleaning**, which is still most of the text work in companies.
+:::
+
+## 🧹 Cleaning messy text
+
+Real text arrives with HTML, links, emoji, phone numbers and odd Unicode. Python's `re`, `html` and `unicodedata` modules handle most of it:
+
+```python title="clean_text.py" run
+import re
+import html
+import unicodedata
+import pandas as pd
+
+reviews = [
+    "<p>Delivery was FAST!!! 😍 Loved the phone &amp; the box. 10/10</p>",
+    "Worst service ever... called 98400-12345 three times, no reply. See https://example.com/complaints",
+    "@ShopKartCare my order #A123 hasn't arrived 😡 #fail",
+    "Romba nalla product, but battery drains fast",
+    "Ｆｕｌｌ－ｗｉｄｔｈ letters, a ﬁ ligature and café accents",
+    "Email me at rahul.k@example.com   when the refund is processed",
+]
+
+def clean_text(text):
+    text = html.unescape(text)                                   # &amp; → &
+    text = re.sub(r"<[^>]+>", " ", text)                         # strip HTML tags
+    text = unicodedata.normalize("NFKC", text)                   # full-width → normal, ﬁ → fi
+    text = text.lower()
+    text = re.sub(r"https?://\S+|www\.\S+", " <URL> ", text)     # links
+    text = re.sub(r"\S+@\S+\.\w+", " <EMAIL> ", text)            # email addresses
+    text = re.sub(r"(?:\+91[\s-]?)?\d{5}[\s-]?\d{5}", " <PHONE> ", text)   # Indian mobile numbers
+    text = re.sub(r"@\w+", " <USER> ", text)                     # mentions
+    text = re.sub(r"#(\w+)", r" \1 ", text)                      # keep the hashtag word, drop '#'
+    return re.sub(r"\s+", " ", text).strip()                     # collapse whitespace
+
+pd.DataFrame({"raw": reviews, "clean": [clean_text(r) for r in reviews]})
+```
+{/* output:start */}
+<DataFrame data={{"kind": "DataFrame", "columns": ["raw", "clean"], "index": ["0", "1", "2", "3", "4", "5"], "indexName": "", "rows": [["<p>Delivery was FAST!!! 😍 Loved the phone &amp; the box. 10/10</p>", "delivery was fast!!! 😍 loved the phone & the box. 10/10"], ["Worst service ever... called 98400-12345 three times, no reply. See https://example.com/complaints", "worst service ever... called <PHONE> three times, no reply. see <URL>"], ["@ShopKartCare my order #A123 hasn't arrived 😡 #fail", "<USER> my order a123 hasn't arrived 😡 fail"], ["Romba nalla product, but battery drains fast", "romba nalla product, but battery drains fast"], ["Ｆｕｌｌ－ｗｉｄｔｈ letters, a ﬁ ligature and café accents", "full-width letters, a fi ligature and café accents"], ["Email me at rahul.k@example.com   when the refund is processed", "email me at <EMAIL> when the refund is processed"]], "shape": [6, 2], "truncated": false}} />
+{/* output:end */}
+
+Choices to make consciously:
+
+- **Mask, don't just delete**, personal data (`<PHONE>`, `<EMAIL>`): the model still knows "a phone number was here", and you avoid storing personal information.
+- **Emoji carry sentiment** (😍 vs 😡) — keep them for sentiment tasks (or map them to words with the `emoji` package); drop them for topic classification.
+- `NFKC` normalisation folds look-alike characters (full-width letters, ligatures) into standard ones, so "ｆｉｎｅ" and "fine" become the same string.
+
+## ✂️ Tokenization
+
+**Tokenization** splits text into units — sentences, words, or subwords (7.3). Splitting on spaces is not enough:
+
+```python title="tokenize.py" run
+import nltk
+from nltk.tokenize import word_tokenize, sent_tokenize
+import spacy
+
+nlp = spacy.load("en_core_web_md")                 # English pipeline: tokenizer, tagger, parser, NER, vectors
+text = "Dr. Rao's team didn't ship v2.0 to the U.S. on 27-11-2026. Price: ₹1,499! Isn't that great? 😀"
+
+print("str.split() :", text.split())
+print("NLTK words  :", word_tokenize(text))
+print("spaCy tokens:", [t.text for t in nlp(text)])
+print()
+print("NLTK sentences :", sent_tokenize(text))
+print("spaCy sentences:", [s.text for s in nlp(text).sents])
+```
+{/* output:start */}
+```output
+str.split() : ['Dr.', "Rao's", 'team', "didn't", 'ship', 'v2.0', 'to', 'the', 'U.S.', 'on', '27-11-2026.', 'Price:', '₹1,499!', "Isn't", 'that', 'great?', '😀']
+NLTK words  : ['Dr.', 'Rao', "'s", 'team', 'did', "n't", 'ship', 'v2.0', 'to', 'the', 'U.S.', 'on', '27-11-2026', '.', 'Price', ':', '₹1,499', '!', 'Is', "n't", 'that', 'great', '?', '😀']
+spaCy tokens: ['Dr.', 'Rao', "'s", 'team', 'did', "n't", 'ship', 'v2.0', 'to', 'the', 'U.S.', 'on', '27', '-', '11', '-', '2026', '.', 'Price', ':', '₹', '1,499', '!', 'Is', "n't", 'that', 'great', '?', '😀']
+
+NLTK sentences : ["Dr. Rao's team didn't ship v2.0 to the U.S. on 27-11-2026.", 'Price: ₹1,499!', "Isn't that great?", '😀']
+spaCy sentences: ["Dr. Rao's team didn't ship v2.0 to the U.S. on 27-11-2026.", "Price: ₹1,499! Isn't that great?", '😀']
+```
+{/* output:end */}
+
+Both libraries know that "Dr." and "U.S." don't end sentences and split "didn't" into "did" + "n't" (so the negation is its own token). They disagree on details — NLTK keeps the date and the price as single tokens, spaCy splits them — which is normal: **there is no single correct tokenization**, only one that suits your task. Whatever you choose, use the **same tokenizer at training and prediction time**.
+
+## 🔡 Normalisation: stopwords, stemming, lemmatization
+
+**Stopwords** are very frequent words ("the", "is", "and") that carry little topic information. Removing them shrinks the vocabulary — but check the list first:
+
+```python title="stopwords.py" run
+from nltk.corpus import stopwords
+
+stop = set(stopwords.words("english"))
+print(f"{len(stop)} English stopwords, e.g. {sorted(stop)[:12]}")
+print("negations in the list:", sorted(w for w in stop if w in {"no", "not", "nor", "don't", "isn't", "wasn't", "won't", "never"}))
+
+review = "the battery is not good and the camera is not great"
+print("\nwithout stopwords:", " ".join(w for w in review.split() if w not in stop))
+```
+{/* output:start */}
+```output
+198 English stopwords, e.g. ['a', 'about', 'above', 'after', 'again', 'against', 'ain', 'all', 'am', 'an', 'and', 'any']
+negations in the list: ["don't", "isn't", 'no', 'nor', 'not', "wasn't", "won't"]
+
+without stopwords: battery good camera great
+```
+{/* output:end */}
+
+:::mistake[Removing negations]
+"not good" → "good": stopword removal just flipped the sentiment. For sentiment and intent tasks keep negations (remove them from the stopword set), or skip stopword removal entirely — TF-IDF (7.2) already down-weights very common words.
+:::
+
+**Stemming** chops word endings with rules; **lemmatization** looks words up in a dictionary to find the real base form (the **lemma**), using the part of speech:
+
+```python title="stem_vs_lemma.py" run
+from nltk.stem import PorterStemmer, SnowballStemmer, LancasterStemmer, WordNetLemmatizer
+
+porter, snowball, lancaster, wordnet = PorterStemmer(), SnowballStemmer("english"), LancasterStemmer(), WordNetLemmatizer()
+words = ["running", "ran", "studies", "studying", "caring", "wolves", "geese", "better", "organization", "organs", "university", "universe"]
+pd.DataFrame({
+    "Porter": [porter.stem(w) for w in words],
+    "Snowball": [snowball.stem(w) for w in words],
+    "Lancaster": [lancaster.stem(w) for w in words],
+    "WordNet (as noun)": [wordnet.lemmatize(w) for w in words],
+    "WordNet (as verb)": [wordnet.lemmatize(w, pos="v") for w in words],
+}, index=words)
+```
+{/* output:start */}
+<DataFrame data={{"kind": "DataFrame", "columns": ["Porter", "Snowball", "Lancaster", "WordNet (as noun)", "WordNet (as verb)"], "index": ["running", "ran", "studies", "studying", "caring", "wolves", "geese", "better", "organization", "organs"], "indexName": "", "rows": [["run", "run", "run", "running", "run"], ["ran", "ran", "ran", "ran", "run"], ["studi", "studi", "study", "study", "study"], ["studi", "studi", "study", "studying", "study"], ["care", "care", "car", "caring", "care"], ["wolv", "wolv", "wolv", "wolf", "wolves"], ["gees", "gees", "gees", "goose", "geese"], ["better", "better", "bet", "better", "better"], ["organ", "organ", "org", "organization", "organization"], ["organ", "organ", "org", "organ", "organs"]], "shape": [12, 5], "truncated": true}} />
+{/* output:end */}
+
+Read the table row by row: stemmers produce non-words ("studi", "wolv") and merge unrelated words ("university" and "universe" → "univers"; Lancaster even turns "caring" into "car"). The lemmatizer returns real words ("wolf", "goose", "study") but needs the right **part of speech** — "ran" only becomes "run" when treated as a verb. spaCy tags the part of speech first, so it lemmatizes words **in context**:
+
+```python title="spacy_lemmas.py" run
+doc = nlp("The geese were running faster than the wolves, and the studies showed better results.")
+print(" ".join(f"{t.text}→{t.lemma_}" for t in doc if t.text != t.lemma_))
+```
+{/* output:start */}
+```output
+The→the were→be running→run faster→fast wolves→wolf studies→study showed→show better→well results→result
+```
+{/* output:end */}
+
+| | Stemming | Lemmatization |
+|---|---|---|
+| Method | strip suffixes with rules | dictionary + part of speech |
+| Output | may not be a word ("studi") | a real word ("study") |
+| Speed | very fast | slower (needs tagging) |
+| Use when | search indexes, quick bag-of-words baselines | anything shown to people; finer-grained features |
+
+## 🏷️ Linguistic features with spaCy
+
+One call to `nlp(text)` runs a whole pipeline: tokenizer → part-of-speech tagger → dependency parser → lemmatizer → **named-entity recogniser (NER)**.
+
+```python title="spacy_pipeline.py" run
+doc = nlp("Kaveri Analytics opened a new AI lab in Chennai on 15 March 2026, investing ₹200 crore and hiring 500 engineers, said its CEO Meena Raghavan.")
+print("pipeline:", nlp.pipe_names)
+pd.DataFrame([(t.text, t.lemma_, t.pos_, t.dep_, t.head.text) for t in doc][:12],
+             columns=["token", "lemma", "part of speech", "dependency", "head"])
+```
+{/* output:start */}
+```output
+pipeline: ['tok2vec', 'tagger', 'parser', 'attribute_ruler', 'lemmatizer', 'ner']
+```
+<DataFrame data={{"kind": "DataFrame", "columns": ["token", "lemma", "part of speech", "dependency", "head"], "index": ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"], "indexName": "", "rows": [["Kaveri", "Kaveri", "PROPN", "compound", "Analytics"], ["Analytics", "Analytics", "PROPN", "nsubj", "opened"], ["opened", "open", "VERB", "ccomp", "said"], ["a", "a", "DET", "det", "lab"], ["new", "new", "ADJ", "amod", "lab"], ["AI", "AI", "PROPN", "compound", "lab"], ["lab", "lab", "NOUN", "dobj", "opened"], ["in", "in", "ADP", "prep", "lab"], ["Chennai", "Chennai", "PROPN", "pobj", "in"], ["on", "on", "ADP", "prep", "opened"]], "shape": [12, 5], "truncated": true}} />
+{/* output:end */}
+
+```python title="entities.py" run
+for ent in doc.ents:
+    print(f"{ent.text:<18} {ent.label_:<9} {spacy.explain(ent.label_)}")
+print("\nnoun chunks:", [chunk.text for chunk in doc.noun_chunks])
+```
+{/* output:start */}
+```output
+Kaveri Analytics   ORG       Companies, agencies, institutions, etc.
+Chennai            GPE       Countries, cities, states
+15 March 2026      DATE      Absolute or relative dates or periods
+200                MONEY     Monetary values, including unit
+500                CARDINAL  Numerals that do not fall under another type
+Meena Raghavan     PERSON    People, including fictional
+
+noun chunks: ['Kaveri Analytics', 'a new AI lab', 'Chennai', '15 March', '₹200 crore', '500 engineers', 'its CEO Meena Raghavan']
+```
+{/* output:end */}
+
+The model has never seen "Kaveri Analytics" or "Meena Raghavan" (both invented for this example) but recognises them from context: capitalised words before "opened…" look like an organisation, a name after "CEO" looks like a person. It also tags "200" as MONEY — though the ₹ sign and "crore" stay outside the entity span. Statistical models are good, not perfect: **check entity output on your own data** before trusting it.
+
+For codes that follow a fixed pattern — SKUs, ticket IDs, course codes — add **rules** in front of the statistical model with an `EntityRuler`:
+
+```python title="entity_ruler.py" run
+ruler = nlp.add_pipe("entity_ruler", before="ner")
+ruler.add_patterns([
+    {"label": "TICKET", "pattern": [{"TEXT": {"REGEX": r"^TKT-\d{6}$"}}]},
+    {"label": "PRODUCT", "pattern": [{"LOWER": "galaxy"}, {"LOWER": "m35"}]},
+])
+doc = nlp("Customer says ticket TKT-004512 about the Galaxy M35 is still open since Monday.")
+print([(ent.text, ent.label_) for ent in doc.ents])
+removed = nlp.remove_pipe("entity_ruler")            # keep the shared pipeline clean for later cells
+```
+{/* output:start */}
+```output
+[('TKT-004512', 'TICKET'), ('Galaxy M35', 'PRODUCT'), ('Monday', 'DATE')]
+```
+{/* output:end */}
+
+:::usecase[Information extraction at work]
+Pull vendor names, invoice numbers, dates and amounts from emails and PDFs; extract skills and companies from resumes; tag support tickets with product names. A common production pattern is **rules for rigid formats** (IDs, codes, amounts) **plus a statistical or LLM model for everything fuzzy** (names, organisations, intents).
+:::
+
+## 📊 Exploring a corpus
+
+Before modelling, look at your text. Word frequencies in natural language follow **Zipf's law**: the $r$-th most common word appears roughly $1/r$ times as often as the most common one — a straight line on a log–log plot.
+
+```python title="zipf.py" run caption="Zipf's law in Jane Austen's Emma: word frequency against rank on log–log axes"
+from collections import Counter
+import numpy as np
+import matplotlib.pyplot as plt
+from nltk.corpus import gutenberg
+
+words = [w.lower() for w in gutenberg.words("austen-emma.txt") if w.isalpha()]
+counts = Counter(words)
+print(f"{len(words):,} words, {len(counts):,} distinct")
+print("top 10            :", counts.most_common(10))
+print("top 10 (no stops) :", [(w, c) for w, c in counts.most_common(200) if w not in stop][:10])
+once = sum(1 for c in counts.values() if c == 1)
+print(f"words used only once: {once:,} ({once / len(counts):.0%} of the vocabulary)")
+
+freq = np.array(sorted(counts.values(), reverse=True))
+rank = np.arange(1, len(freq) + 1)
+fig, ax = plt.subplots(figsize=(8, 4))
+ax.loglog(rank, freq, ".", ms=3, color="#2563eb", label="Emma")
+C = np.median(freq[9:1000] * rank[9:1000])                    # fit the constant on ranks 10–1000
+ax.loglog(rank, C / rank, "--", color="#dc2626", label="Zipf: frequency = C / rank")
+ax.set(xlabel="rank of word", ylabel="frequency")
+ax.legend()
+plt.tight_layout()
+plt.show()
+```
+{/* output:start */}
+```output
+161,600 words, 7,079 distinct
+top 10            : [('to', 5239), ('the', 5201), ('and', 4896), ('of', 4291), ('i', 3178), ('a', 3129), ('it', 2528), ('her', 2469), ('was', 2398), ('she', 2340)]
+top 10 (no stops) : [('mr', 1153), ('emma', 865), ('could', 837), ('would', 820), ('mrs', 699), ('miss', 599), ('must', 567), ('harriet', 506), ('much', 486), ('said', 484)]
+words used only once: 2,739 (39% of the vocabulary)
+```
+<Figure src="/img/generated/07-nlp-01-nlp-foundations/fig-01.png" caption="Zipf's law in Jane Austen's Emma: word frequency against rank on log–log axes" />
+{/* output:end */}
+
+The handful of top words are all function words; nearly half the vocabulary appears only once. That long tail is why vocabularies explode, why rare words are hard to learn, and why subword tokenizers (7.3) exist.
+
+Frequency alone shows what's *common*. To see what's **distinctive** for a group, compare frequencies between groups — here positive vs negative movie reviews. Counting **documents** that contain a word (rather than every occurrence) stops one review that repeats a character's name 40 times from dominating:
+
+```python title="distinctive_words.py" run caption="Words most typical of positive (left) and negative (right) movie reviews, sized by how much more often they appear in that class"
+from nltk.corpus import movie_reviews
+from wordcloud import WordCloud
+
+pos_docs, neg_docs = Counter(), Counter()                  # in how many reviews does each word appear?
+for fid in movie_reviews.fileids():
+    target = pos_docs if movie_reviews.categories(fid)[0] == "pos" else neg_docs
+    target.update({w.lower() for w in movie_reviews.words(fid) if w.isalpha() and w.lower() not in stop})
+
+ratio = {w: np.log((pos_docs[w] + 1) / (neg_docs[w] + 1))      # > 0: more common in positive reviews
+         for w in set(pos_docs) | set(neg_docs) if pos_docs[w] + neg_docs[w] >= 40}
+top_pos = dict(sorted(ratio.items(), key=lambda kv: -kv[1])[:60])
+top_neg = {w: -r for w, r in sorted(ratio.items(), key=lambda kv: kv[1])[:60]}
+print("most positive:", list(top_pos)[:10])
+print("most negative:", list(top_neg)[:10])
+
+fig, axes = plt.subplots(1, 2, figsize=(13, 4.6))
+for ax, weights, shades in [(axes[0], top_pos, ["#166534", "#15803d", "#3f6212"]),
+                            (axes[1], top_neg, ["#991b1b", "#b91c1c", "#9a3412"])]:
+    colour = lambda word, shades=shades, **kwargs: shades[len(word) % len(shades)]   # dark, readable colours
+    cloud = WordCloud(width=700, height=420, background_color="white", color_func=colour, random_state=0)
+    ax.imshow(cloud.generate_from_frequencies(weights))
+    ax.axis("off")
+plt.tight_layout()
+plt.show()
+```
+{/* output:start */}
+```output
+most positive: ['outstanding', 'finest', 'wonderfully', 'breathtaking', 'anger', 'beautifully', 'era', 'refreshing', 'mature', 'allows']
+most negative: ['ludicrous', 'wasted', 'lame', 'inept', 'awful', 'waste', 'ridiculous', 'poorly', 'lifeless', 'worst']
+```
+<Figure src="/img/generated/07-nlp-01-nlp-foundations/fig-02.png" caption="Words most typical of positive (left) and negative (right) movie reviews, sized by how much more often they appear in that class" />
+{/* output:end */}
+
+These lists already hint at how a classifier will work (7.4): words like "outstanding" and "breathtaking" push towards positive, "waste" and "ridiculous" towards negative.
+
+## 🧰 A fast, reusable preprocessing function
+
+spaCy's `nlp.pipe` processes texts in batches, and disabling components you don't need (the parser and NER here) makes it several times faster:
+
+```python title="preprocess.py" run
+import time
+
+KEEP = {"no", "not", "nor", "never"}                     # keep negations for sentiment work
+stop_keep = stop - KEEP
+
+def preprocess(texts, remove_stop=True):
+    """Clean, tokenize, lemmatize: returns one space-joined string of lemmas per text."""
+    docs = nlp.pipe((clean_text(t) for t in texts), batch_size=64, disable=["parser", "ner"])
+    out = []
+    for doc in docs:
+        lemmas = [t.lemma_ for t in doc if t.is_alpha and not (remove_stop and t.lower_ in stop_keep)]
+        out.append(" ".join(lemmas))
+    return out
+
+raw_reviews = [movie_reviews.raw(fid) for fid in movie_reviews.fileids()[:300]]
+start = time.perf_counter()
+processed = preprocess(raw_reviews)
+elapsed = time.perf_counter() - start
+print(f"{len(raw_reviews)} reviews in {elapsed:.1f} s ({len(raw_reviews) / elapsed:.0f} reviews/s)")
+print(f"average length: {np.mean([len(r.split()) for r in raw_reviews]):.0f} words → {np.mean([len(p.split()) for p in processed]):.0f} lemmas")
+print("\nbefore:", raw_reviews[0][:110].replace("\n", " "))
+print("after :", processed[0][:110])
+```
+{/* output:start */}
+```output
+300 reviews in 13.5 s (22 reviews/s)
+average length: 694 words → 330 lemmas
+
+before: plot : two teen couples go to a church party , drink and then drive .  they get into an accident .  one of the
+after : plot two teen couple go church party drink drive get accident one guy die girlfriend continue see life nightma
+```
+{/* output:end */}
+
+:::info[Indian languages]
+spaCy's pretrained pipelines cover mainly European and East-Asian languages. For Tamil, Hindi and other Indian languages, look at the **Indic NLP Library**, **iNLTK**, AI4Bharat's **IndicBERT/IndicTrans** models, and multilingual Transformers (Part 7.6) — which also handle code-mixed text far better than rule-based pipelines.
+:::
+
+:::lab
+1. Extend `clean_text` to replace emoji with words (try the `emoji` package's `demojize`) and to normalise elongated words ("sooo goooood" → "soo good").
+2. Run the entity code on five sentences from news about your city. Which entities does `en_core_web_md` miss or mislabel?
+3. Add an `EntityRuler` pattern for PAN-style codes (5 letters, 4 digits, 1 letter) and test it — then think about why you would **mask** such codes rather than store them.
+4. Plot Zipf's law for another Gutenberg book (`gutenberg.fileids()`). Is the slope similar?
+:::
+
+## ✅ Recap
+
+:::recap
+- NLP turns language into something models can use; it's hard because of **ambiguity, context, negation, informal text and code-mixing**.
+- Classic pipeline: **clean → tokenize → normalise → represent → model**. Don't apply classic normalisation to text fed to Transformers.
+- Clean with `html.unescape`, regex and `unicodedata.normalize("NFKC")`; **mask** personal data; keep emoji and negations when sentiment matters.
+- **Stemming** is fast but crude; **lemmatization** returns real words and needs the part of speech; spaCy does it in context.
+- spaCy gives tokens, lemmas, **POS tags, dependencies, named entities and noun chunks**; add an **EntityRuler** for rigid patterns.
+- Word frequencies follow **Zipf's law** — a few very common words and a long tail of rare ones.
+:::
+
+<Quiz
+  questions={[
+    {q: 'Why can removing English stopwords hurt a sentiment classifier?', options: ['Stopwords are always nouns', 'The list contains negations like "not" and "no"', 'It makes texts longer', 'Stopwords carry topic information'], answer: 1, explain: '"not good" becomes "good" — the meaning flips.'},
+    {q: 'Which output is typical of stemming rather than lemmatization?', options: ['geese → goose', 'studies → studi', 'ran → run', 'better → good'], answer: 1, explain: 'Stemmers cut suffixes by rule and can produce non-words.'},
+    {q: 'What does unicodedata.normalize("NFKC", text) help with?', options: ['Translating text', 'Folding look-alike characters such as full-width letters and ligatures into standard ones', 'Removing stopwords', 'Detecting the language'], answer: 1, explain: 'Compatibility normalisation maps visually equivalent characters to one form.'},
+    {q: 'You need to extract ticket IDs that always look like TKT-123456. Best approach?', options: ['Train a new NER model', 'A rule (regex / EntityRuler pattern)', 'Stemming', 'TF-IDF'], answer: 1, explain: 'Rigid formats are matched reliably and cheaply with rules.'},
+    {q: 'Zipf\'s law says that…', options: ['All words are equally frequent', 'A word\'s frequency is roughly inversely proportional to its rank', 'Long words are more frequent', 'Stopwords are rare'], answer: 1, explain: 'Frequency ∝ 1/rank — a straight line on a log–log plot.'},
+  ]}
+/>

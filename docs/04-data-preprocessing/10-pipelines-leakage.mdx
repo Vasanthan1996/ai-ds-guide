@@ -1,0 +1,321 @@
+---
+title: "Pipelines & Data Leakage"
+sidebar_label: "4.10 · Pipelines & Leakage"
+hide_title: true
+part: 4
+module: "4.10"
+level: Advanced
+time: "120 min"
+sources: [notes, pg, extra]
+description: "The bugs that make models look brilliant in the notebook and fail in production — target leakage, train/test contamination, temporal and group leakage — and the cure: one scikit-learn Pipeline with a ColumnTransformer that cleans, engineers, encodes, scales and models, tuned with GridSearchCV and saved with joblib."
+goals:
+  - 'Recognise **target, train–test, temporal and group leakage**'
+  - 'Show how preprocessing **outside** cross-validation inflates scores'
+  - 'Build a **ColumnTransformer + Pipeline** for mixed numeric/categorical data'
+  - 'Tune the whole pipeline with **GridSearchCV** using `step__param` names'
+  - '**Save, load and serve** the pipeline on raw input with `joblib`'
+---
+
+## 🕳️ What is data leakage?
+
+**Data leakage** happens when information that **won't be available at prediction time** sneaks into training or evaluation. The model looks excellent in testing and disappoints — sometimes catastrophically — in production.
+
+| Type | What happens | Example | Fix |
+|---|---|---|---|
+| **Target leakage** | a feature is a *consequence* of the target | `refund_issued` or `retention_call_made` when predicting churn | only use features known **before** the prediction moment |
+| **Train–test contamination** | preprocessing learns from test data | scaler/imputer/encoder/SMOTE/feature selection fitted on the **full** dataset | split first; fit inside a **Pipeline** |
+| **Temporal leakage** | the future predicts the past | random split of time-ordered data; features computed after the snapshot | **time-based** splits (`TimeSeriesSplit`), snapshot dates |
+| **Group leakage** | the same entity appears in train and test | several rows per customer / patient split randomly | **GroupKFold** — split by entity |
+| **Duplicate leakage** | identical rows on both sides of the split | duplicated records | deduplicate **before** splitting (4.1) |
+
+## 🧪 Demo 1: preprocessing outside CV inflates scores
+
+Here is pure noise: 5,000 random features and **random** labels. No model can do better than 50% — unless leakage helps it cheat.
+
+```python title="selection_leakage.py" run
+import numpy as np
+from sklearn.feature_selection import SelectKBest, f_classif
+from sklearn.linear_model import LogisticRegression
+from sklearn.model_selection import cross_val_score
+from sklearn.pipeline import make_pipeline
+
+rng = np.random.default_rng(0)
+X_noise = rng.normal(size=(200, 5000))
+y_noise = rng.integers(0, 2, size=200)                       # labels are coin flips
+
+# ❌ WRONG: pick the 20 "best" features using ALL rows, then cross-validate
+X_selected = SelectKBest(f_classif, k=20).fit_transform(X_noise, y_noise)
+wrong = cross_val_score(LogisticRegression(max_iter=1000), X_selected, y_noise, cv=5)
+
+# ✅ RIGHT: selection happens inside each training fold
+pipe = make_pipeline(SelectKBest(f_classif, k=20), LogisticRegression(max_iter=1000))
+right = cross_val_score(pipe, X_noise, y_noise, cv=5)
+
+print(f"Selection before CV (leaky): accuracy {wrong.mean():.2f}   <- 'learns' coin flips!")
+print(f"Selection inside pipeline  : accuracy {right.mean():.2f}   <- the honest answer")
+```
+{/* output:start */}
+```output
+Selection before CV (leaky): accuracy 0.79   <- 'learns' coin flips!
+Selection inside pipeline  : accuracy 0.51   <- the honest answer
+```
+{/* output:end */}
+
+Out of 5,000 random features, some correlate with the labels **by chance — including in the validation rows**. Selecting them on all rows bakes the validation labels into the features. The same mechanism (smaller but real) applies to scalers, imputers, target encoders and SMOTE (4.6).
+
+## 🧪 Demo 2: target leakage
+
+```python title="target_leakage.py" run
+import pandas as pd
+from sklearn.metrics import roc_auc_score
+from sklearn.model_selection import train_test_split
+
+df = pd.read_csv("data/customers_churn_clean.csv")
+# The retention team calls customers AFTER they ask to cancel -> recorded in the same table
+rng = np.random.default_rng(1)
+df["retention_call_made"] = np.where(df["churned"] == 1, rng.random(len(df)) < 0.85, rng.random(len(df)) < 0.05).astype(int)
+
+for cols in (["tenure_months", "support_tickets", "last_login_days"],
+             ["tenure_months", "support_tickets", "last_login_days", "retention_call_made"]):
+    tr, te = train_test_split(df, test_size=0.3, random_state=0, stratify=df["churned"])
+    model = LogisticRegression(max_iter=1000).fit(tr[cols], tr["churned"])
+    auc = roc_auc_score(te["churned"], model.predict_proba(te[cols])[:, 1])
+    print(f"ROC-AUC {auc:.3f} with {cols[-1]!r} as last feature")
+```
+{/* output:start */}
+```output
+ROC-AUC 0.759 with 'last_login_days' as last feature
+ROC-AUC 0.933 with 'retention_call_made' as last feature
+```
+{/* output:end */}
+
+A jump like this should make you **suspicious, not happy**. Ask of every feature: *"Would I know this value at the moment I need the prediction?"* A retention call happens **after** the customer decides to leave, so the feature is unavailable when the prediction would be useful.
+
+:::warning[Warning signs of leakage]
+- A single feature with near-perfect predictive power.
+- Validation scores far above what similar projects achieve (or what domain experts expect).
+- A big drop between offline evaluation and production / a later time period.
+- Feature names like `status`, `outcome`, `closed`, `final`, `refund`, `approved_by`, or timestamps after the event.
+:::
+
+## 🔗 The cure: one pipeline for everything
+
+A scikit-learn **`Pipeline`** chains steps so that `fit` learns every parameter from the training data only, and `predict` applies exactly the same transformations to new data. A **`ColumnTransformer`** applies different preprocessing to different columns.
+
+```mermaid
+flowchart LR
+  RAW["📥 raw customer rows"] --> FE["🛠️ FunctionTransformer<br/>add engineered features"]
+  FE --> CT{{"🔀 ColumnTransformer"}}
+  CT --> N["🔢 numeric<br/>median impute → scale"]
+  CT --> S["📈 skewed<br/>median impute → log1p → scale"]
+  CT --> C["🔤 nominal<br/>impute → one-hot"]
+  CT --> O["📶 ordinal<br/>ordered encoding"]
+  N --> M["🤖 LogisticRegression"]
+  S --> M
+  C --> M
+  O --> M
+  M --> P["🎯 churn probability"]
+```
+
+```python title="churn_pipeline.py" run
+from sklearn.compose import ColumnTransformer
+from sklearn.impute import SimpleImputer
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import FunctionTransformer, OneHotEncoder, OrdinalEncoder, StandardScaler
+
+df = pd.read_csv("data/customers_churn_clean.csv")
+X = df.drop(columns=["customer_id", "signup_date", "churned"])
+y = df["churned"]
+X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.25, random_state=42, stratify=y)
+
+def add_features(frame: pd.DataFrame) -> pd.DataFrame:
+    """Stateless feature engineering (row by row) — safe to run inside the pipeline."""
+    out = frame.copy()
+    months = out["tenure_months"].clip(lower=1)
+    out["tickets_per_year"] = out["support_tickets"] / months * 12
+    out["is_disengaged"] = (out["last_login_days"] > 30).astype(int)
+    out["satisfaction_missing"] = out["satisfaction"].isna().astype(int)
+    return out
+
+numeric = ["age", "tenure_months", "monthly_charges", "satisfaction", "is_disengaged", "satisfaction_missing"]
+skewed = ["total_charges", "support_tickets", "last_login_days", "tickets_per_year"]
+nominal = ["gender", "city", "payment_method"]
+ordinal = ["plan", "contract"]
+
+preprocess = ColumnTransformer([
+    ("num", Pipeline([("impute", SimpleImputer(strategy="median")), ("scale", StandardScaler())]), numeric),
+    ("skew", Pipeline([("impute", SimpleImputer(strategy="median")),
+                       ("log", FunctionTransformer(np.log1p, feature_names_out="one-to-one")),
+                       ("scale", StandardScaler())]), skewed),
+    ("nom", Pipeline([("impute", SimpleImputer(strategy="most_frequent")),
+                      ("onehot", OneHotEncoder(handle_unknown="ignore"))]), nominal),
+    ("ord", OrdinalEncoder(categories=[["Basic", "Standard", "Premium"], ["Monthly", "Quarterly", "Yearly"]],
+                           handle_unknown="use_encoded_value", unknown_value=-1), ordinal),
+])
+
+churn_model = Pipeline([
+    ("features", FunctionTransformer(add_features)),
+    ("preprocess", preprocess),
+    ("model", LogisticRegression(max_iter=2000)),
+])
+
+for name, step in churn_model.steps:                           # a compact summary of the pipeline
+    print(f"{name:10s} -> {type(step).__name__}")
+for name, transformer, cols in preprocess.transformers:
+    inner = [s for s, _ in transformer.steps] if hasattr(transformer, "steps") else [type(transformer).__name__]
+    print(f"   {name:4s} {' -> '.join(inner):32s} on {cols}")
+```
+{/* output:start */}
+```output
+features   -> FunctionTransformer
+preprocess -> ColumnTransformer
+model      -> LogisticRegression
+   num  impute -> scale                  on ['age', 'tenure_months', 'monthly_charges', 'satisfaction', 'is_disengaged', 'satisfaction_missing']
+   skew impute -> log -> scale           on ['total_charges', 'support_tickets', 'last_login_days', 'tickets_per_year']
+   nom  impute -> onehot                 on ['gender', 'city', 'payment_method']
+   ord  OrdinalEncoder                   on ['plan', 'contract']
+```
+{/* output:end */}
+
+```python title="cross_validate.py" run
+from sklearn.model_selection import StratifiedKFold, cross_validate
+
+cv = StratifiedKFold(n_splits=5, shuffle=True, random_state=0)
+scores = cross_validate(churn_model, X_train, y_train, cv=cv,
+                        scoring=["roc_auc", "average_precision", "f1"], n_jobs=-1)
+for metric in ("roc_auc", "average_precision", "f1"):
+    s = scores[f"test_{metric}"]
+    print(f"{metric:18s} {s.mean():.3f} ± {s.std():.3f}")
+```
+{/* output:start */}
+```output
+roc_auc            0.841 ± 0.031
+average_precision  0.653 ± 0.060
+f1                 0.541 ± 0.060
+```
+{/* output:end */}
+
+Every fold re-fits the imputers, scalers and encoders on that fold's training part only — leakage-free by construction.
+
+### Peek inside: the transformed feature matrix
+
+```python title="inspect.py" run rows=5
+churn_model.fit(X_train, y_train)
+feature_names = churn_model.named_steps["preprocess"].get_feature_names_out()
+print(f"{len(feature_names)} model features:", list(feature_names)[:8], "…")
+
+transformed = churn_model[:-1].transform(X_test)                 # all steps except the model
+pd.DataFrame(transformed, columns=feature_names, index=X_test.index).round(2).iloc[:, :9].head()
+```
+{/* output:start */}
+```output
+26 model features: ['num__age', 'num__tenure_months', 'num__monthly_charges', 'num__satisfaction', 'num__is_disengaged', 'num__satisfaction_missing', 'skew__total_charges', 'skew__support_tickets'] …
+```
+<DataFrame data={{"kind": "DataFrame", "columns": ["num__age", "num__tenure_months", "num__monthly_charges", "num__satisfaction", "num__is_disengaged", "num__satisfaction_missing", "skew__total_charges", "skew__support_tickets", "skew__last_login_days"], "index": ["5", "465", "1711", "1638", "1490"], "indexName": "", "rows": [["-0.11", "0.88", "-0.58", "0.59", "-0.32", "-0.40", "0.45", "-1.32", "0.29"], ["0.39", "-1.67", "1.70", "0.59", "-0.32", "-0.40", "-7.07", "-0.07", "-0.02"], ["0.89", "-1.14", "-1.10", "0.59", "-0.32", "-0.40", "-1.01", "-0.07", "0.10"], ["1.59", "-1.01", "1.89", "-1.28", "-0.32", "-0.40", "0.15", "0.67", "-1.36"], ["-0.40", "0.13", "0.23", "-0.34", "-0.32", "2.51", "0.49", "-1.32", "1.01"]], "shape": [5, 9], "truncated": false}} />
+{/* output:end */}
+
+## 🎛️ Tune the whole pipeline
+
+Hyper-parameters of any step are addressed as `step__substep__param`:
+
+```python title="grid_search.py" run
+from sklearn.model_selection import GridSearchCV
+
+param_grid = {
+    "preprocess__num__impute__strategy": ["mean", "median"],
+    "model__C": [0.01, 0.1, 1, 10],
+    "model__class_weight": [None, "balanced"],
+}
+search = GridSearchCV(churn_model, param_grid, cv=cv, scoring="roc_auc", n_jobs=-1)
+search.fit(X_train, y_train)
+
+print("best params :", search.best_params_)
+print(f"best CV AUC : {search.best_score_:.3f}")
+print(f"test AUC    : {roc_auc_score(y_test, search.predict_proba(X_test)[:, 1]):.3f}   <- touched once, at the very end")
+```
+{/* output:start */}
+```output
+best params : {'model__C': 0.1, 'model__class_weight': 'balanced', 'preprocess__num__impute__strategy': 'mean'}
+best CV AUC : 0.841
+test AUC    : 0.856   <- touched once, at the very end
+```
+{/* output:end */}
+
+:::tip[The test set is touched once]
+Use cross-validation on the **training** set for every decision — preprocessing choices, features, hyper-parameters, thresholds. Evaluate on the **test** set once, at the end. Peeking at the test set to make choices is leakage in slow motion. (Chapter 5.8 covers CV strategies in depth.)
+:::
+
+## 💾 Save, load and serve on raw data
+
+Because the pipeline contains every step, you ship **one object** — and production code can pass in raw rows exactly as they come from the database:
+
+```python title="persist.py" run
+import joblib
+
+best = search.best_estimator_
+joblib.dump(best, "churn_pipeline.joblib")
+loaded = joblib.load("churn_pipeline.joblib")
+
+new_customers = pd.DataFrame([
+    {"age": 29, "gender": "Female", "city": "Chennai", "plan": "Premium", "contract": "Monthly",
+     "tenure_months": 3, "monthly_charges": 1290, "total_charges": 3870, "support_tickets": 4,
+     "last_login_days": 41, "payment_method": "Wallet", "satisfaction": None},
+    {"age": 47, "gender": "Male", "city": "Coimbatore", "plan": "Basic", "contract": "Yearly",   # unseen city
+     "tenure_months": 52, "monthly_charges": 399, "total_charges": 20500, "support_tickets": 0,
+     "last_login_days": 2, "payment_method": "UPI", "satisfaction": 5},
+])
+new_customers["churn_probability"] = loaded.predict_proba(new_customers)[:, 1].round(3)
+new_customers[["city", "plan", "contract", "tenure_months", "support_tickets", "last_login_days", "churn_probability"]]
+```
+{/* output:start */}
+<DataFrame data={{"kind": "DataFrame", "columns": ["city", "plan", "contract", "tenure_months", "support_tickets", "last_login_days", "churn_probability"], "index": ["0", "1"], "indexName": "", "rows": [["Chennai", "Premium", "Monthly", "3", "4", "41", "0.978"], ["Coimbatore", "Basic", "Yearly", "52", "0", "2", "0.012"]], "shape": [2, 7], "truncated": false}} />
+{/* output:end */}
+
+:::warning[Pickles are code — and they reference your functions]
+- `joblib`/`pickle` files can execute code when loaded — only load files you trust, and load them with the **same library versions** used for saving (pin versions in `requirements.txt`). For cross-platform serving, consider exporting to **ONNX** (12.x).
+- The file stores a **reference** to `add_features`, not its code. The program that loads the model must be able to import that function — so in real projects, put custom transformers in a module (e.g. `features.py`) that ships with the model, instead of defining them in a notebook.
+:::
+
+## ✅ Leakage checklist
+
+<CardGrid
+  min={230}
+  cards={[
+    {icon: '🧹', title: 'Before splitting', text: 'Deduplicate; fix obvious data errors with fixed rules (not learned statistics).', color: '#0ea5e9'},
+    {icon: '✂️', title: 'Split correctly', text: 'Stratify for imbalance; split by time for temporal data; by entity (GroupKFold) for repeated customers/patients.', color: '#2563eb'},
+    {icon: '🔗', title: 'Fit inside a pipeline', text: 'Imputation, scaling, encoding, target encoding, feature selection, PCA and resampling all live in the pipeline.', color: '#7c3aed'},
+    {icon: '⏱️', title: 'Respect the timeline', text: 'Every feature must be known at prediction time; compute features as of a snapshot date.', color: '#ea580c'},
+    {icon: '🔒', title: 'Lock the test set', text: 'All tuning on CV; one final evaluation on the test set.', color: '#dc2626'},
+    {icon: '🕵️', title: 'Be suspicious', text: 'Investigate near-perfect features and scores that beat expectations.', color: '#16a34a'},
+  ]}
+/>
+
+:::fromnotes[Resampling after the split (notes p. 6)]
+Your SMOTE notes describe generating synthetic samples for the minority class; module 4.6 showed that applying it **before** splitting inflated F1 from 0.11 to 0.77 on the fraud data. In a pipeline, use `imblearn.pipeline.Pipeline` so the sampler runs only on each training fold — the same principle as every other step on this page.
+:::
+
+:::lab
+1. Swap `LogisticRegression` for `RandomForestClassifier(n_estimators=300)` in `churn_model` (keep everything else). Which preprocessing steps could you now remove — and does the CV score change?
+2. Add `"preprocess__skew__log": ["passthrough", FunctionTransformer(np.log1p, feature_names_out="one-to-one")]` to the grid to test whether the log transform helps.
+3. Pretend `signup_date` defines time: train on customers who signed up before 2024 and test on later ones. How does the AUC compare with the random split?
+:::
+
+## ✅ Recap
+
+:::recap
+- **Leakage** = using information unavailable at prediction time: target, train–test contamination, temporal, group, duplicates.
+- Any **learned** preprocessing (imputers, scalers, encoders, selectors, PCA, SMOTE) must be fitted on training folds only — put it **in the pipeline**.
+- `ColumnTransformer` routes columns to the right preprocessing; `FunctionTransformer` wraps stateless feature engineering.
+- Tune with `GridSearchCV` using `step__param` names; touch the **test set once**.
+- Save the entire pipeline with **joblib** and serve it on **raw** input; handle unseen categories with `handle_unknown`.
+:::
+
+<Quiz
+  questions={[
+    {q: 'Fitting a StandardScaler on the full dataset before cross-validation is an example of…', options: ['Target leakage', 'Train–test contamination', 'Group leakage', 'No leakage'], answer: 1, explain: 'The scaler learned means/stds that include validation rows.'},
+    {q: 'A churn feature "cancellation_reason" gives AUC 0.99. What should you suspect?', options: ['A great model', 'Target leakage — the reason is only known after the customer churns', 'Underfitting', 'Class imbalance'], answer: 1, explain: 'It is a consequence of churning and unavailable when you need to predict.'},
+    {q: 'How do you set the C parameter of a step named "model" in GridSearchCV?', options: ['C', 'model.C', 'model__C', 'model-C'], answer: 2, explain: 'Pipeline parameters use double underscores: step__param.'},
+    {q: 'Data has several rows per patient. Which CV splitter prevents leakage?', options: ['KFold', 'StratifiedKFold', 'GroupKFold', 'TimeSeriesSplit'], answer: 2, explain: 'GroupKFold keeps all rows of a patient in the same fold.'},
+    {q: 'What should be saved for production?', options: ['Only the model coefficients', 'The whole fitted pipeline', 'The training CSV', 'The test predictions'], answer: 1, explain: 'The pipeline contains the learned preprocessing, so raw inputs are transformed exactly as in training.'},
+  ]}
+/>

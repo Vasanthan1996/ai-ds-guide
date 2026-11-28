@@ -1,0 +1,270 @@
+---
+title: "Optimizers & Learning Rate"
+sidebar_label: "6.3 · Optimizers & Learning Rate"
+hide_title: true
+part: 6
+module: "6.3"
+level: Advanced
+time: "100 min"
+sources: [notes, pg, extra]
+description: "How networks move downhill: batch, stochastic and mini-batch gradient descent; momentum, Adagrad, RMSprop, Adam and AdamW implemented from scratch on a loss surface; the learning rate as the most important hyper-parameter; optimiser comparison on Fashion-MNIST; and learning-rate schedules with warm-up and cosine decay."
+goals:
+  - 'Compare **batch, stochastic and mini-batch** gradient descent'
+  - 'Explain **momentum, Adagrad, RMSprop, Adam and AdamW** — and implement them'
+  - 'Diagnose **learning rates** that are too small or too large'
+  - 'Compare optimisers on a real network'
+  - 'Use **learning-rate schedules**: step, exponential, cosine, warm-up'
+---
+
+## ⛰️ The optimisation problem
+
+Training searches for weights that minimise the loss. The basic update (notes p. 57):
+
+$$w_{new} = w_{old} - \eta \cdot \frac{\partial L}{\partial w_{old}}$$
+
+where $\eta$ is the **learning rate** — the step size. Real loss surfaces have **ravines**, **plateaus** and **saddle points**, so the way we step matters.
+
+:::fromnotes[Optimisers and the learning rate (notes pp. 57–58)]
+Your update rule and the learning-rate intuition are right: the learning rate is the **step value**; too high (0.9) and you **skip the minimum**, too low (0.001) and **training takes a long time**; optimisers "help to reduce the error". Your list — **GD** (accurate but slow), **SGD** (fast, random samples), **Adagrad**, **RMSprop**, **Adam** — is the standard progression. Corrections:
+
+- **Adam = Momentum + RMSprop** (not Adagrad + RMSprop): it keeps a moving average of the gradients (momentum) *and* of their squares (RMSprop-style scaling), plus bias correction.
+- **Adagrad's** weakness isn't overshooting: it divides by the **sum of all past squared gradients**, so its effective learning rate keeps **shrinking** until learning stalls. RMSprop fixes this with a **moving average** instead of a sum.
+- The **global minimum** is the lowest achievable loss — usually **not 0** for real, noisy data (p. 57).
+:::
+
+## 📦 Batch, stochastic and mini-batch
+
+| Variant | Gradient computed on | Pros | Cons |
+|---|---|---|---|
+| **Batch GD** | all *n* examples per step | exact gradient, smooth | one step per epoch; memory-hungry |
+| **Stochastic GD** | **1** example per step | many cheap steps; noise can escape shallow minima | very noisy; poor hardware use |
+| **Mini-batch GD** | **32–512** examples per step | the best of both; GPU-friendly | batch size is another hyper-parameter |
+
+In deep learning "SGD" almost always means **mini-batch** SGD; `batch_size=32` (Keras default) or 64–256 are typical. Your notes' `batch_size=64` (p. 55) is a sensible choice.
+
+## 🏃 The optimiser family, from scratch
+
+| Optimiser | Idea | Update (per weight) |
+|---|---|---|
+| **SGD** | step against the gradient | $w \mathrel{-}= \eta g$ |
+| **Momentum** | keep a running velocity → roll through ravines, damp zig-zags | $v = \beta v + g$; $\;w \mathrel{-}= \eta v$ |
+| **Adagrad** | per-weight step size shrinks with the **sum** of past squared gradients | $s \mathrel{+}= g^2$; $\;w \mathrel{-}= \eta g / (\sqrt{s} + \epsilon)$ |
+| **RMSprop** | like Adagrad but with a **moving average** of squared gradients | $s = \rho s + (1-\rho) g^2$; $\;w \mathrel{-}= \eta g / (\sqrt{s} + \epsilon)$ |
+| **Adam** | momentum **+** RMSprop scaling **+** bias correction | $m = \beta_1 m + (1-\beta_1) g$; $\;s = \beta_2 s + (1-\beta_2) g^2$; $\;w \mathrel{-}= \eta \hat{m} / (\sqrt{\hat{s}} + \epsilon)$ |
+| **AdamW** | Adam with **decoupled weight decay** (better regularisation) | Adam step $-\ \eta \lambda w$ |
+
+```python title="optimizers_scratch.py" run caption="Five optimisers on an elongated valley (the minimum is the star)"
+import numpy as np
+import matplotlib.pyplot as plt
+
+def loss(p):                      # a long, narrow valley: steep in y, shallow in x
+    x, y = p
+    return 0.05 * x ** 2 + 2.0 * y ** 2
+
+def grad(p):
+    x, y = p
+    return np.array([0.1 * x, 4.0 * y])
+
+def run(method, lr, steps=60, start=(-9.0, 2.5)):
+    p = np.array(start); v = np.zeros(2); s = np.zeros(2); m = np.zeros(2); path = [p.copy()]
+    for t in range(1, steps + 1):
+        g = grad(p)
+        if method == "SGD":
+            p = p - lr * g
+        elif method == "Momentum":
+            v = 0.9 * v + g; p = p - lr * v
+        elif method == "Adagrad":
+            s = s + g ** 2; p = p - lr * g / (np.sqrt(s) + 1e-8)
+        elif method == "RMSprop":
+            s = 0.9 * s + 0.1 * g ** 2; p = p - lr * g / (np.sqrt(s) + 1e-8)
+        elif method == "Adam":
+            m = 0.9 * m + 0.1 * g; s = 0.999 * s + 0.001 * g ** 2
+            m_hat, s_hat = m / (1 - 0.9 ** t), s / (1 - 0.999 ** t)
+            p = p - lr * m_hat / (np.sqrt(s_hat) + 1e-8)
+        path.append(p.copy())
+    return np.array(path)
+
+settings = {"SGD": 0.4, "Momentum": 0.04, "Adagrad": 0.5, "RMSprop": 0.3, "Adam": 0.2}
+colors = {"SGD": "#64748b", "Momentum": "#2563eb", "Adagrad": "#f59e0b", "RMSprop": "#16a34a", "Adam": "#db2777"}
+xx, yy = np.meshgrid(np.linspace(-10, 3, 300), np.linspace(-3, 3, 300))
+fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(15, 4.6), gridspec_kw={"width_ratios": [1.6, 1]})
+ax1.contour(xx, yy, loss((xx, yy)), levels=np.logspace(-2, 1.6, 15), cmap="Greys", linewidths=0.7)
+for name, lr in settings.items():
+    path = run(name, lr)
+    ax1.plot(path[:, 0], path[:, 1], "o-", ms=2.5, lw=1.4, color=colors[name], label=f"{name} (lr={lr})")
+    ax2.plot([loss(p) for p in path], color=colors[name], lw=2, label=name)
+    print(f"{name:9s} loss after 60 steps: {loss(path[-1]):.5f}")
+ax1.scatter(0, 0, marker="*", s=250, color="gold", edgecolors="k", zorder=5)
+ax1.set(title="Paths on the loss surface", xlabel="w₁", ylabel="w₂")
+ax1.legend(fontsize=8, loc="upper right")
+ax2.set(yscale="log", title="Loss vs step", xlabel="step")
+plt.tight_layout()
+plt.show()
+```
+{/* output:start */}
+```output
+SGD       loss after 60 steps: 0.03020
+Momentum  loss after 60 steps: 0.01939
+Adagrad   loss after 60 steps: 0.52311
+RMSprop   loss after 60 steps: 0.00000
+Adam      loss after 60 steps: 0.01080
+```
+<Figure src="/img/generated/06-deep-learning-03-optimizers/fig-01.png" caption="Five optimisers on an elongated valley (the minimum is the star)" />
+{/* output:end */}
+
+Plain SGD needs a small step to avoid bouncing between the steep walls, so after a few zig-zags it crawls along the shallow floor. **Momentum** builds up speed along the floor but swings back and forth across the valley. **RMSprop** rescales each direction separately — big steps where the slope is gentle, small steps where it's steep — and races to the minimum. **Adam** combines both ideas: a smooth, curved path that overshoots a little before settling (on real networks this combination is usually the most robust). **Adagrad** starts in the right direction, but its steps keep shrinking, so after 60 steps it is still far from the minimum.
+
+## 🎚️ The learning rate: the most important hyper-parameter
+
+```python title="learning_rate.py" run caption="The same parabola with three learning rates"
+f = lambda w: w ** 2
+df = lambda w: 2 * w
+fig, axes = plt.subplots(1, 3, figsize=(15, 3.6), sharey=True)
+ws = np.linspace(-3.2, 3.2, 200)
+for ax, lr, verdict in zip(axes, [0.05, 0.9, 1.05], ["too small: slow", "large: oscillates but converges", "too large: diverges"]):
+    w, path = -3.0, [-3.0]
+    for _ in range(12):
+        w = w - lr * df(w)
+        path.append(w)
+    path = np.clip(path, -3.2, 3.2)
+    ax.plot(ws, f(ws), color="#94a3b8")
+    ax.plot(path, f(np.array(path)), "o-", color="#db2777", ms=4)
+    ax.set(title=f"lr = {lr}: {verdict}", ylim=(-0.3, 10.5), xlabel="w")
+    print(f"lr = {lr:<5} after 12 steps w = {w: .4g}")
+plt.tight_layout()
+plt.show()
+```
+{/* output:start */}
+```output
+lr = 0.05  after 12 steps w = -0.8473
+lr = 0.9   after 12 steps w = -0.2062
+lr = 1.05  after 12 steps w = -9.415
+```
+<Figure src="/img/generated/06-deep-learning-03-optimizers/fig-02.png" caption="The same parabola with three learning rates" />
+{/* output:end */}
+
+:::tip[Practical defaults]
+- **Adam / AdamW** with `learning_rate=1e-3` is the safe default for most networks; fine-tuning pretrained models uses much smaller rates (1e-5 – 1e-4).
+- **SGD + momentum (0.9)** with a schedule often generalises slightly better for CNNs — but needs more tuning.
+- If the loss explodes or becomes `NaN`, lower the learning rate first; if it barely moves, raise it.
+:::
+
+## 🧪 Optimisers on a real network
+
+We train the same small network on **Fashion-MNIST** (28 × 28 clothing images, 10 classes) with five optimisers. (The Keras code is explained step by step in 6.4.)
+
+```python title="compare_optimizers.py" run caption="Validation accuracy per epoch for five optimisers"
+import keras
+from keras import layers
+
+(x_train, y_train), _ = keras.datasets.fashion_mnist.load_data()
+x_train = x_train.reshape(-1, 784).astype("float32") / 255.0
+x_tr, y_tr, x_val, y_val = x_train[:20000], y_train[:20000], x_train[50000:], y_train[50000:]
+
+def make_model():
+    keras.utils.set_random_seed(0)
+    return keras.Sequential([keras.Input(shape=(784,)), layers.Dense(128, activation="relu"),
+                             layers.Dense(10, activation="softmax")])
+
+optimizers = {
+    "SGD (lr 0.01)": keras.optimizers.SGD(0.01),
+    "SGD + momentum": keras.optimizers.SGD(0.01, momentum=0.9),
+    "RMSprop": keras.optimizers.RMSprop(1e-3),
+    "Adam": keras.optimizers.Adam(1e-3),
+    "AdamW": keras.optimizers.AdamW(1e-3, weight_decay=1e-4),
+}
+fig, ax = plt.subplots(figsize=(8.5, 4))
+for name, opt in optimizers.items():
+    model = make_model()
+    model.compile(optimizer=opt, loss="sparse_categorical_crossentropy", metrics=["accuracy"])
+    hist = model.fit(x_tr, y_tr, validation_data=(x_val, y_val), epochs=6, batch_size=64, verbose=0)
+    acc = hist.history["val_accuracy"]
+    ax.plot(range(1, 7), acc, "o-", label=name)
+    print(f"{name:16s} val accuracy by epoch: {np.round(acc, 3)}")
+ax.set(xlabel="epoch", ylabel="validation accuracy", title="Same network, different optimisers")
+ax.legend()
+plt.tight_layout()
+plt.show()
+```
+{/* output:start */}
+```output
+SGD (lr 0.01)    val accuracy by epoch: [0.725 0.767 0.79  0.802 0.808 0.812]
+SGD + momentum   val accuracy by epoch: [0.817 0.833 0.836 0.837 0.84  0.844]
+RMSprop          val accuracy by epoch: [0.82  0.839 0.848 0.854 0.858 0.864]
+Adam             val accuracy by epoch: [0.83  0.844 0.847 0.847 0.851 0.855]
+AdamW            val accuracy by epoch: [0.83  0.844 0.849 0.85  0.853 0.857]
+```
+<Figure src="/img/generated/06-deep-learning-03-optimizers/fig-03.png" caption="Validation accuracy per epoch for five optimisers" />
+{/* output:end */}
+
+## 📅 Learning-rate schedules
+
+A large learning rate early on makes fast progress; a smaller one later lets the model settle into a good minimum. **Schedules** change the rate during training:
+
+```python title="schedules.py" run caption="Common learning-rate schedules over 100 epochs"
+epochs = np.arange(100)
+base = 1e-3
+schedules = {
+    "constant": np.full(100, base),
+    "step decay (×0.5 every 30)": base * 0.5 ** (epochs // 30),
+    "exponential (×0.96 / epoch)": base * 0.96 ** epochs,
+    "cosine decay": base * 0.5 * (1 + np.cos(np.pi * epochs / 100)),
+    "warm-up 10 + cosine": np.where(epochs < 10, base * (epochs + 1) / 10,
+                                    base * 0.5 * (1 + np.cos(np.pi * (epochs - 10) / 90))),
+}
+fig, ax = plt.subplots(figsize=(9, 3.8))
+for name, lr_values in schedules.items():
+    ax.plot(epochs, lr_values, lw=2, label=name)
+ax.set(xlabel="epoch", ylabel="learning rate")
+ax.legend(fontsize=8)
+plt.tight_layout()
+plt.show()
+
+# In Keras, a schedule object can replace the fixed learning rate:
+cosine = keras.optimizers.schedules.CosineDecay(initial_learning_rate=1e-3, decay_steps=10_000, warmup_target=None)
+print("Keras CosineDecay lr at steps 0 / 5,000 / 10,000:",
+      [round(float(cosine(s)), 6) for s in (0, 5000, 10000)])
+```
+{/* output:start */}
+```output
+Keras CosineDecay lr at steps 0 / 5,000 / 10,000: [0.001, 0.0005, 0.0]
+```
+<Figure src="/img/generated/06-deep-learning-03-optimizers/fig-04.png" caption="Common learning-rate schedules over 100 epochs" />
+{/* output:end */}
+
+| Schedule | Typical use |
+|---|---|
+| Step decay | classic CNN training (ResNet: ÷10 at fixed epochs) |
+| Exponential | simple smooth decay |
+| **Cosine** (with **warm-up**) | Transformers, modern vision models, LLM fine-tuning |
+| **ReduceLROnPlateau** | lower the rate when validation loss stops improving (callback, 6.6) |
+| **One-cycle** | fast training: ramp up then down within one run |
+
+:::warning[Warm-up for big models]
+Adam's early steps can be erratic because its moving averages haven't stabilised. Large models (Transformers, LLM fine-tuning) therefore **warm up** — increase the learning rate linearly over the first few hundred or thousand steps — before decaying it.
+:::
+
+:::lab
+1. In `optimizers_scratch.py`, give SGD a learning rate of 0.55. What happens in the steep direction?
+2. Re-run `compare_optimizers.py` with SGD at `lr=0.1`. Does plain SGD catch up?
+3. Implement **Nesterov** momentum in the scratch code (look ahead before computing the gradient) and compare it with standard momentum.
+:::
+
+## ✅ Recap
+
+:::recap
+- Update: $w \leftarrow w - \eta\,\nabla L$; **mini-batch** SGD (32–512 examples per step) is the deep-learning standard.
+- **Momentum** accelerates along consistent directions; **Adagrad** adapts per weight but its rate decays to zero; **RMSprop** uses a moving average; **Adam = momentum + RMSprop + bias correction**; **AdamW** decouples weight decay.
+- The **learning rate** matters most: too small = slow, too large = oscillation/divergence; Adam 1e-3 is a solid default.
+- **Schedules** (step, exponential, cosine, warm-up, ReduceLROnPlateau, one-cycle) lower the rate as training progresses.
+:::
+
+<Quiz
+  questions={[
+    {q: 'Adam combines…', options: ['Adagrad and RMSprop', 'Momentum and RMSprop-style adaptive scaling (with bias correction)', 'SGD and dropout', 'Batch and stochastic GD'], answer: 1, explain: 'It keeps moving averages of gradients (momentum) and squared gradients (RMSprop).'},
+    {q: 'Why does Adagrad eventually stop learning?', options: ['Its momentum explodes', 'The accumulated sum of squared gradients keeps growing, shrinking the step size towards zero', 'It ignores gradients', 'It uses a fixed step'], answer: 1, explain: 'RMSprop fixes this with an exponential moving average.'},
+    {q: 'The loss jumps around and then becomes NaN. First thing to try?', options: ['Increase the learning rate', 'Lower the learning rate', 'Add more layers', 'Remove the validation set'], answer: 1, explain: 'Divergence is the classic symptom of a too-large learning rate.'},
+    {q: 'In deep learning, "SGD" in practice usually means…', options: ['One example per update', 'Mini-batch gradient descent', 'Full-batch gradient descent', 'Second-order optimisation'], answer: 1, explain: 'Frameworks update on mini-batches (e.g. 32–256 samples).'},
+    {q: 'Learning-rate warm-up means…', options: ['Starting with a high rate then cutting it', 'Increasing the rate gradually over the first steps', 'Training on warm data', 'Doubling the batch size'], answer: 1, explain: 'It stabilises the early, noisy phase of Adam-style training.'},
+  ]}
+/>

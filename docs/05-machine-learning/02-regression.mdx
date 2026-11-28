@@ -1,0 +1,289 @@
+---
+title: "Linear Regression & Gradient Descent"
+sidebar_label: "5.2 · Linear Regression"
+hide_title: true
+part: 5
+module: "5.2"
+level: Intermediate
+time: "120 min"
+sources: [notes, pg, extra]
+description: "Simple and multiple linear regression on Chennai house prices: ordinary least squares, interpreting coefficients, statistical inference with statsmodels, checking the assumptions with residual plots, fixing them with a log-transformed target, polynomial terms, and training the same model with stochastic gradient descent."
+goals:
+  - 'Fit **simple and multiple linear regression** and interpret the coefficients'
+  - 'Explain **ordinary least squares** (minimising the sum of squared residuals)'
+  - 'Read a **statsmodels** summary: standard errors, p-values, confidence intervals'
+  - 'Check the **assumptions** with residual plots and fix them with a **log target**'
+  - 'Add **polynomial / interaction** terms and train with **SGDRegressor**'
+---
+
+## 📈 The model
+
+**Simple linear regression** fits a straight line through the data:
+
+$$\hat{y} = \beta_0 + \beta_1 x$$
+
+$\beta_0$ is the **intercept** (prediction when $x = 0$) and $\beta_1$ the **slope** (change in $\hat{y}$ per one-unit increase in $x$). **Multiple linear regression** uses many features:
+
+$$\hat{y} = \beta_0 + \beta_1 x_1 + \beta_2 x_2 + \dots + \beta_p x_p$$
+
+**Ordinary least squares (OLS)** picks the coefficients that minimise the **residual sum of squares**:
+
+$$\text{RSS} = \sum_{i=1}^{n} (y_i - \hat{y}_i)^2 = \sum_{i=1}^{n} e_i^2$$
+
+:::fromnotes[Linear regression and OLS (notes pp. 10–12)]
+Your notes cover the essentials correctly: $y = mx + c$ with slope and intercept (salary vs age), residuals $E_1 \dots E_n$ as vertical distances to the line, the optimal line as the one with least error, $\text{RSS} = R_1^2 + R_2^2 + \dots + R_n^2$, and the multiple-regression equation $y = \beta_0 + \beta_1x_1 + \dots + \beta_nx_n$.
+
+On *why we square* (p. 12): removing negative signs is one reason, but $|e|$ would do that too. Squaring is preferred because it (1) **penalises large errors more** than small ones, (2) gives a **smooth, differentiable** loss with a closed-form solution (3.4), and (3) corresponds to assuming normally distributed errors. Absolute error (MAE) is the robust alternative (5.3).
+:::
+
+## 1️⃣ Simple linear regression
+
+```python title="simple_lr.py" run caption="Price vs area with the least-squares line"
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+from sklearn.linear_model import LinearRegression
+from sklearn.model_selection import train_test_split
+
+houses = pd.read_csv("data/house_prices.csv").query("area_sqft >= 300").dropna().reset_index(drop=True)
+train, test = train_test_split(houses, test_size=0.25, random_state=0)
+
+simple = LinearRegression().fit(train[["area_sqft"]], train["price_lakh"])
+print(f"price = {simple.intercept_:.2f} + {simple.coef_[0]:.4f} × area_sqft")
+print(f"→ each extra 100 sq ft adds ≈ ₹{simple.coef_[0] * 100:.1f} lakh")
+print(f"R² train {simple.score(train[['area_sqft']], train['price_lakh']):.3f} | test {simple.score(test[['area_sqft']], test['price_lakh']):.3f}")
+
+fig, ax = plt.subplots(figsize=(8, 4))
+ax.scatter(train["area_sqft"], train["price_lakh"], s=8, alpha=0.5, color="#64748b")
+xs = np.linspace(300, houses["area_sqft"].max(), 100).reshape(-1, 1)
+ax.plot(xs, simple.predict(pd.DataFrame(xs, columns=["area_sqft"])), color="#dc2626", lw=2.5)
+ax.set(xlabel="area (sq ft)", ylabel="price (₹ lakh)", title="One feature explains part of the price")
+plt.tight_layout()
+plt.show()
+```
+{/* output:start */}
+```output
+price = -72.42 + 0.1554 × area_sqft
+→ each extra 100 sq ft adds ≈ ₹15.5 lakh
+R² train 0.674 | test 0.188
+```
+<Figure src="/img/generated/05-machine-learning-02-regression/fig-01.png" caption="Price vs area with the least-squares line" />
+{/* output:end */}
+
+Notice the gap between train R² (0.67) and test R² (0.19): the handful of luxury homes (4.3) sit in the training set and drag the line upwards, so ordinary flats in the test set are badly over-priced. One feature and a few extreme points make a fragile model.
+
+## 2️⃣ Multiple linear regression
+
+Price clearly depends on **where** the flat is, not just its size. Let's add every feature through a preprocessing pipeline (Part 4):
+
+```python title="multiple_lr.py" run rows=20
+from sklearn.compose import ColumnTransformer
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import OneHotEncoder
+
+numeric = ["area_sqft", "bedrooms", "bathrooms", "age_years", "floor", "total_floors", "metro_distance_km"]
+categorical = ["locality", "parking", "furnishing"]
+prep = ColumnTransformer([("num", "passthrough", numeric),
+                          ("cat", OneHotEncoder(drop="first"), categorical)])
+multi = Pipeline([("prep", prep), ("lr", LinearRegression())]).fit(train, train["price_lakh"])
+
+print(f"R² train {multi.score(train, train['price_lakh']):.3f} | test {multi.score(test, test['price_lakh']):.3f}\n")
+coefs = pd.Series(multi.named_steps["lr"].coef_, index=multi.named_steps["prep"].get_feature_names_out())
+coefs.round(3).sort_values()
+```
+{/* output:start */}
+```output
+R² train 0.873 | test 0.681
+```
+<DataFrame data={{"kind": "Series", "columns": [""], "index": ["cat__locality_Tambaram", "cat__locality_Porur", "cat__locality_OMR", "cat__locality_Sholinganallur", "cat__locality_Velachery", "num__bedrooms", "cat__furnishing_Unfurnished", "cat__furnishing_Semi-furnished", "cat__locality_Anna Nagar", "num__metro_distance_km", "num__age_years", "num__area_sqft", "num__total_floors", "num__floor", "num__bathrooms", "cat__parking_Yes", "cat__locality_T Nagar"], "indexName": "", "rows": [["-100.836"], ["-78.474"], ["-72.581"], ["-61.211"], ["-49.855"], ["-40.648"], ["-7.816"], ["-4.750"], ["-2.876"], ["-2.720"], ["-1.086"], ["0.215"], ["0.278"], ["0.414"], ["1.934"], ["5.279"], ["14.301"]], "shape": [17, 1], "truncated": false}} />
+{/* output:end */}
+
+**Interpreting a coefficient**: *holding all other features constant*, a one-unit increase in that feature changes the prediction by the coefficient. For one-hot columns the comparison is with the **dropped reference category** (here *Adyar*, *parking = No*, *Fully furnished*): `cat__locality_Tambaram ≈ −101` means a Tambaram flat is predicted about ₹100 lakh cheaper than an otherwise identical Adyar flat. Adding the other features lifts test R² from 0.19 to 0.68.
+
+:::warning[Coefficients are not importance]
+A coefficient's size depends on the feature's **units**: `area_sqft` gets a small number because one square foot is tiny. To compare features, standardise them first or use permutation importance (4.7, 5.12). And with collinear features (area, bedrooms, bathrooms) individual coefficients can be misleading — bedrooms may even come out negative.
+:::
+
+## 3️⃣ Inference with statsmodels
+
+scikit-learn focuses on prediction; **statsmodels** gives the classical statistics — standard errors, p-values and confidence intervals for each coefficient.
+
+```python title="statsmodels_ols.py" run rows=15
+import statsmodels.formula.api as smf
+
+ols = smf.ols("price_lakh ~ area_sqft + age_years + metro_distance_km + C(parking) + C(locality)", data=train).fit()
+print(f"R² = {ols.rsquared:.3f}   adjusted R² = {ols.rsquared_adj:.3f}   n = {int(ols.nobs)}\n")
+summary = pd.DataFrame({"coef": ols.params, "std err": ols.bse, "p-value": ols.pvalues,
+                        "CI 2.5%": ols.conf_int()[0], "CI 97.5%": ols.conf_int()[1]})
+summary.round(4)
+```
+{/* output:start */}
+```output
+R² = 0.812   adjusted R² = 0.809   n = 850
+```
+<DataFrame data={{"kind": "DataFrame", "columns": ["coef", "std err", "p-value", "CI 2.5%", "CI 97.5%"], "index": ["Intercept", "C(parking)[T.Yes]", "C(locality)[T.Anna Nagar]", "C(locality)[T.OMR]", "C(locality)[T.Porur]", "C(locality)[T.Sholinganallur]", "C(locality)[T.T Nagar]", "C(locality)[T.Tambaram]", "C(locality)[T.Velachery]", "area_sqft", "age_years", "metro_distance_km"], "indexName": "", "rows": [["-10.4409", "7.2883", "0.1524", "-24.7464", "3.8646"], ["5.4579", "3.5396", "0.1235", "-1.4897", "12.4054"], ["-11.2018", "6.7332", "0.0965", "-24.4177", "2.0140"], ["-73.0311", "6.1923", "0.0000", "-85.1854", "-60.8768"], ["-78.0783", "6.9618", "0.0000", "-91.7430", "-64.4137"], ["-67.0424", "6.7579", "0.0000", "-80.3067", "-53.7780"], ["8.7601", "7.3822", "0.2357", "-5.7296", "23.2499"], ["-108.3181", "6.4632", "0.0000", "-121.0040", "-95.6322"], ["-59.2507", "6.3269", "0.0000", "-71.6691", "-46.8323"], ["0.1605", "0.0029", "0.0000", "0.1549", "0.1661"], ["-0.8831", "0.2407", "0.0003", "-1.3556", "-0.4107"], ["-2.7961", "0.6909", "0.0001", "-4.1522", "-1.4400"]], "shape": [12, 5], "truncated": false}} />
+{/* output:end */}
+
+| Column | Meaning |
+|---|---|
+| **coef** | estimated effect (same as scikit-learn) |
+| **std err** | uncertainty of the estimate |
+| **p-value** | probability of a coefficient this far from 0 if the true effect were 0 (3.3) |
+| **CI** | 95% confidence interval for the true coefficient |
+| **adjusted R²** | R² penalised for the number of features (5.3) |
+
+## 4️⃣ Checking the assumptions
+
+OLS predictions and especially its **p-values and intervals** rely on assumptions about the errors:
+
+| Assumption | Meaning | How to check |
+|---|---|---|
+| **Linearity** | the relationship is linear in the coefficients | residuals vs fitted show no curve |
+| **Independence** | errors are unrelated (no time/group patterns) | study design; Durbin–Watson for time order |
+| **Homoscedasticity** | constant error spread | residuals vs fitted show no funnel |
+| **Normality of errors** | residuals ~ normal | histogram / Q-Q plot |
+| **No severe multicollinearity** | features not near-duplicates | VIF (4.7) |
+
+```python title="residuals.py" run caption="Residual diagnostics: raw price (top) vs log price (bottom)"
+from scipy import stats
+from sklearn.compose import TransformedTargetRegressor
+
+log_model = TransformedTargetRegressor(regressor=Pipeline([("prep", prep), ("lr", LinearRegression())]),
+                                       func=np.log, inverse_func=np.exp).fit(train, train["price_lakh"])
+
+fig, axes = plt.subplots(2, 2, figsize=(12, 7))
+for row, (name, model, transform) in enumerate([("raw price", multi, lambda v: v),
+                                                ("log price", log_model, np.log)]):
+    fitted = transform(model.predict(train))
+    resid = transform(train["price_lakh"]) - fitted
+    axes[row, 0].scatter(fitted, resid, s=6, alpha=0.5, color="#0369a1")
+    axes[row, 0].axhline(0, color="#dc2626")
+    axes[row, 0].set(title=f"{name}: residuals vs fitted", xlabel="fitted", ylabel="residual")
+    stats.probplot(resid, plot=axes[row, 1])
+    axes[row, 1].set_title(f"{name}: normal Q-Q plot")
+plt.tight_layout()
+plt.show()
+```
+{/* output:start */}
+<Figure src="/img/generated/05-machine-learning-02-regression/fig-02.png" caption="Residual diagnostics: raw price (top) vs log price (bottom)" />
+{/* output:end */}
+
+The raw-price model shows a **funnel** (errors grow with price — heteroscedasticity) and a curved Q-Q plot (heavy tails). That's typical for prices, incomes and other **multiplicative** quantities. Modelling **log(price)** turns multiplicative effects ("Adyar is 2× Tambaram per sq ft") into additive ones, and the residuals become much better behaved.
+
+```python title="compare_models.py" run
+from sklearn.metrics import mean_absolute_error, mean_absolute_percentage_error
+
+for name, model in [("simple (area only)", simple), ("multiple, raw price", multi), ("multiple, log price", log_model)]:
+    X_te = test[["area_sqft"]] if model is simple else test
+    pred = model.predict(X_te)
+    print(f"{name:22s} test R² {model.score(X_te, test['price_lakh']):.3f}   "
+          f"MAE {mean_absolute_error(test['price_lakh'], pred):6.2f} lakh   "
+          f"MAPE {mean_absolute_percentage_error(test['price_lakh'], pred):.1%}")
+```
+{/* output:start */}
+```output
+simple (area only)     test R² 0.188   MAE  38.45 lakh   MAPE 38.4%
+multiple, raw price    test R² 0.681   MAE  23.15 lakh   MAPE 27.2%
+multiple, log price    test R² 0.925   MAE   9.60 lakh   MAPE 9.1%
+```
+{/* output:end */}
+
+## 5️⃣ Polynomial and interaction terms
+
+Linear regression is linear in the **coefficients**, not necessarily in the features. Adding $x^2$ or $x_1 x_2$ lets it fit curves and interactions:
+
+```python title="polynomial_terms.py" run
+# log-log model with an interaction: does the effect of area depend on the metro distance?
+loglog = smf.ols("np.log(price_lakh) ~ np.log(area_sqft) * metro_distance_km + age_years + C(locality) + C(parking)",
+                 data=train).fit()
+print(f"adjusted R² (log scale) = {loglog.rsquared_adj:.3f}")
+print(loglog.params.filter(like="area").round(4).to_string())
+print(f"\nElasticity: +1% area → about {loglog.params['np.log(area_sqft)']:.2f}% higher price (near the metro)")
+```
+{/* output:start */}
+```output
+adjusted R² (log scale) = 0.951
+np.log(area_sqft)                      1.1596
+np.log(area_sqft):metro_distance_km   -0.0203
+
+Elasticity: +1% area → about 1.16% higher price (near the metro)
+```
+{/* output:end */}
+
+In a **log-log** model the coefficient is an **elasticity**: the percentage change in price for a 1% change in area. Use polynomial terms sparingly — they multiply quickly and invite overfitting (5.1); **regularisation** (5.4) keeps them in check.
+
+## 6️⃣ The same model by gradient descent
+
+`LinearRegression` solves OLS in closed form (3.4). For very large datasets or streaming data, the same model can be trained iteratively with **stochastic gradient descent**:
+
+| Variant | Gradient computed on | Pros / cons |
+|---|---|---|
+| **Batch** GD | all rows each step | stable, slow per step on big data |
+| **Stochastic** GD (SGD) | one row per step | fast, noisy; can learn online |
+| **Mini-batch** GD | 32–1024 rows per step | the standard in deep learning (Part 6) |
+
+```python title="sgd.py" run
+from sklearn.linear_model import SGDRegressor
+from sklearn.preprocessing import StandardScaler
+
+X_tr, X_te = train[numeric], test[numeric]
+ols_model = Pipeline([("scale", StandardScaler()), ("lr", LinearRegression())]).fit(X_tr, train["price_lakh"])
+sgd_model = Pipeline([("scale", StandardScaler()),                       # SGD needs scaled features
+                      ("sgd", SGDRegressor(max_iter=2000, tol=1e-6, eta0=0.01, random_state=0))]
+                     ).fit(X_tr, train["price_lakh"])
+
+comparison = pd.DataFrame({"closed-form OLS": ols_model.named_steps["lr"].coef_,
+                           "SGDRegressor": sgd_model.named_steps["sgd"].coef_}, index=numeric)
+print(f"test R² — OLS {ols_model.score(X_te, test['price_lakh']):.3f} | SGD {sgd_model.score(X_te, test['price_lakh']):.3f}"
+      f"   (epochs run: {sgd_model.named_steps['sgd'].n_iter_})")
+comparison.round(2)
+```
+{/* output:start */}
+```output
+test R² — OLS 0.161 | SGD 0.151   (epochs run: 32)
+```
+<DataFrame data={{"kind": "DataFrame", "columns": ["closed-form OLS", "SGDRegressor"], "index": ["area_sqft", "bedrooms", "bathrooms", "age_years", "floor", "total_floors", "metro_distance_km"], "indexName": "", "rows": [["114.46", "115.38"], ["-44.55", "-42.45"], ["6.60", "5.76"], ["-8.83", "-8.80"], ["1.60", "1.72"], ["0.66", "0.80"], ["-7.21", "-7.21"]], "shape": [7, 2], "truncated": false}} />
+{/* output:end */}
+
+Both solvers land on practically the same coefficients (numeric features only here, so R² is low — the point is that SGD converges to the OLS solution).
+{/* output:start */}
+```output
+test R² — OLS 0.161 | SGD 0.151   (epochs run: 32)
+```
+<DataFrame data={{"kind": "DataFrame", "columns": ["closed-form OLS", "SGDRegressor"], "index": ["area_sqft", "bedrooms", "bathrooms", "age_years", "floor", "total_floors", "metro_distance_km"], "indexName": "", "rows": [["114.46", "115.38"], ["-44.55", "-42.45"], ["6.60", "5.76"], ["-8.83", "-8.80"], ["1.60", "1.72"], ["0.66", "0.80"], ["-7.21", "-7.21"]], "shape": [7, 2], "truncated": false}} />
+{/* output:end */}
+
+:::fromnotes[Gradient descent for regression (notes p. 18)]
+Your p. 18 describes exactly this: start with some $m$ and $c$, compute the loss, and **iterate by adjusting $m$ and $c$** using $\partial \text{loss}/\partial m$ and $\partial \text{loss}/\partial c$. Module 3.4 implements it from scratch; `SGDRegressor` is the production version. (Remember: this is gradient **descent**, the optimiser — not gradient **boosting**, 5.7.)
+:::
+
+:::tip[Logistic regression is a classifier]
+Your notes rightly file logistic regression under classification (p. 10). Despite its name it predicts a **probability** through the sigmoid — covered in 5.5.
+:::
+
+:::lab
+1. Add `bedrooms` to the statsmodels formula. What happens to its coefficient and p-value, and to `area_sqft`'s standard error? (Hint: VIF, 4.7.)
+2. Remove the luxury homes (`area_sqft > 4000`) from training and re-fit the raw-price model. How do the residual plots change?
+3. Try `SGDRegressor` without the `StandardScaler`. What happens?
+:::
+
+## ✅ Recap
+
+:::recap
+- Linear regression: $\hat{y} = \beta_0 + \sum \beta_j x_j$; **OLS** minimises the sum of squared residuals.
+- Coefficient = change in prediction per unit of the feature, **holding others constant**; one-hot coefficients compare with the reference category.
+- **statsmodels** adds standard errors, p-values, confidence intervals and adjusted R².
+- Check **linearity, independence, constant variance, normal residuals, multicollinearity** with residual plots and VIF.
+- For multiplicative targets (prices, incomes) model **log(y)** — `TransformedTargetRegressor` handles the back-transform.
+- Polynomial / interaction terms add flexibility; **SGD** trains the same model iteratively (scale features first).
+:::
+
+<Quiz
+  questions={[
+    {q: 'OLS chooses coefficients that minimise…', options: ['The sum of absolute residuals', 'The sum of squared residuals', 'The number of features', 'The p-values'], answer: 1, explain: 'Ordinary least squares minimises RSS = Σ(y − ŷ)².'},
+    {q: 'A one-hot coefficient for locality_OMR is −40 (reference: Adyar). It means…', options: ['OMR flats cost 40 lakh in total', 'An OMR flat is predicted 40 lakh cheaper than an otherwise identical Adyar flat', 'OMR has 40 fewer flats', 'The model is wrong'], answer: 1, explain: 'One-hot coefficients are differences from the dropped reference category, other features held constant.'},
+    {q: 'A residuals-vs-fitted plot shows a funnel shape. This indicates…', options: ['Multicollinearity', 'Heteroscedasticity (non-constant error variance)', 'Perfect fit', 'Too few features'], answer: 1, explain: 'Error spread growing with the fitted value; a log target often fixes it.'},
+    {q: 'In log(price) ~ log(area), a coefficient of 0.95 means…', options: ['+1 sq ft → +0.95 lakh', '+1% area → about +0.95% price', '+95% price', 'Nothing'], answer: 1, explain: 'In a log-log model the coefficient is an elasticity.'},
+    {q: 'Why scale features before SGDRegressor?', options: ['SGD requires integers', 'Unscaled features make gradient steps unbalanced, so training diverges or crawls', 'To remove outliers', 'It is not needed'], answer: 1, explain: 'Gradient descent converges much better when features have similar scales (3.4, 4.5).'},
+  ]}
+/>

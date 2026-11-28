@@ -1,0 +1,361 @@
+---
+title: "PyTorch Primer"
+sidebar_label: "6.5 · PyTorch Primer"
+hide_title: true
+part: 6
+module: "6.5"
+level: Intermediate
+time: "120 min"
+sources: [pg, agentic, extra]
+description: "PyTorch from the ground up: tensors and devices, autograd, Dataset and DataLoader with torchvision, defining networks with nn.Module, writing the training and evaluation loops yourself, tracking metrics, saving state_dicts — and a side-by-side map from Keras to PyTorch."
+goals:
+  - 'Create and manipulate **tensors** and move them between **CPU and GPU**'
+  - 'Use **autograd** (`requires_grad`, `backward`, `no_grad`)'
+  - 'Load data with **Dataset / DataLoader** and **torchvision** transforms'
+  - 'Define a network as an **`nn.Module`**'
+  - 'Write the **training and evaluation loops** by hand'
+  - 'Save and load **state_dicts** and translate between **Keras and PyTorch**'
+---
+
+## 🔥 Why PyTorch?
+
+**PyTorch** (Meta, now the PyTorch Foundation) is the most widely used framework in deep-learning research and powers most open LLM work (Hugging Face Transformers, Llama, vLLM). It feels like NumPy with GPU support and automatic differentiation, and **you write the training loop yourself** — more code than Keras, but full control and easy debugging.
+
+```python title="tensors.py" run
+import numpy as np
+import torch
+
+torch.manual_seed(0)
+torch.set_num_threads(2)
+
+a = torch.tensor([[1.0, 2.0], [3.0, 4.0]])           # from Python lists
+b = torch.ones(2, 2)                                   # factory functions: zeros, ones, rand, randn, arange
+c = torch.from_numpy(np.arange(4.0).reshape(2, 2))     # shares memory with the NumPy array
+
+print("a @ b =\n", a @ b)                               # matrix multiplication
+print("a * 10 + 1 =\n", a * 10 + 1)                     # element-wise + broadcasting
+print("shape:", a.shape, "| dtype:", a.dtype, "| device:", a.device)
+print("mean over rows:", a.mean(dim=0), "| reshape:", a.reshape(4).tolist(), "| back to NumPy:", type(a.numpy()).__name__)
+
+device = "cuda" if torch.cuda.is_available() else ("mps" if torch.backends.mps.is_available() else "cpu")
+print("using device:", device)                          # tensors and models must live on the same device
+```
+{/* output:start */}
+```output
+a @ b =
+ tensor([[3., 3.],
+        [7., 7.]])
+a * 10 + 1 =
+ tensor([[11., 21.],
+        [31., 41.]])
+shape: torch.Size([2, 2]) | dtype: torch.float32 | device: cpu
+mean over rows: tensor([2., 3.]) | reshape: [1.0, 2.0, 3.0, 4.0] | back to NumPy: ndarray
+using device: cpu
+```
+{/* output:end */}
+
+| NumPy | PyTorch |
+|---|---|
+| `np.array(x)` | `torch.tensor(x)` |
+| `arr.shape`, `arr.reshape(...)` | `t.shape`, `t.reshape(...)` / `t.view(...)` |
+| `arr.astype("float32")` | `t.float()` / `t.to(torch.float32)` |
+| `axis=0` | `dim=0` |
+| — | `t.to("cuda")` — move to the GPU |
+| — | `t.requires_grad_()` — track gradients |
+
+## 🔁 Autograd
+
+Every operation on a tensor with `requires_grad=True` is recorded; `backward()` runs backpropagation (6.2) through that graph.
+
+```python title="autograd.py" run
+w = torch.tensor(2.0, requires_grad=True)
+x = torch.tensor(3.0)
+y = (w * x - 1) ** 2            # y = (wx − 1)²  → dy/dw = 2(wx − 1)·x = 2·5·3 = 30
+y.backward()
+print("dy/dw =", w.grad.item())
+
+with torch.no_grad():            # no graph is built: used for evaluation and manual weight updates
+    w -= 0.01 * w.grad
+w.grad.zero_()                   # gradients ACCUMULATE by default — reset them every step
+print("updated w =", round(w.item(), 3))
+```
+{/* output:start */}
+```output
+dy/dw = 30.0
+updated w = 1.7
+```
+{/* output:end */}
+
+:::warning[Gradients accumulate]
+PyTorch **adds** new gradients to `.grad` on every `backward()`. Forgetting `optimizer.zero_grad()` in the training loop is the most common PyTorch bug — the model trains on a running sum of all past gradients.
+:::
+
+## 📦 Datasets and DataLoaders
+
+A `Dataset` returns one `(input, label)` pair by index; a `DataLoader` batches, shuffles and (optionally) loads in parallel. **torchvision** provides common vision datasets and transforms.
+
+```python title="data.py" run caption="A batch of Fashion-MNIST images from the DataLoader"
+import os
+import matplotlib.pyplot as plt
+from torch.utils.data import DataLoader, random_split
+from torchvision import datasets, transforms
+
+root = os.path.expanduser("~/datasets")
+transform = transforms.ToTensor()                     # PIL image (0–255) → float tensor (1, 28, 28) in [0, 1]
+train_full = datasets.FashionMNIST(root, train=True, download=True, transform=transform)
+test_set = datasets.FashionMNIST(root, train=False, download=True, transform=transform)
+train_set, val_set = random_split(train_full, [50_000, 10_000], generator=torch.Generator().manual_seed(0))
+
+train_loader = DataLoader(train_set, batch_size=128, shuffle=True)
+val_loader = DataLoader(val_set, batch_size=512)
+test_loader = DataLoader(test_set, batch_size=512)
+
+images, labels = next(iter(train_loader))
+print("one batch:", images.shape, labels.shape, "| classes:", train_full.classes)
+
+fig, axes = plt.subplots(2, 8, figsize=(13, 3.6))
+for ax, img, lab in zip(axes.ravel(), images, labels):
+    ax.imshow(img.squeeze(), cmap="gray")
+    ax.set_title(train_full.classes[lab], fontsize=8)
+    ax.axis("off")
+plt.tight_layout()
+plt.show()
+```
+{/* output:start */}
+```output
+one batch: torch.Size([128, 1, 28, 28]) torch.Size([128]) | classes: ['T-shirt/top', 'Trouser', 'Pullover', 'Dress', 'Coat', 'Sandal', 'Shirt', 'Sneaker', 'Bag', 'Ankle boot']
+```
+<Figure src="/img/generated/06-deep-learning-05-pytorch/fig-01.png" caption="A batch of Fashion-MNIST images from the DataLoader" />
+{/* output:end */}
+
+Note the PyTorch image convention **(batch, channels, height, width)** — "channels first" — whereas Keras defaults to **(batch, height, width, channels)**.
+
+## 🏗️ Defining a model with `nn.Module`
+
+```python title="model.py" run
+from torch import nn
+
+class FashionMLP(nn.Module):
+    def __init__(self, hidden=256, dropout=0.2):
+        super().__init__()                                 # layers with parameters are created here
+        self.net = nn.Sequential(
+            nn.Flatten(),                                  # (B, 1, 28, 28) → (B, 784)
+            nn.Linear(784, hidden), nn.ReLU(), nn.Dropout(dropout),
+            nn.Linear(hidden, 128), nn.ReLU(), nn.Dropout(dropout),
+            nn.Linear(128, 10),                            # raw scores ("logits") — NO softmax here
+        )
+
+    def forward(self, x):                                  # defines the forward pass
+        return self.net(x)
+
+model = FashionMLP().to(device)
+print(model)
+print("trainable parameters:", sum(p.numel() for p in model.parameters() if p.requires_grad))
+```
+{/* output:start */}
+```output
+FashionMLP(
+  (net): Sequential(
+    (0): Flatten(start_dim=1, end_dim=-1)
+    (1): Linear(in_features=784, out_features=256, bias=True)
+    (2): ReLU()
+    (3): Dropout(p=0.2, inplace=False)
+    (4): Linear(in_features=256, out_features=128, bias=True)
+    (5): ReLU()
+    (6): Dropout(p=0.2, inplace=False)
+    (7): Linear(in_features=128, out_features=10, bias=True)
+  )
+)
+trainable parameters: 235146
+```
+{/* output:end */}
+
+:::tip[Where did the softmax go?]
+`nn.CrossEntropyLoss` combines **log-softmax + negative log-likelihood** and expects **raw logits** and **integer class labels**. Adding your own softmax before it is a classic mistake that makes training slower and less stable. Apply `torch.softmax` only when you need probabilities for display.
+:::
+
+## 🏋️ The training loop
+
+```python title="train.py" run
+import time
+
+loss_fn = nn.CrossEntropyLoss()
+optimizer = torch.optim.AdamW(model.parameters(), lr=1e-3, weight_decay=1e-4)
+
+def run_epoch(loader, train: bool):
+    model.train(train)                                     # train(): dropout ON · eval(): dropout OFF
+    total_loss, correct, n = 0.0, 0, 0
+    with torch.set_grad_enabled(train):                    # no graph during evaluation
+        for X, y in loader:
+            X, y = X.to(device), y.to(device)
+            logits = model(X)                              # 1. forward
+            loss = loss_fn(logits, y)                      # 2. loss
+            if train:
+                optimizer.zero_grad()                      # 3. reset old gradients
+                loss.backward()                            # 4. backward (autograd)
+                optimizer.step()                           # 5. update weights
+            total_loss += loss.item() * len(y)
+            correct += (logits.argmax(dim=1) == y).sum().item()
+            n += len(y)
+    return total_loss / n, correct / n
+
+history = {"train_loss": [], "train_acc": [], "val_loss": [], "val_acc": []}
+for epoch in range(1, 9):
+    start = time.perf_counter()
+    tr_loss, tr_acc = run_epoch(train_loader, train=True)
+    va_loss, va_acc = run_epoch(val_loader, train=False)
+    for key, value in zip(history, (tr_loss, tr_acc, va_loss, va_acc)):
+        history[key].append(value)
+    print(f"epoch {epoch}: train loss {tr_loss:.4f} acc {tr_acc:.4f} | val loss {va_loss:.4f} acc {va_acc:.4f} "
+          f"({time.perf_counter() - start:.1f}s)")
+```
+{/* output:start */}
+```output
+epoch 1: train loss 0.6330 acc 0.7754 | val loss 0.4435 acc 0.8396 (3.8s)
+epoch 2: train loss 0.4237 acc 0.8475 | val loss 0.3827 acc 0.8575 (3.8s)
+epoch 3: train loss 0.3775 acc 0.8634 | val loss 0.3631 acc 0.8657 (4.2s)
+epoch 4: train loss 0.3545 acc 0.8706 | val loss 0.3389 acc 0.8774 (4.2s)
+epoch 5: train loss 0.3380 acc 0.8769 | val loss 0.3247 acc 0.8816 (4.3s)
+epoch 6: train loss 0.3209 acc 0.8828 | val loss 0.3284 acc 0.8781 (4.5s)
+epoch 7: train loss 0.3124 acc 0.8842 | val loss 0.3132 acc 0.8861 (4.3s)
+epoch 8: train loss 0.3037 acc 0.8888 | val loss 0.3144 acc 0.8843 (4.1s)
+```
+{/* output:end */}
+
+```python title="evaluate.py" run caption="Learning curves and per-class test accuracy"
+test_loss, test_acc = run_epoch(test_loader, train=False)
+print(f"test accuracy: {test_acc:.4f}")
+
+model.eval()
+preds, targets = [], []
+with torch.no_grad():
+    for X, y in test_loader:
+        preds.append(model(X.to(device)).argmax(dim=1).cpu())
+        targets.append(y)
+preds, targets = torch.cat(preds), torch.cat(targets)
+per_class = [(preds[targets == k] == k).float().mean().item() for k in range(10)]
+
+fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(13, 3.8))
+ax1.plot(history["train_acc"], "o-", label="train"); ax1.plot(history["val_acc"], "o-", label="validation")
+ax1.set(xlabel="epoch", ylabel="accuracy", title="Fashion-MNIST MLP (PyTorch)"); ax1.legend()
+ax2.barh(train_full.classes, per_class, color="#f97316")
+ax2.set(xlim=(0.5, 1), title="test accuracy per class")
+plt.tight_layout()
+plt.show()
+```
+{/* output:start */}
+```output
+test accuracy: 0.8764
+```
+<Figure src="/img/generated/06-deep-learning-05-pytorch/fig-02.png" caption="Learning curves and per-class test accuracy" />
+{/* output:end */}
+
+Fashion-MNIST is much harder than digits: **shirts, T-shirts, pullovers and coats** look alike at 28 × 28 pixels, which shows up clearly in the per-class bars.
+
+## 💾 Saving and loading
+
+```python title="save.py" run
+torch.save(model.state_dict(), "fashion_mlp.pt")          # the recommended way: parameters only
+restored = FashionMLP().to(device)                         # rebuild the architecture in code…
+restored.load_state_dict(torch.load("fashion_mlp.pt", weights_only=True))   # …then load the weights
+restored.eval()
+X, y = next(iter(test_loader))
+with torch.no_grad():
+    same = torch.equal(restored(X).argmax(1), model(X).argmax(1))
+print("restored model agrees with the original:", same)
+```
+{/* output:start */}
+```output
+restored model agrees with the original: True
+```
+{/* output:end */}
+
+`weights_only=True` refuses to unpickle arbitrary objects — safer when loading files from others. For deployment, models can be exported with `torch.export` / **ONNX** (12.x).
+
+## 🔄 Keras ↔ PyTorch cheat-sheet
+
+<Tabs>
+<TabItem value="keras" label="Keras">
+
+```python
+model = keras.Sequential([
+    keras.Input(shape=(784,)),
+    layers.Dense(256, activation="relu"),
+    layers.Dropout(0.2),
+    layers.Dense(10, activation="softmax"),
+])
+model.compile(optimizer="adam",
+              loss="sparse_categorical_crossentropy",
+              metrics=["accuracy"])
+model.fit(x_train, y_train, epochs=8, batch_size=128,
+          validation_split=0.2)
+model.evaluate(x_test, y_test)
+model.save("model.keras")
+```
+
+</TabItem>
+<TabItem value="pytorch" label="PyTorch">
+
+```python
+model = nn.Sequential(
+    nn.Flatten(),
+    nn.Linear(784, 256), nn.ReLU(),
+    nn.Dropout(0.2),
+    nn.Linear(256, 10),             # logits
+)
+loss_fn = nn.CrossEntropyLoss()
+optimizer = torch.optim.Adam(model.parameters(), 1e-3)
+for epoch in range(8):
+    model.train()
+    for X, y in train_loader:
+        optimizer.zero_grad()
+        loss = loss_fn(model(X), y)
+        loss.backward()
+        optimizer.step()
+torch.save(model.state_dict(), "model.pt")
+```
+
+</TabItem>
+</Tabs>
+
+| Concept | Keras | PyTorch |
+|---|---|---|
+| Dense layer | `layers.Dense(units)` | `nn.Linear(in, out)` |
+| Image tensor layout | channels **last** (B, H, W, C) | channels **first** (B, C, H, W) |
+| Output for multi-class | softmax + sparse CCE | **logits** + `CrossEntropyLoss` |
+| Training | `model.fit()` | your loop: zero_grad → forward → loss → backward → step |
+| Train / eval mode | automatic | `model.train()` / `model.eval()` |
+| No-gradient inference | automatic | `torch.no_grad()` |
+| Save | `model.save("x.keras")` | `torch.save(model.state_dict(), "x.pt")` |
+| High-level wrappers | built in | PyTorch Lightning, Hugging Face `Trainer`, `torchmetrics` |
+
+:::usecase[Which one should you learn?]
+Both. **Keras** is the fastest way to get a solid model working and is common in production teams using TensorFlow/TF-Lite. **PyTorch** dominates research, LLMs and the Hugging Face ecosystem (Parts 7–10). The concepts transfer 1-to-1 — and Keras 3 can even run on a PyTorch backend.
+:::
+
+:::lab
+1. Remove `optimizer.zero_grad()` from the loop and train one epoch. What happens to the loss?
+2. Replace the MLP with a small CNN: `nn.Conv2d(1, 32, 3, padding=1) → ReLU → MaxPool2d(2) → Conv2d(32, 64, 3, padding=1) → ReLU → MaxPool2d(2) → Flatten → Linear(64*7*7, 10)`. How much does test accuracy improve? (Preview of 6.7.)
+3. Add data augmentation with `transforms.RandomHorizontalFlip()` for the training set only.
+:::
+
+## ✅ Recap
+
+:::recap
+- **Tensors** are NumPy-like arrays with a **device** and optional **gradient tracking**; `dim=` replaces `axis=`.
+- **Autograd**: `loss.backward()` fills `.grad`; gradients accumulate → `optimizer.zero_grad()` every step; `torch.no_grad()` for inference.
+- **Dataset → DataLoader** (batching, shuffling); torchvision for vision datasets and transforms; images are (B, C, H, W).
+- Models subclass **`nn.Module`** (`__init__` builds layers, `forward` runs them); output **logits** for `CrossEntropyLoss`.
+- Loop: `model.train()` → zero_grad → forward → loss → backward → step; evaluate with `model.eval()` + `no_grad()`.
+- Save `state_dict()`; load with `load_state_dict(torch.load(..., weights_only=True))`.
+:::
+
+<Quiz
+  questions={[
+    {q: 'What does optimizer.zero_grad() prevent?', options: ['Overfitting', 'Gradients from previous steps accumulating into the current update', 'Exploding activations', 'Data leakage'], answer: 1, explain: 'PyTorch adds new gradients to .grad by default.'},
+    {q: 'nn.CrossEntropyLoss expects…', options: ['Softmax probabilities and one-hot labels', 'Raw logits and integer class labels', 'Sigmoid outputs', 'Log-probabilities and floats'], answer: 1, explain: 'It applies log-softmax internally.'},
+    {q: 'What does model.eval() change?', options: ['It freezes all weights', 'It switches layers like Dropout and BatchNorm to inference behaviour', 'It deletes gradients', 'It moves the model to the GPU'], answer: 1, explain: 'Use it (with torch.no_grad()) for validation and prediction.'},
+    {q: 'PyTorch image batches are usually shaped…', options: ['(B, H, W, C)', '(B, C, H, W)', '(H, W, B, C)', '(C, B, H, W)'], answer: 1, explain: 'Channels first, unlike Keras\' default channels last.'},
+    {q: 'The recommended way to save a PyTorch model is…', options: ['pickle the whole model object', 'torch.save(model.state_dict(), path)', 'model.save()', 'np.save(model)'], answer: 1, explain: 'Save parameters, rebuild the class in code, then load_state_dict.'},
+  ]}
+/>

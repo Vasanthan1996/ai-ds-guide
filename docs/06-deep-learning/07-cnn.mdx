@@ -1,0 +1,479 @@
+---
+title: "Convolutional Neural Networks"
+sidebar_label: "6.7 · CNNs"
+hide_title: true
+part: 6
+module: "6.7"
+level: Advanced
+time: "150 min"
+sources: [notes, pg, extra]
+description: "How computers see: convolution computed by hand and with edge-detecting kernels, padding, stride and the output-size formula, max and average pooling (your notes' 4×4 example), the CNN from your notes trained on CIFAR-10, feature-map visualisation, data augmentation with Keras preprocessing layers, and the landmark architectures from LeNet to ResNet and Vision Transformers."
+goals:
+  - 'Explain why CNNs beat dense networks on images (**local connectivity, weight sharing**)'
+  - 'Compute a **convolution**, **padding**, **stride** and the **output size** by hand'
+  - 'Compute **max and average pooling**'
+  - 'Build and train the **CIFAR-10 CNN** from your notes and read its **summary**'
+  - 'Visualise **feature maps** and apply **data augmentation**'
+  - 'Recognise the landmark **architectures** (LeNet → ResNet → ViT)'
+---
+
+## 🖼️ Why not a dense network?
+
+A 32 × 32 colour image has 3,072 numbers. A dense layer with 512 units needs **1.57 million** weights just for the first layer — and it treats pixel (0, 0) and pixel (31, 31) as unrelated inputs, so a cat in the top-left corner and a cat in the bottom-right look like completely different patterns.
+
+**Convolutional layers** fix both problems:
+
+<CardGrid
+  min={210}
+  cards={[
+    {icon: '🔍', title: 'Local connectivity', text: 'Each neuron looks at a small patch (e.g. 3×3), because nearby pixels are what form edges and textures.', color: '#db2777'},
+    {icon: '♻️', title: 'Weight sharing', text: 'The same small filter slides over the whole image — 3×3×3 = 27 weights detect a pattern anywhere.', color: '#7c3aed'},
+    {icon: '🧭', title: 'Translation invariance', text: 'Pooling and shared filters make detections robust to where the object appears.', color: '#2563eb'},
+    {icon: '🧱', title: 'Hierarchy', text: 'Early layers find edges, middle layers textures and parts, deep layers whole objects.', color: '#16a34a'},
+  ]}
+/>
+
+```mermaid
+flowchart LR
+  I["🖼️ input<br/>32×32×3"] --> C1["Conv + ReLU<br/>feature maps"] --> P1["Pooling<br/>downsample"] --> C2["Conv + ReLU"] --> P2["Pooling"] --> F["Flatten<br/>vector"] --> D["Dense layers<br/>(MLP)"] --> O["softmax<br/>class probabilities"]
+```
+
+:::fromnotes[CNN overview (notes p. 63)]
+Your pipeline is exactly the standard CNN: input pixels (0–255) → **[Conv layer → ReLU → Pooling]** (repeated) → **Flatten** to a vector → **multi-layer perceptron** → output (cat / dog), used for **image and object detection**. A colour image has **three channels** — red, green and blue, each 0–255 — so a colour CNN's input is height × width × 3.
+:::
+
+## 🔢 Convolution by hand
+
+A **kernel** (filter) slides over the image; at each position, multiply element-wise and sum — one number in the output **feature map**.
+
+```python title="convolution.py" run
+import numpy as np
+
+image = np.array([[3, 1, 0, 2, 5],
+                  [4, 6, 1, 1, 0],
+                  [2, 2, 7, 3, 1],
+                  [0, 1, 3, 8, 2],
+                  [5, 0, 2, 1, 4]])
+kernel = np.array([[-1, 0, 1],                  # a vertical-edge detector
+                   [-2, 0, 2],
+                   [-1, 0, 1]])
+
+patch = image[0:3, 0:3]
+print("top-left patch:\n", patch)
+print("element-wise product:\n", patch * kernel)
+print("sum = first output value:", (patch * kernel).sum())
+
+def convolve2d(img, k, stride=1, pad=0):
+    img = np.pad(img, pad)
+    kh, kw = k.shape
+    out_h = (img.shape[0] - kh) // stride + 1
+    out_w = (img.shape[1] - kw) // stride + 1
+    out = np.zeros((out_h, out_w), dtype=int)
+    for i in range(out_h):
+        for j in range(out_w):
+            out[i, j] = (img[i * stride:i * stride + kh, j * stride:j * stride + kw] * k).sum()
+    return out
+
+print("\nvalid convolution (no padding, stride 1):\n", convolve2d(image, kernel))
+print("same padding (pad=1) → output 5×5:\n", convolve2d(image, kernel, pad=1))
+print("stride 2 with padding → output 3×3:\n", convolve2d(image, kernel, stride=2, pad=1))
+```
+{/* output:start */}
+```output
+top-left patch:
+ [[3 1 0]
+ [4 6 1]
+ [2 2 7]]
+element-wise product:
+ [[-3  0  0]
+ [-8  0  2]
+ [-2  0  7]]
+sum = first output value: -4
+
+valid convolution (no padding, stride 1):
+ [[ -4  -8  -3]
+ [ 10   4 -14]
+ [  8  16  -6]]
+same padding (pad=1) → output 5×5:
+ [[  8  -9  -3   9  -5]
+ [ 15  -4  -8  -3  -7]
+ [ 11  10   4 -14 -15]
+ [  4   8  16  -6 -20]
+ [  1  -3   9   3 -10]]
+stride 2 with padding → output 3×3:
+ [[  8  -3  -5]
+ [ 11   4 -15]
+ [  1   9 -10]]
+```
+{/* output:end */}
+
+$$\text{output size} = \left\lfloor \frac{W - K + 2P}{S} \right\rfloor + 1$$
+
+with input width $W$, kernel size $K$, padding $P$, stride $S$. For $W = 5, K = 3$: no padding → 3; $P = 1$ → 5 ("same"); $P = 1, S = 2$ → 3.
+
+:::fromnotes[Convolution, stride and padding (notes pp. 64, 66)]
+Your worked convolution — multiply each image value by the matching kernel value and add them all into one destination cell — is exactly the computation above, and your arithmetic checks out (the nine products sum to 5). **Stride 1** moves the kernel one column at a time; **10 kernels produce 10 feature maps**. **Padding** adds a border of zeros so corner pixels are covered by the kernel as often as central ones and the output keeps the input's size (`padding="same"`). (Technically deep-learning libraries compute *cross-correlation* — the kernel isn't flipped — but everyone calls it convolution.)
+:::
+
+### What real kernels detect
+
+```python title="edge_kernels.py" run caption="Hand-made kernels applied to a CIFAR-10 image: each produces a different feature map"
+import matplotlib.pyplot as plt
+from scipy.signal import correlate2d
+import keras
+
+(x_train, y_train), (x_test, y_test) = keras.datasets.cifar10.load_data()
+class_names = ["airplane", "automobile", "bird", "cat", "deer", "dog", "frog", "horse", "ship", "truck"]
+img = x_train[29]
+gray = img.mean(axis=2)
+
+kernels = {
+    "vertical edges": np.array([[-1, 0, 1], [-2, 0, 2], [-1, 0, 1]]),
+    "horizontal edges": np.array([[-1, -2, -1], [0, 0, 0], [1, 2, 1]]),
+    "blur": np.full((3, 3), 1 / 9),
+    "sharpen": np.array([[0, -1, 0], [-1, 5, -1], [0, -1, 0]]),
+}
+fig, axes = plt.subplots(1, 5, figsize=(15, 3.2))
+axes[0].imshow(img); axes[0].set_title(f"input: {class_names[y_train[29][0]]}")
+for ax, (name, k) in zip(axes[1:], kernels.items()):
+    ax.imshow(correlate2d(gray, k, mode="same"), cmap="gray")
+    ax.set_title(name)
+for ax in axes:
+    ax.axis("off")
+plt.tight_layout()
+plt.show()
+```
+{/* output:start */}
+<Figure src="/img/generated/06-deep-learning-07-cnn/fig-01.png" caption="Hand-made kernels applied to a CIFAR-10 image: each produces a different feature map" />
+{/* output:end */}
+
+A CNN **learns** its own kernels — the first layer typically discovers edge and colour detectors like these.
+
+## 🗜️ Pooling
+
+**Pooling** shrinks each feature map, keeping the strongest (max) or average response in each window. It reduces computation and makes detections robust to small shifts.
+
+```python title="pooling.py" run
+x = np.array([[2, 2, 7, 3],
+              [9, 4, 6, 1],
+              [8, 5, 2, 4],
+              [3, 1, 2, 6]])                       # the 4×4 example from the notes
+
+def pool(a, size=2, stride=2, fn=np.max):
+    out = np.zeros(((a.shape[0] - size) // stride + 1, (a.shape[1] - size) // stride + 1))
+    for i in range(out.shape[0]):
+        for j in range(out.shape[1]):
+            out[i, j] = fn(a[i * stride:i * stride + size, j * stride:j * stride + size])
+    return out
+
+print("max pooling 2×2, stride 2:\n", pool(x).astype(int))
+print("average pooling 2×2, stride 2:\n", pool(x, fn=np.mean))
+```
+{/* output:start */}
+```output
+max pooling 2×2, stride 2:
+ [[9 7]
+ [8 6]]
+average pooling 2×2, stride 2:
+ [[4.25 4.25]
+ [4.25 3.5 ]]
+```
+{/* output:end */}
+
+:::fromnotes[Max pooling (notes p. 65)]
+Your example is correct: max pooling with a **2 × 2 filter and stride (2, 2)** turns the 4 × 4 grid into **[[9, 7], [8, 6]]**, selecting the maximum of each region and reducing the dimensions. Two nuances: pooling **does** discard information (it keeps only the strongest response in each window — usually the part that matters), and the common types are **max** and **average** pooling (*mean* is the same as average; *min* pooling is rarely used). Modern networks often end with **global average pooling**, which averages each whole feature map to a single number.
+:::
+
+## 🏗️ The CNN from your notes, trained on CIFAR-10
+
+**CIFAR-10**: 60,000 colour images of 32 × 32 pixels in 10 classes (50,000 train, 10,000 test).
+
+```python title="cifar10.py" run caption="CIFAR-10 sample images"
+print("train:", x_train.shape, y_train.shape, "| test:", x_test.shape)
+fig, axes = plt.subplots(2, 10, figsize=(15, 3.4))
+for c in range(10):
+    for r in range(2):
+        idx = np.flatnonzero(y_train.ravel() == c)[r]
+        axes[r, c].imshow(x_train[idx]); axes[r, c].axis("off")
+    axes[0, c].set_title(class_names[c], fontsize=9)
+plt.tight_layout()
+plt.show()
+
+x_train_s = x_train.astype("float32") / 255.0
+x_test_s = x_test.astype("float32") / 255.0
+y_train_s, y_test_s = y_train.ravel(), y_test.ravel()
+```
+{/* output:start */}
+```output
+train: (50000, 32, 32, 3) (50000, 1) | test: (10000, 32, 32, 3)
+```
+<Figure src="/img/generated/06-deep-learning-07-cnn/fig-02.png" caption="CIFAR-10 sample images" />
+{/* output:end */}
+
+```python title="build_cnn.py" run
+from keras import layers
+
+def build_model():
+    keras.utils.set_random_seed(0)
+    model = keras.Sequential([
+        keras.Input(shape=(32, 32, 3)),                            # image size 32×32, 3 colour channels
+        # --- block 1: the layers from the notes ---
+        layers.Conv2D(32, (3, 3), padding="same", activation="relu"),
+        layers.Conv2D(32, (3, 3), activation="relu"),
+        layers.MaxPooling2D(pool_size=(2, 2)),
+        layers.Dropout(0.25),
+        # --- block 2: same pattern, more filters ---
+        layers.Conv2D(64, (3, 3), padding="same", activation="relu"),
+        layers.Conv2D(64, (3, 3), activation="relu"),
+        layers.MaxPooling2D(pool_size=(2, 2)),
+        layers.Dropout(0.25),
+        # --- classifier head ---
+        layers.Flatten(),                                          # flattening layer
+        layers.Dense(256, activation="relu"),
+        layers.Dropout(0.5),
+        layers.Dense(10, activation="softmax"),
+    ], name="cifar_cnn")
+    model.compile(optimizer="adam", loss="sparse_categorical_crossentropy", metrics=["accuracy"])
+    return model
+
+cnn = build_model()
+cnn.summary()
+```
+{/* output:start */}
+```output
+Model: "cifar_cnn"
+┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━┓
+┃ Layer (type)                         ┃ Output Shape                ┃         Param # ┃
+┡━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━┩
+│ conv2d (Conv2D)                      │ (None, 32, 32, 32)          │             896 │
+├──────────────────────────────────────┼─────────────────────────────┼─────────────────┤
+│ conv2d_1 (Conv2D)                    │ (None, 30, 30, 32)          │           9,248 │
+├──────────────────────────────────────┼─────────────────────────────┼─────────────────┤
+│ max_pooling2d (MaxPooling2D)         │ (None, 15, 15, 32)          │               0 │
+├──────────────────────────────────────┼─────────────────────────────┼─────────────────┤
+│ dropout (Dropout)                    │ (None, 15, 15, 32)          │               0 │
+├──────────────────────────────────────┼─────────────────────────────┼─────────────────┤
+│ conv2d_2 (Conv2D)                    │ (None, 15, 15, 64)          │          18,496 │
+├──────────────────────────────────────┼─────────────────────────────┼─────────────────┤
+│ conv2d_3 (Conv2D)                    │ (None, 13, 13, 64)          │          36,928 │
+├──────────────────────────────────────┼─────────────────────────────┼─────────────────┤
+│ max_pooling2d_1 (MaxPooling2D)       │ (None, 6, 6, 64)            │               0 │
+├──────────────────────────────────────┼─────────────────────────────┼─────────────────┤
+│ dropout_1 (Dropout)                  │ (None, 6, 6, 64)            │               0 │
+├──────────────────────────────────────┼─────────────────────────────┼─────────────────┤
+│ flatten (Flatten)                    │ (None, 2304)                │               0 │
+├──────────────────────────────────────┼─────────────────────────────┼─────────────────┤
+│ dense (Dense)                        │ (None, 256)                 │         590,080 │
+├──────────────────────────────────────┼─────────────────────────────┼─────────────────┤
+│ dropout_2 (Dropout)                  │ (None, 256)                 │               0 │
+├──────────────────────────────────────┼─────────────────────────────┼─────────────────┤
+│ dense_1 (Dense)                      │ (None, 10)                  │           2,570 │
+└──────────────────────────────────────┴─────────────────────────────┴─────────────────┘
+ Total params: 658,218 (2.51 MB)
+ Trainable params: 658,218 (2.51 MB)
+ Non-trainable params: 0 (0.00 B)
+```
+{/* output:end */}
+
+:::fromnotes[Building the CNN (notes p. 68)]
+The first block reproduces your `build_model()` exactly: `models.Sequential()`, `Conv2D(32, (3,3), padding="same", activation="relu", input_shape=(32, 32, 3))`, a second `Conv2D(32, (3,3), activation="relu")`, `MaxPooling2D(pool_size=(2,2))`, `Dropout(0.25)` against overfitting, and the **flattening layer**. To finish the model it needs a classifier head — `Dense` layers ending in `Dense(10, activation="softmax")` — plus `compile`. Read the summary: the second `Conv2D` without padding shrinks 32 → 30, pooling halves 30 → 15, and the convolution layers hold only a small share of the parameters — most sit in the first `Dense` layer after `Flatten`.
+:::
+
+```python title="train_cnn.py" run caption="CNN learning curves on CIFAR-10"
+import time
+
+start = time.perf_counter()
+history = cnn.fit(x_train_s[:30_000], y_train_s[:30_000], validation_split=0.15,
+                  epochs=10, batch_size=128, verbose=0).history
+print(f"trained on 25,500 images for 10 epochs in {time.perf_counter() - start:.0f}s (CPU)")
+test_loss, test_acc = cnn.evaluate(x_test_s, y_test_s, verbose=0)
+print(f"val accuracy by epoch: {np.round(history['val_accuracy'], 3)}")
+print(f"test accuracy: {test_acc:.3f}   (random guessing: 0.100)")
+
+fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12, 3.6))
+ax1.plot(history["accuracy"], label="train"); ax1.plot(history["val_accuracy"], label="validation")
+ax1.set(title="accuracy", xlabel="epoch"); ax1.legend()
+ax2.plot(history["loss"], label="train"); ax2.plot(history["val_loss"], label="validation")
+ax2.set(title="loss", xlabel="epoch"); ax2.legend()
+plt.tight_layout()
+plt.show()
+```
+{/* output:start */}
+```output
+trained on 25,500 images for 10 epochs in 247s (CPU)
+val accuracy by epoch: [0.427 0.526 0.568 0.606 0.618 0.646 0.653 0.674 0.675 0.675]
+test accuracy: 0.676   (random guessing: 0.100)
+```
+<Figure src="/img/generated/06-deep-learning-07-cnn/fig-03.png" caption="CNN learning curves on CIFAR-10" />
+{/* output:end */}
+
+:::tip[How far can CIFAR-10 go?]
+This small CNN, trained for four minutes on a CPU with half the data, reaches about two-thirds accuracy (≈ 68%). With all 50,000 images, data augmentation, batch normalisation and ~50 epochs on a GPU, the same style of network reaches 85–90%; ResNets reach ~95%, and fine-tuned large pretrained models exceed 98% (6.8).
+:::
+
+### Looking inside: feature maps
+
+```python title="feature_maps.py" run caption="What the first convolutional layer responds to (16 of its 32 feature maps)"
+first_conv = keras.Model(inputs=cnn.inputs, outputs=cnn.layers[0].output)
+sample = x_test_s[3:4]
+maps = first_conv.predict(sample, verbose=0)[0]                # (32, 32, 32): one map per filter
+print("feature map tensor:", maps.shape)
+
+fig, axes = plt.subplots(2, 9, figsize=(15, 3.6))
+axes[0, 0].imshow(sample[0]); axes[0, 0].set_title(class_names[y_test_s[3]])
+axes[1, 0].axis("off")
+for k, ax in enumerate(axes.ravel()[[i for i in range(18) if i not in (0, 9)]]):
+    ax.imshow(maps[:, :, k], cmap="viridis")
+    ax.set_title(f"filter {k}", fontsize=8)
+for ax in axes.ravel():
+    ax.set_xticks([]); ax.set_yticks([])
+plt.tight_layout()
+plt.show()
+```
+{/* output:start */}
+```output
+feature map tensor: (32, 32, 32)
+```
+<Figure src="/img/generated/06-deep-learning-07-cnn/fig-04.png" caption="What the first convolutional layer responds to (16 of its 32 feature maps)" />
+{/* output:end */}
+
+Each filter lights up for a different pattern — edges at particular angles, colour blobs, textures. Some maps are almost empty: those filters respond to patterns this image doesn't contain (or have "died" — ReLU units stuck at zero).
+
+### Predictions and mistakes
+
+```python title="predictions.py" run caption="Test predictions: green = correct, red = wrong (with confidence)"
+probs = cnn.predict(x_test_s[:20], verbose=0)
+fig, axes = plt.subplots(2, 10, figsize=(16, 3.8))
+for ax, img, p, true in zip(axes.ravel(), x_test[:20], probs, y_test_s[:20]):
+    pred = int(np.argmax(p))
+    ax.imshow(img); ax.axis("off")
+    ax.set_title(f"{class_names[pred]}\n{p[pred]:.0%}", fontsize=8, color="green" if pred == true else "red")
+plt.tight_layout()
+plt.show()
+
+from sklearn.metrics import classification_report
+pred_all = np.argmax(cnn.predict(x_test_s, verbose=0), axis=1)
+print(classification_report(y_test_s, pred_all, target_names=class_names, digits=3))
+```
+{/* output:start */}
+```output
+              precision    recall  f1-score   support
+
+    airplane      0.765     0.680     0.720      1000
+  automobile      0.880     0.767     0.819      1000
+        bird      0.466     0.607     0.527      1000
+         cat      0.518     0.435     0.473      1000
+        deer      0.581     0.657     0.617      1000
+         dog      0.617     0.552     0.583      1000
+        frog      0.634     0.831     0.719      1000
+       horse      0.801     0.697     0.745      1000
+        ship      0.772     0.834     0.802      1000
+       truck      0.859     0.696     0.769      1000
+
+    accuracy                          0.676     10000
+   macro avg      0.689     0.676     0.677     10000
+weighted avg      0.689     0.676     0.677     10000
+```
+<Figure src="/img/generated/06-deep-learning-07-cnn/fig-05.png" caption="Test predictions: green = correct, red = wrong (with confidence)" />
+{/* output:end */}
+
+Cats, dogs and birds are the hardest classes (similar shapes and colours at 32 × 32 px); vehicles — with their strong edges and distinctive colours — are the easiest.
+
+## 🔄 Data augmentation
+
+**Augmentation** creates realistic variations of training images on the fly — flips, small rotations, zooms, shifts, brightness changes — so the network learns features that don't depend on exact position or orientation. It's one of the most effective regularisers for vision.
+
+```python title="augmentation.py" run caption="One training image, eight random augmentations"
+augment = keras.Sequential([
+    layers.RandomFlip("horizontal"),
+    layers.RandomRotation(0.08),                 # ± 8% of a full turn (~29°)
+    layers.RandomZoom(0.15),
+    layers.RandomTranslation(0.1, 0.1),
+    layers.RandomContrast(0.2),
+], name="augmentation")
+
+original = x_train_s[7:8]
+fig, axes = plt.subplots(1, 9, figsize=(15, 2.2))
+axes[0].imshow(original[0]); axes[0].set_title("original", fontsize=9)
+for ax in axes[1:]:
+    ax.imshow(np.clip(augment(original, training=True)[0], 0, 1))
+for ax in axes:
+    ax.axis("off")
+plt.tight_layout()
+plt.show()
+
+# Put augmentation INSIDE the model: active during fit(), automatically off during evaluate()/predict()
+augmented_cnn = keras.Sequential([keras.Input(shape=(32, 32, 3)), augment] + build_model().layers, name="cnn_with_aug")
+print("model with built-in augmentation:", [layer.name for layer in augmented_cnn.layers][:3], "…")
+```
+{/* output:start */}
+```output
+model with built-in augmentation: ['augmentation', 'conv2d_4', 'conv2d_5'] …
+```
+<Figure src="/img/generated/06-deep-learning-07-cnn/fig-06.png" caption="One training image, eight random augmentations" />
+{/* output:end */}
+
+:::fromnotes[Data augmentation (notes p. 67)]
+Your notes use `ImageDataGenerator` to "regenerate images with different angle, size, zoom in, zoom out" from CIFAR-10 so the model trains on the same data in different forms — exactly the idea above. `ImageDataGenerator` is now **deprecated**; the modern equivalent is Keras **preprocessing layers** (`RandomFlip`, `RandomRotation`, `RandomZoom`, …) placed inside the model or applied in a `tf.data` pipeline, and `torchvision.transforms` in PyTorch.
+:::
+
+## 🏛️ Landmark architectures
+
+<Timeline
+  items={[
+    {year: '1998', icon: '✉️', title: 'LeNet-5', text: 'Yann LeCun\'s CNN reads handwritten cheque digits: conv → pool → conv → pool → dense.'},
+    {year: '2012', icon: '💥', title: 'AlexNet', text: 'Wins ImageNet by a huge margin using ReLU, dropout and GPUs — the deep-learning boom begins.'},
+    {year: '2014', icon: '🧱', title: 'VGG & Inception', text: 'VGG stacks simple 3×3 convolutions 16–19 layers deep; GoogLeNet/Inception runs parallel filter sizes.'},
+    {year: '2015', icon: '➰', title: 'ResNet', text: 'Residual (skip) connections let gradients flow through 50–152+ layers; super-human ImageNet accuracy.'},
+    {year: '2017–19', icon: '📱', title: 'MobileNet & EfficientNet', text: 'Depthwise-separable convolutions and compound scaling for fast, small models on phones.'},
+    {year: '2020', icon: '🧩', title: 'Vision Transformer (ViT)', text: 'Split the image into 16×16 patches and apply a Transformer (Part 8) — competitive with CNNs at scale.'},
+    {year: '2022+', icon: '🌐', title: 'ConvNeXt, CLIP & multimodal', text: 'Modernised CNNs; image-text models that power today\'s multimodal LLMs.'},
+  ]}
+/>
+
+### The same CNN in PyTorch
+
+```python
+class CifarCNN(nn.Module):
+    def __init__(self):
+        super().__init__()
+        self.features = nn.Sequential(
+            nn.Conv2d(3, 32, 3, padding=1), nn.ReLU(), nn.Conv2d(32, 32, 3), nn.ReLU(),
+            nn.MaxPool2d(2), nn.Dropout(0.25),
+            nn.Conv2d(32, 64, 3, padding=1), nn.ReLU(), nn.Conv2d(64, 64, 3), nn.ReLU(),
+            nn.MaxPool2d(2), nn.Dropout(0.25),
+        )
+        self.head = nn.Sequential(nn.Flatten(), nn.Linear(64 * 6 * 6, 256), nn.ReLU(),
+                                  nn.Dropout(0.5), nn.Linear(256, 10))       # logits
+
+    def forward(self, x):                      # x: (batch, 3, 32, 32) — channels first
+        return self.head(self.features(x))
+```
+
+:::lab
+1. Remove the second block (64-filter convolutions) from `build_model()`. How do parameters and accuracy change?
+2. Train `augmented_cnn` for 10 epochs and compare its train/validation gap with the plain CNN.
+3. Add `layers.BatchNormalization()` after each `Conv2D` (before the ReLU: use `Conv2D(..., activation=None)` then `BatchNormalization()` then `Activation("relu")`).
+:::
+
+## ✅ Recap
+
+:::recap
+- CNNs use **local filters with shared weights** — far fewer parameters than dense layers and robust to object position.
+- **Convolution**: slide, multiply, sum; output size $\lfloor (W - K + 2P)/S \rfloor + 1$; `padding="same"` keeps the size; stride > 1 downsamples.
+- **Pooling** (max/average) shrinks feature maps; a CNN = [Conv → ReLU → Pool] × n → Flatten (or global pooling) → Dense → softmax.
+- Early layers learn edges/colours, deeper layers parts/objects — visible in **feature maps**.
+- **Augmentation** (preprocessing layers / torchvision transforms) is a powerful regulariser.
+- Architecture lineage: LeNet → AlexNet → VGG/Inception → **ResNet** → MobileNet/EfficientNet → **ViT**.
+:::
+
+<Quiz
+  questions={[
+    {q: 'A 32×32 input, 3×3 kernel, no padding, stride 1 gives an output of…', options: ['32×32', '30×30', '16×16', '34×34'], answer: 1, explain: '(32 − 3 + 0)/1 + 1 = 30.'},
+    {q: 'With padding="same" and stride 1, the output size is…', options: ['Halved', 'Equal to the input size', 'Doubled', 'Always 1'], answer: 1, explain: 'Zero padding keeps the spatial size unchanged.'},
+    {q: 'Max pooling 2×2 / stride 2 on a 16×16×64 feature map produces…', options: ['16×16×64', '8×8×64', '8×8×32', '16×16×32'], answer: 1, explain: 'Pooling halves height and width; the number of channels is unchanged.'},
+    {q: 'How many weights does Conv2D(32, (3, 3)) have on a 3-channel input (excluding biases)?', options: ['32', '288', '864', '3,072'], answer: 2, explain: '3 × 3 × 3 × 32 = 864 (+32 biases = 896).'},
+    {q: 'Why is weight sharing useful in CNNs?', options: ['It increases parameters', 'The same feature detector works anywhere in the image with few parameters', 'It removes the need for pooling', 'It replaces activation functions'], answer: 1, explain: 'One small filter is reused at every position.'},
+    {q: 'Where should data augmentation be applied?', options: ['Training data only (e.g. layers inside the model active during fit)', 'Test data only', 'Both equally at evaluation', 'Only to labels'], answer: 0, explain: 'Augmentation regularises training; evaluation must use the real images.'},
+  ]}
+/>

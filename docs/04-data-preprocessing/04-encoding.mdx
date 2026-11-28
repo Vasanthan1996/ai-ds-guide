@@ -1,0 +1,256 @@
+---
+title: "Encoding Categorical Variables"
+sidebar_label: "4.4 · Encoding"
+hide_title: true
+part: 4
+module: "4.4"
+level: Intermediate
+time: "90 min"
+sources: [notes, pg, extra]
+description: "Turn text categories into numbers without inventing fake orders: one-hot encoding (and the dummy-variable trap), ordinal encoding with an explicit order, why label encoding is for targets, frequency and target encoding for high-cardinality columns, rare-category grouping and unseen categories in production."
+goals:
+  - 'Classify categorical features as **nominal, ordinal or binary** and check their **cardinality**'
+  - 'Use **one-hot encoding** with `OneHotEncoder` (unknown categories, rare categories, `drop`)'
+  - 'Use **ordinal encoding** with an explicit category order'
+  - 'Explain why **label encoding** is for targets — and when integer codes are acceptable'
+  - 'Handle **high-cardinality** features with **frequency** and **target encoding** (cross-fitted)'
+---
+
+## 🔤 Why encode?
+
+Most models do arithmetic on their inputs, so text like `"Chennai"` or `"Premium"` must become numbers. The trick is to do it **without adding information that isn't there** — such as an order between cities.
+
+| Type | Order? | Examples | Default encoding |
+|---|---|---|---|
+| **Nominal** | ❌ none | city, payment method, merchant | **one-hot** (low cardinality) · target/frequency encoding (high cardinality) |
+| **Ordinal** | ✅ natural order | plan Basic < Standard < Premium, size S < M < L, rating | **ordinal** encoding with an explicit order |
+| **Binary** | — | gender, yes/no flags | a single 0/1 column |
+
+```python title="categoricals.py" run
+import numpy as np
+import pandas as pd
+
+df = pd.read_csv("data/customers_churn_clean.csv")
+cat_cols = ["gender", "city", "plan", "contract", "payment_method"]
+pd.DataFrame({
+    "unique": df[cat_cols].nunique(),
+    "values": [", ".join(sorted(df[c].dropna().unique())) for c in cat_cols],
+})
+```
+{/* output:start */}
+<DataFrame data={{"kind": "DataFrame", "columns": ["unique", "values"], "index": ["gender", "city", "plan", "contract", "payment_method"], "indexName": "", "rows": [["2", "Female, Male"], ["7", "Bengaluru, Chennai, Delhi, Hyderabad, Kolkata, Mumbai, Pune"], ["3", "Basic, Premium, Standard"], ["3", "Monthly, Quarterly, Yearly"], ["5", "Credit Card, Debit Card, Net Banking, UPI, Wallet"]], "shape": [5, 2], "truncated": false}} />
+{/* output:end */}
+
+## 1️⃣ One-hot encoding
+
+One-hot creates **one 0/1 column per category**. Exactly one of them is 1 in each row, so no fake order is introduced.
+
+| city | → | city_Bengaluru | city_Chennai | city_Delhi | … |
+|---|---|---|---|---|---|
+| Chennai | | 0 | 1 | 0 | |
+| Delhi | | 0 | 0 | 1 | |
+
+```python title="get_dummies.py" run
+# Quick exploration: pandas
+pd.get_dummies(df[["city", "contract"]].head(4), dtype=int)
+```
+{/* output:start */}
+<DataFrame data={{"kind": "DataFrame", "columns": ["city_Bengaluru", "city_Kolkata", "city_Pune", "contract_Monthly", "contract_Quarterly"], "index": ["0", "1", "2", "3"], "indexName": "", "rows": [["1", "0", "0", "1", "0"], ["1", "0", "0", "0", "1"], ["0", "1", "0", "0", "1"], ["0", "0", "1", "0", "1"]], "shape": [4, 5], "truncated": false}} />
+{/* output:end */}
+
+Notice that only **three** city columns appeared: `get_dummies` creates columns only for the categories present in the data you pass, so a training set and a test set can end up with **different columns**. For modelling, use scikit-learn's `OneHotEncoder` — it **remembers the categories seen in training** and can handle new ones in production:
+
+```python title="onehot_encoder.py" run
+from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import OneHotEncoder
+
+train, test = train_test_split(df, test_size=0.25, random_state=0)
+
+ohe = OneHotEncoder(handle_unknown="ignore", sparse_output=False)
+ohe.fit(train[["city", "payment_method"]])                       # learn categories from TRAIN only
+print("Learned categories:", [list(c) for c in ohe.categories_], "\n")
+
+new_customers = pd.DataFrame({"city": ["Chennai", "Coimbatore"],   # Coimbatore never seen in training
+                              "payment_method": ["UPI", "Wallet"]})
+pd.DataFrame(ohe.transform(new_customers), columns=ohe.get_feature_names_out(), dtype=int)
+```
+{/* output:start */}
+```output
+Learned categories: [['Bengaluru', 'Chennai', 'Delhi', 'Hyderabad', 'Kolkata', 'Mumbai', 'Pune'], ['Credit Card', 'Debit Card', 'Net Banking', 'UPI', 'Wallet']]
+```
+<DataFrame data={{"kind": "DataFrame", "columns": ["city_Bengaluru", "city_Chennai", "city_Delhi", "city_Hyderabad", "city_Kolkata", "city_Mumbai", "city_Pune", "payment_method_Credit Card", "payment_method_Debit Card", "payment_method_Net Banking", "payment_method_UPI", "payment_method_Wallet"], "index": ["0", "1"], "indexName": "", "rows": [["0", "1", "0", "0", "0", "0", "0", "0", "0", "0", "1", "0"], ["0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "1"]], "shape": [2, 12], "truncated": false}} />
+{/* output:end */}
+
+`Coimbatore` becomes **all zeros** in the city columns instead of crashing the prediction service. (With `handle_unknown="error"`, the default, it would raise an exception.)
+
+### The dummy-variable trap and `drop`
+
+With *k* one-hot columns, any one of them is perfectly predictable from the others (they always sum to 1). For **linear models without regularisation** this perfect multicollinearity makes coefficients unstable, so drop one column per feature:
+
+| Option | Effect | Use for |
+|---|---|---|
+| `drop=None` (default) | keep all *k* columns | tree models, regularised linear models, neural nets |
+| `drop="first"` | *k − 1* columns; the dropped one is the **reference** category | plain linear / logistic regression, statistics with `statsmodels` |
+| `drop="if_binary"` | one column for binary features, *k* for others | a handy middle ground |
+
+### Rare categories
+
+```python title="rare_categories.py" run
+cities = pd.DataFrame({"city": ["Chennai"] * 50 + ["Pune"] * 30 + ["Salem"] * 2 + ["Vellore"] * 1 + ["Ooty"] * 1})
+ohe_rare = OneHotEncoder(min_frequency=5, handle_unknown="infrequent_if_exist", sparse_output=False)
+ohe_rare.fit(cities)
+print(ohe_rare.get_feature_names_out())          # rare cities share one "infrequent" column
+```
+{/* output:start */}
+```output
+['city_Chennai' 'city_Pune' 'city_infrequent_sklearn']
+```
+{/* output:end */}
+
+## 2️⃣ Ordinal encoding — when order is real
+
+```python title="ordinal_encoder.py" run
+from sklearn.preprocessing import OrdinalEncoder
+
+ord_enc = OrdinalEncoder(categories=[["Basic", "Standard", "Premium"],        # explicit order!
+                                     ["Monthly", "Quarterly", "Yearly"]])
+encoded = ord_enc.fit_transform(df[["plan", "contract"]])
+pd.concat([df[["plan", "contract"]].head(5).reset_index(drop=True),
+           pd.DataFrame(encoded[:5], columns=["plan_code", "contract_code"], dtype=int)], axis=1)
+```
+{/* output:start */}
+<DataFrame data={{"kind": "DataFrame", "columns": ["plan", "contract", "plan_code", "contract_code"], "index": ["0", "1", "2", "3", "4"], "indexName": "", "rows": [["Premium", "Monthly", "2", "0"], ["Premium", "Quarterly", "2", "1"], ["Premium", "Quarterly", "2", "1"], ["Standard", "Quarterly", "1", "1"], ["Basic", "Quarterly", "0", "1"]], "shape": [5, 4], "truncated": false}} />
+{/* output:end */}
+
+:::mistake[Letting the encoder choose the order]
+Without `categories=`, encoders sort categories **alphabetically**: Basic = 0, Premium = 1, Standard = 2 — which says Premium sits *between* Basic and Standard. Always pass the order explicitly for ordinal features.
+:::
+
+## 3️⃣ Label encoding — for targets only
+
+```python title="label_encoder.py" run
+from sklearn.preprocessing import LabelEncoder
+
+le = LabelEncoder()
+codes = le.fit_transform(df["city"])
+print(dict(zip(le.classes_, range(len(le.classes_)))))
+
+# What a linear model would "believe" about these numbers:
+print("\n'average' of Bengaluru (0) and Delhi (2) =", le.inverse_transform([1])[0], " <- meaningless")
+```
+{/* output:start */}
+```output
+{'Bengaluru': 0, 'Chennai': 1, 'Delhi': 2, 'Hyderabad': 3, 'Kolkata': 4, 'Mumbai': 5, 'Pune': 6}
+
+'average' of Bengaluru (0) and Delhi (2) = Chennai  <- meaningless
+```
+{/* output:end */}
+
+The codes are alphabetical and imply an order and **distances** between cities that don't exist. A linear model or KNN would treat Pune (6) as "more" than Chennai (1), and Chennai as the midpoint of Bengaluru and Delhi.
+
+:::fromnotes[Label encoding is not the "best" method (notes p. 4)]
+Your notes show both techniques correctly — one-hot creates a new 0/1 column per value (Dep_Mech, Dep_ECE, Dep_CSE) and label encoding assigns numbers (Mech → 1, ECE → 2, CSE → 3) — but call label encoding the **"best encoding method"**. For a **nominal** feature such as department it is usually the **worst** choice for linear and distance-based models, because it invents an order (CSE > ECE > Mech) and equal spacing. Use:
+- **One-hot** for nominal features with few categories (departments, cities).
+- **`OrdinalEncoder` with an explicit order** for ordinal features.
+- **`LabelEncoder`** only for the **target** `y` (it numbers classes from **0**, not 1).
+
+Integer codes for nominal features are acceptable mainly for **tree-based models** (which split on thresholds and can isolate any code) — and modern libraries like LightGBM and CatBoost prefer you to declare the column as categorical instead.
+:::
+
+## 4️⃣ High cardinality: frequency and target encoding
+
+`merchant_id` in the card-transaction data has **400** different values. One-hot would add 400 sparse columns — workable for linear models, but slow and noisy for many others.
+
+| Method | Idea | Pros | Cons |
+|---|---|---|---|
+| **Frequency / count** | replace each category by how often it occurs | 1 column, no leakage risk | different categories can share a count |
+| **Target (mean) encoding** | replace each category by the **average target** for it (smoothed) | 1 column, very informative | **leaks the target** unless cross-fitted |
+| **Hashing** (`FeatureHasher`) | hash categories into a fixed number of columns | handles unseen & huge vocabularies | collisions, not interpretable |
+| **Embeddings** | learn a dense vector per category in a neural net | captures similarity | needs deep learning & data |
+
+```python title="high_cardinality.py" run
+from sklearn.preprocessing import TargetEncoder
+from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import roc_auc_score
+
+tx = pd.read_csv("data/card_transactions.csv")
+print("merchants:", tx["merchant_id"].nunique(), "| fraud rate:", f"{tx['is_fraud'].mean():.2%}")
+
+tr, te = train_test_split(tx, test_size=0.3, random_state=0, stratify=tx["is_fraud"])
+y_tr, y_te = tr["is_fraud"], te["is_fraud"]
+
+def evaluate(X_tr, X_te, name):
+    model = LogisticRegression(max_iter=2000).fit(X_tr, y_tr)
+    auc = roc_auc_score(y_te, model.predict_proba(X_te)[:, 1])
+    print(f"{name:22s} columns={X_tr.shape[1]:>4}   test ROC-AUC={auc:.3f}")
+
+# a) one-hot: 400 columns
+ohe = OneHotEncoder(handle_unknown="ignore").fit(tr[["merchant_id"]])
+evaluate(ohe.transform(tr[["merchant_id"]]), ohe.transform(te[["merchant_id"]]), "one-hot")
+
+# b) frequency encoding: learned on train
+freq = tr["merchant_id"].value_counts(normalize=True)
+evaluate(tr[["merchant_id"]].apply(lambda s: s.map(freq)).fillna(0),
+         te[["merchant_id"]].apply(lambda s: s.map(freq)).fillna(0), "frequency")
+
+# c) target encoding with internal cross-fitting
+te_enc = TargetEncoder(target_type="binary", random_state=0)
+X_tr_te = te_enc.fit_transform(tr[["merchant_id"]], y_tr)        # fit_transform = cross-fitted (5 folds)
+X_te_te = te_enc.transform(te[["merchant_id"]])
+evaluate(X_tr_te, X_te_te, "target (cross-fitted)")
+```
+{/* output:start */}
+```output
+merchants: 400 | fraud rate: 1.41%
+one-hot                columns= 400   test ROC-AUC=0.683
+frequency              columns=   1   test ROC-AUC=0.620
+target (cross-fitted)  columns=   1   test ROC-AUC=0.671
+```
+{/* output:end */}
+
+Target encoding comes close to one-hot's score (0.67 vs 0.68 ROC-AUC) with a **single column** instead of 400 — a big win for models that struggle with hundreds of sparse columns. Frequency encoding loses most of the signal here, because how *popular* a merchant is says little about whether it is compromised.
+
+:::warning[Target encoding leaks unless it is cross-fitted]
+If a category's average target is computed **including the row itself**, the feature partly contains the answer — rare categories leak the most (a merchant seen once with fraud gets value 1.0). scikit-learn's `TargetEncoder.fit_transform` avoids this with **cross-fitting**: each training row is encoded using statistics from the *other* folds, and it **smooths** rare categories towards the global mean. Never compute target means with a plain `groupby` on the full dataset.
+:::
+
+## 🧭 Choosing an encoding
+
+| Situation | Linear / logistic, SVM, KNN, neural nets | Tree ensembles (RF, XGBoost, LightGBM, CatBoost) |
+|---|---|---|
+| Nominal, few categories (< ~15) | one-hot (`drop="first"` for unregularised linear models) | one-hot or native categorical support |
+| Ordinal | ordinal encoding (explicit order) | ordinal encoding |
+| Binary | single 0/1 column | single 0/1 column |
+| Nominal, many categories (100s+) | target encoding (cross-fitted), frequency, hashing | target / frequency encoding, or native categorical (LightGBM, CatBoost) |
+| Unseen categories at prediction time | `handle_unknown="ignore"` / `"infrequent_if_exist"` | same |
+| Target variable `y` | `LabelEncoder` (or leave strings for scikit-learn classifiers) | same |
+
+:::usecase[In production]
+Encoders are **fitted objects**: the category list learned during training must be saved with the model (inside a `Pipeline`, 4.10) and applied unchanged at prediction time. New categories appear constantly in real systems — a new city, a new payment app — so plan for them with `handle_unknown`.
+:::
+
+:::lab
+1. Fit `OneHotEncoder(drop="first")` on `contract`. Which category became the reference?
+2. Add `merchant_category` to the high-cardinality comparison (one-hot it alongside each merchant encoding). Which combination scores best?
+3. Compute a **naive** target encoding with `tx.groupby("merchant_id")["is_fraud"].mean()` on the full data and evaluate it. Why is the score suspiciously high?
+:::
+
+## ✅ Recap
+
+:::recap
+- **Nominal** → one-hot (few categories) or frequency/target encoding (many); **ordinal** → `OrdinalEncoder` with an explicit order; **binary** → 0/1.
+- `OneHotEncoder(handle_unknown="ignore")` survives unseen categories; `min_frequency` groups rare ones; `drop="first"` avoids the dummy-variable trap in unregularised linear models.
+- **LabelEncoder is for targets**; integer codes on nominal features mislead linear and distance-based models.
+- **Target encoding** is powerful for high cardinality but must be **cross-fitted and smoothed** (`TargetEncoder`).
+- Fit encoders on **training data only** and ship them with the model.
+:::
+
+<Quiz
+  questions={[
+    {q: 'Which encoding suits "T-shirt size: S, M, L, XL"?', options: ['One-hot', 'Ordinal with explicit order', 'Target encoding', 'Hashing'], answer: 1, explain: 'Sizes have a natural order, so ordinal encoding with categories=[["S","M","L","XL"]] keeps it.'},
+    {q: 'A linear regression with all k one-hot columns plus an intercept suffers from…', options: ['Underfitting', 'The dummy-variable trap (perfect multicollinearity)', 'Data leakage', 'Class imbalance'], answer: 1, explain: 'The k columns always sum to 1, duplicating the intercept; drop one column (drop="first").'},
+    {q: 'What does handle_unknown="ignore" do with an unseen category?', options: ['Raises an error', 'Encodes it as all zeros', 'Maps it to the most frequent category', 'Drops the row'], answer: 1, explain: 'All one-hot columns for that feature are set to 0.'},
+    {q: 'Why must target encoding be cross-fitted?', options: ['To speed it up', 'Otherwise each row\'s own target leaks into its feature value', 'To create more columns', 'It doesn\'t need to be'], answer: 1, explain: 'Using a row\'s own label to encode it inflates training performance, especially for rare categories.'},
+    {q: 'LabelEncoder is designed for…', options: ['Nominal features', 'Ordinal features', 'The target variable', 'Numeric features'], answer: 2, explain: 'It maps class labels of y to 0..n−1; for features use OneHotEncoder or OrdinalEncoder.'},
+  ]}
+/>

@@ -1,0 +1,344 @@
+---
+title: "Anomaly Detection & Time Series Basics"
+sidebar_label: "5.11 · Anomalies & Time Series"
+hide_title: true
+part: 5
+module: "5.11"
+level: Advanced
+time: "140 min"
+sources: [pg, notes, extra]
+description: "Find the unusual without labels — Isolation Forest, Local Outlier Factor, One-Class SVM and robust scores evaluated against real fraud labels — then forecast daily store sales: decomposition, stationarity, time-based splits, naive baselines, Holt-Winters, and a gradient-boosting model with lag and calendar features."
+goals:
+  - 'Distinguish **point, contextual and collective** anomalies'
+  - 'Detect anomalies with **Isolation Forest, LOF and One-Class SVM** and evaluate them with labels'
+  - 'Decompose a series into **trend, seasonality and residual**; test **stationarity**'
+  - 'Split time series **by time** and beat **naive / seasonal-naive** baselines'
+  - 'Forecast with **Holt-Winters** and with **ML on lag + calendar features**'
+---
+
+## 🚨 Part A — Anomaly detection
+
+An **anomaly** is an observation that doesn't fit the normal pattern: a fraudulent payment, a failing machine, a cyber-attack, a data-entry error.
+
+| Type | Meaning | Example |
+|---|---|---|
+| **Point** | a single value is unusual on its own | ₹4 lakh card payment on a student card |
+| **Contextual** | normal in general, unusual in **this context** | 35 °C is normal in May, odd in December; heavy sales at 3 a.m. |
+| **Collective** | individually normal points that are odd **together** | 20 small transactions in 5 minutes (card testing) |
+
+| Setting | Labels available | Approach |
+|---|---|---|
+| **Supervised** | many labelled anomalies | classification with imbalance handling (4.6, 5.6) |
+| **Semi-supervised / novelty** | only **normal** data to train on | learn "normal", flag deviations (One-Class SVM, autoencoders) |
+| **Unsupervised / outlier detection** | no labels | rare and different = suspicious (Isolation Forest, LOF) |
+
+In practice labels are rare and late (fraud is confirmed weeks later), so unsupervised scores are often the **first line** — and they're evaluated on the few labels you do have.
+
+```python title="anomaly_detectors.py" run
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+from sklearn.ensemble import IsolationForest
+from sklearn.neighbors import LocalOutlierFactor
+from sklearn.svm import OneClassSVM
+from sklearn.preprocessing import StandardScaler
+from sklearn.metrics import average_precision_score, roc_auc_score
+
+tx = pd.read_csv("data/card_transactions.csv")
+feats = pd.DataFrame({
+    "log_amount": np.log1p(tx["amount"]),
+    "amount_vs_usual": np.log(tx["amount"] / tx["avg_amount_30d"]),
+    "log_distance": np.log1p(tx["distance_from_home_km"]),
+    "tx_last_24h": tx["tx_last_24h"],
+    "is_night": tx["hour"].between(0, 5).astype(int),
+    "is_international": tx["is_international"],
+    "log_card_age": np.log1p(tx["card_age_months"]),
+})
+X = StandardScaler().fit_transform(feats)
+y = tx["is_fraud"].to_numpy()                       # used ONLY for evaluation
+
+scores = {}
+scores["robust z (max |z| over features)"] = np.abs((feats - feats.median()) / (feats.quantile(0.75) - feats.quantile(0.25) + 1e-9)).max(axis=1).to_numpy()
+iso = IsolationForest(n_estimators=300, contamination="auto", random_state=0).fit(X)
+scores["Isolation Forest"] = -iso.score_samples(X)                 # higher = more anomalous
+lof = LocalOutlierFactor(n_neighbors=35)
+lof.fit(X)
+scores["Local Outlier Factor"] = -lof.negative_outlier_factor_
+ocsvm = OneClassSVM(nu=0.02, gamma="scale").fit(X[np.random.default_rng(0).choice(len(X), 4000, replace=False)])
+scores["One-Class SVM"] = -ocsvm.decision_function(X)
+
+rows = {}
+for name, s in scores.items():
+    top100 = np.argsort(s)[-100:]                                 # the 100 most suspicious transactions
+    rows[name] = {"ROC-AUC": roc_auc_score(y, s), "PR-AUC": average_precision_score(y, s),
+                  "frauds in top 100": int(y[top100].sum())}
+print(f"base rate: {y.mean():.2%} fraud → a random top-100 would contain ~{100 * y.mean():.1f} frauds\n")
+pd.DataFrame(rows).T.round(3)
+```
+{/* output:start */}
+```output
+base rate: 1.41% fraud → a random top-100 would contain ~1.4 frauds
+```
+<DataFrame data={{"kind": "DataFrame", "columns": ["ROC-AUC", "PR-AUC", "frauds in top 100"], "index": ["robust z (max |z| over features)", "Isolation Forest", "Local Outlier Factor", "One-Class SVM"], "indexName": "", "rows": [["0.765", "0.060", "9"], ["0.785", "0.297", "63"], ["0.754", "0.234", "53"], ["0.781", "0.206", "42"]], "shape": [4, 3], "truncated": false}} />
+{/* output:end */}
+
+Without ever seeing a label, Isolation Forest puts many times more frauds in its top 100 than random sampling would — though it can't match a supervised model trained on labels (4.6 reached PR-AUC ≈ 0.55). The usual production pattern combines both: unsupervised scores catch **new** fraud patterns; supervised models catch **known** ones.
+
+```python title="score_distribution.py" run caption="Isolation-Forest anomaly scores: frauds sit in the right tail"
+fig, ax = plt.subplots(figsize=(8, 3.6))
+s = scores["Isolation Forest"]
+ax.hist(s[y == 0], bins=60, alpha=0.6, density=True, color="#94a3b8", label="legitimate")
+ax.hist(s[y == 1], bins=30, alpha=0.7, density=True, color="#dc2626", label="fraud")
+ax.axvline(np.quantile(s, 0.99), color="black", ls="--", label="alert threshold (top 1%)")
+ax.set(xlabel="anomaly score", ylabel="density")
+ax.legend()
+plt.tight_layout()
+plt.show()
+```
+{/* output:start */}
+<Figure src="/img/generated/05-machine-learning-11-anomaly-time-series/fig-01.png" caption="Isolation-Forest anomaly scores: frauds sit in the right tail" />
+{/* output:end */}
+
+| Detector | Idea | Watch out for |
+|---|---|---|
+| **Robust z / IQR rules** | distance from the median per feature | misses multivariate anomalies |
+| **Isolation Forest** | anomalies are isolated by few random splits | `contamination` only sets the label threshold |
+| **Local Outlier Factor** | much lower local density than neighbours | slow on big data; scale features |
+| **One-Class SVM** | learn a boundary around normal data | slow, sensitive to `nu`/`gamma` |
+| **Autoencoders** (6.10) | high reconstruction error = unusual | needs deep learning, lots of normal data |
+
+## 📈 Part B — Time series basics
+
+A **time series** is a sequence of observations ordered in time. Order matters: tomorrow resembles today, Saturdays resemble Saturdays, and you can never use the future to predict the past.
+
+```python title="load_sales.py" run caption="Three years of daily sales with a 28-day rolling mean and festival days"
+import warnings
+warnings.filterwarnings("ignore", category=FutureWarning)
+
+sales = pd.read_csv("data/daily_sales.csv", parse_dates=["date"]).set_index("date").asfreq("D")
+sales["holiday"] = sales["holiday"].fillna("")
+print(sales.head(3))
+print(f"{len(sales)} days from {sales.index.min().date()} to {sales.index.max().date()}")
+
+fig, ax = plt.subplots(figsize=(13, 3.8))
+ax.plot(sales.index, sales["sales"], lw=0.6, color="#94a3b8", label="daily sales")
+ax.plot(sales.index, sales["sales"].rolling(28, center=True).mean(), color="#7c3aed", lw=2, label="28-day rolling mean")
+fest = sales[sales["holiday"] != ""]
+ax.scatter(fest.index, fest["sales"], color="#dc2626", zorder=3, s=25, label="festival day")
+ax.set(ylabel="units sold")
+ax.legend(loc="upper left")
+plt.tight_layout()
+plt.show()
+```
+{/* output:start */}
+```output
+            sales  promo holiday
+date                            
+2022-01-01    463      0        
+2022-01-02    403      0        
+2022-01-03    339      0        
+1096 days from 2022-01-01 to 2024-12-31
+```
+<Figure src="/img/generated/05-machine-learning-11-anomaly-time-series/fig-02.png" caption="Three years of daily sales with a 28-day rolling mean and festival days" />
+{/* output:end */}
+
+### Components and decomposition
+
+| Component | Meaning | Here |
+|---|---|---|
+| **Trend** | long-term direction | steady growth |
+| **Seasonality** | repeating pattern with a fixed period | weekly (weekend peaks) and yearly |
+| **Cycles / events** | irregular rises and falls | festivals (Pongal, Diwali, Christmas), promotions |
+| **Residual / noise** | what's left | random day-to-day variation |
+
+```python title="decompose.py" run caption="STL decomposition with a weekly period"
+from statsmodels.tsa.seasonal import STL
+
+stl = STL(sales["sales"], period=7, robust=True).fit()
+fig = stl.plot()
+fig.set_size_inches(13, 7)
+plt.tight_layout()
+plt.show()
+
+weekday_effect = sales.groupby(sales.index.day_name())["sales"].mean().reindex(
+    ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"])
+print((weekday_effect / weekday_effect.mean()).round(2).to_string())
+```
+{/* output:start */}
+```output
+date
+Monday       0.90
+Tuesday      0.88
+Wednesday    0.90
+Thursday     0.96
+Friday       1.02
+Saturday     1.19
+Sunday       1.14
+```
+<Figure src="/img/generated/05-machine-learning-11-anomaly-time-series/fig-03.png" caption="STL decomposition with a weekly period" />
+{/* output:end */}
+
+### Stationarity
+
+Many classical models (ARIMA) assume a **stationary** series — constant mean and variance over time. Trends and seasonality break that; **differencing** ($y_t - y_{t-1}$, or $y_t - y_{t-7}$ for weekly seasonality) usually fixes it. The **Augmented Dickey–Fuller (ADF)** test checks it (H₀: the series has a unit root, i.e. is non-stationary).
+
+```python title="stationarity.py" run
+from statsmodels.tsa.stattools import adfuller
+
+for name, series in [("raw sales", sales["sales"]),
+                     ("weekly-differenced", sales["sales"].diff(7).dropna())]:
+    stat, p, *_ = adfuller(series, autolag="AIC")
+    print(f"{name:20s} ADF statistic {stat:7.2f}   p-value {p:.4f}   → {'stationary' if p < 0.05 else 'NOT stationary'}")
+```
+{/* output:start */}
+```output
+raw sales            ADF statistic   -1.90   p-value 0.3302   → NOT stationary
+weekly-differenced   ADF statistic   -9.66   p-value 0.0000   → stationary
+```
+{/* output:end */}
+
+### Split by time — never shuffle
+
+```python title="time_split.py" run
+H = 56                                                   # forecast horizon: the last 8 weeks
+train, test = sales.iloc[:-H], sales.iloc[-H:]
+print(f"train: {train.index.min().date()} → {train.index.max().date()}   ({len(train)} days)")
+print(f"test : {test.index.min().date()} → {test.index.max().date()}   ({len(test)} days, includes Christmas)")
+
+def wape(actual, forecast):
+    return np.abs(actual - forecast).sum() / np.abs(actual).sum()
+
+results = {}
+naive = np.repeat(train["sales"].iloc[-1], H)                                 # tomorrow = today
+seasonal_naive = np.tile(train["sales"].iloc[-7:].to_numpy(), H // 7 + 1)[:H]  # same weekday last week
+mean_4w = np.tile(train["sales"].iloc[-28:].to_numpy().reshape(4, 7).mean(axis=0), H // 7 + 1)[:H]
+for name, f in [("naive (last value)", naive), ("seasonal naive (last week)", seasonal_naive),
+                ("average of last 4 weeks, by weekday", mean_4w)]:
+    results[name] = {"MAE": np.mean(np.abs(test["sales"] - f)), "WAPE": wape(test["sales"], f)}
+pd.DataFrame(results).T.round(3)
+```
+{/* output:start */}
+```output
+train: 2022-01-01 → 2024-11-05   (1040 days)
+test : 2024-11-06 → 2024-12-31   (56 days, includes Christmas)
+```
+<DataFrame data={{"kind": "DataFrame", "columns": ["MAE", "WAPE"], "index": ["naive (last value)", "seasonal naive (last week)", "average of last 4 weeks, by weekday"], "indexName": "", "rows": [["96.411", "0.160"], ["133.696", "0.221"], ["86.812", "0.144"]], "shape": [3, 2], "truncated": false}} />
+{/* output:end */}
+
+:::warning[A naive baseline can be fooled by the last week]
+The last training week happens to be the **Diwali** week (31 Oct 2024), so "same as last week" repeats festival-level sales for eight weeks. Averaging the last four weeks is far more robust. Always look at **what** your baseline is copying.
+:::
+
+## 🔮 Forecasting
+
+### Holt-Winters exponential smoothing
+
+Exponential smoothing forecasts with **weighted averages of past observations**, with weights that decay exponentially into the past. **Holt-Winters** adds a **trend** and a **seasonal** component (additive or multiplicative).
+
+```python title="holt_winters.py" run
+from statsmodels.tsa.holtwinters import ExponentialSmoothing
+
+hw = ExponentialSmoothing(train["sales"], trend="add", seasonal="mul", seasonal_periods=7).fit()
+hw_forecast = hw.forecast(H)
+results["Holt-Winters (trend + weekly seasonality)"] = {"MAE": np.mean(np.abs(test["sales"] - hw_forecast)),
+                                                        "WAPE": wape(test["sales"], hw_forecast)}
+pd.DataFrame(results).T.round(3)
+```
+{/* output:start */}
+<DataFrame data={{"kind": "DataFrame", "columns": ["MAE", "WAPE"], "index": ["naive (last value)", "seasonal naive (last week)", "average of last 4 weeks, by weekday", "Holt-Winters (trend + weekly seasonality)"], "indexName": "", "rows": [["96.411", "0.160"], ["133.696", "0.221"], ["86.812", "0.144"], ["72.633", "0.120"]], "shape": [4, 2], "truncated": false}} />
+{/* output:end */}
+
+:::tip[ARIMA and friends]
+**ARIMA(p, d, q)** models a (differenced) series with its own lags (AR) and past errors (MA); **SARIMA** adds seasonal terms; `statsmodels.tsa.statespace.SARIMAX` also accepts external regressors (promotions, holidays). Libraries such as **Prophet**, **statsforecast**, **sktime** and **Darts** wrap these and more behind a common interface.
+:::
+
+### Machine learning with lag and calendar features
+
+Turn forecasting into regression: each row is a day; features are things **known at forecast time** — the calendar, planned promotions and holidays, and sales from **at least H days earlier** (so they exist for every day in the horizon).
+
+```python title="ml_forecast.py" run caption="Last 8 weeks: actual sales vs Holt-Winters vs the ML model"
+from sklearn.ensemble import HistGradientBoostingRegressor
+
+df = sales.copy()
+festivals = df.index[df["holiday"] != ""]
+
+def days_to_next_festival(day):
+    upcoming = festivals[festivals >= day]
+    return min((upcoming[0] - day).days, 30) if len(upcoming) else 30
+
+df["dayofweek"] = df.index.dayofweek
+df["month"] = df.index.month
+df["doy_sin"] = np.sin(2 * np.pi * df.index.dayofyear / 365.25)
+df["doy_cos"] = np.cos(2 * np.pi * df.index.dayofyear / 365.25)
+df["is_holiday"] = (df["holiday"] != "").astype(int)
+df["days_to_festival"] = [days_to_next_festival(d) for d in df.index]     # known from the calendar
+df["lag_56"] = df["sales"].shift(H)                                       # ≥ H days back → available
+df["lag_364"] = df["sales"].shift(364)                                    # same weekday last year
+df["mean_28_lag56"] = df["sales"].shift(H).rolling(28).mean()             # recent level, H days back
+
+features = ["dayofweek", "month", "doy_sin", "doy_cos", "is_holiday", "days_to_festival", "promo",
+            "lag_56", "lag_364", "mean_28_lag56"]
+data = df.dropna(subset=features)
+tr, te = data[data.index < test.index[0]], data[data.index >= test.index[0]]
+
+gbm = HistGradientBoostingRegressor(max_iter=400, learning_rate=0.05, random_state=0).fit(tr[features], tr["sales"])
+ml_forecast = pd.Series(gbm.predict(te[features]), index=te.index)
+results["Gradient boosting (lags + calendar + promo)"] = {"MAE": np.mean(np.abs(te["sales"] - ml_forecast)),
+                                                          "WAPE": wape(te["sales"], ml_forecast)}
+
+fig, ax = plt.subplots(figsize=(13, 4))
+ax.plot(test.index, test["sales"], color="black", lw=2, label="actual")
+ax.plot(test.index, hw_forecast, color="#f59e0b", lw=1.8, ls="--", label="Holt-Winters")
+ax.plot(test.index, ml_forecast, color="#7c3aed", lw=1.8, label="gradient boosting")
+promo_days = test.index[test["promo"] == 1]
+ax.scatter(promo_days, test.loc[promo_days, "sales"], color="#16a34a", s=30, zorder=3, label="promotion day")
+ax.set(ylabel="units sold", title="Forecast vs actual — the ML model knows the calendar and the promotion plan")
+ax.legend(loc="upper left")
+plt.tight_layout()
+plt.show()
+pd.DataFrame(results).T.sort_values("WAPE").round(3)
+```
+{/* output:start */}
+<DataFrame data={{"kind": "DataFrame", "columns": ["MAE", "WAPE"], "index": ["Gradient boosting (lags + calendar + promo)", "Holt-Winters (trend + weekly seasonality)", "average of last 4 weeks, by weekday", "naive (last value)", "seasonal naive (last week)"], "indexName": "", "rows": [["40.600", "0.067"], ["72.633", "0.120"], ["86.812", "0.144"], ["96.411", "0.160"], ["133.696", "0.221"]], "shape": [5, 2], "truncated": false}} />
+<Figure src="/img/generated/05-machine-learning-11-anomaly-time-series/fig-04.png" caption="Last 8 weeks: actual sales vs Holt-Winters vs the ML model" />
+{/* output:end */}
+
+The ML model wins because it uses information the univariate models don't have: the **promotion plan** and the **festival calendar** (Christmas ramp). That's the general lesson of forecasting in business — **known future drivers** (prices, promotions, holidays, weather forecasts) matter as much as the algorithm.
+
+:::warning[Leakage in time series]
+- Never use features computed from the future: a rolling mean must be **shifted** so it only covers past days (`shift(H).rolling(28)` above).
+- Use `TimeSeriesSplit` (5.8) or rolling-origin backtests, never shuffled K-fold.
+- Don't use actual values of things you won't know in advance (actual weather, actual competitor prices) unless you'll have a forecast of them at prediction time.
+:::
+
+:::usecase[Forecasting in practice]
+Retailers forecast demand per store × product × day (millions of series) with **global** gradient-boosting models using lags, calendar, price and promotion features; finance teams forecast cash flow with exponential smoothing; energy companies forecast load with weather inputs. The metric is usually **WAPE** or bias at the level where decisions are made (store-week, SKU-month).
+:::
+
+:::lab
+1. Remove `promo` from the ML features. How much worse does WAPE get?
+2. Try `seasonal="add"` in Holt-Winters. Which works better here, and why might multiplicative seasonality suit growing sales?
+3. Add Isolation Forest to the *sales* series residuals (from STL) to flag unusual days. Are the flagged days promotions or festivals?
+:::
+
+## ✅ Recap
+
+:::recap
+- Anomalies: **point, contextual, collective**; detectors: robust rules, **Isolation Forest, LOF, One-Class SVM**, autoencoders — evaluate with whatever labels exist (top-k precision, PR-AUC).
+- Time series = **trend + seasonality + events + noise**; inspect with rolling means and **STL** decomposition.
+- **Stationarity** (ADF test) matters for ARIMA; differencing removes trend/seasonality.
+- **Split by time**; start with **naive / seasonal-naive / recent-average** baselines; measure with **MAE / WAPE**.
+- **Holt-Winters** captures level, trend and seasonality; **ML with lag + calendar + known-future features** often wins in business forecasting.
+- Shift every lag/rolling feature so it only uses data available at forecast time.
+:::
+
+<Quiz
+  questions={[
+    {q: '35 °C recorded in Chennai in December is an example of…', options: ['A point anomaly', 'A contextual anomaly', 'A collective anomaly', 'Not an anomaly'], answer: 1, explain: 'The value is normal in summer but unusual in that context (month).'},
+    {q: 'Isolation Forest flags points that…', options: ['Have missing values', 'Can be isolated with few random splits', 'Are near the mean', 'Belong to large clusters'], answer: 1, explain: 'Rare, different points are separated quickly, giving short average path lengths.'},
+    {q: 'Why must time-series data not be split with shuffled K-fold?', options: ['It is too slow', 'The model would learn from the future to predict the past (leakage)', 'Time series have no labels', 'It reduces the data'], answer: 1, explain: 'Validation must always be later in time than training.'},
+    {q: 'The seasonal-naive forecast for next Monday is…', options: ['The average of all Mondays', 'Last Monday\'s value', 'Yesterday\'s value', 'The yearly mean'], answer: 1, explain: 'It repeats the value from one season (week) ago.'},
+    {q: 'You forecast 56 days ahead. Which lag feature can you use without leakage?', options: ['lag_1', 'lag_7', 'lag_28', 'lag_56'], answer: 3, explain: 'Only lags of at least the horizon are known for every day you forecast (for a direct model).'},
+    {q: 'An ADF test p-value of 0.30 suggests the series is…', options: ['Stationary', 'Non-stationary (cannot reject the unit root)', 'Seasonal', 'Normally distributed'], answer: 1, explain: 'H₀ of the ADF test is non-stationarity; p = 0.30 gives no evidence against it.'},
+  ]}
+/>

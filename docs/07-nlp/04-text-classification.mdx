@@ -1,0 +1,378 @@
+---
+title: "Sentiment Analysis & Text Classification"
+sidebar_label: "7.4 · Text Classification"
+hide_title: true
+part: 7
+module: "7.4"
+level: Intermediate
+time: "130 min"
+sources: [pg, extra]
+description: "Classifying text end to end: lexicon-based sentiment with VADER and its limits, cross-validated scikit-learn pipelines (Naive Bayes, logistic regression, linear SVM) on movie reviews, reading model coefficients and explaining single predictions, error analysis, multi-label news-topic classification with threshold tuning, and shipping a classifier — plus when to move to Transformers or LLMs."
+goals:
+  - 'Choose between **lexicon**, **classic ML**, **deep learning** and **LLM** approaches to text classification'
+  - 'Use **VADER** and recognise where lexicon methods fail'
+  - 'Build and compare **TF-IDF pipelines** with cross-validation'
+  - 'Explain predictions with **coefficients** and run an **error analysis**'
+  - 'Handle **multi-label** classification, tune thresholds and ship a model'
+---
+
+## 😊 Four ways to classify text
+
+| Approach | How | Needs labelled data? | Strengths | Weaknesses |
+|---|---|---|---|---|
+| **Lexicon / rules** | word lists with scores (VADER, keyword rules) | ❌ | instant, transparent | misses context, domain words, sarcasm |
+| **Classic ML** | TF-IDF + linear model / Naive Bayes | ✅ hundreds+ | fast, cheap, strong baseline, explainable | no deep understanding of meaning |
+| **Fine-tuned Transformer** | BERT-style model trained on your labels (7.6) | ✅ hundreds+ | best accuracy on nuanced text | GPU for training, heavier to serve |
+| **LLM prompting** | zero/few-shot instructions (Part 8) | ❌ or a few examples | no training, handles any label set | cost and latency per call; needs evaluation |
+
+Start simple and measure: a TF-IDF baseline takes minutes to build and tells you how much a heavier model must beat.
+
+## 📏 Lexicon-based sentiment: VADER
+
+**VADER** (Valence Aware Dictionary and sEntiment Reasoner) scores text with a 7,500-entry lexicon plus rules for negation, intensifiers ("very"), capitals, punctuation and "but". It was built for social media and needs no training:
+
+```python title="vader.py" run
+import re
+import numpy as np
+import pandas as pd
+from nltk.sentiment import SentimentIntensityAnalyzer
+
+sia = SentimentIntensityAnalyzer()
+examples = ["The food was good.", "The food was not good.", "The food was VERY GOOD!!!",
+            "The food was good, but the service was terrible.", "Delivery in 20 minutes 😍", "Meh."]
+pd.DataFrame([sia.polarity_scores(t) for t in examples], index=examples)
+```
+{/* output:start */}
+<DataFrame data={{"kind": "DataFrame", "columns": ["neg", "neu", "pos", "compound"], "index": ["The food was good.", "The food was not good.", "The food was VERY GOOD!!!", "The food was good, but the service was terrible.", "Delivery in 20 minutes 😍", "Meh."], "indexName": "", "rows": [["0.000", "0.508", "0.492", "0.4404"], ["0.376", "0.624", "0.000", "-0.3412"], ["0.000", "0.420", "0.580", "0.7604"], ["0.317", "0.534", "0.149", "-0.4939"], ["0.000", "1.000", "0.000", "0.0000"], ["1.000", "0.000", "0.000", "-0.0772"]], "shape": [6, 4], "truncated": false}} />
+{/* output:end */}
+
+`compound` is the overall score in [−1, 1] (above 0 = positive); `neg`/`neu`/`pos` are proportions of the text. VADER handles negation, emphasis and "but" sensibly — yet the delighted emoji review scores a flat 0, because NLTK's VADER lexicon knows text emoticons like ":)" but not emoji. How does it do on real data?
+
+```python title="vader_eval.py" run
+from nltk.corpus import twitter_samples, movie_reviews
+
+pos_tw, neg_tw = twitter_samples.strings("positive_tweets.json"), twitter_samples.strings("negative_tweets.json")
+y_tw = np.r_[np.ones(len(pos_tw)), np.zeros(len(neg_tw))]
+EMOTICONS = re.compile(r"(:\)|:\(|:-\)|:-\(|:D|;\)|:p|:P|<3|\(:|\):|:'\(|=\)|:\]|:\[|xD|XD|:\*|;-\)|:-D|:o|:O)")
+
+def vader_accuracy(texts, y):
+    scores = np.array([sia.polarity_scores(t)["compound"] for t in texts])
+    return ((scores >= 0) == y).mean(), (scores == 0).mean()
+
+for name, texts in [("tweets (as published)", pos_tw + neg_tw),
+                    ("tweets, emoticons removed", [EMOTICONS.sub(" ", t) for t in pos_tw + neg_tw])]:
+    acc, neutral = vader_accuracy(texts, y_tw)
+    print(f"{name:27}: accuracy {acc:.3f} | scored exactly neutral: {neutral:.0%}")
+
+reviews = [movie_reviews.raw(f) for f in movie_reviews.fileids()]
+y_rev = np.array([movie_reviews.categories(f)[0] == "pos" for f in movie_reviews.fileids()], dtype=int)
+acc, _ = vader_accuracy(reviews, y_rev)
+print(f"{'movie reviews':27}: accuracy {acc:.3f}")
+```
+{/* output:start */}
+```output
+tweets (as published)      : accuracy 0.834 | scored exactly neutral: 6%
+tweets, emoticons removed  : accuracy 0.622 | scored exactly neutral: 32%
+movie reviews              : accuracy 0.635
+```
+{/* output:end */}
+
+Three lessons in three numbers:
+
+1. **83% on tweets looks great — but it's partly circular.** These tweets were *labelled by their emoticons*, and VADER scores emoticons. Remove them and accuracy collapses, with about a third of tweets scored as perfectly neutral (no lexicon words at all).
+2. **Domain mismatch:** on long movie reviews VADER is barely better than a coin flip. Reviews describe plots ("the killer murders his family") with negative words even when the review is positive.
+3. Always check **how your labels were made** before trusting a score.
+
+## 🤖 Machine-learning pipelines
+
+With labelled data, a classifier learns which words matter **in your domain**. Put the vectorizer and the model in one **pipeline** so cross-validation re-fits the vocabulary inside each fold (no leakage — 4.10):
+
+```python title="compare_pipelines.py" run caption="Five-fold cross-validated accuracy on 2,000 movie reviews (bars show ±1 standard deviation)"
+import matplotlib.pyplot as plt
+from sklearn.pipeline import make_pipeline
+from sklearn.feature_extraction.text import CountVectorizer, TfidfVectorizer
+from sklearn.naive_bayes import MultinomialNB
+from sklearn.linear_model import LogisticRegression
+from sklearn.svm import LinearSVC
+from sklearn.model_selection import StratifiedKFold, cross_val_score
+
+pipelines = {
+    "counts + Naive Bayes": make_pipeline(CountVectorizer(), MultinomialNB()),
+    "counts (1–2-grams) + Naive Bayes": make_pipeline(CountVectorizer(ngram_range=(1, 2)), MultinomialNB()),
+    "TF-IDF + logistic regression": make_pipeline(TfidfVectorizer(), LogisticRegression(C=10, max_iter=2000)),
+    "TF-IDF (1–2-grams) + logistic regression": make_pipeline(TfidfVectorizer(ngram_range=(1, 2), min_df=2, sublinear_tf=True),
+                                                             LogisticRegression(C=10, max_iter=2000)),
+    "TF-IDF (1–2-grams) + linear SVM": make_pipeline(TfidfVectorizer(ngram_range=(1, 2), min_df=2, sublinear_tf=True), LinearSVC(C=1)),
+}
+cv = StratifiedKFold(n_splits=5, shuffle=True, random_state=0)
+results = {name: cross_val_score(pipe, reviews, y_rev, cv=cv) for name, pipe in pipelines.items()}
+summary = pd.DataFrame({"mean accuracy": {k: v.mean() for k, v in results.items()},
+                        "std": {k: v.std() for k, v in results.items()}}).round(3)
+print(summary.to_string())
+
+fig, ax = plt.subplots(figsize=(9, 4.2))
+ax.barh(summary.index, summary["mean accuracy"], xerr=summary["std"], color="#7c3aed", alpha=0.85)
+ax.axvline(0.5, color="grey", ls=":", lw=1)
+ax.axvline(acc, color="#dc2626", ls="--", lw=1.5, label=f"VADER (no training): {acc:.2f}")
+ax.set(xlim=(0.45, 0.95), xlabel="accuracy")
+ax.invert_yaxis()
+ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.2), frameon=False)
+plt.tight_layout()
+plt.show()
+```
+{/* output:start */}
+```output
+                                          mean accuracy    std
+counts + Naive Bayes                              0.816  0.023
+counts (1–2-grams) + Naive Bayes                  0.830  0.028
+TF-IDF + logistic regression                      0.854  0.014
+TF-IDF (1–2-grams) + logistic regression          0.874  0.018
+TF-IDF (1–2-grams) + linear SVM                   0.879  0.019
+```
+<Figure src="/img/generated/07-nlp-04-text-classification/fig-01.png" caption="Five-fold cross-validated accuracy on 2,000 movie reviews (bars show ±1 standard deviation)" />
+{/* output:end */}
+
+Every learned model beats VADER by a wide margin. Bigrams ("not funny", "well worth") help; TF-IDF with a linear model is the strongest family; the **linear SVM** wins here. Naive Bayes is weaker but trains in a blink and works well with very little data. Differences of a point or two are within the cross-validation noise — check the standard deviations before declaring a winner.
+
+## 🔍 Looking inside the model
+
+Linear models are **explainable**: each word gets one weight. We fit logistic regression on 80% of the reviews and hold out 20%:
+
+```python title="coefficients.py" run caption="The 15 most positive and 15 most negative features of the logistic-regression sentiment model"
+from sklearn.model_selection import train_test_split
+
+X_tr, X_te, y_tr, y_te = train_test_split(reviews, y_rev, test_size=0.2, stratify=y_rev, random_state=0)
+model = make_pipeline(TfidfVectorizer(ngram_range=(1, 2), min_df=2, sublinear_tf=True), LogisticRegression(C=10, max_iter=2000))
+model.fit(X_tr, y_tr)
+print(f"held-out accuracy: {model.score(X_te, y_te):.3f}")
+
+vec, clf = model.named_steps["tfidfvectorizer"], model.named_steps["logisticregression"]
+coef = pd.Series(clf.coef_[0], index=vec.get_feature_names_out())
+top = pd.concat([coef.nsmallest(15), coef.nlargest(15)[::-1]])
+
+fig, ax = plt.subplots(figsize=(9, 7))
+ax.barh(top.index, top.values, color=["#dc2626" if v < 0 else "#16a34a" for v in top.values])
+ax.axvline(0, color="black", lw=0.8)
+ax.set(xlabel="coefficient (← negative review · positive review →)")
+plt.tight_layout()
+plt.show()
+```
+{/* output:start */}
+```output
+held-out accuracy: 0.890
+```
+<Figure src="/img/generated/07-nlp-04-text-classification/fig-02.png" caption="The 15 most positive and 15 most negative features of the logistic-regression sentiment model" />
+{/* output:end */}
+
+The model learned sensible cues: "bad", "worst", "boring", "stupid" push negative — and so do "supposed to" and "should have", the language of disappointed expectations — while "great", "excellent", "perfect", "memorable" and "hilarious" push positive. It also learned **corpus quirks**: "he is", "both" and "also" (positive reviews describe performers at length), "plot" and "script" (negative reviews complain about them). Such style features help here but may not transfer to other review sites.
+
+To explain a **single** prediction, multiply each word's TF-IDF value in that document by its coefficient: the contributions add up (with the intercept) to the model's score.
+
+```python title="explain_one.py" run
+proba = model.predict_proba(X_te)[:, 1]
+pred = (proba >= 0.5).astype(int)
+wrong = np.where(pred != y_te)[0]
+worst = wrong[np.argmax(np.abs(proba[wrong] - 0.5))]          # the most confident mistake
+print(f"true label: {'positive' if y_te[worst] else 'negative'} | predicted P(positive) = {proba[worst]:.2f}")
+
+row = vec.transform([X_te[worst]])
+contrib = pd.Series(row.toarray()[0] * clf.coef_[0], index=vec.get_feature_names_out())
+contrib = contrib[contrib != 0]
+print("\nwords pushing towards NEGATIVE:", ", ".join(contrib.nsmallest(8).index))
+print("words pushing towards POSITIVE:", ", ".join(contrib.nlargest(8).index))
+```
+{/* output:start */}
+```output
+true label: negative | predicted P(positive) = 0.78
+
+words pushing towards NEGATIVE: supposed, awful, supposed to, they re, script, to be, phil, about it
+words pushing towards POSITIVE: world, performances, life, very, men, he is, seen, brilliant
+```
+{/* output:end */}
+
+A negative review scored as fairly confidently positive: vocabulary that usually appears in praise ("performances", "brilliant", "world", "life") outweighs the real verdict ("awful", "supposed to"). A bag of words can't tell "the performances are brilliant" from "the performances were supposed to be brilliant" — the reviewer's verdict sits in how words combine, which linear models can't weigh.
+
+## 🧪 Error analysis
+
+```python title="errors.py" run caption="Held-out predictions: confusion matrix (left) and predicted probabilities by true class (right)"
+from sklearn.metrics import ConfusionMatrixDisplay, classification_report
+
+print(classification_report(y_te, pred, target_names=["negative", "positive"], digits=3))
+fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(11, 4))
+ConfusionMatrixDisplay.from_predictions(y_te, pred, display_labels=["negative", "positive"], cmap="Purples", ax=ax1, colorbar=False)
+ax2.hist(proba[y_te == 0], bins=20, alpha=0.6, color="#dc2626", label="truly negative")
+ax2.hist(proba[y_te == 1], bins=20, alpha=0.6, color="#16a34a", label="truly positive")
+ax2.axvline(0.5, color="black", ls="--", lw=1)
+ax2.set(xlabel="predicted P(positive)", ylabel="reviews")
+ax2.legend()
+plt.tight_layout()
+plt.show()
+```
+{/* output:start */}
+```output
+              precision    recall  f1-score   support
+
+    negative      0.871     0.915     0.893       200
+    positive      0.911     0.865     0.887       200
+
+    accuracy                          0.890       400
+   macro avg      0.891     0.890     0.890       400
+weighted avg      0.891     0.890     0.890       400
+```
+<Figure src="/img/generated/07-nlp-04-text-classification/fig-03.png" caption="Held-out predictions: confusion matrix (left) and predicted probabilities by true class (right)" />
+{/* output:end */}
+
+Most errors sit near 0.5 — the model *knows* it's unsure. In production, route the uncertain band (say 0.35–0.65) to a human or a stronger model and auto-handle the confident rest. Common error types in sentiment work:
+
+| Error type | Example | Remedy |
+|---|---|---|
+| Negation beyond bigrams | "I can't say I didn't enjoy it" | contextual models (Transformers) |
+| Plot vs opinion | dark story, positive verdict | sentence-level models, attention to the conclusion |
+| Sarcasm | "Great, another two-hour wait" | more data, Transformers, LLMs |
+| Mixed opinions | "great camera, awful battery" | **aspect-based** sentiment (one label per aspect) |
+| Domain shift | trained on movies, used on phones | label in-domain data; monitor drift (12.8) |
+
+## 📰 Multi-label classification: news topics
+
+A Reuters article can be about **grain** and **wheat** and **trade** at once. In **multi-label** classification each document gets a *set* of labels; the standard approach trains **one binary classifier per label** (one-vs-rest). We use Reuters' official train/test split and its ten most common topics:
+
+```python title="reuters_multilabel.py" run rows=10
+import html
+from collections import Counter
+from nltk.corpus import reuters
+from sklearn.preprocessing import MultiLabelBinarizer
+from sklearn.multiclass import OneVsRestClassifier
+from sklearn.metrics import f1_score, hamming_loss
+
+fids = reuters.fileids()
+top10 = [c for c, _ in Counter(c for f in fids for c in reuters.categories(f)).most_common(10)]
+train_ids = [f for f in fids if f.startswith("training")]
+test_ids = [f for f in fids if f.startswith("test")]
+text = lambda ids: [html.unescape(reuters.raw(f)) for f in ids]
+labels = lambda ids: [[c for c in reuters.categories(f) if c in top10] for f in ids]
+
+mlb = MultiLabelBinarizer(classes=top10)
+Y_train, Y_test = mlb.fit_transform(labels(train_ids)), mlb.transform(labels(test_ids))
+print(f"{len(train_ids):,} training / {len(test_ids):,} test articles | topics: {top10}")
+print(f"articles with 0 of these topics: {(Y_train.sum(1) == 0).mean():.0%} | with 2+: {(Y_train.sum(1) > 1).mean():.0%}")
+
+topic_model = make_pipeline(TfidfVectorizer(ngram_range=(1, 2), min_df=2, sublinear_tf=True, stop_words="english"),
+                            OneVsRestClassifier(LinearSVC(C=1)))
+topic_model.fit(text(train_ids), Y_train)
+Y_pred = topic_model.predict(text(test_ids))
+print(f"micro-F1 {f1_score(Y_test, Y_pred, average='micro'):.3f} | macro-F1 {f1_score(Y_test, Y_pred, average='macro'):.3f} | "
+      f"Hamming loss {hamming_loss(Y_test, Y_pred):.4f} | exact-set match {(Y_pred == Y_test).all(axis=1).mean():.3f}")
+report = pd.DataFrame(classification_report(Y_test, Y_pred, target_names=top10, output_dict=True, zero_division=0)).T
+report.loc[top10, ["precision", "recall", "f1-score", "support"]].round(3)
+```
+{/* output:start */}
+```output
+7,769 training / 3,019 test articles | topics: ['earn', 'acq', 'money-fx', 'grain', 'crude', 'trade', 'interest', 'ship', 'wheat', 'corn']
+articles with 0 of these topics: 16% | with 2+: 8%
+micro-F1 0.925 | macro-F1 0.849 | Hamming loss 0.0135 | exact-set match 0.887
+```
+<DataFrame data={{"kind": "DataFrame", "columns": ["precision", "recall", "f1-score", "support"], "index": ["earn", "acq", "money-fx", "grain", "crude", "trade", "interest", "ship", "wheat", "corn"], "indexName": "", "rows": [["0.990", "0.978", "0.984", "1087"], ["0.983", "0.953", "0.968", "719"], ["0.790", "0.777", "0.783", "179"], ["0.953", "0.826", "0.885", "149"], ["0.897", "0.878", "0.888", "189"], ["0.845", "0.795", "0.819", "117"], ["0.870", "0.664", "0.753", "131"], ["0.885", "0.607", "0.720", "89"], ["0.903", "0.789", "0.842", "71"], ["0.956", "0.768", "0.851", "56"]], "shape": [10, 4], "truncated": false}} />
+{/* output:end */}
+
+| Metric | Meaning |
+|---|---|
+| **micro-F1** | pools every (article, topic) decision — dominated by big topics |
+| **macro-F1** | average of per-topic F1 — every topic counts equally |
+| **Hamming loss** | share of individual label decisions that are wrong |
+| **exact-set match** | share of articles whose *entire* label set is right (strict) |
+
+Big topics ("earn", "acq") are nearly perfect; small ones have high **precision but lower recall** — the classifiers are cautious about rare labels. A per-label decision **threshold** below the default 0 trades a little precision for recall. Choose it with cross-validation on the **training** set, never on the test set:
+
+```python title="thresholds.py" run
+from sklearn.model_selection import cross_val_predict
+
+train_scores = cross_val_predict(topic_model, text(train_ids), Y_train, cv=5, method="decision_function")
+for th in [0.0, -0.1, -0.2, -0.3, -0.4]:
+    print(f"threshold {th:+.1f}: cross-validated macro-F1 {f1_score(Y_train, train_scores > th, average='macro'):.3f}")
+best_th = max([0.0, -0.1, -0.2, -0.3, -0.4], key=lambda th: f1_score(Y_train, train_scores > th, average="macro"))
+test_pred = topic_model.decision_function(text(test_ids)) > best_th
+print(f"\nchosen threshold {best_th:+.1f} → test macro-F1 {f1_score(Y_test, test_pred, average='macro'):.3f} "
+      f"(was {f1_score(Y_test, Y_pred, average='macro'):.3f} at 0)")
+```
+{/* output:start */}
+```output
+threshold +0.0: cross-validated macro-F1 0.866
+threshold -0.1: cross-validated macro-F1 0.877
+threshold -0.2: cross-validated macro-F1 0.883
+threshold -0.3: cross-validated macro-F1 0.885
+threshold -0.4: cross-validated macro-F1 0.877
+
+chosen threshold -0.3 → test macro-F1 0.878 (was 0.849 at 0)
+```
+{/* output:end */}
+
+## 💾 Shipping a text classifier
+
+The fitted pipeline contains the vocabulary, IDF weights and model — save it as one object:
+
+```python title="ship.py" run
+import joblib
+
+final = make_pipeline(TfidfVectorizer(ngram_range=(1, 2), min_df=2, sublinear_tf=True), LogisticRegression(C=10, max_iter=2000))
+final.fit(reviews, y_rev)                                        # refit on all labelled data
+joblib.dump(final, "sentiment_model.joblib")
+
+loaded = joblib.load("sentiment_model.joblib")
+new_texts = ["A gripping, beautifully acted film with a superb script.",
+             "Two hours of my life I will never get back. Dull and predictable.",
+             "The visuals were stunning but the story made no sense at all."]
+for t, p in zip(new_texts, loaded.predict_proba(new_texts)[:, 1]):
+    print(f"P(positive) = {p:.2f}  {t}")
+```
+{/* output:start */}
+```output
+P(positive) = 0.64  A gripping, beautifully acted film with a superb script.
+P(positive) = 0.30  Two hours of my life I will never get back. Dull and predictable.
+P(positive) = 0.33  The visuals were stunning but the story made no sense at all.
+```
+{/* output:end */}
+
+:::tip[Production checklist]
+- **Version** the model file with its training data and metrics (12.2).
+- Use **probabilities** (logistic regression, or wrap a linear SVM in `CalibratedClassifierCV`) so you can set thresholds and route uncertain cases.
+- **Monitor** input drift — new products, slang and spam change the vocabulary — and the share of low-confidence predictions (12.8).
+- Keep a small, fresh **labelled sample** each month to measure real accuracy.
+:::
+
+## 🧠 When to go beyond TF-IDF
+
+| Situation | Try |
+|---|---|
+| Accuracy plateaued, nuanced language (sarcasm, negation) | fine-tune a pretrained Transformer such as DistilBERT (7.6) |
+| Few or no labels, labels change often | LLM zero/few-shot classification with structured output (Part 8) |
+| Millions of texts per day, tight latency or budget | stay with TF-IDF + linear model, or distil an LLM's labels into one |
+| Many languages, code-mixed text | multilingual Transformers (mBERT, XLM-R, IndicBERT) |
+
+In 6.9 a bidirectional LSTM trained from scratch did **not** beat the TF-IDF baseline on 8,000 tweets — small labelled datasets favour simple models or **pretrained** ones.
+
+:::lab
+1. Add a `KEEP_NEGATIONS` preprocessing step (7.1) — e.g. join "not" to the next word ("not_good") — before TF-IDF. Does cross-validated accuracy improve?
+2. Train on movie reviews and test on the tweets (labels mapped to 0/1). How much does accuracy drop? What does that say about domain shift?
+3. In the Reuters model, choose a **separate** threshold for each topic by cross-validation. Does macro-F1 improve further?
+4. Build an "uncertain → human review" rule: what share of held-out reviews falls in 0.35–0.65, and what is the accuracy outside that band?
+:::
+
+## ✅ Recap
+
+:::recap
+- Options: **lexicon** (no training) → **TF-IDF + linear model** (strong, cheap baseline) → **fine-tuned Transformer** → **LLM prompting**.
+- **VADER** handles negation and emphasis but fails on domains it wasn't built for; check how labels were created before trusting a score.
+- Put vectorizer + model in a **pipeline** and compare with **cross-validation**; linear SVM / logistic regression on TF-IDF 1–2-grams are hard to beat on small data.
+- Linear models are explainable: **coefficients** globally, **coefficient × feature** per prediction; most errors are near 0.5 → route them.
+- **Multi-label**: one-vs-rest, micro/macro-F1, Hamming loss; tune **thresholds** with cross-validation on training data.
+:::
+
+<Quiz
+  questions={[
+    {q: 'VADER scores 83% on tweets labelled by their emoticons, but much lower once emoticons are removed. Why is the 83% misleading?', options: ['VADER is broken', 'The labels came from emoticons that VADER also scores, so the test is partly circular', 'Tweets are too short', 'Accuracy is the wrong metric'], answer: 1, explain: 'The model is rewarded for reading the same signal the labels were made from.'},
+    {q: 'Why put TfidfVectorizer inside the pipeline used for cross-validation?', options: ['It is faster', 'So the vocabulary and IDF are learned only from each training fold — no leakage', 'Pipelines are required by scikit-learn', 'To remove stopwords'], answer: 1, explain: 'Fitting the vectorizer on all data leaks information from validation folds.'},
+    {q: 'Macro-F1 differs from micro-F1 in that…', options: ['It ignores small classes', 'Every class counts equally, so rare topics matter as much as common ones', 'It only uses precision', 'It is always higher'], answer: 1, explain: 'Micro pools all decisions and is dominated by large classes.'},
+    {q: 'A one-vs-rest topic model has high precision but low recall on rare topics. A sensible fix is…', options: ['Raise the decision threshold', 'Lower the decision threshold, chosen by cross-validation on training data', 'Remove the rare topics', 'Tune the threshold on the test set'], answer: 1, explain: 'A lower threshold predicts the label more often, trading precision for recall.'},
+    {q: 'How do you explain one prediction of a TF-IDF logistic-regression model?', options: ['Look only at the intercept', 'Multiply each feature value in the document by its coefficient and rank the contributions', 'Use the confusion matrix', 'Count the words'], answer: 1, explain: 'For linear models, the score is the sum of feature × weight (plus intercept).'},
+  ]}
+/>

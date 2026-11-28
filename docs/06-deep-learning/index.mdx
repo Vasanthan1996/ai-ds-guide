@@ -1,0 +1,43 @@
+---
+title: "Deep Learning"
+sidebar_label: "📍 Part 6 Overview"
+hide_title: true
+part: 6
+description: "Neural networks from the neuron up: activations, forward and backward propagation, optimisers, the TensorFlow/Keras and PyTorch workflows, regularisation and callbacks, CNNs for images, transfer learning, RNN/LSTM/GRU for sequences, and generative models — every network actually trained on real data."
+---
+
+<PartOverview part={6} />
+
+## 🧠 What makes learning "deep"?
+
+Classical models (Part 5) learn from **features you engineer**. Deep neural networks learn the **features themselves**, layer by layer — edges → shapes → objects in images; characters → words → meaning in text. That's why deep learning dominates **unstructured** data: images, audio, video and language.
+
+| | Classical ML (Part 5) | Deep learning (Part 6) |
+|---|---|---|
+| Best on | tabular / structured data | images, audio, text, video, very large datasets |
+| Features | hand-engineered | learned automatically |
+| Data needed | hundreds to thousands of rows | thousands to millions of examples (less with transfer learning) |
+| Compute | CPU, seconds–minutes | GPU/TPU helpful, minutes–days |
+| Interpretability | often good | harder (needs tools such as SHAP, saliency maps) |
+
+<Flow
+  title="🗺️ The path through this part"
+  steps={[
+    {icon: '🔢', title: 'Neurons & layers', text: '6.1', detail: 'Perceptron, activation functions, multi-layer perceptrons — built in NumPy.'},
+    {icon: '🔁', title: 'Backprop', text: '6.2', detail: 'Forward pass, loss, chain rule, gradients — a network trained from scratch.'},
+    {icon: '🏃', title: 'Optimisers', text: '6.3', detail: 'SGD, momentum, RMSprop, Adam and learning-rate schedules.'},
+    {icon: '🧰', title: 'Keras & PyTorch', text: '6.4 – 6.5', detail: 'The MNIST workflow from your notes, in both major frameworks.'},
+    {icon: '🛡️', title: 'Control training', text: '6.6', detail: 'Dropout, batch norm, weight decay, early stopping, checkpoints, LR schedulers.'},
+    {icon: '🖼️', title: 'Vision', text: '6.7 – 6.8', detail: 'CNNs on CIFAR-10, data augmentation, transfer learning with MobileNetV2, object detection.'},
+    {icon: '📜', title: 'Sequences', text: '6.9', detail: 'RNN, LSTM and GRU for text and time series.'},
+    {icon: '🎨', title: 'Generative', text: '6.10', detail: 'Autoencoders, VAEs, GANs and diffusion models.'},
+  ]}
+/>
+
+:::tip[Two frameworks, one set of ideas]
+Your notes use **TensorFlow/Keras**; most research and many companies use **PyTorch**. This part teaches both: Keras for the fastest path to a working model, PyTorch for full control. The concepts — tensors, layers, losses, optimisers, training loops — are identical.
+:::
+
+:::info[Running the code]
+Everything here runs on a CPU (a laptop is fine) — the networks are sized to train in seconds to a few minutes. Install with `pip install tensorflow torch torchvision`. A GPU (or free Google Colab / Kaggle notebooks) speeds up the image modules considerably.
+:::

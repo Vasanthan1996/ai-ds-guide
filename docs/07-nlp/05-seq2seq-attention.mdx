@@ -1,0 +1,361 @@
+---
+title: "Seq2Seq & the Attention Mechanism"
+sidebar_label: "7.5 · Seq2Seq & Attention"
+hide_title: true
+part: 7
+module: "7.5"
+level: Advanced
+time: "120 min"
+sources: [pg, extra]
+description: "Sequence-to-sequence learning with encoder–decoder RNNs, the fixed-vector bottleneck, and the attention mechanism that fixed it: queries, keys, values and softmax weights computed by hand, then an encoder–decoder trained in PyTorch to find and normalise dates hidden in sentences — with and without attention — plus alignment heatmaps, decoding strategies and metrics for generated text."
+goals:
+  - 'Describe the **encoder–decoder** architecture and the **bottleneck** of a single context vector'
+  - 'Compute **attention** weights and context vectors from queries, keys and values'
+  - 'Train a seq2seq model with **teacher forcing** in PyTorch and compare it with and without attention'
+  - 'Read **attention heatmaps** as soft alignments'
+  - 'Choose **decoding strategies** and **metrics** for generated text'
+---
+
+## 🔁 Sequence in, sequence out
+
+Many tasks map one sequence to another of a **different length**:
+
+| Task | Input | Output |
+|---|---|---|
+| Machine translation | "How are you?" | "Comment allez-vous ?" |
+| Summarisation | a 2,000-word report | a 3-sentence summary |
+| Speech recognition | audio frames | text |
+| Data normalisation | "invoice dated 3rd Jun '04" | `2004-06-03` |
+| Code generation | "sort users by signup date" | `users.sort(key=…)` |
+
+The **encoder–decoder** (seq2seq, 2014) handles all of them: an **encoder** reads the input into hidden states; a **decoder** generates the output one token at a time, each step conditioned on what it has produced so far.
+
+```mermaid
+flowchart LR
+  subgraph ENC["Encoder (reads)"]
+    x1["i"] --> e1(("h₁")) --> e2(("h₂")) --> e3(("h₃")) --> e4(("h₄"))
+    x2["n"] --> e2
+    x3["v"] --> e3
+    x4["…"] --> e4
+  end
+  e4 == "single context vector" ==> d1
+  subgraph DEC["Decoder (writes)"]
+    d1(("s₁")) --> d2(("s₂")) --> d3(("s₃"))
+    d1 --> y1["2"]
+    d2 --> y2["0"]
+    d3 --> y3["0 …"]
+  end
+```
+
+The original design squeezes the **entire input into one vector** — the encoder's final state. For long inputs that's a bottleneck: the decoder must recover every detail from a fixed-size summary, and the early parts of the input fade.
+
+## 🎯 Attention: look back at the right place
+
+**Attention** (Bahdanau et al., 2014) lets the decoder look at **all** encoder states at every step and decide which ones matter right now — like a translator glancing back at the relevant source words while writing each word.
+
+At each decoder step:
+
+1. The decoder state forms a **query** $q$.
+2. Each encoder state provides a **key** $k_j$ (what it offers for matching) and a **value** $v_j$ (what it contributes).
+3. **Scores** $e_j = q \cdot k_j / \sqrt{d}$ measure relevance; **softmax** turns them into weights $\alpha_j$ that sum to 1.
+4. The **context vector** is the weighted average $c = \sum_j \alpha_j v_j$, fed to the decoder with its own state.
+
+$$
+\alpha_j = \frac{\exp(q \cdot k_j / \sqrt{d})}{\sum_i \exp(q \cdot k_i / \sqrt{d})}, \qquad c = \sum_j \alpha_j \, v_j
+$$
+
+```python title="attention_by_hand.py" run
+import numpy as np
+import pandas as pd
+
+source = ["invoice", "dated", "27", "November", "2026"]
+rng = np.random.default_rng(0)
+d = 4
+keys = rng.normal(size=(5, d))                      # one key per source token (normally produced by the encoder)
+values = rng.normal(size=(5, d))                    # one value per source token
+query = keys[3] + 0.3 * rng.normal(size=d)          # a decoder state that "looks for" the month
+
+scores = keys @ query / np.sqrt(d)                  # similarity of the query to each key
+weights = np.exp(scores - scores.max())
+weights /= weights.sum()                            # softmax: positive, sums to 1
+context = weights @ values                          # weighted average of the values
+print(pd.DataFrame({"score": scores.round(2), "attention weight": weights.round(3)}, index=source).to_string())
+print("\ncontext vector:", context.round(3), "| weights sum to", weights.sum().round(6))
+```
+{/* output:start */}
+```output
+          score  attention weight
+invoice   -0.48             0.012
+dated     -0.02             0.019
+27         1.05             0.056
+November   3.82             0.888
+2026       0.27             0.025
+
+context vector: [-0.168  0.507  0.132  0.328] | weights sum to 1.0
+```
+{/* output:end */}
+
+The query resembles the key of "November", so most of the weight — and most of the context vector — comes from that position. Nothing here is hard-coded: in a real model the encoder, the query projection and everything downstream are **learned** end to end, so the network discovers *where* to look on its own. Attention is also **differentiable**: it's a soft, weighted lookup rather than a hard choice, so gradients flow through it.
+
+## 🧪 Experiment: dates hidden in sentences
+
+A compact task with the same structure as translation: read a short sentence that contains a date in one of ten formats — surrounded by distracting words and numbers — and output the date as `YYYY-MM-DD`. Day comes before month in numeric formats, as in India.
+
+```python title="date_data.py" run
+import random
+import datetime as dt
+
+random.seed(0)
+MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
+DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+
+def ordinal(n):
+    return f"{n}{'th' if 11 <= n % 100 <= 13 else {1: 'st', 2: 'nd', 3: 'rd'}.get(n % 10, 'th')}"
+
+FORMATS = [
+    lambda d: f"{d.day} {MONTHS[d.month - 1]} {d.year}",                    # 27 November 2026
+    lambda d: f"{d.day:02d} {MONTHS[d.month - 1][:3]} {d.year}",            # 27 Nov 2026
+    lambda d: f"{MONTHS[d.month - 1]} {d.day}, {d.year}",                   # November 27, 2026
+    lambda d: f"{MONTHS[d.month - 1][:3].lower()} {d.day} {d.year}",        # nov 27 2026
+    lambda d: f"{d.day:02d}/{d.month:02d}/{d.year}",                        # 27/11/2026
+    lambda d: f"{d.day}-{d.month}-{d.year % 100:02d}",                      # 27-11-26
+    lambda d: f"{d.day:02d}.{d.month:02d}.{d.year}",                        # 27.11.2026
+    lambda d: f"{DAYS[d.weekday()]}, {d.day} {MONTHS[d.month - 1]} {d.year}",   # Friday, 27 November 2026
+    lambda d: f"{ordinal(d.day)} {MONTHS[d.month - 1]} {d.year}",           # 27th November 2026
+    lambda d: f"{DAYS[d.weekday()][:3]} {ordinal(d.day)} {MONTHS[d.month - 1][:3]} '{d.year % 100:02d}",   # Fri 27th Nov '26
+]
+PREFIXES = ["", "", "order placed on ", "invoice dated ", "meeting moved to ", "delivered on ", "joined the team on ", "deadline: ", "last updated "]
+SUFFIXES = ["", "", " at 10:30", " (tentative)", ", please confirm", " as per our records", " - ref 4471", " before 5 pm"]
+
+def make_example():
+    day = dt.date(1950, 1, 1) + dt.timedelta(days=random.randrange(36_524))      # 1950–2049
+    text = random.choice(FORMATS)(day)
+    if random.random() < 0.3:
+        text = text.lower()
+    elif random.random() < 0.15:
+        text = text.upper()
+    return random.choice(PREFIXES) + text + random.choice(SUFFIXES), day.isoformat()
+
+pairs = [make_example() for _ in range(40_000)]
+pd.DataFrame(pairs[:8], columns=["input", "target"])
+```
+{/* output:start */}
+<DataFrame data={{"kind": "DataFrame", "columns": ["input", "target"], "index": ["0", "1", "2", "3", "4", "5", "6", "7"], "indexName": "", "rows": [["last updated 15.02.2019 before 5 pm", "2019-02-15"], ["invoice dated 28/08/2022 at 10:30", "2022-08-28"], ["meeting moved to July 27, 2000 at 10:30", "2000-07-27"], ["delivered on 25 Aug 2005 before 5 pm", "2005-08-25"], ["invoice dated 26-1-68 before 5 pm", "1968-01-26"], ["last updated 7th june 2029", "2029-06-07"], ["26.09.1966 before 5 pm", "1966-09-26"], ["oct 10 2009 (tentative)", "2009-10-10"]], "shape": [8, 2], "truncated": false}} />
+{/* output:end */}
+
+Characters become integer IDs. The output vocabulary is tiny — ten digits and a hyphen — and every target is exactly 10 characters long:
+
+```python title="encode.py" run
+import torch
+
+IN_CHARS = sorted({c for s, _ in pairs for c in s})
+OUT_CHARS = list("0123456789-")
+PAD = 0
+in_id = {c: i + 1 for i, c in enumerate(IN_CHARS)}          # 0 is reserved for padding
+out_id = {c: i for i, c in enumerate(OUT_CHARS)}
+MAX_IN = max(len(s) for s, _ in pairs)
+
+X = torch.tensor([[in_id[c] for c in s] + [PAD] * (MAX_IN - len(s)) for s, _ in pairs])
+Y = torch.tensor([[out_id[c] for c in t] for _, t in pairs])
+X_train, Y_train, X_test, Y_test = X[:36_000], Y[:36_000], X[36_000:], Y[36_000:]
+print(f"input alphabet: {len(IN_CHARS)} characters | longest input: {MAX_IN} | X {tuple(X.shape)} → Y {tuple(Y.shape)}")
+```
+{/* output:start */}
+```output
+input alphabet: 63 characters | longest input: 66 | X (40000, 66) → Y (40000, 10)
+```
+{/* output:end */}
+
+## 🏗️ The model
+
+A bidirectional GRU encoder reads the characters; a GRU decoder writes 10 output characters. One switch turns attention on or off — without it, the decoder only gets the encoder's **final states** as its context.
+
+```python title="seq2seq_model.py" run
+from torch import nn
+import torch.nn.functional as F
+
+class DateSeq2Seq(nn.Module):
+    def __init__(self, attention=True, emb=32, hidden=64):
+        super().__init__()
+        self.attention = attention
+        self.embed_in = nn.Embedding(len(IN_CHARS) + 1, emb, padding_idx=PAD)
+        self.encoder = nn.GRU(emb, hidden, batch_first=True, bidirectional=True)
+        self.embed_out = nn.Embedding(len(OUT_CHARS) + 1, emb)              # extra id = <start>
+        self.decoder = nn.GRUCell(emb + 2 * hidden, 2 * hidden)
+        self.query = nn.Linear(2 * hidden, 2 * hidden, bias=False)          # decoder state → query
+        self.classify = nn.Linear(4 * hidden, len(OUT_CHARS))
+
+    def forward(self, x, y=None, steps=10):
+        mask = x != PAD
+        H, h_n = self.encoder(self.embed_in(x))                 # H: (batch, time, 2·hidden) — keys and values
+        state = torch.cat([h_n[0], h_n[1]], dim=1)              # initial decoder state
+        last = mask.sum(1) - 1
+        fixed_context = torch.cat([H[torch.arange(len(x)), last, :H.size(2) // 2], H[:, 0, H.size(2) // 2:]], dim=1)
+        prev = torch.full((len(x),), len(OUT_CHARS), dtype=torch.long)    # <start>
+        logits, attention_maps = [], []
+        for t in range(steps):
+            if self.attention:
+                scores = (H @ self.query(state).unsqueeze(2)).squeeze(2) / H.size(2) ** 0.5
+                weights = scores.masked_fill(~mask, -1e9).softmax(dim=1)      # ignore padding
+                context = (weights.unsqueeze(2) * H).sum(dim=1)
+            else:
+                weights, context = torch.zeros(x.shape), fixed_context        # the bottleneck
+            state = self.decoder(torch.cat([self.embed_out(prev), context], dim=1), state)
+            step_logits = self.classify(torch.cat([state, context], dim=1))
+            logits.append(step_logits)
+            attention_maps.append(weights)
+            prev = y[:, t] if y is not None else step_logits.argmax(dim=1)     # teacher forcing when training
+        return torch.stack(logits, 1), torch.stack(attention_maps, 1)
+
+print(f"parameters: {sum(p.numel() for p in DateSeq2Seq().parameters()):,}")
+```
+{/* output:start */}
+```output
+parameters: 170,635
+```
+{/* output:end */}
+
+:::info[Teacher forcing]
+During training the decoder receives the **true** previous character (`y[:, t]`) rather than its own guess, so one early mistake doesn't derail the rest of the sequence and training converges much faster. At prediction time there are no true characters, so it feeds back its own outputs. (The gap between the two is called **exposure bias**.)
+:::
+
+```python title="train_seq2seq.py" run caption="Exact-match accuracy on 1,000 held-out sentences while training: with attention the model reaches 90% in about a third of the steps"
+import time
+import matplotlib.pyplot as plt
+
+def exact_match(model, X, Y):
+    model.eval()
+    with torch.no_grad():
+        pred = model(X)[0].argmax(dim=2)
+    model.train()
+    return (pred == Y).all(dim=1).float().mean().item()
+
+curves, models = {}, {}
+for use_attention in (True, False):
+    torch.manual_seed(0)
+    model = DateSeq2Seq(attention=use_attention)
+    optimizer = torch.optim.Adam(model.parameters(), lr=2e-3)
+    history, step, start = [], 0, time.perf_counter()
+    for epoch in range(2):
+        perm = torch.randperm(len(X_train))
+        for i in range(0, len(X_train), 128):
+            idx = perm[i:i + 128]
+            logits, _ = model(X_train[idx], Y_train[idx])
+            loss = F.cross_entropy(logits.reshape(-1, len(OUT_CHARS)), Y_train[idx].reshape(-1))
+            optimizer.zero_grad()
+            loss.backward()
+            nn.utils.clip_grad_norm_(model.parameters(), 1.0)
+            optimizer.step()
+            step += 1
+            if step % 35 == 0:
+                history.append((step, exact_match(model, X_test[:1000], Y_test[:1000])))
+    name = "with attention" if use_attention else "without attention"
+    curves[name], models[name] = history, model
+    print(f"{name:18}: exact match after {step} steps = {exact_match(model, X_test, Y_test):.3f} on 4,000 test sentences "
+          f"({time.perf_counter() - start:.0f} s)")
+
+fig, ax = plt.subplots(figsize=(9, 3.8))
+for (name, hist), color in zip(curves.items(), ["#7c3aed", "#94a3b8"]):
+    ax.plot(*zip(*hist), marker="o", ms=3, lw=2, color=color, label=name)
+ax.set(xlabel="training steps (batches of 128)", ylabel="exact-match accuracy", ylim=(-0.02, 1.02))
+ax.legend()
+plt.tight_layout()
+plt.show()
+```
+{/* output:start */}
+```output
+with attention    : exact match after 564 steps = 0.999 on 4,000 test sentences (66 s)
+without attention : exact match after 564 steps = 0.983 on 4,000 test sentences (47 s)
+```
+<Figure src="/img/generated/07-nlp-05-seq2seq-attention/fig-01.png" caption="Exact-match accuracy on 1,000 held-out sentences while training: with attention the model reaches 90% in about a third of the steps" />
+{/* output:end */}
+
+Both models eventually learn the task — 36,000 examples is plenty — but with attention the model passes 90% accuracy in about a third of the training steps and ends almost perfect (99.9% vs 98.3%), because finding the date is a *lookup*: the decoder simply attends to the right characters instead of memorising the whole sentence through one vector. The gap widens as inputs get longer, which is why attention transformed machine translation.
+
+## 🔥 Attention heatmaps
+
+Attention weights form an **alignment** between output and input positions. Plot them as a heatmap — rows are output characters, columns are input characters:
+
+```python title="heatmaps.py" run caption="Attention weights of the trained model: each output character (rows) attends to the input characters (columns) it is derived from"
+examples = ["meeting moved to Thu 3rd Jun '04 at 10:30", "invoice dated 27/11/2026 - ref 4471", "deadline: march 9, 1987 (tentative)"]
+att_model = models["with attention"]
+att_model.eval()
+fig, axes = plt.subplots(len(examples), 1, figsize=(12, 8.5))
+for ax, text in zip(axes, examples):
+    x = torch.tensor([[in_id[c] for c in text] + [PAD] * (MAX_IN - len(text))])
+    with torch.no_grad():
+        logits, att = att_model(x)
+    output = "".join(OUT_CHARS[i] for i in logits.argmax(dim=2)[0])
+    ax.imshow(att[0, :, :len(text)].numpy(), cmap="Purples", aspect="auto", vmin=0, vmax=1)
+    ax.set_xticks(range(len(text)))
+    ax.set_xticklabels(list(text), fontsize=9)
+    ax.set_yticks(range(10))
+    ax.set_yticklabels(list(output), fontsize=9)
+    ax.set_title(f"{text!r} → {output}", fontsize=10)
+plt.tight_layout()
+plt.show()
+```
+{/* output:start */}
+<Figure src="/img/generated/07-nlp-05-seq2seq-attention/fig-02.png" caption="Attention weights of the trained model: each output character (rows) attends to the input characters (columns) it is derived from" />
+{/* output:end */}
+
+Read each heatmap row by row. The year digits (top rows) look at the year, the month digits at the month name or number, the day digits (bottom rows) at the day — ignoring "10:30" and "4471", which are numbers but not part of the date. Where there is nothing to copy, the model improvises: for the two-digit year '04, the first century digit attends to the apostrophe (the clue that a short year follows), and a day's leading zero spreads its attention while the model infers it. Nobody told the model about alignment; it emerged from training.
+
+:::warning[Attention is not a full explanation]
+Heatmaps are a useful window into a model, but attention weights are not proof of *why* it decided something — other computations also shape the output. Treat them as evidence, not a guarantee.
+:::
+
+## 🎲 Decoding strategies
+
+Our decoder took the most likely character at each step (**greedy decoding**). Other options trade quality, diversity and speed:
+
+| Strategy | How | Used for |
+|---|---|---|
+| **Greedy** | pick the top token at each step | short, deterministic outputs (like dates) |
+| **Beam search** | keep the *k* best partial sequences, extend all, keep the best *k* | translation, summarisation |
+| **Sampling with temperature** | sample from the softmax; temperature < 1 sharpens, > 1 flattens | creative text, chat |
+| **Top-k / top-p (nucleus)** | sample only from the most likely tokens | the default for LLM chat (Part 8) |
+
+## 📏 Evaluating generated text
+
+| Metric | Measures | Good for |
+|---|---|---|
+| **Exact match / accuracy** | output identical to reference | structured outputs: dates, codes, SQL results |
+| **BLEU** | n-gram precision vs reference translations | machine translation |
+| **ROUGE** | n-gram recall vs reference summaries | summarisation |
+| **chrF** | character n-gram F-score | morphologically rich languages (Tamil, Finnish…) |
+| **Human / LLM-as-judge** | fluency, faithfulness, helpfulness | open-ended generation (9.9) |
+
+Overlap metrics reward wording, not meaning: "the car is red" and "the automobile is crimson" share few n-grams. For open-ended generation, human evaluation or carefully validated LLM judges are standard.
+
+## ⚡ From RNN attention to Transformers
+
+Attention solved the bottleneck, but the encoder and decoder were still RNNs — processing one position at a time, which limits speed on GPUs. In 2017, "Attention Is All You Need" asked: what if *every* layer were attention? Each token attends to every other token of its own sequence (**self-attention**), all positions are processed **in parallel**, and stacking layers gives the **Transformer** — next module.
+
+:::lab
+1. Make inputs harder: add longer prefixes (e.g. a full sentence before the date). How does the no-attention model's learning curve change?
+2. Add US-style `MM/DD/YYYY` inputs marked with "(US)". Can the model learn to switch conventions from the marker?
+3. Implement **beam search** with width 3 for the date model. Does it ever change the output?
+4. Replace the scaled dot-product score with Bahdanau's additive score, $v^\top \tanh(W_1 h_j + W_2 s)$. Compare speed and accuracy.
+:::
+
+## ✅ Recap
+
+:::recap
+- **Seq2seq**: an encoder reads the input, a decoder generates the output token by token; inputs and outputs can differ in length.
+- A single context vector is a **bottleneck** for long inputs.
+- **Attention**: query · keys → softmax weights → weighted sum of values = context, recomputed at every decoder step; fully differentiable and learned.
+- **Teacher forcing** feeds true previous tokens during training; decoding uses greedy, beam search or sampling.
+- Attention weights give **soft alignments** — useful for inspection, not a complete explanation.
+- Evaluate with exact match, BLEU/ROUGE/chrF, or human/LLM judges depending on the task.
+:::
+
+<Quiz
+  questions={[
+    {q: 'What problem did attention originally solve in encoder–decoder RNNs?', options: ['Overfitting', 'Compressing the whole input into one fixed vector', 'Slow tokenization', 'Vanishing gradients in CNNs'], answer: 1, explain: 'The decoder can look back at every encoder state instead of one summary.'},
+    {q: 'Attention weights at one decoder step…', options: ['Are chosen by the programmer', 'Are a softmax over query–key scores and sum to 1', 'Are always uniform', 'Must be 0 or 1'], answer: 1, explain: 'A soft, learned, differentiable distribution over input positions.'},
+    {q: 'Teacher forcing means…', options: ['A teacher labels the data', 'Feeding the true previous token to the decoder during training', 'Forcing attention to be sharp', 'Using a larger learning rate'], answer: 1, explain: 'It stabilises and speeds up training; at inference the model uses its own outputs.'},
+    {q: 'Which decoding method keeps several candidate sequences at once?', options: ['Greedy', 'Beam search', 'Temperature sampling', 'Teacher forcing'], answer: 1, explain: 'Beam search extends the k best partial outputs at each step.'},
+    {q: 'Why is BLEU a poor fit for evaluating a chatbot\'s answers?', options: ['It is too slow', 'It rewards word overlap with a reference, not meaning or helpfulness', 'It only works for numbers', 'It needs a GPU'], answer: 1, explain: 'Many good answers share few n-grams with any single reference.'},
+  ]}
+/>

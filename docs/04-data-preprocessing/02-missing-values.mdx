@@ -1,0 +1,291 @@
+---
+title: "Handling Missing Values"
+sidebar_label: "4.2 · Missing Values"
+hide_title: true
+part: 4
+module: "4.2"
+level: Intermediate
+time: "90 min"
+sources: [pg, extra]
+description: "Why values go missing (MCAR, MAR, MNAR), how to measure and visualise missingness, and how to choose between deletion, simple imputation, missing-indicator flags, KNN and iterative imputation and time-series filling — with a benchmark that shows which imputer recovers hidden values best."
+goals:
+  - 'Distinguish **MCAR, MAR and MNAR** and explain why the mechanism matters'
+  - 'Quantify missingness and check whether it is **related to the target**'
+  - 'Know when **deleting** rows or columns is acceptable'
+  - 'Impute with `SimpleImputer`, `KNNImputer` and `IterativeImputer` — **fitted on training data only**'
+  - 'Use **missing-indicator** features and time-series filling (`ffill`, `interpolate`)'
+---
+
+## ❓ Why are values missing?
+
+The right fix depends on **why** the data is missing. Statisticians name three mechanisms:
+
+| Mechanism | Meaning | Example | Safe to drop rows? |
+|---|---|---|---|
+| **MCAR** — Missing Completely At Random | missingness has nothing to do with any data | a form page failed to load for random users | usually yes (just less data) |
+| **MAR** — Missing At Random | missingness depends on **other observed** columns | satisfaction survey skipped more often by users who rarely log in | ❌ biased — impute using the related columns |
+| **MNAR** — Missing Not At Random | missingness depends on the **missing value itself** | people with very high incomes leave "income" blank | ❌ biased — the fact that it's missing is information |
+
+:::analogy[The empty chairs]
+A teacher counts test scores but some students were absent. If they missed it because of a bus strike (**MCAR**), the average of those present is fine. If mostly students from one far-away village were absent (**MAR**), use what you know about each village. If the weakest students stayed home to avoid the test (**MNAR**), the average of those present is **too high** — the absence itself tells you something.
+:::
+
+## 🔎 Measure the missingness
+
+```python title="missing_summary.py" run
+import pandas as pd
+
+df = pd.read_csv("data/customers_churn_clean.csv", parse_dates=["signup_date"])
+
+summary = pd.DataFrame({"missing": df.isna().sum(), "missing_%": (df.isna().mean() * 100).round(1)})
+print(summary[summary["missing"] > 0], "\n")
+
+# Is missingness related to other columns or to the target?
+sat_missing = df["satisfaction"].isna()
+print("Median days since last login — satisfaction missing:", df.loc[sat_missing, "last_login_days"].median(),
+      "| present:", df.loc[~sat_missing, "last_login_days"].median())
+print(f"Churn rate — satisfaction missing: {df.loc[sat_missing, 'churned'].mean():.1%}"
+      f" | present: {df.loc[~sat_missing, 'churned'].mean():.1%}")
+
+age_missing = df["age"].isna()
+print(f"Churn rate — age missing: {df.loc[age_missing, 'churned'].mean():.1%}"
+      f" | present: {df.loc[~age_missing, 'churned'].mean():.1%}")
+```
+{/* output:start */}
+```output
+              missing  missing_%
+age               122        6.1
+satisfaction      272       13.6 
+
+Median days since last login — satisfaction missing: 25.0 | present: 7.0
+Churn rate — satisfaction missing: 34.9% | present: 22.1%
+Churn rate — age missing: 27.0% | present: 23.6%
+```
+{/* output:end */}
+
+The two columns behave very differently:
+
+- **`satisfaction`** is missing mostly for customers who **rarely log in** — and those customers churn far more. That's **MAR** (missingness explained by `last_login_days`), and the missingness itself is **predictive**. Dropping these rows would throw away exactly the at-risk customers.
+- **`age`** is missing with no clear relationship to anything (27% vs 24% churn is well within random noise for only 122 customers) — consistent with **MCAR**.
+
+```python title="missing_plot.py" run caption="Missingness pattern (every 13th customer, sorted by days since last login) and churn rate by satisfaction status"
+import matplotlib.pyplot as plt
+import numpy as np
+
+view = df.sort_values("last_login_days").iloc[::13][["age", "satisfaction", "last_login_days", "churned"]]
+fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12, 3.6), gridspec_kw={"width_ratios": [2, 1]})
+ax1.imshow(view.isna().T.to_numpy(), aspect="auto", cmap="Blues", interpolation="nearest")
+ax1.set_yticks(range(view.shape[1]), view.columns)
+ax1.set(title="Dark cells = missing  (satisfaction gaps pile up on the right)", xlabel="customers, sorted by days since last login →")
+
+sat_status = np.where(df["satisfaction"].isna(), "missing", "present")
+rates = df.groupby(sat_status)["churned"].mean()
+ax2.bar(rates.index, rates.values, color=["#0ea5e9", "#f97316"])
+ax2.set(title="Churn rate by satisfaction status", ylabel="churn rate")
+plt.tight_layout()
+plt.show()
+```
+{/* output:start */}
+<Figure src="/img/generated/04-data-preprocessing-02-missing-values/fig-01.png" caption="Missingness pattern (every 13th customer, sorted by days since last login) and churn rate by satisfaction status" />
+{/* output:end */}
+
+## ✂️ Option 1: delete
+
+| Approach | Code | When it's OK |
+|---|---|---|
+| Drop **rows** with any missing value | `df.dropna()` | few rows affected (< ~5%) **and** MCAR |
+| Drop rows missing a key column | `df.dropna(subset=["churned"])` | the **target** is missing (can't learn from it) |
+| Drop a **column** | `df.drop(columns="col")` | mostly empty (e.g. > 60–70% missing) **and** not informative |
+
+```python title="deletion_bias.py" run
+complete = df.dropna()
+print(f"Rows kept by dropna(): {len(complete):,} of {len(df):,} ({len(complete) / len(df):.0%})")
+print(f"Churn rate — all customers : {df['churned'].mean():.1%}")
+print(f"Churn rate — after dropna(): {complete['churned'].mean():.1%}   <- biased: at-risk customers removed")
+```
+{/* output:start */}
+```output
+Rows kept by dropna(): 1,623 of 2,000 (81%)
+Churn rate — all customers : 23.8%
+Churn rate — after dropna(): 22.0%   <- biased: at-risk customers removed
+```
+{/* output:end */}
+
+## 🩹 Option 2: simple imputation
+
+| Strategy | For | Notes |
+|---|---|---|
+| **Mean** | numeric, symmetric | sensitive to outliers |
+| **Median** | numeric, skewed | robust default for numeric columns |
+| **Most frequent (mode)** | categorical / discrete | default for categories |
+| **Constant** | anything | e.g. `"Unknown"`, or `0` when missing really means zero |
+| **Group-wise** | numeric | fill with the median **of a similar group** (e.g. by plan or city) |
+
+```python title="simple_imputer.py" run
+from sklearn.model_selection import train_test_split
+from sklearn.impute import SimpleImputer
+
+features = ["age", "satisfaction", "tenure_months", "monthly_charges", "last_login_days"]
+X_train, X_test, y_train, y_test = train_test_split(df[features], df["churned"], test_size=0.25,
+                                                    random_state=42, stratify=df["churned"])
+
+imputer = SimpleImputer(strategy="median", add_indicator=True)   # + 0/1 "was missing" columns
+imputer.fit(X_train)                                             # learn medians from TRAIN only
+print("Learned medians:", {f: float(v) for f, v in zip(features, imputer.statistics_)})
+
+X_train_imp = pd.DataFrame(imputer.transform(X_train), columns=imputer.get_feature_names_out(), index=X_train.index)
+X_test_imp = pd.DataFrame(imputer.transform(X_test), columns=imputer.get_feature_names_out(), index=X_test.index)
+print("Missing after imputation:", int(X_train_imp.isna().sum().sum()), "/", int(X_test_imp.isna().sum().sum()))
+X_train_imp.head()
+```
+{/* output:start */}
+```output
+Learned medians: {'age': 38.0, 'satisfaction': 3.0, 'tenure_months': 37.0, 'monthly_charges': 670.5, 'last_login_days': 7.0}
+Missing after imputation: 0 / 0
+```
+<DataFrame data={{"kind": "DataFrame", "columns": ["age", "satisfaction", "tenure_months", "monthly_charges", "last_login_days", "missingindicator_age", "missingindicator_satisfaction"], "index": ["1498", "626", "483", "77", "245"], "indexName": "", "rows": [["26", "3", "50", "413", "4", "0", "1"], ["46", "2", "9", "486", "20", "0", "0"], ["38", "4", "56", "328", "4", "0", "0"], ["23", "4", "60", "747", "1", "0", "0"], ["40", "3", "18", "693", "33", "0", "1"]], "shape": [5, 7], "truncated": false}} />
+{/* output:end */}
+
+:::danger[Fit on train, transform both]
+The imputer's medians must come from the **training set only** (`fit` on train, `transform` on train and test). Computing them on the full dataset leaks information from the test set. Inside a `Pipeline` (4.10) this happens automatically — including during cross-validation.
+:::
+
+:::tip[Missing-indicator features]
+`add_indicator=True` (or `MissingIndicator`) adds a column like `missingindicator_satisfaction` = 1 when the value was missing. For MAR/MNAR data this flag is often a **strong predictor** — here it captures "disengaged customer who skipped the survey".
+:::
+
+### Mean imputation distorts the distribution
+
+```python title="distortion.py" run caption="Median imputation squeezes 20% of values onto one spike"
+import numpy as np
+
+rng = np.random.default_rng(0)
+houses = pd.read_csv("data/house_prices.csv")
+area = houses["area_sqft"].clip(upper=3000)
+masked = area.copy()
+masked[rng.random(len(area)) < 0.2] = np.nan                  # hide 20% of the values
+filled = masked.fillna(masked.median())
+
+print(f"std original: {area.std():.0f}  |  std after median imputation: {filled.std():.0f}")
+fig, axes = plt.subplots(1, 2, figsize=(11, 3.4), sharey=True)
+axes[0].hist(area, bins=40, color="#0ea5e9"); axes[0].set_title("Original")
+axes[1].hist(filled, bins=40, color="#f97316"); axes[1].set_title("After median imputation of 20%")
+plt.tight_layout()
+plt.show()
+```
+{/* output:start */}
+```output
+std original: 430  |  std after median imputation: 394
+```
+<Figure src="/img/generated/04-data-preprocessing-02-missing-values/fig-02.png" caption="Median imputation squeezes 20% of values onto one spike" />
+{/* output:end */}
+
+Simple imputation **shrinks variance** and weakens correlations with other features. That's acceptable for a few percent of missing values, but for larger amounts use a model-based imputer.
+
+## 🤖 Option 3: model-based imputation
+
+- **`KNNImputer`** — fills a value with the average of the *k* most similar rows (similarity measured on the other columns). Scale features first (4.5).
+- **`IterativeImputer`** — models each column with missing values as a regression on the others, cycling until stable (the MICE idea).
+
+The fairest way to compare imputers is to **hide values you actually know** and measure how well each method recovers them:
+
+```python title="imputer_benchmark.py" run
+from sklearn.experimental import enable_iterative_imputer  # noqa: F401  (activates IterativeImputer)
+from sklearn.impute import IterativeImputer, KNNImputer
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
+
+cols = ["area_sqft", "bedrooms", "age_years", "metro_distance_km", "price_lakh"]
+full = houses[cols].dropna().reset_index(drop=True)
+truth = full["area_sqft"].copy()
+
+rng = np.random.default_rng(1)
+hide = rng.random(len(full)) < 0.2                      # hide 20% of area values (MCAR)
+with_gaps = full.copy()
+with_gaps.loc[hide, "area_sqft"] = np.nan
+
+imputers = {
+    "mean": SimpleImputer(strategy="mean"),
+    "median": SimpleImputer(strategy="median"),
+    "KNN (k=5, scaled)": make_pipeline(StandardScaler(), KNNImputer(n_neighbors=5)),
+    "Iterative (MICE)": IterativeImputer(random_state=0, max_iter=10),
+}
+results = {}
+for name, imp in imputers.items():
+    filled = pd.DataFrame(imp.fit_transform(with_gaps), columns=cols)
+    if name.startswith("KNN"):                                       # undo scaling for KNN
+        scaler = imp.named_steps["standardscaler"]
+        filled = pd.DataFrame(scaler.inverse_transform(filled), columns=cols)
+    error = filled.loc[hide, "area_sqft"] - truth[hide]
+    results[name] = {"RMSE (sq ft)": np.sqrt(np.mean(error ** 2)), "MAE (sq ft)": error.abs().mean()}
+
+pd.DataFrame(results).T.round(0).sort_values("RMSE (sq ft)")
+```
+{/* output:start */}
+<DataFrame data={{"kind": "DataFrame", "columns": ["RMSE (sq ft)", "MAE (sq ft)"], "index": ["Iterative (MICE)", "KNN (k=5, scaled)", "mean", "median"], "indexName": "", "rows": [["202", "153"], ["220", "169"], ["501", "362"], ["509", "347"]], "shape": [4, 2], "truncated": false}} />
+{/* output:end */}
+
+Because area is strongly related to bedrooms and price, the model-based imputers recover hidden values **far** better than a single median. When a column is unrelated to everything else (like `age` in the churn data), simple median imputation is just as good — and much cheaper.
+
+## ⏱️ Option 4: time-series filling
+
+For data ordered in time (sensor readings, daily sales, stock prices), use neighbouring **time points**, never the global mean:
+
+```python title="time_series_fill.py" run
+temps = pd.Series([31.2, 31.8, None, None, 33.1, 33.4, None, 32.0],
+                  index=pd.date_range("2025-05-01 09:00", periods=8, freq="h"), name="temp_c")
+pd.DataFrame({
+    "raw": temps,
+    "ffill": temps.ffill(),                        # carry last observation forward
+    "bfill": temps.bfill(),                        # use next observation
+    "interpolate": temps.interpolate(method="time").round(2),   # straight line between neighbours
+})
+```
+{/* output:start */}
+<DataFrame data={{"kind": "DataFrame", "columns": ["raw", "ffill", "bfill", "interpolate"], "index": ["2025-05-01 09:00:00", "2025-05-01 10:00:00", "2025-05-01 11:00:00", "2025-05-01 12:00:00", "2025-05-01 13:00:00", "2025-05-01 14:00:00", "2025-05-01 15:00:00", "2025-05-01 16:00:00"], "indexName": "", "rows": [["31.2", "31.2", "31.2", "31.20"], ["31.8", "31.8", "31.8", "31.80"], ["NaN", "31.8", "33.1", "32.23"], ["NaN", "31.8", "33.1", "32.67"], ["33.1", "33.1", "33.1", "33.10"], ["33.4", "33.4", "33.4", "33.40"], ["NaN", "33.4", "32.0", "32.70"], ["32.0", "32.0", "32.0", "32.00"]], "shape": [8, 4], "truncated": false}} />
+{/* output:end */}
+
+:::warning[bfill and interpolate look into the future]
+`bfill` and `interpolate` use values that come **after** the gap. That's fine for cleaning historical reports, but **not** for building features for a forecasting model, where you only know the past at prediction time — use `ffill` there.
+:::
+
+## 🧭 Decision guide
+
+| Situation | Recommended approach |
+|---|---|
+| Target value missing | drop those rows |
+| < 5% missing, MCAR | drop rows or median/mode imputation |
+| Numeric, moderate missingness, related to other columns | `KNNImputer` / `IterativeImputer` (+ indicator) |
+| Missingness is informative (MAR/MNAR) | impute **and** add a missing-indicator feature |
+| Categorical | `"Unknown"` / `"Missing"` category, or most frequent |
+| Missing means "none" (no tickets, no previous purchase) | fill with **0** (domain rule) |
+| Time series | `ffill` (forecasting), `interpolate` (historical reporting) |
+| Column > ~70% missing | consider dropping — but test its indicator first |
+| Gradient boosting models (XGBoost, LightGBM, HistGradientBoosting) | can handle `NaN` natively — imputation optional |
+
+:::lab
+1. Impute `satisfaction` with the **mode** and with a constant `0` + indicator. Which do you think a churn model would prefer, and why?
+2. In the benchmark, change the hidden share to 50%. Does the ranking change?
+3. Replace `SimpleImputer(strategy="median")` with a group-wise median: `df.groupby("plan")["age"].transform(lambda s: s.fillna(s.median()))`.
+:::
+
+## ✅ Recap
+
+:::recap
+- Identify the mechanism: **MCAR** (random), **MAR** (explained by other columns), **MNAR** (depends on the value itself).
+- Check whether missingness is related to the **target** — if so, it is a signal, not just noise.
+- Deleting rows is only safe for small, random missingness; otherwise it **biases** the data.
+- `SimpleImputer` (median/mode/constant), `KNNImputer`, `IterativeImputer`; add **missing indicators** for informative gaps.
+- Always **fit imputers on training data only** (pipelines do this for you).
+- Time series: `ffill` for forecasting features; `interpolate`/`bfill` only for historical cleaning.
+:::
+
+<Quiz
+  questions={[
+    {q: 'High earners often leave the income field blank. This is…', options: ['MCAR', 'MAR', 'MNAR', 'not missing data'], answer: 2, explain: 'Missingness depends on the (unobserved) value itself → Missing Not At Random.'},
+    {q: 'Why is df.dropna() risky for the churn data?', options: ['It is slow', 'It removes mostly disengaged customers, biasing the churn rate down', 'It changes data types', 'It removes duplicates'], answer: 1, explain: 'satisfaction is MAR — missing for low-engagement users who churn more, so dropping them removes the risky group.'},
+    {q: 'Where should an imputer learn its medians?', options: ['On the full dataset', 'On the training set only', 'On the test set', 'On a random sample of both'], answer: 1, explain: 'Fit on train, transform train and test, to avoid leakage.'},
+    {q: 'What does add_indicator=True add?', options: ['A column with the imputed mean', '0/1 columns flagging which values were missing', 'An index column', 'Nothing'], answer: 1, explain: 'Missing-indicator features let the model learn from the fact that a value was missing.'},
+    {q: 'Which filling method is safe for features in a forecasting model?', options: ['bfill', 'interpolate', 'ffill', 'global mean of the whole series'], answer: 2, explain: 'ffill only uses past information, which is available at prediction time.'},
+  ]}
+/>

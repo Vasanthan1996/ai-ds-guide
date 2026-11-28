@@ -1,0 +1,375 @@
+---
+title: "Clustering"
+sidebar_label: "5.9 · Clustering"
+hide_title: true
+part: 5
+module: "5.9"
+level: Intermediate
+time: "130 min"
+sources: [notes, pg, extra]
+description: "Customer segmentation without labels: K-Means from scratch and with scikit-learn, choosing k with the elbow and silhouette methods, profiling and naming segments, hierarchical clustering and dendrograms, DBSCAN for arbitrary shapes and noise, Gaussian mixtures for soft clustering, distance metrics and cluster-quality scores."
+goals:
+  - 'Explain and implement the **K-Means** algorithm'
+  - 'Choose **k** with the **elbow (WCSS)** and **silhouette** methods'
+  - 'Turn clusters into named, actionable **customer segments**'
+  - 'Use **hierarchical clustering** (dendrograms), **DBSCAN** and **Gaussian mixtures**'
+  - 'Pick a **distance metric** and evaluate clusters (**silhouette, Davies–Bouldin, Calinski–Harabasz**)'
+---
+
+## 🧩 What clustering does
+
+Clustering groups similar rows **without any labels**. Typical uses: customer segmentation, grouping products or documents, finding store archetypes, organising images, and as a first step in anomaly detection.
+
+| Algorithm | Cluster shape | Need k? | Handles noise? | Notes |
+|---|---|---|---|---|
+| **K-Means** | round, similar size | ✅ | ❌ | fast, the default; scale features |
+| **Hierarchical (agglomerative)** | depends on linkage | choose a cut | ❌ | dendrogram shows structure at every level |
+| **DBSCAN** | **any shape** | ❌ (eps, min_samples) | ✅ labels noise as −1 | struggles when densities differ |
+| **Gaussian Mixture (GMM)** | elliptical | ✅ | ❌ | **soft** assignments (probabilities) |
+
+```python title="load.py" run
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+from sklearn.preprocessing import StandardScaler
+
+mall = pd.read_csv("data/mall_customers.csv")
+print(mall.shape)
+print(mall.describe().round(2).T[["mean", "std", "min", "max"]])
+
+features2d = ["annual_income_lakh", "spending_score"]
+X2 = StandardScaler().fit_transform(mall[features2d])         # distance-based → scale first
+```
+{/* output:start */}
+```output
+(600, 6)
+                     mean    std   min     max
+age                 37.82  11.38  18.0   70.00
+annual_income_lakh  11.88   7.55   1.5   29.60
+spending_score      50.47  26.34   1.0  100.00
+visits_per_month     4.12   2.36   0.5   11.30
+online_share         0.42   0.18   0.0    0.87
+```
+{/* output:end */}
+
+## 🎯 K-Means
+
+<Flow
+  compact
+  title="⚙️ The K-Means loop"
+  steps={[
+    {icon: '📍', title: 'Initialise', text: 'k centroids', detail: 'Pick k starting centres (k-means++ spreads them out smartly).'},
+    {icon: '🧲', title: 'Assign', text: 'nearest centroid', detail: 'Each point joins the cluster of its closest centroid (Euclidean distance).'},
+    {icon: '⚖️', title: 'Update', text: 'mean of members', detail: 'Move each centroid to the mean of the points assigned to it.'},
+    {icon: '🔁', title: 'Repeat', text: 'until stable', detail: 'Stop when assignments no longer change (or the centroids barely move).'},
+  ]}
+/>
+
+K-Means minimises the **within-cluster sum of squares** (WCSS, called `inertia_`): the total squared distance of points to their centroid.
+
+```python title="kmeans_scratch.py" run caption="K-Means from scratch: centroids travel from random starts to the cluster centres"
+def kmeans(X, k, n_iter=10, seed=0):
+    rng = np.random.default_rng(seed)
+    centroids = X[rng.choice(len(X), k, replace=False)]               # random initial centroids
+    history = [centroids.copy()]
+    for _ in range(n_iter):
+        dists = np.linalg.norm(X[:, None, :] - centroids[None, :, :], axis=2)   # n × k distances
+        labels = dists.argmin(axis=1)                                   # assign step
+        new = np.array([X[labels == j].mean(axis=0) for j in range(k)])  # update step
+        history.append(new.copy())
+        if np.allclose(new, centroids):
+            break
+        centroids = new
+    wcss = sum(np.sum((X[labels == j] - centroids[j]) ** 2) for j in range(k))
+    return labels, centroids, np.array(history), wcss
+
+labels, centroids, history, wcss = kmeans(X2, k=5, seed=3)
+print(f"converged after {len(history) - 1} iterations, WCSS = {wcss:.1f}")
+
+fig, ax = plt.subplots(figsize=(7, 5))
+ax.scatter(X2[:, 0], X2[:, 1], c=labels, cmap="tab10", s=12, alpha=0.6)
+for j in range(5):
+    ax.plot(history[:, j, 0], history[:, j, 1], "k.-", lw=1.5, ms=8)
+    ax.scatter(*history[0, j], marker="x", s=120, color="black")
+    ax.scatter(*history[-1, j], marker="*", s=300, color="gold", edgecolors="black", zorder=3)
+ax.set(xlabel="annual income (scaled)", ylabel="spending score (scaled)", title="× start → ★ final centroid")
+plt.tight_layout()
+plt.show()
+```
+{/* output:start */}
+```output
+converged after 8 iterations, WCSS = 114.1
+```
+<Figure src="/img/generated/05-machine-learning-09-clustering/fig-01.png" caption="K-Means from scratch: centroids travel from random starts to the cluster centres" />
+{/* output:end */}
+
+### Choosing k: elbow and silhouette
+
+- **Elbow method**: plot WCSS for k = 1…10; it always falls, but the "bend" where improvements flatten suggests k.
+- **Silhouette score**: for each point, $s = \dfrac{b - a}{\max(a, b)}$, where $a$ = mean distance to points in **its own** cluster and $b$ = mean distance to points in the **nearest other** cluster. Ranges −1 … 1; higher is better.
+
+```python title="choose_k.py" run caption="Elbow (left) and silhouette (right) both point to k = 5"
+from sklearn.cluster import KMeans
+from sklearn.metrics import silhouette_score
+
+ks = range(2, 11)
+inertia, sil = [], []
+for k in ks:
+    km = KMeans(n_clusters=k, n_init=10, random_state=0).fit(X2)
+    inertia.append(km.inertia_)
+    sil.append(silhouette_score(X2, km.labels_))
+
+fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12, 3.6))
+ax1.plot(list(ks), inertia, "o-", color="#7c3aed")
+ax1.set(xlabel="k", ylabel="WCSS (inertia)", title="Elbow method")
+ax2.plot(list(ks), sil, "o-", color="#16a34a")
+ax2.set(xlabel="k", ylabel="silhouette score", title="Silhouette method")
+best_k = list(ks)[int(np.argmax(sil))]
+ax2.axvline(best_k, color="#dc2626", ls="--", label=f"best k = {best_k}")
+ax2.legend()
+plt.tight_layout()
+plt.show()
+print({k: round(float(s), 3) for k, s in zip(ks, sil)})
+```
+{/* output:start */}
+```output
+{2: 0.437, 3: 0.489, 4: 0.558, 5: 0.624, 6: 0.583, 7: 0.506, 8: 0.475, 9: 0.439, 10: 0.393}
+```
+<Figure src="/img/generated/05-machine-learning-09-clustering/fig-02.png" caption="Elbow (left) and silhouette (right) both point to k = 5" />
+{/* output:end */}
+
+:::fromnotes[K-Means and its evaluation (notes pp. 29–30)]
+Your K-Means steps are exactly right — randomly pick k centroids, assign each point to the nearest centre, recalculate the centroids, and repeat until they stop changing — and so is choosing k with the **elbow** of the **WCSS** curve. On the silhouette score (p. 30), cohesion $a$ is correctly the **mean** distance to points in the same cluster, but separation $b$ is not "min(x₁ … xₙ)" (the single closest outside point): it is the **mean distance to all points of the nearest other cluster**. Then $s = (b - a)/\max(a, b)$ lies between −1 and 1. Your **Davies–Bouldin** note (lower = better; uses distances between clusters and their sizes) is correct.
+:::
+
+### Profiling and naming segments
+
+Clusters only become useful when you can **describe** them:
+
+```python title="segments.py" run caption="Five customer segments in income–spending space"
+km = KMeans(n_clusters=5, n_init=10, random_state=0).fit(X2)
+mall["segment"] = km.labels_
+
+profile = (mall.groupby("segment")
+               .agg(customers=("customer_id", "size"), income=("annual_income_lakh", "mean"),
+                    spending=("spending_score", "mean"), age=("age", "mean"),
+                    visits=("visits_per_month", "mean"), online=("online_share", "mean"))
+               .round(1))
+
+def persona(r):
+    rich, spends = r["income"] > 15, r["spending"] > 60
+    if rich and spends: return "💎 Premium spenders"
+    if rich: return "🧐 Affluent but careful"
+    if spends: return "🛍️ Young trend-seekers"
+    if r["spending"] < 35: return "💰 Budget-conscious"
+    return "👥 Mainstream"
+
+profile["persona"] = profile.apply(persona, axis=1)
+names = {seg: p.split(" ", 1)[1] for seg, p in profile["persona"].items()}   # plain text for the chart legend
+
+fig, ax = plt.subplots(figsize=(8, 5))
+for seg, grp in mall.groupby("segment"):
+    ax.scatter(grp["annual_income_lakh"], grp["spending_score"], s=14, alpha=0.7, label=names[seg])
+ax.set(xlabel="annual income (₹ lakh)", ylabel="spending score (1–100)", title="K-Means segments")
+ax.legend(fontsize=8, loc="lower right")
+plt.tight_layout()
+plt.show()
+profile
+```
+{/* output:start */}
+<DataFrame data={{"kind": "DataFrame", "columns": ["customers", "income", "spending", "age", "visits", "online", "persona"], "index": ["0", "1", "2", "3", "4"], "indexName": "segment", "rows": [["172", "11.1", "51.1", "39.1", "3.9", "0.4", "👥 Mainstream"], ["100", "22.0", "81.7", "32.3", "6.9", "0.6", "💎 Premium spenders"], ["86", "21.7", "19.5", "48.3", "1.5", "0.3", "🧐 Affluent but careful"], ["132", "4.7", "22.2", "45.0", "2.1", "0.3", "💰 Budget-conscious"], ["110", "4.8", "79.1", "24.1", "6.4", "0.6", "🛍️ Young trend-seekers"]], "shape": [5, 7], "truncated": false}} />
+<Figure src="/img/generated/05-machine-learning-09-clustering/fig-03.png" caption="Five customer segments in income–spending space" />
+{/* output:end */}
+
+:::usecase[From segments to actions]
+- 💎 **Premium spenders** → loyalty tier, early access, personal shopper.
+- 🧐 **Affluent but careful** → quality/value messaging, bundles; high potential to grow.
+- 🛍️ **Young trend-seekers** → social media, new arrivals, buy-now-pay-later (watch credit risk).
+- 💰 **Budget-conscious** → discount days, value packs.
+- 👥 **Mainstream** → seasonal campaigns, cross-sell.
+
+Segments must be **stable** (similar when re-run on new data) and **actionable** — otherwise they are just pretty colours.
+:::
+
+## 🌳 Hierarchical clustering
+
+**Agglomerative** clustering starts with every point as its own cluster and repeatedly **merges the two closest clusters** (bottom-up). The result is a tree — a **dendrogram** — that you can cut at any height to get any number of clusters. **Divisive** clustering works top-down.
+
+| Linkage | Distance between clusters = | Tends to give |
+|---|---|---|
+| **ward** | increase in within-cluster variance | compact, similar-size clusters (default) |
+| complete | farthest pair of points | compact clusters |
+| average | average over all pairs | in between |
+| single | closest pair of points | long chains |
+
+```python title="hierarchical.py" run caption="Dendrogram of 60 sampled customers (Ward linkage)"
+from scipy.cluster.hierarchy import dendrogram, linkage
+from sklearn.cluster import AgglomerativeClustering
+from sklearn.metrics import adjusted_rand_score
+
+sample_idx = np.random.default_rng(0).choice(len(X2), 60, replace=False)
+Z = linkage(X2[sample_idx], method="ward")
+fig, ax = plt.subplots(figsize=(13, 4))
+dendrogram(Z, ax=ax, color_threshold=3, no_labels=True)
+ax.axhline(3, color="#dc2626", ls="--")
+ax.set(title="Cut the tree where the vertical gaps are largest (red line → 5 clusters)", ylabel="merge distance")
+plt.tight_layout()
+plt.show()
+
+agg = AgglomerativeClustering(n_clusters=5, linkage="ward").fit(X2)
+print(f"agreement with K-Means (adjusted Rand index, 1 = identical): {adjusted_rand_score(km.labels_, agg.labels_):.3f}")
+```
+{/* output:start */}
+```output
+agreement with K-Means (adjusted Rand index, 1 = identical): 0.964
+```
+<Figure src="/img/generated/05-machine-learning-09-clustering/fig-04.png" caption="Dendrogram of 60 sampled customers (Ward linkage)" />
+{/* output:end */}
+
+:::fromnotes[Hierarchical clustering and GMM (notes pp. 28, 31)]
+Your notes show both directions correctly: **bottom-up** (agglomerative — D₁…D₁₀ merge step by step) and **top-down** (divisive), read through a **dendrogram**, and describe **GMM** as **soft clustering** where a point can belong 40% to cluster A and 60% to B — used, for example, in gene classification. Both appear in code on this page.
+:::
+
+## 🌙 DBSCAN: density, shapes and noise
+
+DBSCAN grows clusters from **dense** regions:
+
+- **eps** — the neighbourhood radius.
+- **min_samples** — how many points (including itself) must lie within eps for a point to be a **core** point.
+- Points within eps of a core point join its cluster (**border** points); points that belong to no dense region are **noise** (label −1).
+
+```python title="dbscan.py" run caption="K-Means vs DBSCAN on crescent-shaped data, and the k-distance plot used to pick eps"
+from sklearn.cluster import DBSCAN
+from sklearn.datasets import make_moons
+from sklearn.neighbors import NearestNeighbors
+
+Xm, _ = make_moons(n_samples=400, noise=0.07, random_state=1)
+Xm = np.vstack([Xm, np.random.default_rng(1).uniform([-1.2, -0.7], [2.2, 1.2], size=(20, 2))])   # + scattered noise
+
+# k-distance plot: distance to the 5th nearest neighbour, sorted — look for the knee
+dist5 = np.sort(NearestNeighbors(n_neighbors=5).fit(Xm).kneighbors(Xm)[0][:, -1])
+
+km_moons = KMeans(n_clusters=2, n_init=10, random_state=0).fit_predict(Xm)
+db = DBSCAN(eps=0.15, min_samples=5).fit(Xm)
+print(f"DBSCAN found {len(set(db.labels_)) - (-1 in db.labels_)} clusters and {np.sum(db.labels_ == -1)} noise points")
+
+fig, axes = plt.subplots(1, 3, figsize=(16, 4))
+axes[0].scatter(Xm[:, 0], Xm[:, 1], c=km_moons, cmap="coolwarm", s=10)
+axes[0].set_title("K-Means (k=2): cuts straight across")
+colors = np.where(db.labels_ == -1, "black", np.where(db.labels_ == 0, "#2563eb", "#dc2626"))
+axes[1].scatter(Xm[:, 0], Xm[:, 1], c=colors, s=10)
+axes[1].set_title("DBSCAN: follows the shapes, noise in black")
+axes[2].plot(dist5, color="#7c3aed")
+axes[2].axhline(0.15, color="#dc2626", ls="--", label="eps = 0.15")
+axes[2].set(title="k-distance plot (k = 5)", xlabel="points sorted by distance", ylabel="distance to 5th neighbour")
+axes[2].legend()
+plt.tight_layout()
+plt.show()
+```
+{/* output:start */}
+```output
+DBSCAN found 2 clusters and 13 noise points
+```
+<Figure src="/img/generated/05-machine-learning-09-clustering/fig-05.png" caption="K-Means vs DBSCAN on crescent-shaped data, and the k-distance plot used to pick eps" />
+{/* output:end */}
+
+:::fromnotes[DBSCAN (notes p. 34)]
+Your definition — **Density-Based Spatial Clustering of Applications with Noise** — and its two parameters, **eps** (maximum distance between neighbouring points, e.g. 0.3) and **min points** (e.g. 5), are correct; in scikit-learn the second is called **`min_samples`**. The procedure in the notes ("pick a point, check neighbours within eps, keep expanding, then pick another point") is the right intuition: clusters grow from **core points** (≥ min_samples neighbours within eps), reach out to **border points**, and anything unreachable is **noise**. Choose eps with the k-distance "knee" shown above.
+:::
+
+## 🔔 Gaussian mixtures: soft clustering
+
+A **Gaussian Mixture Model** assumes the data comes from k overlapping Gaussian blobs and gives each point a **probability** of belonging to each one. Choose k with **BIC** (lower is better).
+
+```python title="gmm.py" run
+from sklearn.mixture import GaussianMixture
+
+bic = {k: GaussianMixture(n_components=k, random_state=0).fit(X2).bic(X2) for k in range(2, 9)}
+print("BIC by k:", {k: round(v) for k, v in bic.items()}, "→ best k =", min(bic, key=bic.get))
+
+gmm = GaussianMixture(n_components=5, random_state=0).fit(X2)
+proba = gmm.predict_proba(X2)
+uncertain = np.sort(proba, axis=1)[:, -1] < 0.8                 # top membership below 80%
+print(f"{uncertain.sum()} customers ({uncertain.mean():.0%}) sit between segments (max membership < 80%)")
+pd.DataFrame(proba[uncertain][:5], columns=[f"P(seg {j})" for j in range(5)]).round(2)
+```
+{/* output:start */}
+```output
+BIC by k: {2: 3225, 3: 3002, 4: 2574, 5: 2423, 6: 2459, 7: 2495, 8: 2533} → best k = 5
+6 customers (1%) sit between segments (max membership < 80%)
+```
+<DataFrame data={{"kind": "DataFrame", "columns": ["P(seg 0)", "P(seg 1)", "P(seg 2)", "P(seg 3)", "P(seg 4)"], "index": ["0", "1", "2", "3", "4"], "indexName": "", "rows": [["0.27", "0.73", "0", "0.00", "0.00"], ["0.19", "0.00", "0", "0.79", "0.02"], ["0.24", "0.00", "0", "0.76", "0.00"], ["0.60", "0.00", "0", "0.40", "0.01"], ["0.07", "0.00", "0", "0.23", "0.70"]], "shape": [5, 5], "truncated": false}} />
+{/* output:end */}
+
+Those in-between customers are exactly the ones a hard K-Means assignment hides — and often the most interesting for marketing (e.g. a mainstream customer drifting towards premium).
+
+## 📏 Distance metrics
+
+| Metric | Formula / idea | Use for |
+|---|---|---|
+| **Euclidean** | $\sqrt{\sum (a_i - b_i)^2}$ | continuous, scaled features (K-Means default) |
+| **Manhattan** | $\sum \lvert a_i - b_i \rvert$ | grid-like data, robust to single large differences |
+| **Cosine** | $1 - \cos\theta$ | text, embeddings — direction matters, not length (3.4) |
+| **Gower** | average of per-feature distances (range-scaled numeric + match/mismatch categorical) | **mixed** numeric + categorical data |
+| **Hamming / Jaccard** | share of differing / non-shared items | binary vectors, sets (baskets) |
+
+:::fromnotes[Distance metrics (notes p. 33)]
+Your list — **Euclidean** (squared differences), **Manhattan**, **cosine similarity** and **Gower's distance** for mixed data types (a numeric column vs a categorical one) — is exactly the toolkit above. Note that K-Means only works with Euclidean distance (its centroids are means); for cosine or Gower use **hierarchical clustering** or **K-Medoids** with a precomputed distance matrix.
+:::
+
+## 📊 Evaluating clusters
+
+| Score | Range | Better | Measures |
+|---|---|---|---|
+| **Silhouette** | −1 … 1 | higher | cohesion vs separation per point |
+| **Davies–Bouldin** | ≥ 0 | **lower** | average similarity of each cluster with its most similar one |
+| **Calinski–Harabasz** | ≥ 0 | higher | between-cluster vs within-cluster dispersion |
+| **Adjusted Rand index** | −1 … 1 | higher | agreement with known labels / another clustering |
+
+```python title="evaluate.py" run
+from sklearn.metrics import davies_bouldin_score, calinski_harabasz_score
+
+X_all = StandardScaler().fit_transform(mall[["age", "annual_income_lakh", "spending_score", "visits_per_month", "online_share"]])
+rows = {}
+for name, labels_ in [("K-Means, 2 features", km.labels_), ("Agglomerative, 2 features", agg.labels_),
+                      ("K-Means, all 5 features", KMeans(5, n_init=10, random_state=0).fit_predict(X_all))]:
+    data = X_all if "all" in name else X2
+    rows[name] = {"silhouette": silhouette_score(data, labels_), "Davies–Bouldin": davies_bouldin_score(data, labels_),
+                  "Calinski–Harabasz": calinski_harabasz_score(data, labels_)}
+pd.DataFrame(rows).T.round(3)
+```
+{/* output:start */}
+<DataFrame data={{"kind": "DataFrame", "columns": ["silhouette", "Davies–Bouldin", "Calinski–Harabasz"], "index": ["K-Means, 2 features", "Agglomerative, 2 features", "K-Means, all 5 features"], "indexName": "", "rows": [["0.624", "0.485", "1416.159"], ["0.622", "0.491", "1392.493"], ["0.381", "1.003", "423.286"]], "shape": [3, 3], "truncated": false}} />
+{/* output:end */}
+
+:::warning[No ground truth, no single right answer]
+Cluster scores compare *shapes*, not *usefulness*. Validate segments with the business (do they behave differently? can we act on them?), check **stability** across random seeds and time periods, and remember that scaling choices and features decide what "similar" means.
+:::
+
+:::lab
+1. Re-run the from-scratch K-Means with different seeds. Does it always reach the same WCSS? (That's why `n_init=10`.)
+2. Cluster on all five features and profile the segments — does `visits_per_month` or `online_share` reveal anything new?
+3. In `dbscan.py`, try eps = 0.08 and 0.3. What happens to the clusters and the noise?
+:::
+
+## ✅ Recap
+
+:::recap
+- **K-Means**: assign to nearest centroid ↔ move centroids to means; minimises **WCSS**; scale features; use `n_init` > 1 (k-means++).
+- Choose k with the **elbow** and **silhouette** ($s = (b - a)/\max(a, b)$, b = mean distance to the nearest other cluster).
+- **Profile and name** segments; check they are stable and actionable.
+- **Hierarchical** clustering builds a **dendrogram** (Ward linkage by default); **DBSCAN** finds arbitrary shapes and **noise** (eps, min_samples); **GMM** gives **soft** probabilities (choose k with BIC).
+- Match the **distance metric** to the data (Euclidean, Manhattan, cosine, Gower).
+- Evaluate with **silhouette, Davies–Bouldin, Calinski–Harabasz** — and business sense.
+:::
+
+<Quiz
+  questions={[
+    {q: 'What does K-Means minimise?', options: ['The number of clusters', 'The within-cluster sum of squared distances to the centroids', 'The silhouette score', 'The distance between centroids'], answer: 1, explain: 'K-Means minimises WCSS (inertia).'},
+    {q: 'Which algorithm can label points as noise?', options: ['K-Means', 'GMM', 'DBSCAN', 'Agglomerative clustering'], answer: 2, explain: 'Points not reachable from any dense core point get label −1.'},
+    {q: 'In the silhouette formula, b is…', options: ['The distance to the closest point overall', 'The mean distance to points of the nearest other cluster', 'The cluster size', 'The centroid distance'], answer: 1, explain: 'b = mean distance from the point to all points in the nearest neighbouring cluster.'},
+    {q: 'Why scale features before K-Means?', options: ['K-Means needs integers', 'Distances would be dominated by the feature with the largest units', 'To create more clusters', 'It is optional for K-Means'], answer: 1, explain: 'Euclidean distance treats all units equally, so income in rupees would swamp a 1–100 score.'},
+    {q: 'A customer has membership probabilities 0.48 / 0.45 / 0.07 from a GMM. This means…', options: ['An error', 'The customer sits between two segments', 'The customer is noise', 'k is too small'], answer: 1, explain: 'Soft clustering reveals uncertain, in-between members.'},
+    {q: 'Which linkage tends to produce long chain-like clusters?', options: ['Ward', 'Complete', 'Average', 'Single'], answer: 3, explain: 'Single linkage merges by the closest pair of points, which chains clusters together.'},
+  ]}
+/>

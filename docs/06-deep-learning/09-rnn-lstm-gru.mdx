@@ -1,0 +1,374 @@
+---
+title: "RNN, LSTM & GRU"
+sidebar_label: "6.9 · RNN, LSTM & GRU"
+hide_title: true
+part: 6
+module: "6.9"
+level: Advanced
+time: "130 min"
+sources: [notes, pg, extra]
+description: "Networks with memory for sequences: the recurrent cell and its unrolled view, a forward pass in NumPy, why plain RNNs forget (vanishing gradients through time, measured), LSTM and GRU gates and equations, tweet sentiment with bidirectional LSTM/GRU against a TF-IDF baseline, one-step sales forecasting, PyTorch shapes, and the road to attention."
+goals:
+  - 'Explain the **recurrent** idea: a hidden state carried across **time steps** with shared weights'
+  - 'Implement an RNN **forward pass** and read the **unrolled** diagram'
+  - 'Show **vanishing gradients through time** and how **LSTM/GRU gates** fix them'
+  - 'Write the **LSTM** and **GRU** equations and name their gates correctly'
+  - 'Build **text classification** and **time-series** models with LSTM/GRU — and compare with baselines'
+---
+
+## 🔁 Why recurrent networks?
+
+Dense and convolutional networks see a **fixed-size** input all at once. Many problems are **sequences** where order matters and lengths vary: sentences, stock prices, sensor streams, speech, clickstreams. A **recurrent neural network (RNN)** reads one element at a time and keeps a **hidden state** — a running summary of what it has seen so far:
+
+$$h_t = \tanh(W_x x_t + W_h h_{t-1} + b) \qquad \hat{y}_t = W_y h_t + c$$
+
+The **same** weights $W_x, W_h$ are used at every time step (weight sharing through time, like a CNN's filter shared across space).
+
+```mermaid
+flowchart LR
+  X1["x₁"] --> H1(("h₁")) --> Y1["ŷ₁"]
+  X2["x₂"] --> H2(("h₂")) --> Y2["ŷ₂"]
+  X3["x₃"] --> H3(("h₃")) --> Y3["ŷ₃"]
+  X4["x₄"] --> H4(("h₄")) --> Y4["ŷ₄"]
+  H0(("h₀")) -- "W_h" --> H1
+  H1 -- "W_h" --> H2
+  H2 -- "W_h" --> H3
+  H3 -- "W_h" --> H4
+```
+
+:::fromnotes[RNN architecture (notes pp. 70–71)]
+Your notes use RNNs where you should — **sequential** data such as **stock-market prices** and **sentiment** of text — and the unrolled diagram on p. 71 is exactly the picture above: inputs $x_t$ at each **time step**, a hidden state passed forward ("communication between each perceptron"), outputs $\hat{y}_t$, and the same weights $U$ (input), $W$ (recurrent) and $V$ (output) reused at every step.
+:::
+
+```python title="rnn_forward.py" run
+import numpy as np
+
+rng = np.random.default_rng(0)
+seq = rng.normal(size=(5, 3))                 # a sequence: 5 time steps × 3 features
+Wx = rng.normal(0, 0.5, (3, 4))               # input → hidden (4 hidden units)
+Wh = rng.normal(0, 0.5, (4, 4))               # hidden → hidden (the "memory" weights)
+b = np.zeros(4)
+
+h = np.zeros(4)                               # h₀
+for t, x_t in enumerate(seq, start=1):
+    h = np.tanh(x_t @ Wx + h @ Wh + b)        # the same weights at every step
+    print(f"t={t}: h = {np.round(h, 3)}")
+print("final hidden state summarises the whole sequence → feed it to a Dense layer to classify")
+```
+{/* output:start */}
+```output
+t=1: h = [-0.002  0.258 -0.08  -0.167]
+t=2: h = [-0.396  0.273 -0.395 -0.049]
+t=3: h = [-0.06  -0.466  0.402  0.251]
+t=4: h = [ 0.447  0.163 -0.19   0.234]
+t=5: h = [ 0.41  -0.116  0.416 -0.068]
+final hidden state summarises the whole sequence → feed it to a Dense layer to classify
+```
+{/* output:end */}
+
+| Pattern | Input → output | Example |
+|---|---|---|
+| **Many-to-one** | sequence → one label | sentiment of a review, fraud score of a transaction history |
+| **Many-to-many (aligned)** | one output per step | part-of-speech tagging, frame labelling |
+| **Sequence-to-sequence** | sequence → different-length sequence | translation, summarisation (encoder–decoder) |
+| **One-to-many** | one input → sequence | image captioning, music generation |
+
+## 🌫️ Why plain RNNs forget
+
+Training an RNN uses **backpropagation through time (BPTT)**: the gradient flowing back from the last step to step 1 is multiplied by $W_h$ and the tanh derivative **at every step**. Over long sequences that product shrinks towards zero (**vanishing**) or blows up (**exploding**), so the network can't learn long-range dependencies.
+
+```python title="gradient_through_time.py" run caption="How much the final output depends on each earlier input (gradient magnitude): RNN vs LSTM"
+import torch
+import matplotlib.pyplot as plt
+
+torch.manual_seed(0)
+T = 60
+x = torch.randn(1, T, 8, requires_grad=True)
+fig, ax = plt.subplots(figsize=(9, 3.6))
+lstm = torch.nn.LSTM(8, 32, batch_first=True)
+with torch.no_grad():                                  # start the forget gate near "keep": 2 + 2 → σ(4) ≈ 0.98
+    lstm.bias_ih_l0[32:64].fill_(2.0)                  # (Keras does a milder version by default: unit_forget_bias=True adds 1)
+    lstm.bias_hh_l0[32:64].fill_(2.0)                  # PyTorch gate order: input, forget, cell, output
+for name, layer, color in [("vanilla RNN", torch.nn.RNN(8, 32, batch_first=True), "#dc2626"),
+                           ("LSTM", lstm, "#16a34a")]:
+    x.grad = None
+    out, _ = layer(x)
+    out[0, -1].sum().backward()                        # loss depends on the LAST output only
+    g = x.grad[0].norm(dim=1).numpy()                  # gradient w.r.t. each time step's input
+    ax.plot(range(1, T + 1), g, lw=2, color=color, label=name)
+    print(f"{name:12s} gradient at step 1: {g[0]:.2e}   at step {T}: {g[-1]:.2e}")
+ax.set(yscale="log", xlabel="time step of the input", ylabel="‖∂ output_T / ∂ x_t‖ (log)")
+ax.legend()
+plt.tight_layout()
+plt.show()
+```
+{/* output:start */}
+```output
+vanilla RNN  gradient at step 1: 7.14e-16   at step 60: 1.63e+00
+LSTM         gradient at step 1: 1.78e+00   at step 60: 4.82e-01
+```
+<Figure src="/img/generated/06-deep-learning-09-rnn-lstm-gru/fig-01.png" caption="How much the final output depends on each earlier input (gradient magnitude): RNN vs LSTM" />
+{/* output:end */}
+
+The vanilla RNN's sensitivity to early inputs collapses by many orders of magnitude; the LSTM — with its forget gate initialised towards "keep" — still passes a usable gradient back all 60 steps. (With a forget gate stuck near 0.5, an LSTM forgets just as fast: the gates have to *learn* to remember. Exploding gradients are handled with **gradient clipping**, 6.6.)
+
+:::fromnotes[Vanishing and exploding (notes p. 70)]
+Your notes name the two failure modes correctly — **vanishing** (values become very small) and **exploding** (very large) — and the cure, **LSTM** and **GRU**. The cause needs a correction: it isn't "adding weights in every perceptron". During backpropagation through time, the gradient is **multiplied** by the recurrent weights and activation derivatives once per time step; many factors below 1 shrink it towards 0, factors above 1 blow it up. LSTM/GRU gates mainly fix **vanishing**; **gradient clipping** handles **exploding**.
+:::
+
+## 🚪 LSTM: gated memory
+
+An **LSTM** (Long Short-Term Memory, 1997) adds a **cell state** $c_t$ — a conveyor belt that information can travel along almost unchanged — and three **gates** (sigmoid outputs between 0 and 1) that decide what to forget, write and read:
+
+$$
+\begin{aligned}
+f_t &= \sigma(W_f [h_{t-1}, x_t] + b_f) && \text{forget gate: how much of the old memory to keep} \\
+i_t &= \sigma(W_i [h_{t-1}, x_t] + b_i) && \text{input gate: how much new information to write} \\
+\tilde{c}_t &= \tanh(W_c [h_{t-1}, x_t] + b_c) && \text{candidate memory} \\
+c_t &= f_t \odot c_{t-1} + i_t \odot \tilde{c}_t && \text{new cell state} \\
+o_t &= \sigma(W_o [h_{t-1}, x_t] + b_o) && \text{output gate: how much memory to expose} \\
+h_t &= o_t \odot \tanh(c_t) && \text{new hidden state}
+\end{aligned}
+$$
+
+Because $c_t$ is updated by **addition** (not repeated multiplication), gradients can flow back many steps when the forget gate stays near 1.
+
+## ⚡ GRU: a lighter alternative
+
+The **GRU** (Gated Recurrent Unit, 2014) merges the cell and hidden states and uses **two** gates:
+
+$$
+\begin{aligned}
+z_t &= \sigma(W_z [h_{t-1}, x_t]) && \text{update gate} \\
+r_t &= \sigma(W_r [h_{t-1}, x_t]) && \text{reset gate} \\
+\tilde{h}_t &= \tanh(W [r_t \odot h_{t-1}, x_t]) && \text{candidate state} \\
+h_t &= (1 - z_t) \odot h_{t-1} + z_t \odot \tilde{h}_t && \text{blend old and new}
+\end{aligned}
+$$
+
+| | LSTM | GRU |
+|---|---|---|
+| Gates | forget, input, output (3) | update, reset (2) |
+| States | hidden $h_t$ + cell $c_t$ | hidden $h_t$ only |
+| Parameters | ~4 × (n·(n+m) + n) | ~3 × (n·(n+m) + n) — about 25% fewer |
+| Speed / accuracy | slightly more expressive | faster; often equally accurate |
+
+:::fromnotes[LSTM and GRU (notes pp. 72–73)]
+Your cell diagram shows the LSTM's pieces — previous output $h_{t-1}$, current input $x_t$, **forget gate**, **input gate**, **output gate**, the multiply (×) and add (+) operations, sigmoid and tanh blocks — and you note that GRU is similar but **faster** (fewer parameters). Corrections:
+
+- The **GRU's gates are reset and update** — it has **no output gate**.
+- Gate values are **soft** — any number between 0 and 1 from the sigmoid — not a hard "0 = don't memorise / 1 = memorise" switch.
+- Each gate has **its own weights and bias** ($W_f, W_i, W_o$…); the notes reuse $W_z$ for both the forget and input gates.
+- The equations on p. 73 — $\tilde{h}_t = \tanh(W \cdot [r_t * h_{t-1}, x_t])$ and $h_t = (1 - z_t) * h_{t-1} + z_t * \tilde{h}_t$ — are the **GRU** equations (reset gate $r_t$, update gate $z_t$), written under the LSTM heading.
+:::
+
+## 💬 Application 1: tweet sentiment
+
+NLTK's 10,000 labelled tweets (5,000 positive, 5,000 negative). They were originally labelled **by their emoticons**, so we strip emoticons first — otherwise any model just looks for ":)".
+
+```python title="tweets.py" run
+import re
+import nltk
+from nltk.corpus import twitter_samples
+from sklearn.model_selection import train_test_split
+
+pos = twitter_samples.strings("positive_tweets.json")
+neg = twitter_samples.strings("negative_tweets.json")
+EMOTICONS = re.compile(r"(:\)|:\(|:-\)|:-\(|:D|;\)|:p|:P|<3|\(:|\):|:'\(|=\)|:\]|:\[|xD|XD|:\*|;-\)|:-D|:o|:O)")
+
+def clean(text):
+    text = EMOTICONS.sub(" ", text)
+    text = re.sub(r"[\U0001F300-\U0001FAFF☀-➿]", " ", text)        # emoji
+    text = re.sub(r"http\S+|@\w+", " ", text)                                  # links, user mentions
+    return re.sub(r"\s+", " ", text).strip().lower()
+
+texts = [clean(t) for t in pos + neg]
+labels = np.array([1] * len(pos) + [0] * len(neg))
+print("raw   :", pos[2][:90])
+print("clean :", clean(pos[2])[:90])
+X_tr, X_te, y_tr, y_te = train_test_split(texts, labels, test_size=0.2, random_state=0, stratify=labels)
+print(f"train {len(X_tr):,} | test {len(X_te):,}")
+```
+{/* output:start */}
+```output
+raw   : @DespiteOfficial we had a listen last night :) As You Bleed is an amazing track. When are 
+clean : we had a listen last night as you bleed is an amazing track. when are you in scotland?!
+train 8,000 | test 2,000
+```
+{/* output:end */}
+
+**Baseline first** — TF-IDF word/bigram features with logistic regression (Part 7 explains TF-IDF):
+
+```python title="baseline.py" run
+from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.linear_model import LogisticRegression
+
+tfidf = TfidfVectorizer(ngram_range=(1, 2), min_df=2)
+baseline = LogisticRegression(max_iter=2000).fit(tfidf.fit_transform(X_tr), y_tr)
+baseline_acc = baseline.score(tfidf.transform(X_te), y_te)
+print(f"TF-IDF + logistic regression: test accuracy {baseline_acc:.3f}")
+```
+{/* output:start */}
+```output
+TF-IDF + logistic regression: test accuracy 0.776
+```
+{/* output:end */}
+
+```python title="lstm_gru.py" run
+import keras
+from keras import layers
+
+MAX_TOKENS, SEQ_LEN = 10_000, 30
+vectorizer = layers.TextVectorization(max_tokens=MAX_TOKENS, output_sequence_length=SEQ_LEN)
+vectorizer.adapt(X_tr)                                         # learn the vocabulary from TRAIN only
+Xtr_ids, Xte_ids = vectorizer(np.array(X_tr)), vectorizer(np.array(X_te))
+print("tweet → token ids:", X_tr[0][:50], "→", Xtr_ids[0][:10].numpy())
+
+def make_rnn(cell):
+    keras.utils.set_random_seed(0)
+    model = keras.Sequential([
+        keras.Input(shape=(SEQ_LEN,), dtype="int64"),
+        layers.Embedding(MAX_TOKENS, 64, mask_zero=True),        # word id → 64-d learned vector; padding masked
+        layers.Bidirectional(cell(32)),                          # read the tweet forwards AND backwards
+        layers.Dropout(0.3),
+        layers.Dense(1, activation="sigmoid"),
+    ])
+    model.compile(optimizer="adam", loss="binary_crossentropy", metrics=["accuracy"])
+    return model
+
+for name, cell in [("Bi-LSTM", layers.LSTM), ("Bi-GRU", layers.GRU)]:
+    model = make_rnn(cell)
+    model.fit(Xtr_ids, y_tr, validation_split=0.1, epochs=5, batch_size=64, verbose=0)
+    print(f"{name}: {model.count_params():,} parameters, test accuracy {model.evaluate(Xte_ids, y_te, verbose=0)[1]:.3f}")
+print(f"(baseline TF-IDF + logistic regression: {baseline_acc:.3f})")
+```
+{/* output:start */}
+```output
+tweet → token ids: pm me → [1373   10    0    0    0    0    0    0    0    0]
+Bi-LSTM: 664,897 parameters, test accuracy 0.748
+Bi-GRU: 658,881 parameters, test accuracy 0.751
+(baseline TF-IDF + logistic regression: 0.776)
+```
+{/* output:end */}
+
+An honest result: on **8,000 short tweets**, recurrent networks trained from scratch don't beat a well-tuned bag-of-words baseline — they have to learn word meanings from very little data. Their advantage appears with **more data**, **longer texts** where word order matters, or **pretrained embeddings** — and today, **Transformers** (Parts 7–8) have replaced RNNs for most NLP.
+
+## 📈 Application 2: one-step sales forecasting
+
+RNNs also read numeric sequences. Each training example: the **last 28 days** (sales, day of week, promotion flag) → **tomorrow's** sales, with tomorrow's day of week and promotion plan as known extra inputs.
+
+```python title="lstm_forecast.py" run caption="LSTM one-step-ahead forecasts for the last 90 days"
+import pandas as pd
+
+sales_df = pd.read_csv("data/daily_sales.csv", parse_dates=["date"])
+sales = sales_df["sales"].to_numpy(dtype="float32")
+dow = sales_df["date"].dt.dayofweek.to_numpy()
+promo = sales_df["promo"].to_numpy(dtype="float32")
+W, TEST_DAYS = 28, 90
+mu, sd = sales[:-TEST_DAYS].mean(), sales[:-TEST_DAYS].std()          # scale with TRAINING statistics
+z = (sales - mu) / sd
+
+seqs, known, target, day_idx = [], [], [], []
+for t in range(W, len(sales)):
+    seqs.append(np.stack([z[t - W:t], dow[t - W:t] / 6.0, promo[t - W:t]], axis=1))   # (28, 3)
+    known.append(np.r_[np.eye(7)[dow[t]], promo[t]])                                   # tomorrow's calendar
+    target.append(z[t]); day_idx.append(t)
+seqs, known, target, day_idx = map(np.array, (seqs, known, target, day_idx))
+test = day_idx >= len(sales) - TEST_DAYS
+
+keras.utils.set_random_seed(0)
+seq_in, known_in = keras.Input(shape=(W, 3)), keras.Input(shape=(8,))
+h = layers.Concatenate()([layers.LSTM(32)(seq_in), known_in])
+h = layers.Dense(32, activation="relu")(h)
+forecaster = keras.Model([seq_in, known_in], layers.Dense(1)(h))
+forecaster.compile(optimizer="adam", loss="mse")
+forecaster.fit([seqs[~test], known[~test]], target[~test], epochs=30, batch_size=32, validation_split=0.1, verbose=0)
+
+pred = forecaster.predict([seqs[test], known[test]], verbose=0).ravel() * sd + mu
+actual = sales[day_idx[test]]
+naive = sales[day_idx[test] - 7]                                       # seasonal naive: same weekday last week
+wape = lambda a, p: np.abs(a - p).sum() / a.sum()
+print(f"one-step WAPE — LSTM {wape(actual, pred):.3f} | seasonal naive {wape(actual, naive):.3f}")
+
+dates = sales_df["date"].to_numpy()[day_idx[test]]
+fig, ax = plt.subplots(figsize=(13, 3.8))
+ax.plot(dates, actual, color="black", lw=2, label="actual")
+ax.plot(dates, pred, color="#db2777", lw=1.8, label="LSTM (one step ahead)")
+ax.plot(dates, naive, color="#94a3b8", lw=1.2, ls="--", label="seasonal naive")
+ax.set(ylabel="units sold")
+ax.legend(loc="upper left")
+plt.tight_layout()
+plt.show()
+```
+{/* output:start */}
+```output
+one-step WAPE — LSTM 0.079 | seasonal naive 0.157
+```
+<Figure src="/img/generated/06-deep-learning-09-rnn-lstm-gru/fig-02.png" caption="LSTM one-step-ahead forecasts for the last 90 days" />
+{/* output:end */}
+
+The LSTM halves the seasonal-naive error. Its biggest misses are the run-ups to **Diwali** (31 Oct 2024) and **Christmas**: nothing in its inputs says a festival is coming, so it only reacts once the spike has started — a job for a known-future feature (lab 4).
+
+:::warning[One-step vs multi-step]
+These are **one-step-ahead** forecasts: each day uses the true sales up to yesterday. Forecasting 8 weeks ahead (as in 5.11) is harder — the model must feed on its own predictions (recursive) or predict all horizons at once (direct). For business forecasting, gradient boosting with lag and calendar features (5.11) is usually a stronger and simpler baseline than RNNs.
+:::
+
+## 🔧 Shapes in PyTorch
+
+```python title="pytorch_lstm.py" run
+lstm = torch.nn.LSTM(input_size=3, hidden_size=16, num_layers=2, batch_first=True, bidirectional=True, dropout=0.2)
+batch = torch.randn(4, 28, 3)                        # (batch, time steps, features)
+output, (h_n, c_n) = lstm(batch)
+print("output :", tuple(output.shape), "→ every time step, both directions concatenated (2 × 16)")
+print("h_n    :", tuple(h_n.shape), "→ (layers × directions, batch, hidden) — final hidden states")
+print("c_n    :", tuple(c_n.shape), "→ final cell states")
+print("parameters:", sum(p.numel() for p in lstm.parameters()))
+```
+{/* output:start */}
+```output
+output : (4, 28, 32) → every time step, both directions concatenated (2 × 16)
+h_n    : (4, 4, 16) → (layers × directions, batch, hidden) — final hidden states
+c_n    : (4, 4, 16) → final cell states
+parameters: 9088
+```
+{/* output:end */}
+
+| Option | Effect |
+|---|---|
+| `return_sequences=True` (Keras) / use `output` (PyTorch) | output at every step — needed to **stack** RNN layers or tag each token |
+| `Bidirectional(...)` / `bidirectional=True` | read forwards and backwards (not for real-time forecasting!) |
+| `num_layers` / stacked layers | deeper sequence features |
+| `dropout`, `recurrent_dropout` | regularisation inside the RNN |
+| `mask_zero=True` / packed sequences | ignore padding in variable-length batches |
+
+## 🔮 From RNNs to attention
+
+Encoder–decoder RNNs squeezed a whole sentence into one final hidden vector — a bottleneck for long inputs. **Attention** (2014–15) let the decoder look back at **every** encoder state, and the **Transformer** (2017, "Attention Is All You Need") dropped recurrence entirely, processing all positions **in parallel** with self-attention. That's the architecture behind BERT, GPT and every modern LLM — covered from Part 7 onwards.
+
+:::lab
+1. Train the tweet model with `layers.SimpleRNN(32)` (a vanilla RNN). How does it compare with LSTM and GRU?
+2. Keep the emoticons (skip `clean`) and re-run the baseline. Why is the accuracy suspiciously high?
+3. In the forecaster, replace `LSTM(32)` with `GRU(32)`, and try `W = 56`. Which helps more?
+4. The CSV has a `holiday` column. Build a "days until the next festival" feature (capped at 7) and add it to `known`. How much does the WAPE drop around Diwali and Christmas?
+:::
+
+## ✅ Recap
+
+:::recap
+- RNNs carry a **hidden state** across time steps with **shared weights**; unrolling shows one copy per step.
+- **BPTT** multiplies gradients once per step → **vanishing/exploding** gradients; plain RNNs forget long-range information.
+- **LSTM**: cell state + **forget, input, output** gates; **GRU**: **update and reset** gates, fewer parameters, often as good.
+- Text pipeline: TextVectorization → Embedding (mask padding) → (Bi)LSTM/GRU → Dense; always compare with a **TF-IDF baseline**.
+- Sequences of numbers: windows of past values (+ known future features) → next value; measure against **seasonal naive**.
+- **Attention/Transformers** have replaced RNNs for most language tasks.
+:::
+
+<Quiz
+  questions={[
+    {q: 'What does an RNN reuse at every time step?', options: ['The input', 'The same weight matrices', 'The output', 'A new random seed'], answer: 1, explain: 'Weights are shared through time.'},
+    {q: 'Why do vanilla RNNs struggle with long sequences?', options: ['They have no weights', 'Gradients are multiplied at every step during BPTT and vanish', 'They cannot use tanh', 'They only accept numbers'], answer: 1, explain: 'Repeated multiplication shrinks (or explodes) the gradient over many steps.'},
+    {q: 'Which gates does a GRU have?', options: ['Forget, input, output', 'Update and reset', 'Input and output', 'Only a forget gate'], answer: 1, explain: 'GRU merges the LSTM\'s gates into an update gate plus a reset gate.'},
+    {q: 'In an LSTM, the forget gate outputs 0.9 for a unit. This means…', options: ['90% of the old cell-state value is kept', 'The unit is deleted', '90% of new input is written', 'The output is 0.9'], answer: 0, explain: 'c_t = f_t ⊙ c_{t−1} + …; values near 1 preserve memory.'},
+    {q: 'Why should a forecasting model for tomorrow NOT be bidirectional over future days?', options: ['It is too slow', 'Reading future time steps leaks information unavailable at prediction time', 'Bidirectional layers need text', 'It reduces parameters'], answer: 1, explain: 'Backward passes over the future would use data you will not have.'},
+  ]}
+/>

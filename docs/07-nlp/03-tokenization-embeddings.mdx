@@ -1,0 +1,384 @@
+---
+title: "Tokenization & Word Embeddings"
+sidebar_label: "7.3 · Tokens & Embeddings"
+hide_title: true
+part: 7
+module: "7.3"
+level: Advanced
+time: "130 min"
+sources: [pg, agentic, extra]
+description: "How modern models read text: word, character and subword tokenization; byte-pair encoding implemented from scratch and trained with Hugging Face tokenizers; why some languages cost more tokens; dense word embeddings, word2vec trained on 5.7 million words, pretrained GloVe vectors with similarity, analogies and a 2-D map; bias in embeddings; and sentence vectors with their limits."
+goals:
+  - 'Compare **word, character and subword** tokenization and explain why LLMs use subwords'
+  - 'Implement **byte-pair encoding (BPE)** and train a real tokenizer'
+  - 'Explain the **distributional hypothesis** and how **word2vec** learns embeddings'
+  - 'Use **pretrained embeddings** for similarity, analogies and visualisation'
+  - 'Recognise the limits of static embeddings: **bias, polysemy, negation**'
+---
+
+## 🧩 Tokens: the units models actually read
+
+Before a model sees text, a **tokenizer** cuts it into units and maps each to an integer ID. Three options:
+
+| Approach | "unbelievably" becomes | Vocabulary | Problems |
+|---|---|---|---|
+| **Word** | `unbelievably` | huge (millions with typos, names) | unknown words → `<UNK>`; no sharing between "believe" and "unbelievably" |
+| **Character** | `u n b e l i e v a b l y` | tiny (~100) | very long sequences; meaning must be rebuilt from letters |
+| **Subword** | `un bel iev ably` | 30k–200k | the balance used by BERT, GPT, Claude, Llama… |
+
+Subword tokenizers keep **frequent words whole** and split **rare words into reusable pieces**, so there is never an unknown word.
+
+## 🔨 Byte-pair encoding from scratch
+
+**Byte-pair encoding (BPE)** builds a subword vocabulary by repeatedly **merging the most frequent adjacent pair** of symbols. Start from characters (plus an end-of-word marker `</w>`) and watch the vocabulary grow:
+
+```python title="bpe_from_scratch.py" run
+from collections import Counter
+
+word_freqs = {"low": 5, "lower": 2, "newest": 6, "widest": 3}            # a tiny training corpus
+vocab = {tuple(w) + ("</w>",): f for w, f in word_freqs.items()}          # words as symbol sequences
+
+def count_pairs(vocab):
+    pairs = Counter()
+    for symbols, freq in vocab.items():
+        for a, b in zip(symbols, symbols[1:]):
+            pairs[(a, b)] += freq
+    return pairs
+
+def apply_merge(symbols, pair):
+    out, i = [], 0
+    while i < len(symbols):
+        if i < len(symbols) - 1 and (symbols[i], symbols[i + 1]) == pair:
+            out.append(symbols[i] + symbols[i + 1])        # glue the pair into one symbol
+            i += 2
+        else:
+            out.append(symbols[i])
+            i += 1
+    return tuple(out)
+
+merges = []
+for step in range(1, 11):
+    pairs = count_pairs(vocab)
+    best = max(pairs, key=pairs.get)                        # most frequent adjacent pair
+    merges.append(best)
+    vocab = {apply_merge(s, best): f for s, f in vocab.items()}
+    print(f"merge {step:>2}: {best[0]!r:7} + {best[1]!r:7} (seen {pairs[best]}×) → " + " | ".join(" ".join(s) for s in vocab))
+
+def bpe_tokenize(word):
+    symbols = tuple(word) + ("</w>",)
+    for pair in merges:                                     # replay the merges in the order they were learned
+        symbols = apply_merge(symbols, pair)
+    return symbols
+
+print("\nnew words:", {w: bpe_tokenize(w) for w in ["lowest", "newer", "wider"]})
+```
+{/* output:start */}
+```output
+merge  1: 'e'     + 's'     (seen 9×) → l o w </w> | l o w e r </w> | n e w es t </w> | w i d es t </w>
+merge  2: 'es'    + 't'     (seen 9×) → l o w </w> | l o w e r </w> | n e w est </w> | w i d est </w>
+merge  3: 'est'   + '</w>'  (seen 9×) → l o w </w> | l o w e r </w> | n e w est</w> | w i d est</w>
+merge  4: 'l'     + 'o'     (seen 7×) → lo w </w> | lo w e r </w> | n e w est</w> | w i d est</w>
+merge  5: 'lo'    + 'w'     (seen 7×) → low </w> | low e r </w> | n e w est</w> | w i d est</w>
+merge  6: 'n'     + 'e'     (seen 6×) → low </w> | low e r </w> | ne w est</w> | w i d est</w>
+merge  7: 'ne'    + 'w'     (seen 6×) → low </w> | low e r </w> | new est</w> | w i d est</w>
+merge  8: 'new'   + 'est</w>' (seen 6×) → low </w> | low e r </w> | newest</w> | w i d est</w>
+merge  9: 'low'   + '</w>'  (seen 5×) → low</w> | low e r </w> | newest</w> | w i d est</w>
+merge 10: 'w'     + 'i'     (seen 3×) → low</w> | low e r </w> | newest</w> | wi d est</w>
+
+new words: {'lowest': ('low', 'est</w>'), 'newer': ('new', 'e', 'r', '</w>'), 'wider': ('wi', 'd', 'e', 'r', '</w>')}
+```
+{/* output:end */}
+
+"lowest" was never in the training data, yet it splits into known pieces — `low` + `est</w>`. That's the whole trick. Real tokenizers run tens of thousands of merges over gigabytes of text, and modern ones start from **bytes** rather than characters, so any string — emoji, Tamil, code — can be encoded.
+
+## ⚙️ Training a real tokenizer
+
+Hugging Face's `tokenizers` library (written in Rust) trains a byte-level BPE tokenizer — the GPT-2 design — on 20 MB of text in a few seconds:
+
+```python title="train_tokenizer.py" run
+from nltk.corpus import reuters, gutenberg
+from tokenizers import Tokenizer, models, trainers, pre_tokenizers, decoders
+
+texts = [reuters.raw(f) for f in reuters.fileids()] + [gutenberg.raw(f) for f in gutenberg.fileids()]
+tokenizer = Tokenizer(models.BPE())
+tokenizer.pre_tokenizer = pre_tokenizers.ByteLevel(add_prefix_space=False)    # operate on UTF-8 bytes
+tokenizer.decoder = decoders.ByteLevel()
+trainer = trainers.BpeTrainer(vocab_size=8000, min_frequency=2, special_tokens=["<pad>", "<unk>"],
+                              initial_alphabet=pre_tokenizers.ByteLevel.alphabet())
+tokenizer.train_from_iterator(texts, trainer)
+print(f"trained on {sum(len(t) for t in texts) / 1e6:.1f} M characters → vocabulary of {tokenizer.get_vocab_size():,}")
+
+for text in ["OPEC raised crude output", "The unbelievably talented engineers shipped it.",
+             "Romba nalla product 😍", "நன்றி வணக்கம்"]:
+    enc = tokenizer.encode(text)
+    print(f"\n{text!r}: {len(text.split())} words → {len(enc.ids)} tokens")
+    print("  ", enc.tokens)
+    print("   round trip OK:", tokenizer.decode(enc.ids) == text)
+```
+{/* output:start */}
+```output
+trained on 20.6 M characters → vocabulary of 8,000
+
+'OPEC raised crude output': 4 words → 5 tokens
+   ['O', 'PEC', 'Ġraised', 'Ġcrude', 'Ġoutput']
+   round trip OK: True
+
+'The unbelievably talented engineers shipped it.': 6 words → 14 tokens
+   ['The', 'Ġun', 'bel', 'ie', 'v', 'ably', 'Ġtal', 'ented', 'Ġengine', 'ers', 'Ġsh', 'ipped', 'Ġit', '.']
+   round trip OK: True
+
+'Romba nalla product 😍': 4 words → 12 tokens
+   ['R', 'omb', 'a', 'Ġn', 'all', 'a', 'Ġproduct', 'Ġ', 'ð', 'Ł', 'ĺ', 'į']
+   round trip OK: True
+
+'நன்றி வணக்கம்': 2 words → 37 tokens
+   ['à', '®', '¨', 'à', '®', '©', 'à', '¯', 'į', 'à', '®', '±', 'à', '®', '¿', 'Ġ', 'à', '®', 'µ', 'à', '®', '£', 'à', '®', 'ķ', 'à', '¯', 'į', 'à', '®', 'ķ', 'à', '®', '®', 'à', '¯', 'į']
+   round trip OK: True
+```
+{/* output:end */}
+
+Reading the output:
+
+- `Ġ` marks a leading space — "Ġcrude" (word with a space before it) and "crude" at the start of a text are different tokens.
+- Common words in the training text ("OPEC", "raised", "crude", "output") are one or two tokens each; rarer words split into pieces.
+- The emoji becomes **four byte-tokens** (its UTF-8 encoding), and the Tamil greeting — never seen in training — falls apart into dozens of bytes. Nothing is lost (the round trip is exact), but it's **expensive**.
+
+:::warning[The token tax]
+LLMs bill by token and have token-limited context windows. A tokenizer trained mostly on English splits other scripts into many more tokens, so the same message in Tamil or Hindi can cost several times more and fill the context faster. Newer tokenizers include far more multilingual text, which narrows the gap — measure with your own data.
+:::
+
+Production tokenizers ship with their models. OpenAI publishes its encodings in the `tiktoken` library (this sandbox has no internet, so the snippet isn't run here):
+
+```python title="tiktoken_example.py — needs internet on first run"
+import tiktoken
+
+enc = tiktoken.get_encoding("o200k_base")          # encoding used by recent OpenAI models
+ids = enc.encode("Tokenization drives cost and context limits.")
+print(len(ids), [enc.decode([i]) for i in ids])
+```
+
+| Tokenizer family | Used by | Notes |
+|---|---|---|
+| **Byte-level BPE** | GPT-2/3/4, Llama 3, many others | no unknown tokens; spaces folded into tokens |
+| **WordPiece** | BERT, DistilBERT | merges chosen by likelihood; `##` marks word continuations |
+| **SentencePiece (Unigram/BPE)** | T5, mT5, Llama 2, many multilingual models | treats text as a raw stream; `▁` marks spaces |
+
+## 🧭 From one-hot to embeddings
+
+A token ID is just an index. Feeding one-hot vectors (all zeros except one 1) to a model says nothing about meaning — "good" and "great" are as different as "good" and "banana". An **embedding** maps each token to a **dense vector** (typically 100–4,096 numbers) learned so that related words end up close together.
+
+:::analogy[The distributional hypothesis]
+"You shall know a word by the company it keeps" (J. R. Firth, 1957). Words that appear in similar contexts — "coffee" and "tea" both appear near "cup", "drink", "hot" — tend to have similar meanings. Embeddings turn that idea into geometry.
+:::
+
+**word2vec** (2013) learns embeddings with a simple prediction task over a sliding window. **Skip-gram** predicts the surrounding words from the centre word; **CBOW** predicts the centre word from its neighbours. After training, the network's input weights are the word vectors.
+
+```mermaid
+flowchart LR
+  subgraph W["window: 'the hot coffee was strong'"]
+    C1["the"] ~~~ C2["hot"] ~~~ T(("coffee")) ~~~ C3["was"] ~~~ C4["strong"]
+  end
+  T -- "skip-gram: predict neighbours" --> P["hot · was · the · strong"]
+```
+
+Let's train word2vec with **gensim** on 5.7 million words from four NLTK corpora (Brown, Reuters, Gutenberg, movie reviews):
+
+```python title="word2vec.py" run
+import numpy as np
+import pandas as pd
+from nltk.corpus import brown, reuters, gutenberg, movie_reviews
+from gensim.models import Word2Vec
+
+sentences = []
+for corpus in (brown, reuters, gutenberg, movie_reviews):
+    sentences += [[w.lower() for w in s if w.isalpha()] for s in corpus.sents()]
+sentences = [s for s in sentences if len(s) > 2]
+print(f"{len(sentences):,} sentences, {sum(map(len, sentences)):,} words")
+
+w2v = Word2Vec(sentences, vector_size=100, window=5, min_count=5, sg=1,   # sg=1 → skip-gram
+               negative=5, epochs=5, workers=2, seed=0)
+print(f"vocabulary: {len(w2v.wv):,} words × {w2v.wv.vector_size} dimensions")
+pd.DataFrame({w: [n for n, _ in w2v.wv.most_similar(w, topn=5)]
+              for w in ["film", "oil", "wheat", "monday", "france", "happy", "king"]}).T.rename(columns=lambda i: f"#{i + 1}")
+```
+{/* output:start */}
+```output
+264,249 sentences, 5,755,567 words
+vocabulary: 33,912 words × 100 dimensions
+```
+<DataFrame data={{"kind": "DataFrame", "columns": ["#1", "#2", "#3", "#4", "#5"], "index": ["film", "oil", "wheat", "monday", "france", "happy", "king"], "indexName": "", "rows": [["movie", "sequel", "premise", "picture", "thriller"], ["crude", "gas", "petroleum", "fuel", "cpo"], ["barley", "sorghum", "ussr", "maize", "corn"], ["friday", "tuesday", "wednesday", "thursday", "yesterday"], ["spain", "italy", "britain", "belgium", "germany"], ["comfortable", "merry", "sad", "desirous", "delighted"], ["pharaoh", "jehoshaphat", "haman", "ahasuerus", "zedekiah"]], "shape": [7, 5], "truncated": false}} />
+{/* output:end */}
+
+Without any definitions, the model learned that "film" ≈ "movie", "oil" ≈ "crude", "monday" ≈ "tuesday" and "france" ≈ other European countries. Look at "king", though: its neighbours are biblical kings, because one of our sources is the King James Bible. **Embeddings mirror their training corpus** — vocabulary, topics and biases included.
+
+## 🌍 Pretrained embeddings: GloVe
+
+Training good embeddings takes billions of words, so we usually download them. **GloVe** vectors (Stanford, 2014) were trained on 6 billion words of Wikipedia and news; gensim fetches them in one line:
+
+```python title="glove.py" run
+import gensim.downloader as api
+
+glove = api.load("glove-wiki-gigaword-100")           # 400,000 words × 100 dimensions (~130 MB, cached after the first run)
+print(f"{len(glove.key_to_index):,} words")
+for word in ["chennai", "python", "bank"]:
+    print(f"{word:8} →", [w for w, _ in glove.most_similar(word, topn=6)])
+```
+{/* output:start */}
+```output
+400,000 words
+chennai  → ['bangalore', 'kolkata', 'hyderabad', 'pune', 'coimbatore', 'calcutta']
+python   → ['monty', 'php', 'perl', 'cleese', 'flipper', 'ruby']
+bank     → ['banks', 'banking', 'credit', 'investment', 'financial', 'securities']
+```
+{/* output:end */}
+
+Chennai's neighbours are other Indian cities. "python" mixes two senses — programming languages (php, perl, ruby) and Monty Python (monty, cleese) — and "bank" is purely financial: a **single vector per word** has to blend every sense, and the dominant one in the training text (money) drowns out river banks.
+
+### Vector arithmetic: analogies
+
+Directions in the space carry relationships. The famous test: $\vec{king} - \vec{man} + \vec{woman} \approx \,?$
+
+```python title="analogies.py" run
+def analogy(a, b, c):
+    """a is to b as c is to ?  →  b − a + c"""
+    return glove.most_similar(positive=[b, c], negative=[a], topn=1)[0]
+
+for a, b, c in [("man", "king", "woman"), ("france", "paris", "germany"), ("india", "delhi", "japan"),
+                ("walk", "walking", "swim"), ("good", "better", "bad"), ("rupee", "india", "yen")]:
+    word, score = analogy(a, b, c)
+    print(f"{a} : {b} :: {c} : {word:10} (cosine {score:.2f})")
+```
+{/* output:start */}
+```output
+man : king :: woman : queen      (cosine 0.77)
+france : paris :: germany : berlin     (cosine 0.88)
+india : delhi :: japan : tokyo      (cosine 0.84)
+walk : walking :: swim : swimming   (cosine 0.80)
+good : better :: bad : worse      (cosine 0.84)
+rupee : india :: yen : japan      (cosine 0.70)
+```
+{/* output:end */}
+
+```python title="embedding_map.py" run caption="Countries and their capitals in GloVe space, projected to 2-D with PCA: the country→capital arrows point in similar directions"
+import matplotlib.pyplot as plt
+from sklearn.decomposition import PCA
+
+pairs = [("india", "delhi"), ("japan", "tokyo"), ("france", "paris"), ("germany", "berlin"),
+         ("italy", "rome"), ("russia", "moscow"), ("egypt", "cairo"), ("china", "beijing")]
+words = [w for pair in pairs for w in pair]
+xy = PCA(n_components=2).fit_transform(np.array([glove[w] for w in words]))
+pos = dict(zip(words, xy))
+
+fig, ax = plt.subplots(figsize=(8, 5.5))
+for country, capital in pairs:
+    ax.annotate("", xy=pos[capital], xytext=pos[country], arrowprops=dict(arrowstyle="->", color="#94a3b8", lw=1.5))
+    ax.scatter(*pos[country], color="#2563eb", s=40)
+    ax.scatter(*pos[capital], color="#dc2626", s=40)
+    ax.annotate(country, pos[country], xytext=(7, -2), textcoords="offset points", color="#1e40af", fontsize=11)
+    ax.annotate(capital, pos[capital], xytext=(7, -2), textcoords="offset points", color="#991b1b", fontsize=11)
+ax.set(xticks=[], yticks=[], xlabel="PCA 1", ylabel="PCA 2")
+plt.tight_layout()
+plt.show()
+```
+{/* output:start */}
+<Figure src="/img/generated/07-nlp-03-tokenization-embeddings/fig-01.png" caption="Countries and their capitals in GloVe space, projected to 2-D with PCA: the country→capital arrows point in similar directions" />
+{/* output:end */}
+
+## ⚖️ Bias in embeddings
+
+Embeddings learn associations present in their text — including social stereotypes. Project occupation words onto the "he → she" direction:
+
+```python title="bias.py" run caption="Projection of occupation words onto the he→she direction in GloVe: positive = closer to 'she'"
+gender_dir = glove["she"] - glove["he"]
+gender_dir /= np.linalg.norm(gender_dir)
+jobs = ["homemaker", "nurse", "receptionist", "librarian", "teacher", "doctor", "pilot",
+        "programmer", "scientist", "ceo", "engineer", "architect"]
+proj = pd.Series({j: glove[j] @ gender_dir / np.linalg.norm(glove[j]) for j in jobs}).sort_values()
+print(proj.round(3).to_string())
+
+fig, ax = plt.subplots(figsize=(8, 4))
+ax.barh(proj.index, proj.values, color=["#dc2626" if v > 0 else "#2563eb" for v in proj.values])
+ax.axvline(0, color="black", lw=0.8)
+ax.set(xlabel="← closer to 'he'      cosine with he→she direction      closer to 'she' →")
+plt.tight_layout()
+plt.show()
+```
+{/* output:start */}
+```output
+architect      -0.182
+engineer       -0.147
+ceo            -0.136
+scientist      -0.068
+programmer     -0.054
+pilot           0.004
+doctor          0.066
+teacher         0.092
+librarian       0.112
+receptionist    0.277
+nurse           0.295
+homemaker       0.374
+```
+<Figure src="/img/generated/07-nlp-03-tokenization-embeddings/fig-02.png" caption="Projection of occupation words onto the he→she direction in GloVe: positive = closer to 'she'" />
+{/* output:end */}
+
+None of these jobs is gendered by definition, yet the vectors place "homemaker", "nurse" and "receptionist" towards "she" and "engineer", "architect" and "ceo" towards "he". A resume-screening or search system built on such vectors can quietly **amplify** these patterns. Mitigations: audit with tests like this one, debias the vectors, balance training data, and evaluate model outcomes per group (12.9).
+
+## 📄 From words to sentences
+
+The simplest **sentence embedding** averages the word vectors. It solves the problem TF-IDF couldn't (7.2) — but look at the last pair:
+
+```python title="sentence_vectors.py" run
+def sentence_vector(text):
+    vecs = [glove[w] for w in text.lower().split() if w in glove]
+    return np.mean(vecs, axis=0)
+
+def cosine(a, b):
+    return float(a @ b / (np.linalg.norm(a) * np.linalg.norm(b)))
+
+pairs_to_test = [
+    ("car accident on the highway", "automobile crash on the motorway"),    # TF-IDF cosine was 0.0
+    ("the delivery was quick", "my parcel arrived fast"),
+    ("the delivery was quick", "the stock market fell sharply"),
+    ("the movie was good", "the movie was not good"),
+]
+pd.DataFrame([(a, b, round(cosine(sentence_vector(a), sentence_vector(b)), 3)) for a, b in pairs_to_test],
+             columns=["sentence A", "sentence B", "cosine"])
+```
+{/* output:start */}
+<DataFrame data={{"kind": "DataFrame", "columns": ["sentence A", "sentence B", "cosine"], "index": ["0", "1", "2", "3"], "indexName": "", "rows": [["car accident on the highway", "automobile crash on the motorway", "0.945"], ["the delivery was quick", "my parcel arrived fast", "0.814"], ["the delivery was quick", "the stock market fell sharply", "0.749"], ["the movie was good", "the movie was not good", "0.991"]], "shape": [4, 3], "truncated": false}} />
+{/* output:end */}
+
+Averaging captures some **topic** similarity, but weakly: the related delivery pair (0.81) barely beats the unrelated one (0.75), because frequent words such as "the" and "was" dominate the average. And it misses **structure** entirely: "good" and "not good" score 0.99 because they're almost the same bag of words. Static vectors also give "bank" one meaning everywhere. Both problems are solved by **contextual embeddings** from Transformers (7.6), where each token's vector depends on the whole sentence — and by **sentence-transformer** models trained specifically to compare sentences, which power semantic search and RAG (Part 9).
+
+| Embedding type | One vector per… | Context-aware? | Examples |
+|---|---|---|---|
+| Static word | word type | ❌ | word2vec, GloVe, fastText (adds subwords → handles typos and rare words) |
+| Contextual token | token *in a sentence* | ✅ | BERT, GPT hidden states |
+| Sentence/document | text | ✅ | sentence-transformers, OpenAI/Cohere/Voyage embedding APIs |
+
+:::lab
+1. Retrain word2vec without the Gutenberg corpus. What are "king"'s neighbours now?
+2. Write five analogies about Indian geography or cricket. How many does GloVe get right?
+3. Train the tokenizer with `vocab_size=2000` and `32000`. How does the number of tokens for a long Reuters article change?
+4. Extend the bias test with names (e.g. "priya", "rahul") and adjectives. What patterns do you find?
+:::
+
+## ✅ Recap
+
+:::recap
+- Models read **tokens**; **subword** tokenizers (BPE, WordPiece, SentencePiece) keep common words whole and split rare ones — no unknown words.
+- **BPE** repeatedly merges the most frequent adjacent pair; byte-level BPE can encode any text. Non-English text often costs **more tokens**.
+- **Embeddings** are dense vectors where similar words are close; **word2vec** learns them by predicting context words.
+- Pretrained **GloVe** vectors support similarity, analogies (king − man + woman ≈ queen) and visual maps.
+- Embeddings inherit **bias**; static vectors can't handle **polysemy**; averaged sentence vectors miss **negation and order** → contextual embeddings (Transformers).
+:::
+
+<Quiz
+  questions={[
+    {q: 'Why do LLMs use subword tokenization?', options: ['It is the fastest to type', 'It avoids unknown words while keeping sequences reasonably short', 'It removes stopwords', 'It translates text'], answer: 1, explain: 'Frequent words stay whole; rare words split into known pieces.'},
+    {q: 'In BPE training, each step…', options: ['Removes the rarest word', 'Merges the most frequent adjacent pair of symbols', 'Splits words at vowels', 'Adds a random token'], answer: 1, explain: 'Merges are learned greedily by pair frequency and replayed in order when tokenizing.'},
+    {q: 'word2vec skip-gram learns embeddings by…', options: ['Counting documents', 'Predicting surrounding words from the centre word', 'Clustering letters', 'Translating sentences'], answer: 1, explain: 'The prediction task forces words with similar contexts to get similar vectors.'},
+    {q: 'Averaged word vectors rate "good" and "not good" as almost identical because…', options: ['GloVe has no vector for "not"', 'Averaging ignores word order and how words modify each other', 'Cosine similarity is broken', 'The sentences are too long'], answer: 1, explain: 'The bags of words are nearly the same; contextual models are needed.'},
+    {q: 'A Tamil sentence uses many more tokens than its English translation with an English-heavy tokenizer. The practical consequence is…', options: ['Lower cost', 'Higher cost and faster use of the context window', 'Better accuracy', 'No effect'], answer: 1, explain: 'APIs bill per token and limit context by tokens.'},
+  ]}
+/>

@@ -1,0 +1,397 @@
+---
+title: "Classification Algorithms"
+sidebar_label: "5.5 · Classification Algorithms"
+hide_title: true
+part: 5
+module: "5.5"
+level: Intermediate
+time: "150 min"
+sources: [notes, pg, extra]
+description: "The five classic classifiers — logistic regression, decision trees, k-nearest neighbours, Naive Bayes and support vector machines — how each one decides, their key hyper-parameters, their decision boundaries side by side, and a head-to-head comparison on the churn data."
+goals:
+  - 'Interpret **logistic regression** through probabilities and **odds ratios**'
+  - 'Compute **Gini and entropy** splits by hand and grow/prune a **decision tree**'
+  - 'Tune **k** in **KNN** and know why scaling matters'
+  - 'Apply **Gaussian and Multinomial Naive Bayes** (including a tiny spam filter)'
+  - 'Explain **SVM** margins, support vectors, **kernels, C and gamma**'
+  - 'Compare classifiers fairly with **cross-validation**'
+---
+
+## 🗺️ Five ways to draw a boundary
+
+| Algorithm | How it decides | Strengths | Weaknesses |
+|---|---|---|---|
+| **Logistic regression** | weighted sum → sigmoid → probability | fast, interpretable, calibrated probabilities | linear boundary (unless you engineer features) |
+| **Decision tree** | sequence of if/else questions | interpretable, handles mixed data, no scaling | overfits easily, unstable |
+| **K-nearest neighbours** | majority vote of the *k* closest training points | no training, flexible boundary | slow predictions, needs scaling, suffers in high dimensions |
+| **Naive Bayes** | Bayes' theorem with independent features | very fast, great for text, little data | independence assumption, poor probabilities |
+| **Support vector machine** | widest-margin boundary (with kernels) | strong on small/medium data, high dimensions | slow on large data, needs scaling, no native probabilities |
+
+We'll use the cleaned churn data with a shared preprocessing step:
+
+```python title="setup.py" run
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+from sklearn.compose import ColumnTransformer
+from sklearn.impute import SimpleImputer
+from sklearn.model_selection import train_test_split, cross_val_score, StratifiedKFold
+from sklearn.pipeline import Pipeline, make_pipeline
+from sklearn.preprocessing import OneHotEncoder, OrdinalEncoder, StandardScaler
+
+df = pd.read_csv("data/customers_churn_clean.csv")
+X = df.drop(columns=["customer_id", "signup_date", "churned"])
+y = df["churned"]
+X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.25, random_state=42, stratify=y)
+
+numeric = ["age", "tenure_months", "monthly_charges", "total_charges", "support_tickets", "last_login_days", "satisfaction"]
+prep = ColumnTransformer([
+    ("num", make_pipeline(SimpleImputer(strategy="median"), StandardScaler()), numeric),
+    ("cat", OneHotEncoder(handle_unknown="ignore"), ["gender", "city", "payment_method"]),
+    ("ord", OrdinalEncoder(categories=[["Basic", "Standard", "Premium"], ["Monthly", "Quarterly", "Yearly"]]),
+     ["plan", "contract"]),
+])
+cv = StratifiedKFold(n_splits=5, shuffle=True, random_state=0)
+print(X_train.shape, f"churn rate {y_train.mean():.1%}")
+```
+{/* output:start */}
+```output
+(1500, 12) churn rate 23.9%
+```
+{/* output:end */}
+
+## 1️⃣ Logistic regression
+
+Logistic regression computes a linear score $z = \beta_0 + \sum \beta_j x_j$ and squashes it into a probability with the **sigmoid** $p = 1/(1 + e^{-z})$ (3.4). The score $z$ is the **log-odds**, so $e^{\beta_j}$ is an **odds ratio**: how the odds of churn are multiplied when feature $j$ increases by one unit (one standard deviation here, because features are scaled).
+
+```python title="logistic.py" run
+from sklearn.linear_model import LogisticRegression
+
+logit = Pipeline([("prep", prep), ("model", LogisticRegression(max_iter=2000))]).fit(X_train, y_train)
+names = logit.named_steps["prep"].get_feature_names_out()
+odds = pd.DataFrame({"coef": logit.named_steps["model"].coef_[0]}, index=names)
+odds["odds ratio"] = np.exp(odds["coef"])
+print("Probabilities for the first 3 test customers:", logit.predict_proba(X_test[:3])[:, 1].round(3))
+odds.sort_values("coef").round(3).iloc[[0, 1, 2, -3, -2, -1]]
+```
+{/* output:start */}
+```output
+Probabilities for the first 3 test customers: [0.022 0.619 0.037]
+```
+<DataFrame data={{"kind": "DataFrame", "columns": ["coef", "odds ratio"], "index": ["ord__contract", "num__tenure_months", "num__satisfaction", "cat__city_Kolkata", "num__last_login_days", "ord__plan"], "indexName": "", "rows": [["-1.169", "0.311"], ["-0.680", "0.506"], ["-0.522", "0.594"], ["0.491", "1.634"], ["0.559", "1.748"], ["0.895", "2.446"]], "shape": [6, 2], "truncated": false}} />
+{/* output:end */}
+
+Read it like this: the odds ratio of **1.75** for `last_login_days` means every extra standard deviation of inactivity **multiplies the odds** of churning by 1.75; values below 1 reduce the odds — each step from Monthly → Quarterly → Yearly `contract` cuts them to about a third (0.31). (`plan` and `contract` are ordinal codes 0/1/2, so their odds ratios are per step, not per standard deviation.)
+
+:::fromnotes[Logistic regression (notes pp. 10, 19–20)]
+Your notes place logistic regression under **classification** (spam / not spam) — correct — and derive odds and log-odds. The formula on p. 10, $y = \beta_0 + \beta_1x$, is only the **linear score**; the prediction is $p = \sigma(\beta_0 + \beta_1x)$. And as fixed in 3.4: a one-unit increase in $x$ **adds** $\beta_1$ to the log-odds, i.e. **multiplies the odds by $e^{\beta_1}$** — that's the odds-ratio column above.
+:::
+
+## 2️⃣ Decision trees
+
+A tree asks a sequence of yes/no questions. At each node it picks the split that makes the child nodes **purest**, measured by:
+
+$$\text{Gini} = 1 - \sum_k p_k^2 \qquad\qquad \text{Entropy} = -\sum_k p_k \log_2 p_k$$
+
+Both are 0 for a pure node. The **information gain** of a split is the parent's impurity minus the weighted impurity of the children.
+
+```python title="gini_by_hand.py" run
+def gini(counts):
+    p = np.array(counts) / sum(counts)
+    return 1 - np.sum(p ** 2)
+
+def entropy(counts):
+    p = np.array([c for c in counts if c > 0]) / sum(counts)
+    return -np.sum(p * np.log2(p))
+
+def weighted(fn, children):
+    n = sum(sum(c) for c in children)
+    return sum(sum(c) / n * fn(c) for c in children)
+
+# Worked example from the class notes: 9 defaulters (D) and 27 non-defaulters (ND)
+root = [9, 27]
+split1 = [[0, 18], [9, 9]]            # salary > 40,000 ? yes → (0 D, 18 ND), no → (9 D, 9 ND)
+split2 = [[9, 0], [0, 9]]             # within "no": age > 30 ? → pure children
+
+for name, fn in [("Gini", gini), ("Entropy", entropy)]:
+    after1 = weighted(fn, split1)
+    print(f"{name:8s} root {fn(root):.3f} → after salary split {after1:.3f} (gain {fn(root) - after1:.3f}) "
+          f"→ age split on the mixed node: {fn(split1[1]):.3f} → {weighted(fn, split2):.3f}")
+```
+{/* output:start */}
+```output
+Gini     root 0.375 → after salary split 0.250 (gain 0.125) → age split on the mixed node: 0.500 → 0.000
+Entropy  root 0.811 → after salary split 0.500 (gain 0.311) → age split on the mixed node: 1.000 → 0.000
+```
+{/* output:end */}
+
+:::fromnotes[Decision tree (notes p. 22)]
+Your Gini ($1 - \sum p_i^2$) and entropy ($-\sum p_i \log p_i$) formulas and the worked example are correct: the salary split creates a **pure (homogeneous) leaf** of 18 non-defaulters, and the mixed node (9 D / 9 ND, Gini 0.5) is split again on age into two pure leaves. Entropy normally uses **log base 2** (bits). The tree keeps splitting a node only while it is impure — which is exactly why unrestricted trees overfit.
+:::
+
+```python title="tree_depth.py" run
+from sklearn.tree import DecisionTreeClassifier
+from sklearn.model_selection import cross_validate
+
+rows = {}
+for depth in (1, 2, 3, 4, 6, 10, None):
+    tree = Pipeline([("prep", prep), ("model", DecisionTreeClassifier(max_depth=depth, random_state=0))])
+    s = cross_validate(tree, X_train, y_train, cv=cv, scoring="roc_auc", return_train_score=True)
+    rows[str(depth)] = {"train AUC": s["train_score"].mean(), "CV AUC": s["test_score"].mean()}
+pd.DataFrame(rows).T.rename_axis("max_depth").round(3)
+```
+{/* output:start */}
+<DataFrame data={{"kind": "DataFrame", "columns": ["train AUC", "CV AUC"], "index": ["1", "2", "3", "4", "6", "10", "None"], "indexName": "max_depth", "rows": [["0.643", "0.584"], ["0.739", "0.695"], ["0.792", "0.739"], ["0.828", "0.766"], ["0.902", "0.729"], ["0.987", "0.665"], ["1.000", "0.616"]], "shape": [7, 2], "truncated": false}} />
+{/* output:end */}
+
+```python title="plot_tree.py" run caption="A depth-3 churn tree — each box shows the split, Gini, samples and class mix"
+from sklearn.tree import plot_tree
+
+# Trees don't need scaling — without it the split thresholds stay in real units (months, days)
+prep_tree = ColumnTransformer([
+    ("num", SimpleImputer(strategy="median"), numeric),
+    ("cat", OneHotEncoder(handle_unknown="ignore"), ["gender", "city", "payment_method"]),
+    ("ord", OrdinalEncoder(categories=[["Basic", "Standard", "Premium"], ["Monthly", "Quarterly", "Yearly"]]),
+     ["plan", "contract"]),
+])
+small_tree = Pipeline([("prep", prep_tree), ("model", DecisionTreeClassifier(max_depth=3, min_samples_leaf=30,
+                                                                              random_state=0))]).fit(X_train, y_train)
+tree_names = [n.split("__")[1] for n in small_tree.named_steps["prep"].get_feature_names_out()]
+fig, ax = plt.subplots(figsize=(18, 7))
+plot_tree(small_tree.named_steps["model"], feature_names=tree_names,
+          class_names=["stay", "churn"], filled=True, rounded=True, fontsize=9, impurity=True, ax=ax)
+plt.tight_layout()
+plt.show()
+```
+{/* output:start */}
+<Figure src="/img/generated/05-machine-learning-05-classification-algorithms/fig-01.png" caption="A depth-3 churn tree — each box shows the split, Gini, samples and class mix" />
+{/* output:end */}
+
+Read the root: customers on a **monthly** contract (`contract` code 0) go left. Among them, **short tenure** and **low satisfaction** lead to the churn-heavy leaves — the same story the EDA told in 4.1, now as explicit rules.
+
+| Hyper-parameter | Effect |
+|---|---|
+| `max_depth` | maximum number of questions in a row — the main overfitting control |
+| `min_samples_leaf` | each leaf needs at least this many samples — smooths predictions |
+| `min_samples_split` | a node needs this many samples to be split |
+| `criterion` | `"gini"` (default), `"entropy"`, `"log_loss"` |
+| `ccp_alpha` | cost-complexity pruning: removes branches that add little purity |
+| `class_weight` | `"balanced"` for imbalanced targets |
+
+## 3️⃣ K-nearest neighbours
+
+KNN stores the training data and, for a new point, finds the **k closest** points (Euclidean distance by default) and takes a majority vote (or a distance-weighted vote). It's a **lazy learner**: no training, all the work at prediction time.
+
+```python title="knn_k.py" run caption="Choosing k: small k overfits, large k underfits"
+from sklearn.neighbors import KNeighborsClassifier
+
+ks = [1, 3, 5, 11, 21, 41, 81, 151]
+scores = [cross_val_score(Pipeline([("prep", prep), ("model", KNeighborsClassifier(n_neighbors=k))]),
+                          X_train, y_train, cv=cv, scoring="roc_auc").mean() for k in ks]
+best_k = ks[int(np.argmax(scores))]
+fig, ax = plt.subplots(figsize=(8, 3.4))
+ax.plot(ks, scores, "o-", color="#0ea5e9")
+ax.axvline(best_k, color="#dc2626", ls="--", label=f"best k = {best_k}")
+ax.set(xscale="log", xlabel="k (number of neighbours, log scale)", ylabel="CV ROC-AUC")
+ax.legend()
+plt.tight_layout()
+plt.show()
+print({k: round(float(s), 3) for k, s in zip(ks, scores)})
+```
+{/* output:start */}
+```output
+{1: 0.632, 3: 0.721, 5: 0.748, 11: 0.785, 21: 0.806, 41: 0.818, 81: 0.825, 151: 0.823}
+```
+<Figure src="/img/generated/05-machine-learning-05-classification-algorithms/fig-02.png" caption="Choosing k: small k overfits, large k underfits" />
+{/* output:end */}
+
+:::fromnotes[KNN (notes p. 25)]
+Your notes correctly call KNN a **lazy learner** (nothing happens in training; distances are computed at prediction time) and give the **Minkowski** family ($p = 2$ Euclidean, $p = 1$ Manhattan). Add two practical points: **scale features** first (4.5 showed AUC jumping from 0.61 to 0.78), and choose **k** by cross-validation as above — odd values avoid ties in binary problems. (The Euclidean arithmetic fix is in 3.4.)
+:::
+
+## 4️⃣ Naive Bayes
+
+Naive Bayes applies Bayes' theorem (3.2) to each class and assumes features are **independent given the class**:
+
+$$P(\text{class} \mid x_1, \dots, x_n) \propto P(\text{class}) \prod_j P(x_j \mid \text{class})$$
+
+| Variant | Feature type | Typical use |
+|---|---|---|
+| **GaussianNB** | continuous (assumes a normal distribution per class) | numeric sensor / tabular data |
+| **MultinomialNB** | counts (word counts, TF-IDF) | text classification, spam |
+| **BernoulliNB** | binary (word present / absent) | short texts, binary features |
+| **CategoricalNB** | categories | categorical tabular data |
+
+```python title="spam_nb.py" run
+from sklearn.feature_extraction.text import CountVectorizer
+from sklearn.naive_bayes import MultinomialNB, GaussianNB
+
+messages = ["Win a FREE iPhone now, click the link", "Your OTP for login is 4821",
+            "Congratulations! You won a lottery prize, claim now", "Meeting moved to 3 pm tomorrow",
+            "Limited offer: free recharge, click here", "Can you share the sales report?",
+            "Claim your free gift card today", "Lunch at 1? Team is going to the canteen"]
+labels = [1, 0, 1, 0, 1, 0, 1, 0]                                    # 1 = spam
+
+spam_model = make_pipeline(CountVectorizer(lowercase=True), MultinomialNB(alpha=1.0)).fit(messages, labels)
+tests = ["Click now to claim your free prize", "Please share the meeting notes"]
+for msg, p in zip(tests, spam_model.predict_proba(tests)[:, 1]):
+    print(f"P(spam) = {p:.3f}  ←  {msg!r}")
+
+gnb = Pipeline([("prep", prep), ("model", GaussianNB())])
+print(f"\nGaussianNB on churn: CV ROC-AUC {cross_val_score(gnb, X_train, y_train, cv=cv, scoring='roc_auc').mean():.3f}")
+```
+{/* output:start */}
+```output
+P(spam) = 0.985  ←  'Click now to claim your free prize'
+P(spam) = 0.137  ←  'Please share the meeting notes'
+
+GaussianNB on churn: CV ROC-AUC 0.803
+```
+{/* output:end */}
+
+:::fromnotes[Naive Bayes (notes p. 24)]
+Your notes are accurate: Naive Bayes is used mainly for **spam detection**, rests on **Bayes' theorem** (posterior, likelihood, prior, evidence), assumes features are **independent**, and comes in **Gaussian** (continuous), **Bernoulli** (true/false) and **Multinomial** (frequencies) flavours. Precisely, the assumption is independence **given the class** — and although it's rarely true, the *ranking* of classes is often still good, which is why NB remains a strong text baseline. Its probabilities, however, tend to be over-confident (calibration, 5.6).
+:::
+
+## 5️⃣ Support vector machines
+
+An SVM finds the boundary with the **widest margin** between classes. Only the points on or inside the margin — the **support vectors** — define it.
+
+- **C** (regularisation): small C → wide margin that tolerates misclassified points (simpler); large C → narrow margin that tries to classify every training point (risk of overfitting).
+- **Kernel trick**: replace dot products with a kernel to get non-linear boundaries without computing new features explicitly: `"linear"`, `"poly"` (degree), `"rbf"` (Gaussian, default).
+- **gamma** (RBF/poly): how far a single point's influence reaches — large gamma = wiggly boundary, small = smooth.
+
+```python title="svm.py" run
+from sklearn.svm import SVC
+
+for name, svc in [("linear, C=1", SVC(kernel="linear", C=1)),
+                  ("RBF, C=1, gamma='scale'", SVC(kernel="rbf", C=1, gamma="scale")),
+                  ("RBF, C=10, gamma=0.1", SVC(kernel="rbf", C=10, gamma=0.1))]:
+    model = Pipeline([("prep", prep), ("model", svc)])
+    auc = cross_val_score(model, X_train, y_train, cv=cv, scoring="roc_auc").mean()
+    n_sv = model.fit(X_train, y_train).named_steps["model"].n_support_.sum()
+    print(f"SVM {name:24s} CV ROC-AUC {auc:.3f}   support vectors {n_sv} of {len(X_train)}")
+```
+{/* output:start */}
+```output
+SVM linear, C=1              CV ROC-AUC 0.841   support vectors 625 of 1500
+SVM RBF, C=1, gamma='scale'  CV ROC-AUC 0.799   support vectors 718 of 1500
+SVM RBF, C=10, gamma=0.1     CV ROC-AUC 0.750   support vectors 754 of 1500
+```
+{/* output:end */}
+
+:::fromnotes[SVM (notes pp. 18, 26)]
+Your sketch shows the key pieces — **hyperplane, margin and support vectors** (salary vs age) and a **polynomial** boundary — and p. 18 notes that SVM can capture **non-linearity**. That ability comes from **kernels** (polynomial, RBF), controlled by **C** and **gamma** above. SVC has no `predict_proba` unless you set `probability=True` (slower, internal cross-validation) — `decision_function` scores work for ROC-AUC.
+:::
+
+## 🖼️ Decision boundaries side by side
+
+```python title="boundaries.py" run caption="How each classifier carves up the same two-moon dataset"
+from sklearn.datasets import make_moons
+from sklearn.inspection import DecisionBoundaryDisplay
+
+Xm, ym = make_moons(n_samples=300, noise=0.28, random_state=3)
+Xm_tr, Xm_te, ym_tr, ym_te = train_test_split(Xm, ym, test_size=0.4, random_state=0)
+classifiers = {
+    "Logistic regression": make_pipeline(StandardScaler(), LogisticRegression()),
+    "Decision tree (depth 5)": DecisionTreeClassifier(max_depth=5, random_state=0),
+    "KNN (k = 15)": make_pipeline(StandardScaler(), KNeighborsClassifier(15)),
+    "Gaussian Naive Bayes": GaussianNB(),
+    "SVM linear": make_pipeline(StandardScaler(), SVC(kernel="linear")),
+    "SVM RBF": make_pipeline(StandardScaler(), SVC(kernel="rbf", C=1, gamma=1)),
+}
+fig, axes = plt.subplots(2, 3, figsize=(15, 8.5))
+for ax, (name, clf) in zip(axes.ravel(), classifiers.items()):
+    clf.fit(Xm_tr, ym_tr)
+    DecisionBoundaryDisplay.from_estimator(clf, Xm, response_method="predict", cmap="RdBu", alpha=0.25, ax=ax)
+    ax.scatter(Xm_tr[:, 0], Xm_tr[:, 1], c=ym_tr, cmap="RdBu", edgecolors="k", s=20)
+    ax.scatter(Xm_te[:, 0], Xm_te[:, 1], c=ym_te, cmap="RdBu", edgecolors="k", s=20, alpha=0.5, marker="s")
+    ax.set_title(f"{name}\ntest accuracy {clf.score(Xm_te, ym_te):.2f}")
+    ax.set_xticks([]); ax.set_yticks([])
+plt.tight_layout()
+plt.show()
+```
+{/* output:start */}
+<Figure src="/img/generated/05-machine-learning-05-classification-algorithms/fig-03.png" caption="How each classifier carves up the same two-moon dataset" />
+{/* output:end */}
+
+## 🏁 Head-to-head on churn
+
+```python title="compare.py" run
+import time
+
+candidates = {
+    "Logistic regression": LogisticRegression(max_iter=2000),
+    "Decision tree (depth 4)": DecisionTreeClassifier(max_depth=4, min_samples_leaf=20, random_state=0),
+    f"KNN (k = {best_k})": KNeighborsClassifier(n_neighbors=best_k),
+    "Gaussian NB": GaussianNB(),
+    "SVM (RBF)": SVC(kernel="rbf", C=1, gamma="scale"),
+}
+rows = {}
+for name, model in candidates.items():
+    pipe = Pipeline([("prep", prep), ("model", model)])
+    start = time.perf_counter()
+    s = cross_validate(pipe, X_train, y_train, cv=cv, scoring=["roc_auc", "accuracy", "f1"])
+    rows[name] = {"ROC-AUC": s["test_roc_auc"].mean(), "accuracy": s["test_accuracy"].mean(),
+                  "F1": s["test_f1"].mean(), "seconds": time.perf_counter() - start}
+pd.DataFrame(rows).T.sort_values("ROC-AUC", ascending=False).round(3)
+```
+{/* output:start */}
+<DataFrame data={{"kind": "DataFrame", "columns": ["ROC-AUC", "accuracy", "F1", "seconds"], "index": ["Logistic regression", "KNN (k = 81)", "Gaussian NB", "SVM (RBF)", "Decision tree (depth 4)"], "indexName": "", "rows": [["0.841", "0.819", "0.546", "0.200"], ["0.825", "0.789", "0.239", "0.269"], ["0.803", "0.789", "0.502", "0.174"], ["0.799", "0.813", "0.477", "0.399"], ["0.776", "0.789", "0.426", "0.198"]], "shape": [5, 4], "truncated": false}} />
+{/* output:end */}
+
+On this tabular data the simple, well-prepared **logistic regression** is hard to beat — a common outcome. Trees and ensembles (5.7) usually pull ahead when relationships are strongly non-linear or involve interactions.
+
+### Multi-class classification
+
+All these algorithms handle more than two classes. Logistic regression uses the **softmax** (3.4) to output one probability per class; trees, KNN and NB are natively multi-class; SVM combines binary classifiers (one-vs-one).
+
+```python title="multiclass.py" run
+from sklearn.datasets import load_wine
+
+wine = load_wine(as_frame=True)
+Xw_tr, Xw_te, yw_tr, yw_te = train_test_split(wine.data, wine.target, test_size=0.3, random_state=0, stratify=wine.target)
+clf = make_pipeline(StandardScaler(), LogisticRegression(max_iter=2000)).fit(Xw_tr, yw_tr)
+proba = clf.predict_proba(Xw_te[:3])
+print("classes:", [str(c) for c in wine.target_names])
+print("probabilities (each row sums to 1):\n", proba.round(3))
+print("predicted:", clf.predict(Xw_te[:3]), " actual:", yw_te[:3].tolist(), f"  test accuracy {clf.score(Xw_te, yw_te):.3f}")
+```
+{/* output:start */}
+```output
+classes: ['class_0', 'class_1', 'class_2']
+probabilities (each row sums to 1):
+ [[0.999 0.    0.001]
+ [0.001 0.998 0.001]
+ [1.    0.    0.   ]]
+predicted: [0 1 0]  actual: [0, 1, 0]   test accuracy 1.000
+```
+{/* output:end */}
+
+:::lab
+1. Add `class_weight="balanced"` to the logistic regression and the tree. How do accuracy and F1 change in the comparison?
+2. Plot the tree with `max_depth=5`. Can you still explain it to a manager?
+3. Add a `"spam"` message of your own to `spam_model` and check its probability.
+:::
+
+## ✅ Recap
+
+:::recap
+- **Logistic regression**: sigmoid of a linear score; $e^{\beta}$ = **odds ratio**; strong, interpretable baseline.
+- **Decision tree**: splits that maximise purity (**Gini / entropy**); control `max_depth`, `min_samples_leaf`, pruning.
+- **KNN**: vote of the k nearest neighbours; **scale** features, tune **k**.
+- **Naive Bayes**: Bayes with conditionally independent features — fast, excellent for **text**.
+- **SVM**: maximum margin; **kernels** for non-linear boundaries; tune **C** and **gamma**; scale features.
+- Compare models with the **same preprocessing and cross-validation**; simple models often win on tabular data.
+:::
+
+<Quiz
+  questions={[
+    {q: 'A logistic-regression coefficient is 0.69. The odds ratio is about…', options: ['0.69', '1.0', '2.0', '0.5'], answer: 2, explain: 'e^0.69 ≈ 2: each unit increase doubles the odds.'},
+    {q: 'A node has 10 positives and 10 negatives. Its Gini impurity is…', options: ['0', '0.25', '0.5', '1'], answer: 2, explain: '1 − (0.5² + 0.5²) = 0.5, the maximum for two classes.'},
+    {q: 'KNN with k = 1 typically…', options: ['Underfits', 'Overfits (memorises the training data)', 'Is identical to logistic regression', 'Cannot be used'], answer: 1, explain: 'Each prediction copies the single nearest point, so noise is reproduced exactly.'},
+    {q: 'Which Naive Bayes variant suits word counts?', options: ['GaussianNB', 'MultinomialNB', 'BernoulliNB', 'CategoricalNB'], answer: 1, explain: 'MultinomialNB models count / frequency features such as word counts.'},
+    {q: 'In an RBF SVM, a very large gamma tends to…', options: ['Produce a straight boundary', 'Produce a very wiggly boundary that overfits', 'Remove support vectors', 'Increase the margin'], answer: 1, explain: 'Large gamma makes each point\'s influence very local.'},
+    {q: 'Which classifier needs NO feature scaling?', options: ['KNN', 'SVM', 'Decision tree', 'Logistic regression with regularisation'], answer: 2, explain: 'Trees split on thresholds of one feature at a time.'},
+  ]}
+/>

@@ -1,0 +1,280 @@
+---
+title: "Imbalanced Data & SMOTE"
+sidebar_label: "4.6 · Imbalanced Data & SMOTE"
+hide_title: true
+part: 4
+module: "4.6"
+level: Intermediate
+time: "100 min"
+sources: [notes, pg, extra]
+description: "Why 98.6% accuracy can be worthless, the metrics that matter for rare classes, and a head-to-head comparison of class weights, random under/over-sampling, SMOTE and threshold tuning on a fraud dataset — plus the classic mistake of resampling before splitting."
+goals:
+  - 'Recognise the **accuracy paradox** and use **precision, recall, F1 and PR-AUC** instead'
+  - 'Use **stratified** splits for rare classes'
+  - 'Apply **class weights**, **random under/over-sampling** and **SMOTE** with `imbalanced-learn`'
+  - 'Tune the **decision threshold** to trade precision against recall'
+  - 'Resample **inside** a pipeline so validation data is never resampled'
+---
+
+## ⚖️ What is imbalance — and why does it hurt?
+
+A dataset is **imbalanced** when one class is much rarer than the other: fraud (~1%), machine failures, rare diseases, ad clicks, loan defaults, churn (~10–25%). A model trained to minimise overall error can do very well by **ignoring the rare class entirely**.
+
+```python title="class_balance.py" run
+import numpy as np
+import pandas as pd
+from sklearn.dummy import DummyClassifier
+from sklearn.metrics import accuracy_score, recall_score
+from sklearn.model_selection import train_test_split
+
+tx = pd.read_csv("data/card_transactions.csv")
+print(tx["is_fraud"].value_counts().rename({0: "legit", 1: "fraud"}).to_string())
+print(f"fraud share: {tx['is_fraud'].mean():.2%}\n")
+
+X = tx.drop(columns=["transaction_id", "merchant_id", "is_fraud"])
+y = tx["is_fraud"]
+X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.3, random_state=42, stratify=y)
+print(f"fraud share — train {y_train.mean():.2%}, test {y_test.mean():.2%}  (stratify keeps them equal)\n")
+
+lazy = DummyClassifier(strategy="most_frequent").fit(X_train, y_train)     # always predicts "legit"
+pred = lazy.predict(X_test)
+print(f"'Always legit' model → accuracy {accuracy_score(y_test, pred):.1%}, fraud caught (recall) {recall_score(y_test, pred):.0%}")
+```
+{/* output:start */}
+```output
+is_fraud
+legit    19718
+fraud      282
+fraud share: 1.41%
+
+fraud share — train 1.41%, test 1.42%  (stratify keeps them equal)
+
+'Always legit' model → accuracy 98.6%, fraud caught (recall) 0%
+```
+{/* output:end */}
+
+This is the **accuracy paradox**: 98.6% accuracy, **zero** fraud caught. For imbalanced problems, judge models with metrics that focus on the rare class (full treatment in 5.6):
+
+| Metric | Question it answers | Formula |
+|---|---|---|
+| **Recall** (sensitivity) | Of all real frauds, how many did we catch? | TP / (TP + FN) |
+| **Precision** | Of all transactions we flagged, how many were fraud? | TP / (TP + FP) |
+| **F1** | Balance of precision and recall | 2·P·R / (P + R) |
+| **PR-AUC** (average precision) | Precision–recall trade-off over all thresholds | area under the PR curve; baseline = fraud share |
+| **ROC-AUC** | Ranking quality over all thresholds | can look optimistic when negatives are abundant |
+
+:::fromnotes[Detecting imbalance (notes pp. 6–7)]
+Your notes explain the core problem well — imbalance **biases predictions towards the majority class** — and draw over- and under-sampling correctly. Three small corrections:
+
+- The example table has **4 rows of class 0 and 1 row of class 1** but is labelled 90% / 10%; 4 : 1 is **80% / 20%**.
+- **SMOTE** (*Synthetic Minority Over-sampling Technique*) is a **technique**, not a library. In Python it comes from the **imbalanced-learn** library: `from imblearn.over_sampling import SMOTE`.
+- Resampling must be applied to the **training data only**, after the train/test split — the test set must keep the real-world class ratio (demonstrated at the end of this module).
+:::
+
+## 🧰 The toolbox
+
+<CardGrid
+  min={210}
+  cards={[
+    {icon: '🏋️', title: 'Class weights', text: 'Make mistakes on the rare class cost more in the loss: class_weight="balanced". No data changes. Try this first.', color: '#2563eb'},
+    {icon: '✂️', title: 'Random undersampling', text: 'Throw away majority rows until classes are balanced. Fast, but discards information.', color: '#dc2626'},
+    {icon: '📋', title: 'Random oversampling', text: 'Duplicate minority rows. Keeps all data but can overfit to the copies.', color: '#ea580c'},
+    {icon: '🧬', title: 'SMOTE', text: 'Create NEW minority points by interpolating between a minority point and its minority neighbours.', color: '#7c3aed'},
+    {icon: '🎚️', title: 'Threshold tuning', text: 'Keep the model, move the decision threshold away from 0.5 to catch more positives.', color: '#16a34a'},
+    {icon: '🌲', title: 'Robust models', text: 'Gradient boosting with scale_pos_weight, balanced random forests, anomaly detection (5.11).', color: '#0891b2'},
+  ]}
+/>
+
+### How SMOTE creates synthetic points
+
+For each minority sample, SMOTE picks one of its *k* nearest **minority** neighbours and creates a new point at a random position on the line between them:
+
+$$x_{\text{new}} = x_i + \lambda \,(x_{\text{neighbour}} - x_i), \quad \lambda \sim U(0, 1)$$
+
+```python title="smote_visual.py" run caption="SMOTE fills the space between minority points with synthetic samples"
+import matplotlib.pyplot as plt
+from imblearn.over_sampling import SMOTE
+rng = np.random.default_rng(4)
+majority = rng.normal([0, 0], [1.2, 1.0], size=(564, 2))      # 94% of points
+minority = rng.normal([2.3, 2.0], [0.6, 0.6], size=(36, 2))    # 6% of points
+X2 = np.vstack([majority, minority])
+y2 = np.r_[np.zeros(564, dtype=int), np.ones(36, dtype=int)]
+X_res, y_res = SMOTE(k_neighbors=5, random_state=0).fit_resample(X2, y2)
+synthetic = X_res[len(X2):]                                  # SMOTE appends new samples at the end
+
+print(f"before: {np.bincount(y2)}   after SMOTE: {np.bincount(y_res)}   synthetic points: {len(synthetic)}")
+
+fig, axes = plt.subplots(1, 2, figsize=(12, 4.2), sharex=True, sharey=True)
+for ax, title in zip(axes, ["Original (6% minority)", "After SMOTE (balanced)"]):
+    ax.scatter(*X2[y2 == 0].T, s=8, color="#cbd5e1", label="majority")
+    ax.scatter(*X2[y2 == 1].T, s=30, color="#ef4444", label="minority (real)")
+    ax.set_title(title)
+axes[1].scatter(*synthetic.T, s=14, color="#a855f7", marker="x", label="minority (synthetic)")
+axes[1].legend(loc="lower right")
+plt.tight_layout()
+plt.show()
+```
+{/* output:start */}
+```output
+before: [564  36]   after SMOTE: [564 564]   synthetic points: 528
+```
+<Figure src="/img/generated/04-data-preprocessing-06-imbalanced-data/fig-01.png" caption="SMOTE fills the space between minority points with synthetic samples" />
+{/* output:end */}
+
+## 🥊 Head-to-head on the fraud data
+
+All techniques use the same logistic-regression model and preprocessing. The resamplers live **inside** an `imblearn` pipeline, so they only ever touch the data being fitted — never the test set.
+
+```python title="compare_techniques.py" run
+from imblearn.pipeline import Pipeline                    # imblearn's Pipeline accepts samplers
+from imblearn.over_sampling import RandomOverSampler
+from imblearn.under_sampling import RandomUnderSampler
+from sklearn.compose import ColumnTransformer
+from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import average_precision_score, f1_score, precision_score, roc_auc_score
+from sklearn.preprocessing import FunctionTransformer, OneHotEncoder, StandardScaler
+
+numeric = ["amount", "hour", "distance_from_home_km", "is_international", "tx_last_24h",
+           "card_age_months", "avg_amount_30d"]
+prep = ColumnTransformer([
+    ("num", Pipeline([("log", FunctionTransformer(np.log1p)), ("scale", StandardScaler())]), numeric),
+    ("cat", OneHotEncoder(handle_unknown="ignore"), ["merchant_category"]),
+])
+
+def make(sampler=None, **lr_kwargs):
+    steps = [("prep", prep)] + ([("sampler", sampler)] if sampler else []) + \
+            [("model", LogisticRegression(max_iter=2000, **lr_kwargs))]
+    return Pipeline(steps)
+
+candidates = {
+    "baseline": make(),
+    "class_weight='balanced'": make(class_weight="balanced"),
+    "random undersampling": make(RandomUnderSampler(random_state=0)),
+    "random oversampling": make(RandomOverSampler(random_state=0)),
+    "SMOTE": make(SMOTE(random_state=0)),
+}
+
+rows = {}
+for name, pipe in candidates.items():
+    pipe.fit(X_train, y_train)
+    proba = pipe.predict_proba(X_test)[:, 1]
+    pred = (proba >= 0.5).astype(int)
+    rows[name] = {"precision": precision_score(y_test, pred), "recall": recall_score(y_test, pred),
+                  "F1": f1_score(y_test, pred), "PR-AUC": average_precision_score(y_test, proba),
+                  "ROC-AUC": roc_auc_score(y_test, proba), "flagged": int(pred.sum())}
+results = pd.DataFrame(rows).T
+results.round(3)
+```
+{/* output:start */}
+<DataFrame data={{"kind": "DataFrame", "columns": ["precision", "recall", "F1", "PR-AUC", "ROC-AUC", "flagged"], "index": ["baseline", "class_weight='balanced'", "random undersampling", "random oversampling", "SMOTE"], "indexName": "", "rows": [["0.967", "0.341", "0.504", "0.550", "0.826", "30"], ["0.061", "0.671", "0.112", "0.530", "0.821", "932"], ["0.055", "0.682", "0.101", "0.486", "0.816", "1064"], ["0.062", "0.682", "0.113", "0.529", "0.820", "939"], ["0.061", "0.671", "0.111", "0.539", "0.822", "940"]], "shape": [5, 6], "truncated": false}} />
+{/* output:end */}
+
+Reading the table:
+
+- The **baseline** is precise but misses frauds at the default 0.5 threshold.
+- **Balancing** (weights, under/over-sampling, SMOTE) catches many more frauds (**recall ↑**) at the cost of many more false alarms (**precision ↓**).
+- **PR-AUC and ROC-AUC barely move**: these techniques mostly shift the model's probabilities — they don't make it fundamentally better at *ranking* fraud above legit transactions.
+
+That last point suggests a simpler route: keep the baseline model and **move the threshold**.
+
+## 🎚️ Threshold tuning
+
+```python title="threshold_tuning.py" run caption="Precision, recall and F1 of the baseline model as the threshold moves"
+from sklearn.metrics import precision_recall_curve
+from sklearn.model_selection import cross_val_predict
+
+baseline = candidates["baseline"]
+# Choose the threshold on TRAINING data (out-of-fold predictions), never on the test set
+oof = cross_val_predict(baseline, X_train, y_train, cv=5, method="predict_proba")[:, 1]
+prec, rec, thr = precision_recall_curve(y_train, oof)
+f1 = 2 * prec * rec / (prec + rec + 1e-12)
+best = np.argmax(f1[:-1])
+best_thr = thr[best]
+print(f"Best F1 threshold (from training CV): {best_thr:.3f}")
+
+proba_test = baseline.predict_proba(X_test)[:, 1]
+for t in (0.5, best_thr):
+    pred = (proba_test >= t).astype(int)
+    print(f"threshold {t:.3f} → precision {precision_score(y_test, pred):.3f}, "
+          f"recall {recall_score(y_test, pred):.3f}, F1 {f1_score(y_test, pred):.3f}")
+
+fig, ax = plt.subplots(figsize=(8, 3.6))
+ax.plot(thr, prec[:-1], label="precision", color="#2563eb")
+ax.plot(thr, rec[:-1], label="recall", color="#dc2626")
+ax.plot(thr, f1[:-1], label="F1", color="#16a34a", lw=2)
+ax.axvline(best_thr, color="#64748b", ls="--", label=f"best F1 threshold {best_thr:.2f}")
+ax.set(xlabel="decision threshold", ylabel="score", xlim=(0, 1))
+ax.legend()
+plt.tight_layout()
+plt.show()
+```
+{/* output:start */}
+```output
+Best F1 threshold (from training CV): 0.205
+threshold 0.500 → precision 0.967, recall 0.341, F1 0.504
+threshold 0.205 → precision 0.891, recall 0.482, F1 0.626
+```
+<Figure src="/img/generated/04-data-preprocessing-06-imbalanced-data/fig-02.png" caption="Precision, recall and F1 of the baseline model as the threshold moves" />
+{/* output:end */}
+
+:::tip[Let the business choose the threshold]
+The "best" threshold depends on **costs**: a missed fraud might cost ₹20,000 while reviewing a false alarm costs ₹50. Compute expected cost (or profit) for each threshold and pick the cheapest — that's usually more meaningful than maximising F1. scikit-learn's `TunedThresholdClassifierCV` automates threshold selection with cross-validation.
+:::
+
+## 🚫 The classic mistake: resampling before splitting
+
+```python title="leaky_smote.py" run
+from sklearn.model_selection import StratifiedKFold, cross_val_score
+
+X_prepped = prep.fit_transform(X_train)       # (prep leakage is small here; SMOTE leakage is the point)
+cv = StratifiedKFold(n_splits=5, shuffle=True, random_state=0)
+
+# ❌ WRONG: SMOTE on all training data, then cross-validate
+X_sm, y_sm = SMOTE(random_state=0).fit_resample(X_prepped, y_train)
+wrong = cross_val_score(LogisticRegression(max_iter=2000), X_sm, y_sm, cv=cv, scoring="f1")
+
+# ✅ RIGHT: SMOTE inside the pipeline → only the training folds are resampled
+right = cross_val_score(make(SMOTE(random_state=0)), X_train, y_train, cv=cv, scoring="f1")
+
+print(f"F1 with SMOTE before CV (leaky) : {wrong.mean():.3f}")
+print(f"F1 with SMOTE inside the pipeline: {right.mean():.3f}")
+```
+{/* output:start */}
+```output
+F1 with SMOTE before CV (leaky) : 0.773
+F1 with SMOTE inside the pipeline: 0.111
+```
+{/* output:end */}
+
+The leaky version reports a spectacular F1 because (a) the validation folds are **balanced** (the real world isn't) and (b) synthetic points in the validation folds were **interpolated from training points** — the model has effectively seen them. Real-world performance is what the pipeline version reports.
+
+:::usecase[What fraud teams actually do]
+Banks typically combine: a gradient-boosting model with **class weights** (or `scale_pos_weight` in XGBoost), a **threshold chosen from the cost of errors and the size of the review team** ("we can review 300 alerts a day"), and monitoring of **precision@k** — the share of true frauds among the top-*k* alerts — rather than accuracy.
+:::
+
+:::lab
+1. Add `"SMOTE + class_weight"` to the comparison. Does combining them help?
+2. Try `SMOTE(k_neighbors=1)` and `k_neighbors=15`. What happens to precision and recall?
+3. Assume a missed fraud costs ₹20,000 and a false alarm ₹50. Using the test predictions of the baseline, find the threshold with the lowest total cost.
+:::
+
+## ✅ Recap
+
+:::recap
+- With rare classes, **accuracy is misleading**; use **recall, precision, F1, PR-AUC** (and confusion matrices, 5.6).
+- Always use **stratified** splits so train and test keep the real class ratio.
+- Options: **class weights** (try first), **random under/over-sampling**, **SMOTE** (synthetic interpolation), **threshold tuning**, robust models.
+- Resampling changes probabilities more than ranking — **threshold tuning** often achieves the same trade-off more simply.
+- Resample **only the training data**, inside an `imblearn` `Pipeline`; never resample validation or test data.
+- Choose the operating threshold from **business costs**, using training/validation data — not the test set.
+:::
+
+<Quiz
+  questions={[
+    {q: 'A model predicts "no fraud" for every transaction in a dataset with 1% fraud. Its accuracy is…', options: ['1%', '50%', '99%', 'undefined'], answer: 2, explain: 'It is right for all 99% legitimate transactions — and catches zero fraud. That is the accuracy paradox.'},
+    {q: 'SMOTE creates new minority samples by…', options: ['Copying existing minority rows', 'Interpolating between a minority point and its minority neighbours', 'Deleting majority rows', 'Adding Gaussian noise to all rows'], answer: 1, explain: 'x_new = x_i + λ(x_neighbour − x_i) with λ between 0 and 1.'},
+    {q: 'Where should SMOTE be applied?', options: ['To the whole dataset before splitting', 'To the test set', 'Only to the training data, inside the CV pipeline', 'To the validation set'], answer: 2, explain: 'Evaluation data must keep the real class distribution and must not contain points derived from training data.'},
+    {q: 'Lowering the decision threshold from 0.5 to 0.2 usually…', options: ['Increases recall, decreases precision', 'Increases precision, decreases recall', 'Changes ROC-AUC', 'Has no effect'], answer: 0, explain: 'More transactions are flagged, so more frauds are caught but more false alarms appear. AUC is threshold-independent.'},
+    {q: 'Which library provides SMOTE in Python?', options: ['scikit-learn', 'imbalanced-learn (imblearn)', 'pandas', 'NumPy'], answer: 1, explain: 'from imblearn.over_sampling import SMOTE'},
+  ]}
+/>

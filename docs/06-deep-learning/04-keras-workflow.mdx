@@ -1,0 +1,389 @@
+---
+title: "TensorFlow/Keras Workflow (MNIST)"
+sidebar_label: "6.4 · Keras Workflow (MNIST)"
+hide_title: true
+part: 6
+module: "6.4"
+level: Intermediate
+time: "120 min"
+sources: [notes, pg, extra]
+description: "The complete Keras workflow from your class notes, executed step by step on MNIST: load and inspect the data, preprocess images and labels, build a Sequential model, compile, fit with validation, plot learning curves, evaluate, predict a random digit, upgrade to a deeper network, analyse errors, save and reload — plus the Functional API."
+goals:
+  - 'Load **MNIST** and preprocess images (**flatten, float32, /255**) and labels (**one-hot**)'
+  - 'Build, **compile** and **fit** a `Sequential` model with a validation split'
+  - 'Read **training curves** and **evaluate** on the test set'
+  - 'Predict a single image and interpret **softmax** probabilities'
+  - 'Improve the model with **hidden layers + Adam**, inspect errors, and **save/load** it'
+  - 'Write the same model with the **Functional API**'
+---
+
+## 🧰 TensorFlow and Keras
+
+**TensorFlow** is Google's deep-learning framework (tensors, automatic differentiation, GPU/TPU execution, deployment tools). **Keras** is the high-level API on top: you describe layers, and Keras handles the training loop.
+
+<Flow
+  compact
+  title="🔁 The Keras workflow"
+  steps={[
+    {icon: '📥', title: 'Load', text: 'datasets', detail: 'keras.datasets.mnist.load_data() returns NumPy arrays.'},
+    {icon: '🧹', title: 'Preprocess', text: 'reshape, scale, encode', detail: 'Images → float32 in [0, 1]; labels → one-hot (or keep integers with a sparse loss).'},
+    {icon: '🏗️', title: 'Build', text: 'Sequential / Functional', detail: 'Stack layers: Input → Dense / Conv → output.'},
+    {icon: '⚙️', title: 'Compile', text: 'optimizer, loss, metrics', detail: 'Choose how to learn (optimizer), what to minimise (loss) and what to report (metrics).'},
+    {icon: '🏋️', title: 'Fit', text: 'epochs, batch_size', detail: 'Train with a validation split; get a History object back.'},
+    {icon: '🧪', title: 'Evaluate & predict', text: 'test set', detail: 'model.evaluate() on unseen data; model.predict() for new inputs.'},
+    {icon: '💾', title: 'Save', text: '.keras file', detail: 'model.save("model.keras") stores architecture + weights + optimizer state.'},
+  ]}
+/>
+
+```python title="imports.py" run
+import numpy as np
+import matplotlib.pyplot as plt
+import tensorflow as tf
+import keras
+from keras import layers
+
+print("TensorFlow", tf.__version__, "| Keras", keras.__version__)
+keras.utils.set_random_seed(42)            # reproducible weight initialisation & shuffling
+```
+{/* output:start */}
+```output
+TensorFlow 2.21.0 | Keras 3.15.1
+```
+{/* output:end */}
+
+:::fromnotes[Libraries (notes p. 49)]
+Your imports work: `import tensorflow as tf`, `from tensorflow import keras`, `from tensorflow.keras import Sequential` and `from tensorflow.keras.layers import Dense`; Keras was adopted to simplify TensorFlow's verbose low-level code, and TensorFlow 2 **integrated** it. Two updates: `tf.keras` already existed in late TensorFlow 1.x (from 1.4), and since **Keras 3** the standalone `import keras` is the recommended form — the same code can then run on TensorFlow, PyTorch or JAX backends (`KERAS_BACKEND` environment variable).
+:::
+
+## 1️⃣ Load and inspect MNIST
+
+```python title="load.py" run caption="The first 18 training images with their labels"
+(x_train, y_train), (x_test, y_test) = keras.datasets.mnist.load_data()
+print("x_train:", x_train.shape, x_train.dtype, "| y_train:", y_train.shape)
+print("x_test :", x_test.shape, "| pixel range:", x_train.min(), "to", x_train.max())
+print("label counts:", np.bincount(y_train))
+
+fig, axes = plt.subplots(2, 9, figsize=(13, 3.4))
+for ax, img, label in zip(axes.ravel(), x_train, y_train):
+    ax.imshow(img, cmap="gray")
+    ax.set_title(f"label {label}", fontsize=9)
+    ax.axis("off")
+plt.tight_layout()
+plt.show()
+```
+{/* output:start */}
+```output
+x_train: (60000, 28, 28) uint8 | y_train: (60000,)
+x_test : (10000, 28, 28) | pixel range: 0 to 255
+label counts: [5923 6742 5958 6131 5842 5421 5918 6265 5851 5949]
+```
+<Figure src="/img/generated/06-deep-learning-04-keras-workflow/fig-01.png" caption="The first 18 training images with their labels" />
+{/* output:end */}
+
+:::fromnotes[The MNIST dataset (notes p. 50)]
+Exactly as your notes say: MNIST is a **built-in Keras dataset** of **handwritten digits**, it is **supervised** (each image has a label, e.g. 5), each image is a **28 × 28** NumPy array of intensities from **0 (black) to 255 (white)**, and `x_train.shape` is **(60000, 28, 28)** = (number of images, rows, columns).
+:::
+
+## 2️⃣ Preprocess the images (X)
+
+```python title="preprocess_x.py" run
+x_train_flat = x_train.reshape(60000, 28 * 28)        # 1) flatten: 28×28 grid → 784-long vector
+x_test_flat = x_test.reshape(10000, 28 * 28)
+x_train_flat = x_train_flat.astype("float32")          # 2) integers → floats
+x_test_flat = x_test_flat.astype("float32")
+x_train_flat /= 255.0                                  # 3) scale 0–255 → 0–1 (min-max with known min/max)
+x_test_flat /= 255.0
+
+print("shapes:", x_train_flat.shape, x_test_flat.shape)
+print("one image as a vector, pixels 150–160:", np.round(x_train_flat[0, 150:160], 2))
+```
+{/* output:start */}
+```output
+shapes: (60000, 784) (10000, 784)
+one image as a vector, pixels 150–160: [0.   0.   0.01 0.07 0.07 0.07 0.49 0.53 0.69 0.1 ]
+```
+{/* output:end */}
+
+:::fromnotes[Preprocessing the inputs (notes p. 51)]
+All three steps match your notes: **flatten** 28 × 28 → 784 with `reshape(60000, 28*28)` and `reshape(10000, 28*28)`, make sure the data is **float32**, and **normalise to 0–1** by dividing by 255 (a min-max scaling where min = 0 and max = 255 are known in advance). Flattening throws away the 2-D layout of the pixels — which is exactly what CNNs (6.7) keep.
+:::
+
+## 3️⃣ Preprocess the labels (y)
+
+```python title="preprocess_y.py" run
+y_train_cat = keras.utils.to_categorical(y_train, 10)      # 5 → [0,0,0,0,0,1,0,0,0,0]
+y_test_cat = keras.utils.to_categorical(y_test, 10)
+print("label", y_train[0], "→ one-hot", y_train_cat[0].astype(int))
+```
+{/* output:start */}
+```output
+label 5 → one-hot [0 0 0 0 0 1 0 0 0 0]
+```
+{/* output:end */}
+
+:::fromnotes[One-hot labels (notes p. 52)]
+Your notes one-hot encode the 10 digit classes with `tf.keras.utils.to_categorical(y_train, 10)` → `[0, 0, …, 1, 0]` and pair it with `categorical_crossentropy`. An equivalent shortcut: keep the **integer labels** and use `loss="sparse_categorical_crossentropy"` — same maths, no conversion, less memory.
+:::
+
+## 4️⃣ Model 1 — one Dense layer (your notes' model)
+
+A single `Dense(10, softmax)` layer: each of the 10 output neurons sees all 784 pixels. This is **multinomial logistic regression** written as a neural network.
+
+```python title="model1.py" run
+model1 = keras.Sequential([
+    keras.Input(shape=(784,)),                                      # input layer: 784 pixels
+    layers.Dense(10, activation="softmax", name="dense"),           # 10 neurons, one per digit
+])
+model1.compile(optimizer="SGD", loss="categorical_crossentropy", metrics=["accuracy"])
+model1.summary()
+```
+{/* output:start */}
+```output
+Model: "sequential"
+┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━┓
+┃ Layer (type)                         ┃ Output Shape                ┃         Param # ┃
+┡━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━┩
+│ dense (Dense)                        │ (None, 10)                  │           7,850 │
+└──────────────────────────────────────┴─────────────────────────────┴─────────────────┘
+ Total params: 7,850 (30.66 KB)
+ Trainable params: 7,850 (30.66 KB)
+ Non-trainable params: 0 (0.00 B)
+```
+{/* output:end */}
+
+```python title="fit1.py" run
+training = model1.fit(x_train_flat, y_train_cat, batch_size=64, epochs=30,
+                      validation_split=0.2, verbose=0)               # same settings as the notes
+h = training.history
+print("history keys:", list(h.keys()))
+for epoch in (1, 5, 10, 20, 30):
+    print(f"epoch {epoch:>2}: loss {h['loss'][epoch - 1]:.4f}  accuracy {h['accuracy'][epoch - 1]:.4f}  "
+          f"val_loss {h['val_loss'][epoch - 1]:.4f}  val_accuracy {h['val_accuracy'][epoch - 1]:.4f}")
+```
+{/* output:start */}
+```output
+history keys: ['accuracy', 'loss', 'val_accuracy', 'val_loss']
+epoch  1: loss 1.0763  accuracy 0.7547  val_loss 0.6496  val_accuracy 0.8601
+epoch  5: loss 0.4348  accuracy 0.8851  val_loss 0.3942  val_accuracy 0.8970
+epoch 10: loss 0.3722  accuracy 0.8981  val_loss 0.3460  val_accuracy 0.9059
+epoch 20: loss 0.3314  accuracy 0.9077  val_loss 0.3140  val_accuracy 0.9131
+epoch 30: loss 0.3135  accuracy 0.9129  val_loss 0.3004  val_accuracy 0.9161
+```
+{/* output:end */}
+
+:::fromnotes[Designing, compiling and training (notes pp. 53–55)]
+This reproduces your notes line for line: `model1 = Sequential()`, `model1.add(Dense(10, input_shape=(784,), name="dense", activation="softmax"))` — "each layer of perceptrons is called a Dense layer", 10 neurons because of the 10-class problem — then `model1.compile(optimizer="SGD", loss="categorical_crossentropy", metrics=["accuracy"])` and `model1.fit(x_train, y_train, batch_size=64, epochs=30, validation_split=0.2)`. Notes on the details:
+
+- `input_shape=` on the first layer still works, but Keras 3 prefers an explicit `keras.Input(shape=(784,))` as above.
+- **epochs** = how many full passes over the training data; **batch_size** = how many images per weight update (it also bounds memory use, as your notes say); **validation_split=0.2** holds out the last 20% of the training data to monitor generalisation.
+- `training.history.keys()` → `accuracy, loss, val_accuracy, val_loss`, exactly as listed on p. 55.
+:::
+
+### Learning curves
+
+```python title="curves.py" run caption="Training vs validation accuracy and loss for model 1"
+fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12, 3.8))
+ax1.plot(h["accuracy"], label="train"); ax1.plot(h["val_accuracy"], label="validation")
+ax1.set(title="model accuracy", xlabel="epoch", ylabel="accuracy"); ax1.legend(loc="upper left")
+ax2.plot(h["loss"], label="train"); ax2.plot(h["val_loss"], label="validation")
+ax2.set(title="model loss", xlabel="epoch", ylabel="loss"); ax2.legend(loc="upper right")
+plt.tight_layout()
+plt.show()
+```
+{/* output:start */}
+<Figure src="/img/generated/06-deep-learning-04-keras-workflow/fig-02.png" caption="Training vs validation accuracy and loss for model 1" />
+{/* output:end */}
+
+The curves flatten after ~15 epochs — "no much more difference", as the sketch in your notes says. A single linear layer has reached its capacity (≈ 92% accuracy).
+
+:::warning[Validation is not test]
+Your notes' plot legend says `["train", "test"]`, but `val_accuracy` comes from the **validation split** carved out of the training data. Keep `x_test` untouched until the very end — the next block evaluates on it once.
+:::
+
+```python title="evaluate1.py" run
+test_loss, test_acc = model1.evaluate(x_test_flat, y_test_cat, verbose=0)
+print(f"model 1 — test loss {test_loss:.4f}, test accuracy {test_acc:.4f}")
+```
+{/* output:start */}
+```output
+model 1 — test loss 0.3003, test accuracy 0.9172
+```
+{/* output:end */}
+
+## 5️⃣ Predict a random digit
+
+```python title="predict.py" run caption="A random test image with the model's prediction"
+import random
+
+random.seed(7)
+random_index = random.randint(0, len(x_test_flat) - 1)        # pick a random index
+random_image = x_test_flat[random_index]
+actual_label = np.argmax(y_test_cat[random_index])           # one-hot → digit (fix from the notes)
+
+image_reshape = random_image.reshape(1, 784)                  # the model expects a batch: (1, 784)
+predicted_pro = model1.predict(image_reshape, verbose=0)      # 10 probabilities
+predict_label = np.argmax(predicted_pro)                      # index of the largest = predicted digit
+
+print("probabilities:", np.round(predicted_pro[0], 3))
+print(f"actual {actual_label} | predicted {predict_label} (confidence {predicted_pro[0].max():.1%})")
+plt.figure(figsize=(3, 3))
+plt.imshow(random_image.reshape(28, 28), cmap="gray")
+plt.title(f"Act {actual_label} | Pred {predict_label}")
+plt.axis("off")
+plt.show()
+```
+{/* output:start */}
+```output
+probabilities: [0.995 0.    0.    0.    0.    0.005 0.    0.    0.    0.   ]
+actual 0 | predicted 0 (confidence 99.5%)
+```
+<Figure src="/img/generated/06-deep-learning-04-keras-workflow/fig-03.png" caption="A random test image with the model's prediction" />
+{/* output:end */}
+
+:::fromnotes[Prediction (notes p. 56)]
+Your prediction code is correct step by step: pick a random index, take the image, **reshape to (1, 784)** because the model always expects a *batch*, call `model1.predict`, and use `np.argmax` to get "the index of the max value" — the predicted class. One fix: after `to_categorical`, `y_test[random_index]` is a **one-hot vector**, not a digit, so the title would print `[0. 0. … 1. 0.]`. Apply `np.argmax` to the actual label too (done above), or keep a copy of the integer labels.
+:::
+
+## 6️⃣ Model 2 — hidden layers and Adam
+
+```python title="model2.py" run
+model2 = keras.Sequential([
+    keras.Input(shape=(784,)),
+    layers.Dense(128, activation="relu"),
+    layers.Dense(64, activation="relu"),
+    layers.Dense(10, activation="softmax"),
+], name="mlp")
+model2.compile(optimizer=keras.optimizers.Adam(1e-3),
+               loss="sparse_categorical_crossentropy",                # integer labels, no one-hot needed
+               metrics=["accuracy"])
+model2.summary()
+h2 = model2.fit(x_train_flat, y_train, batch_size=64, epochs=10, validation_split=0.2, verbose=0).history
+test_loss2, test_acc2 = model2.evaluate(x_test_flat, y_test, verbose=0)
+print(f"\nmodel 2 — val accuracy by epoch: {np.round(h2['val_accuracy'], 4)}")
+print(f"model 2 — final train accuracy {h2['accuracy'][-1]:.4f}")
+print(f"model 2 — test accuracy {test_acc2:.4f}   (model 1: {test_acc:.4f})")
+```
+{/* output:start */}
+```output
+Model: "mlp"
+┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━┓
+┃ Layer (type)                         ┃ Output Shape                ┃         Param # ┃
+┡━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━┩
+│ dense (Dense)                        │ (None, 128)                 │         100,480 │
+├──────────────────────────────────────┼─────────────────────────────┼─────────────────┤
+│ dense_1 (Dense)                      │ (None, 64)                  │           8,256 │
+├──────────────────────────────────────┼─────────────────────────────┼─────────────────┤
+│ dense_2 (Dense)                      │ (None, 10)                  │             650 │
+└──────────────────────────────────────┴─────────────────────────────┴─────────────────┘
+ Total params: 109,386 (427.29 KB)
+ Trainable params: 109,386 (427.29 KB)
+ Non-trainable params: 0 (0.00 B)
+
+model 2 — val accuracy by epoch: [0.9539 0.964  0.9667 0.9657 0.9662 0.9686 0.9737 0.9719 0.9706 0.9693]
+model 2 — final train accuracy 0.9940
+model 2 — test accuracy 0.9703   (model 1: 0.9172)
+```
+{/* output:end */}
+
+Two hidden layers (109k parameters vs 7.9k) and Adam take test accuracy from about 92% to about 97% in a third of the epochs. Notice that validation accuracy peaks after about seven epochs and then drifts down while training accuracy keeps climbing — the first sign of **overfitting**, which 6.6 tackles.
+
+### What does it get wrong?
+
+```python title="errors.py" run caption="Confusion matrix (left) and some misclassified test digits (right)"
+from sklearn.metrics import confusion_matrix, ConfusionMatrixDisplay
+
+pred2 = np.argmax(model2.predict(x_test_flat, verbose=0), axis=1)
+wrong = np.flatnonzero(pred2 != y_test)
+print(f"{len(wrong)} of {len(y_test)} test digits misclassified")
+
+fig = plt.figure(figsize=(15, 5))
+ax_cm = fig.add_subplot(1, 2, 1)
+ConfusionMatrixDisplay(confusion_matrix(y_test, pred2)).plot(ax=ax_cm, colorbar=False, cmap="Purples")
+for k, idx in enumerate(wrong[:12]):
+    ax = fig.add_subplot(3, 8, [5, 6, 7, 8, 13, 14, 15, 16, 21, 22, 23, 24][k])
+    ax.imshow(x_test[idx], cmap="gray")
+    ax.set_title(f"true {y_test[idx]} → {pred2[idx]}", fontsize=8)
+    ax.axis("off")
+plt.tight_layout()
+plt.show()
+```
+{/* output:start */}
+```output
+297 of 10000 test digits misclassified
+```
+<Figure src="/img/generated/06-deep-learning-04-keras-workflow/fig-04.png" caption="Confusion matrix (left) and some misclassified test digits (right)" />
+{/* output:end */}
+
+The biggest confusions — 2 → 3, 7 → 9, 6 → 5, 4 → 9 — involve digits that look alike, and many misclassified images are genuinely ambiguous handwriting. A dense network that sees pixels as an unordered list is close to its limit here; CNNs (6.7) do better by looking at local shapes.
+
+## 7️⃣ Save and load
+
+```python title="save_load.py" run
+model2.save("mnist_mlp.keras")                          # architecture + weights + optimizer state
+restored = keras.models.load_model("mnist_mlp.keras")
+same = np.allclose(restored.predict(x_test_flat[:100], verbose=0), model2.predict(x_test_flat[:100], verbose=0))
+print("restored model gives identical predictions:", same)
+```
+{/* output:start */}
+```output
+restored model gives identical predictions: True
+```
+{/* output:end */}
+
+| Format | What's saved | Use |
+|---|---|---|
+| `model.save("m.keras")` | architecture + weights + optimizer state | the standard Keras 3 format |
+| `model.save_weights("m.weights.h5")` | weights only | when you rebuild the architecture in code |
+| `model.export("dir")` | TensorFlow SavedModel for serving | TF Serving, TFLite conversion (12.x) |
+
+## 8️⃣ The Functional API
+
+`Sequential` covers straight stacks. The **Functional API** handles multiple inputs/outputs, skip connections and shared layers — the style used by most real architectures:
+
+```python title="functional.py" run
+inputs = keras.Input(shape=(784,), name="pixels")
+x = layers.Dense(128, activation="relu")(inputs)
+x = layers.Dense(64, activation="relu")(x)
+outputs = layers.Dense(10, activation="softmax", name="digit")(x)
+functional = keras.Model(inputs=inputs, outputs=outputs, name="mnist_functional")
+print(f"{functional.name}: {functional.count_params():,} parameters, "
+      f"layers: {[layer.name for layer in functional.layers]}")
+```
+{/* output:start */}
+```output
+mnist_functional: 109,386 parameters, layers: ['pixels', 'dense_3', 'dense_4', 'digit']
+```
+{/* output:end */}
+
+:::tip[Three ways to build Keras models]
+1. **Sequential** — a plain stack of layers (this module).
+2. **Functional** — a graph of layers: branches, skips, multiple inputs/outputs.
+3. **Subclassing** `keras.Model` — write `call()` yourself for full control (research code).
+:::
+
+:::lab
+1. Train `model1` with `optimizer="adam"` instead of `"SGD"`. How many epochs does it need to reach 92%?
+2. Add `layers.Dropout(0.2)` after each hidden layer of `model2`. Does the train/validation gap shrink?
+3. Replace MNIST with `keras.datasets.fashion_mnist`. How much lower is the accuracy of the same model — and why?
+:::
+
+## ✅ Recap
+
+:::recap
+- Workflow: **load → preprocess → build → compile → fit → evaluate → predict → save**.
+- Images: reshape (flatten for dense nets), `float32`, scale to [0, 1]; labels: one-hot + `categorical_crossentropy` **or** integers + `sparse_categorical_crossentropy`.
+- `compile(optimizer, loss, metrics)`; `fit(x, y, batch_size, epochs, validation_split)` returns a **History**; plot `accuracy/val_accuracy` and `loss/val_loss`.
+- Predict on a **batch** (shape `(1, 784)`) and take `np.argmax` of the softmax output.
+- Hidden layers + Adam: ~92% → ~97%; watch the train/validation gap.
+- Save with `model.save("…keras")`; use the **Functional API** for anything beyond a straight stack.
+:::
+
+<Quiz
+  questions={[
+    {q: 'Why divide MNIST pixels by 255?', options: ['To make them integers', 'To scale them to the range 0–1 for stable training', 'To remove noise', 'To flatten the images'], answer: 1, explain: 'Scaled inputs keep activations and gradients in a healthy range.'},
+    {q: 'Labels are integers 0–9 and you do NOT one-hot them. Which loss do you use?', options: ['categorical_crossentropy', 'sparse_categorical_crossentropy', 'binary_crossentropy', 'mse'], answer: 1, explain: 'The sparse variant accepts integer class labels directly.'},
+    {q: 'A Dense(10) layer on 784 inputs has how many parameters?', options: ['784', '7,840', '7,850', '10'], answer: 2, explain: '784 × 10 weights + 10 biases = 7,850 — as model.summary() shows.'},
+    {q: 'model.predict(image) fails because image has shape (784,). What is the fix?', options: ['Divide by 255', 'Reshape to (1, 784) — a batch of one', 'Use argmax', 'Recompile'], answer: 1, explain: 'Keras models expect a batch dimension first.'},
+    {q: 'What does validation_split=0.2 do?', options: ['Uses 20% of the test set', 'Holds out the last 20% of the training data for validation', 'Drops 20% of features', 'Sets dropout to 0.2'], answer: 1, explain: 'Keras evaluates val_loss / val_accuracy on that held-out part after each epoch.'},
+  ]}
+/>

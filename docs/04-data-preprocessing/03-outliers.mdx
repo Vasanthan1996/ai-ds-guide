@@ -1,0 +1,285 @@
+---
+title: "Detecting & Treating Outliers"
+sidebar_label: "4.3 · Outliers"
+hide_title: true
+part: 4
+module: "4.3"
+level: Intermediate
+time: "90 min"
+sources: [notes, pg, extra]
+description: "Separate data errors from genuine extremes, compare z-score, robust z-score, IQR and percentile rules, find multivariate outliers with Isolation Forest and LOF, see how a few bad rows bend a regression line, and treat outliers by removing, capping, transforming or flagging."
+goals:
+  - 'Tell **data errors** from **genuine extreme values** and treat them differently'
+  - 'Apply and compare **z-score, robust (MAD) z-score, IQR and percentile** rules'
+  - 'Detect **multivariate** outliers with **Isolation Forest** and **Local Outlier Factor**'
+  - 'Measure the **impact** of outliers on a model'
+  - 'Treat outliers by **removing, capping (winsorising), transforming or flagging**'
+---
+
+## 🎯 Two kinds of outliers
+
+An **outlier** is a point far from the rest. The first question is never "how do I remove it?" but **"is it real?"**
+
+| | Data error | Genuine extreme |
+|---|---|---|
+| Example | an apartment of **55 sq ft** (typo for 550) | a **7,400 sq ft** penthouse |
+| Cause | typing, unit mix-ups (₹ vs ₹ lakh), sensor glitch, default values like 999 | rare but real behaviour |
+| Treatment | **fix** it if you can, otherwise set to missing or remove | **keep**, but limit its influence (cap, transform, robust model) or model it separately |
+| In fraud / fault detection | — | the outliers **are the target**! (5.11) |
+
+## 🔍 Look first
+
+```python title="look.py" run caption="Area vs price: a few points sit far from the main cloud"
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+
+houses = pd.read_csv("data/house_prices.csv")
+print(houses[["area_sqft", "price_lakh"]].describe().round(1).T)
+
+fig, axes = plt.subplots(1, 3, figsize=(15, 3.8))
+axes[0].boxplot(houses["area_sqft"], vert=False, widths=0.5)
+axes[0].set(title="area_sqft — box plot", yticks=[])
+axes[1].hist(houses["price_lakh"], bins=60, color="#0ea5e9")
+axes[1].set(title="price_lakh — histogram")
+axes[2].scatter(houses["area_sqft"], houses["price_lakh"], s=8, alpha=0.5, color="#0369a1")
+odd = houses[(houses["area_sqft"] < 300) | (houses["area_sqft"] > 4500)]
+axes[2].scatter(odd["area_sqft"], odd["price_lakh"], s=60, facecolors="none", edgecolors="#ef4444", lw=2)
+axes[2].set(title="area vs price (red = suspicious)", xlabel="area_sqft", ylabel="price_lakh")
+plt.tight_layout()
+plt.show()
+
+print(odd[["locality", "area_sqft", "bedrooms", "price_lakh"]].sort_values("area_sqft").to_string())
+```
+{/* output:start */}
+```output
+             count    mean    std   min    25%     50%     75%     max
+area_sqft   1200.0  1187.8  517.1  55.0  870.0  1090.0  1402.5  7400.0
+price_lakh  1200.0   112.8   93.2  19.6   67.7    95.4   136.1  1586.1
+            locality  area_sqft  bedrooms  price_lakh
+2           Tambaram       55.0         2       49.51
+967              OMR       55.0         3      106.83
+338              OMR     4800.0         5      953.92
+320   Sholinganallur     4800.0         5     1068.29
+1189  Sholinganallur     4800.0         5     1024.32
+576            Porur     5200.0         5     1038.42
+283              OMR     6100.0         5     1266.11
+378              OMR     7400.0         5     1586.10
+```
+<Figure src="/img/generated/04-data-preprocessing-03-outliers/fig-01.png" caption="Area vs price: a few points sit far from the main cloud" />
+{/* output:end */}
+
+The scatter plot tells the story that single-column statistics can't: the two **55 sq ft** flats have 2–3 bedrooms and normal prices — impossible, so they are **typos**. The **4,800+ sq ft** five-bedroom homes have prices consistent with their size — **genuine luxury homes**.
+
+## 📐 Univariate detection rules
+
+| Rule | Flag if | Strengths | Weaknesses |
+|---|---|---|---|
+| **z-score** | $\lvert x - \bar{x}\rvert / s > 3$ | simple; good for ~normal data | mean and std are **themselves pulled** by outliers (masking); poor on skewed data |
+| **Robust z-score** | $0.6745\,\lvert x - \text{median}\rvert / \text{MAD} > 3.5$ | uses median & MAD — not distorted by outliers | still assumes rough symmetry |
+| **IQR (Tukey) rule** | $x < Q_1 - 1.5\,IQR$ or $x > Q_3 + 1.5\,IQR$ | robust, no normality assumption | flags the long natural tail of skewed data |
+| **Percentiles** | below P1 or above P99 | always flags a fixed share | flags points even when none are unusual |
+
+```python title="compare_rules.py" run
+from scipy import stats
+
+def flag_counts(s: pd.Series) -> dict:
+    s = s.dropna()
+    z = np.abs(stats.zscore(s))
+    robust_z = 0.6745 * np.abs(s - s.median()) / stats.median_abs_deviation(s)
+    q1, q3 = s.quantile([0.25, 0.75])
+    iqr = q3 - q1
+    p1, p99 = s.quantile([0.01, 0.99])
+    return {
+        "z > 3": int((z > 3).sum()),
+        "robust z > 3.5": int((robust_z > 3.5).sum()),
+        "IQR rule": int(((s < q1 - 1.5 * iqr) | (s > q3 + 1.5 * iqr)).sum()),
+        "outside P1–P99": int(((s < p1) | (s > p99)).sum()),
+    }
+
+houses["price_per_sqft"] = houses["price_lakh"] * 1e5 / houses["area_sqft"]
+pd.DataFrame({col: flag_counts(houses[col]) for col in ["area_sqft", "price_lakh", "price_per_sqft", "age_years"]})
+```
+{/* output:start */}
+<DataFrame data={{"kind": "DataFrame", "columns": ["area_sqft", "price_lakh", "price_per_sqft", "age_years"], "index": ["z > 3", "robust z > 3.5", "IQR rule", "outside P1–P99"], "indexName": "", "rows": [["10", "6", "2", "13"], ["18", "33", "9", "16"], ["32", "46", "6", "27"], ["23", "24", "24", "13"]], "shape": [4, 4], "truncated": false}} />
+{/* output:end */}
+
+:::fromnotes[Two outlier rules (notes pp. 2–3)]
+Your notes give the two classic rules — the **IQR method** (p. 2) and **±3σ from the mean** (p. 3). The table shows how differently they behave on real, skewed data: the IQR rule flags dozens of perfectly normal expensive flats (the natural right tail of prices), while the 3σ rule flags fewer because the outliers inflate the standard deviation they're measured against. Neither rule knows that a 55 sq ft three-bedroom flat is impossible — **domain knowledge and a scatter plot** found that instantly.
+:::
+
+:::tip[Ratios expose hidden errors]
+`price_per_sqft` (a **derived feature**) makes the typos jump out: a normal price divided by 55 sq ft gives an absurd rate per square foot. Many data errors are only visible in **combinations** of columns.
+:::
+
+## 🌲 Multivariate detection: Isolation Forest and LOF
+
+- **Isolation Forest** builds random trees that split the data at random; outliers are **isolated in fewer splits**. Fast, works in many dimensions.
+- **Local Outlier Factor (LOF)** compares each point's local density with its neighbours'; points in much sparser regions than their neighbours are outliers.
+
+Both take a `contamination` parameter — the share of points you expect to be outliers.
+
+```python title="isolation_forest.py" run caption="Isolation Forest vs LOF on scaled (log area, log price)"
+from sklearn.ensemble import IsolationForest
+from sklearn.neighbors import LocalOutlierFactor
+from sklearn.preprocessing import StandardScaler
+
+X = StandardScaler().fit_transform(np.log(houses[["area_sqft", "price_lakh"]]))
+
+iso = IsolationForest(contamination=0.01, random_state=42)
+houses["iso_flag"] = iso.fit_predict(X) == -1                 # -1 = outlier, 1 = inlier
+lof = LocalOutlierFactor(n_neighbors=20, contamination=0.01)
+houses["lof_flag"] = lof.fit_predict(X) == -1
+
+print(f"Isolation Forest flagged {houses['iso_flag'].sum()}, LOF flagged {houses['lof_flag'].sum()}")
+print(houses.loc[houses["iso_flag"], ["area_sqft", "bedrooms", "price_lakh"]].sort_values("area_sqft").to_string())
+
+fig, axes = plt.subplots(1, 2, figsize=(12, 4), sharey=True)
+for ax, col, title in [(axes[0], "iso_flag", "Isolation Forest"), (axes[1], "lof_flag", "Local Outlier Factor")]:
+    ax.scatter(houses["area_sqft"], houses["price_lakh"], s=8, color="#94a3b8")
+    flagged = houses[houses[col]]
+    ax.scatter(flagged["area_sqft"], flagged["price_lakh"], s=40, color="#ef4444", label="flagged")
+    ax.set(xscale="log", yscale="log", title=title, xlabel="area_sqft (log)")
+    ax.legend()
+axes[0].set_ylabel("price_lakh (log)")
+plt.tight_layout()
+plt.show()
+```
+{/* output:start */}
+```output
+Isolation Forest flagged 12, LOF flagged 12
+      area_sqft  bedrooms  price_lakh
+2          55.0         2       49.51
+967        55.0         3      106.83
+1184      380.0         1       30.77
+279       440.0         1       23.69
+73        490.0         1       28.36
+1027     2570.0         5      364.28
+338      4800.0         5      953.92
+320      4800.0         5     1068.29
+1189     4800.0         5     1024.32
+576      5200.0         5     1038.42
+283      6100.0         5     1266.11
+378      7400.0         5     1586.10
+```
+<Figure src="/img/generated/04-data-preprocessing-03-outliers/fig-02.png" caption="Isolation Forest vs LOF on scaled (log area, log price)" />
+{/* output:end */}
+
+## 📉 Why it matters: impact on a model
+
+```python title="impact.py" run caption="Three typo rows are enough to tilt a regression line"
+from sklearn.linear_model import LinearRegression, HuberRegressor
+
+velachery = houses[houses["locality"] == "Velachery"].copy()
+typos = pd.DataFrame({"area_sqft": [60, 75, 90], "price_lakh": [210, 260, 240]})   # extra-zero typos
+dirty = pd.concat([velachery[["area_sqft", "price_lakh"]], typos], ignore_index=True)
+
+clean_fit = LinearRegression().fit(velachery[["area_sqft"]], velachery["price_lakh"])
+dirty_fit = LinearRegression().fit(dirty[["area_sqft"]], dirty["price_lakh"])
+huber_fit = HuberRegressor(max_iter=1000).fit(dirty[["area_sqft"]], dirty["price_lakh"])
+for name, m in [("clean data (OLS)", clean_fit), ("with 3 typos (OLS)", dirty_fit), ("with 3 typos (Huber)", huber_fit)]:
+    print(f"{name:22s} ₹ lakh per 1,000 sq ft = {m.coef_[0] * 1000:6.1f}")
+
+xs = np.linspace(0, dirty["area_sqft"].max(), 50).reshape(-1, 1)
+fig, ax = plt.subplots(figsize=(8, 4))
+ax.scatter(velachery["area_sqft"], velachery["price_lakh"], s=10, color="#94a3b8", label="Velachery flats")
+ax.scatter(typos["area_sqft"], typos["price_lakh"], s=60, color="#ef4444", label="typos")
+ax.plot(xs, clean_fit.predict(xs), color="#16a34a", lw=2, label="OLS, clean")
+ax.plot(xs, dirty_fit.predict(xs), color="#ef4444", lw=2, ls="--", label="OLS, with typos")
+ax.plot(xs, huber_fit.predict(xs), color="#7c3aed", lw=2, ls=":", label="Huber (robust), with typos")
+ax.set(xlabel="area_sqft", ylabel="price_lakh")
+ax.legend()
+plt.tight_layout()
+plt.show()
+```
+{/* output:start */}
+```output
+clean data (OLS)       ₹ lakh per 1,000 sq ft =   97.8
+with 3 typos (OLS)     ₹ lakh per 1,000 sq ft =   72.5
+with 3 typos (Huber)   ₹ lakh per 1,000 sq ft =   94.2
+```
+<Figure src="/img/generated/04-data-preprocessing-03-outliers/fig-03.png" caption="Three typo rows are enough to tilt a regression line" />
+{/* output:end */}
+
+Squared-error models (linear regression, neural networks with MSE) are **very sensitive** to outliers because a point twice as far away counts four times as much. **Robust** losses such as **Huber** reduce that influence; tree-based models are naturally less affected.
+
+## 🩹 Treatment options
+
+```python title="treatment.py" run caption="Effect of capping and the log transform on price"
+# 1) Fix or remove impossible values (domain rule) — fix if the true value is known
+houses_clean = houses[houses["area_sqft"] >= 300].copy()
+print(f"Removed {len(houses) - len(houses_clean)} impossible rows")
+
+# 2) Cap (winsorise) at percentiles learned on the TRAINING data
+from sklearn.model_selection import train_test_split
+train, test = train_test_split(houses_clean, test_size=0.2, random_state=0)
+low, high = train["price_lakh"].quantile([0.01, 0.99])
+train_capped = train["price_lakh"].clip(low, high)
+test_capped = test["price_lakh"].clip(low, high)          # same limits applied to test
+print(f"Capping limits from train: [{low:.1f}, {high:.1f}] ₹ lakh")
+
+# 3) Transform: log compresses the long right tail
+log_price = np.log1p(train["price_lakh"])
+
+# 4) Flag: keep the information that a row was extreme
+train = train.assign(is_luxury=(train["area_sqft"] > 4000).astype(int))
+print("Luxury flats in train:", train["is_luxury"].sum())
+
+fig, axes = plt.subplots(1, 3, figsize=(14, 3.4))
+for ax, data, title in [(axes[0], train["price_lakh"], "original"),
+                        (axes[1], train_capped, "capped at P1/P99"),
+                        (axes[2], log_price, "log1p(price)")]:
+    ax.hist(data, bins=50, color="#0ea5e9")
+    ax.set_title(f"{title}  (skew {pd.Series(data).skew():+.2f})")
+plt.tight_layout()
+plt.show()
+```
+{/* output:start */}
+```output
+Removed 2 impossible rows
+Capping limits from train: [32.7, 299.8] ₹ lakh
+Luxury flats in train: 5
+```
+<Figure src="/img/generated/04-data-preprocessing-03-outliers/fig-04.png" caption="Effect of capping and the log transform on price" />
+{/* output:end */}
+
+| Treatment | How | Use when |
+|---|---|---|
+| **Correct** | look up / recompute the true value | the error is obvious and fixable (55 → 550 confirmed with the source) |
+| **Remove** | drop the row (or set value to `NaN` and impute) | impossible value that can't be fixed |
+| **Cap / winsorise** | `clip(lower, upper)` with percentiles from **train** | genuine extremes that would dominate a linear model |
+| **Transform** | `np.log1p`, Box-Cox / Yeo-Johnson (4.5) | right-skewed positive variables (prices, incomes, counts) |
+| **Flag** | add `is_extreme` indicator | extremes carry information (luxury segment) |
+| **Robust methods** | median, `RobustScaler`, Huber loss, tree models | you don't want to modify the data |
+| **Model separately** | split into segments | a distinct sub-population (luxury vs regular homes) |
+
+:::warning[Don't delete outliers just to get a better score]
+Removing hard cases from the **test** data makes your metrics look better and your production model worse — real-world data will contain those cases. Decide the rule using the training data, write it down, and apply the same rule everywhere.
+:::
+
+:::lab
+1. Run `compare_rules.py` on `np.log(houses["price_lakh"])`. Which rules agree more after the log transform — and why?
+2. Change `contamination` in the Isolation Forest to `0.03`. What extra points are flagged? Are they errors?
+3. In `impact.py`, add one genuine 3,000 sq ft Velachery flat priced at 300 lakh. Does it bend the line like the typos did?
+:::
+
+## ✅ Recap
+
+:::recap
+- First decide: **error** (fix/remove) or **genuine extreme** (keep but limit its influence)?
+- **Plot** (box plot, histogram, scatter of related columns) before applying rules; ratios such as price per sq ft expose hidden errors.
+- Rules: **z-score** (normal data), **robust z** (median/MAD), **IQR** (no normality, but flags skewed tails), **percentiles**.
+- Multivariate: **Isolation Forest** (few splits to isolate) and **LOF** (low local density).
+- Squared-error models are sensitive to outliers; use **Huber**, trees or transformations.
+- Treat by **correcting, removing, capping (train percentiles), log-transforming, flagging** — the same rule for train, test and production.
+:::
+
+<Quiz
+  questions={[
+    {q: 'A 55 sq ft three-bedroom flat with a normal price is most likely…', options: ['A genuine luxury outlier', 'A data-entry error', 'A missing value', 'A duplicate'], answer: 1, explain: 'It is physically impossible — a typo (probably 550). Fix or remove it.'},
+    {q: 'Why can the z-score rule miss outliers in a small dataset?', options: ['It uses the median', 'Outliers inflate the mean and std they are measured against (masking)', 'It only works on categories', 'It ignores negative values'], answer: 1, explain: 'Extreme values pull the mean and inflate σ, shrinking their own z-scores.'},
+    {q: 'Isolation Forest labels a point as an outlier when…', options: ['It is far from the mean', 'It can be isolated with few random splits', 'It has a missing value', 'It is duplicated'], answer: 1, explain: 'Anomalies are easy to separate from the rest, so their average path length in the random trees is short.'},
+    {q: 'Where should the capping percentiles come from?', options: ['The test set', 'The full dataset', 'The training set', 'Any random sample'], answer: 2, explain: 'Like every preprocessing parameter, they are learned on training data and then applied to test/production.'},
+    {q: 'Which model is LEAST affected by a few extreme target values?', options: ['Linear regression with MSE', 'Huber regression', 'A neural network trained with MSE', 'Polynomial regression'], answer: 1, explain: 'Huber loss grows linearly (not quadratically) for large errors, limiting their influence.'},
+  ]}
+/>

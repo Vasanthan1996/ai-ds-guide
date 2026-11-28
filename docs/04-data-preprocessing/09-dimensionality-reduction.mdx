@@ -1,0 +1,280 @@
+---
+title: "Dimensionality Reduction: PCA, t-SNE, UMAP"
+sidebar_label: "4.9 · PCA, t-SNE & UMAP"
+hide_title: true
+part: 4
+module: "4.9"
+level: Advanced
+time: "110 min"
+sources: [notes, pg, extra]
+description: "The curse of dimensionality, PCA end to end (scree plots, choosing components, reconstruction, PCA inside a model pipeline) and non-linear embeddings with t-SNE and UMAP for visualisation — compared side by side on handwritten digits."
+goals:
+  - 'Explain the **curse of dimensionality** and **feature extraction vs selection**'
+  - 'Fit **PCA**, read **explained variance**, and choose the number of components'
+  - '**Reconstruct** data from principal components and see what is lost'
+  - 'Use PCA inside a **pipeline** and measure its effect on a model'
+  - 'Visualise high-dimensional data with **t-SNE** and **UMAP** — and know their limits'
+---
+
+## 🌌 The curse of dimensionality
+
+As the number of features grows, data becomes **sparse**: points drift far apart, and the *nearest* and *farthest* neighbours end up almost equally far away. Distance-based methods (KNN, K-Means, DBSCAN) lose their meaning, and models need far more data to fill the space.
+
+```python title="curse.py" run
+import numpy as np
+
+rng = np.random.default_rng(0)
+for d in (2, 10, 100, 1000):
+    points = rng.uniform(size=(500, d))
+    dist = np.linalg.norm(points[1:] - points[0], axis=1)        # distances from one point to all others
+    print(f"{d:>5} dimensions: nearest {dist.min():6.2f}, farthest {dist.max():6.2f}, "
+          f"contrast (max-min)/min = {(dist.max() - dist.min()) / dist.min():.2f}")
+```
+{/* output:start */}
+```output
+    2 dimensions: nearest   0.01, farthest   0.94, contrast (max-min)/min = 66.13
+   10 dimensions: nearest   0.58, farthest   1.92, contrast (max-min)/min = 2.32
+  100 dimensions: nearest   3.63, farthest   4.95, contrast (max-min)/min = 0.36
+ 1000 dimensions: nearest  12.29, farthest  13.62, contrast (max-min)/min = 0.11
+```
+{/* output:end */}
+
+In 2-D the farthest point is many times farther than the nearest; in 1,000-D they're almost the same distance — "nearest neighbour" becomes nearly meaningless.
+
+## 🧭 Two ways to reduce dimensions
+
+| | Feature **selection** (4.7) | Feature **extraction** (this module) |
+|---|---|---|
+| What it does | keeps a **subset** of the original columns | builds **new** columns as combinations of all originals |
+| Interpretability | ✅ original meaning kept | ❌ components are mixtures |
+| Examples | VIF, Lasso, RFE | **PCA**, LDA, **t-SNE**, **UMAP**, autoencoders |
+
+:::fromnotes[Dimensionality reduction (notes p. 35)]
+Your notes list PCA (linear) and t-SNE / UMAP (non-linear) under **feature extraction**, with the right pros (fewer features) and cons (some information is lost). One fix to the diagram "10–15 features → **feature selection** → model": PCA, t-SNE and UMAP don't *select* existing features — they **extract** new ones. Selection is the separate toolbox of module 4.7.
+:::
+
+## 📉 PCA in practice
+
+PCA finds orthogonal directions of **maximum variance** (the eigenvectors of the covariance matrix — derived in 3.4) and projects the data onto the first *k* of them.
+
+<Flow
+  compact
+  title="🧮 PCA step by step"
+  steps={[
+    {icon: '📏', title: 'Standardise', text: 'if units differ', detail: 'PCA follows variance, so features in large units would dominate. Standardise mixed-unit tabular data; pixel data (same units) is often left as is.'},
+    {icon: '🧮', title: 'Covariance', text: 'feature × feature', detail: 'Compute the covariance matrix of the (centred) data.'},
+    {icon: '🧭', title: 'Eigenvectors', text: 'directions', detail: 'Eigenvectors = principal components; eigenvalues = variance along each.'},
+    {icon: '✂️', title: 'Keep top k', text: 'explained variance', detail: 'Sort by eigenvalue and keep enough components to explain e.g. 90–95% of the variance.'},
+    {icon: '📐', title: 'Project', text: 'X @ W', detail: 'Multiply the centred data by the k eigenvectors → k new features.'},
+  ]}
+/>
+
+We'll use scikit-learn's handwritten **digits**: 1,797 images of 8 × 8 pixels = **64 features**.
+
+```python title="pca_variance.py" run caption="Scree plot and cumulative explained variance for the 64-pixel digits"
+import matplotlib.pyplot as plt
+from sklearn.datasets import load_digits
+from sklearn.decomposition import PCA
+
+digits = load_digits()
+X, y = digits.data, digits.target
+print("data shape:", X.shape)
+
+pca = PCA().fit(X)
+cum = np.cumsum(pca.explained_variance_ratio_)
+for target in (0.80, 0.90, 0.95, 0.99):
+    print(f"components for {target:.0%} of variance: {np.argmax(cum >= target) + 1}")
+
+fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12, 3.8))
+ax1.bar(range(1, 21), pca.explained_variance_ratio_[:20], color="#0ea5e9")
+ax1.set(title="Scree plot (first 20 components)", xlabel="component", ylabel="explained variance ratio")
+ax2.plot(range(1, 65), cum, color="#0369a1", lw=2)
+ax2.axhline(0.95, color="#ef4444", ls="--", label="95%")
+ax2.axvline(np.argmax(cum >= 0.95) + 1, color="#ef4444", ls=":")
+ax2.set(title="Cumulative explained variance", xlabel="number of components", ylim=(0, 1.02))
+ax2.legend()
+plt.tight_layout()
+plt.show()
+```
+{/* output:start */}
+```output
+data shape: (1797, 64)
+components for 80% of variance: 13
+components for 90% of variance: 21
+components for 95% of variance: 29
+components for 99% of variance: 41
+```
+<Figure src="/img/generated/04-data-preprocessing-09-dimensionality-reduction/fig-01.png" caption="Scree plot and cumulative explained variance for the 64-pixel digits" />
+{/* output:end */}
+
+:::tip[Let scikit-learn pick k]
+`PCA(n_components=0.95)` keeps the smallest number of components that explains 95% of the variance. Alternatives: look for the **elbow** in the scree plot, or tune `n_components` as a hyper-parameter inside a pipeline (below).
+:::
+
+### What do components keep? Reconstruction
+
+```python title="reconstruction.py" run caption="Digits rebuilt from 5, 15 and 30 principal components"
+fig, axes = plt.subplots(4, 8, figsize=(10, 5.4))
+rows = [("original", None), ("5 comps", 5), ("15 comps", 15), ("30 comps", 30)]
+for r, (label, k) in enumerate(rows):
+    if k is None:
+        imgs = X[:8]
+    else:
+        p = PCA(n_components=k).fit(X)
+        imgs = p.inverse_transform(p.transform(X[:8]))              # compress, then decompress
+    for c in range(8):
+        axes[r, c].imshow(imgs[c].reshape(8, 8), cmap="gray_r")
+        axes[r, c].set_xticks([]); axes[r, c].set_yticks([])
+    axes[r, 0].set_ylabel(label, fontsize=10)
+plt.tight_layout()
+plt.show()
+
+for k in (5, 15, 30):
+    p = PCA(n_components=k).fit(X)
+    err = np.mean((X - p.inverse_transform(p.transform(X))) ** 2)
+    print(f"{k:>2} components ({k / 64:.0%} of the size): reconstruction MSE = {err:.2f}")
+```
+{/* output:start */}
+```output
+ 5 components (8% of the size): reconstruction MSE = 8.54
+15 components (23% of the size): reconstruction MSE = 3.09
+30 components (47% of the size): reconstruction MSE = 0.77
+```
+<Figure src="/img/generated/04-data-preprocessing-09-dimensionality-reduction/fig-02.png" caption="Digits rebuilt from 5, 15 and 30 principal components" />
+{/* output:end */}
+
+With 15 of 64 numbers (23% of the size) every digit is still clearly readable — PCA has found the structure that matters and discarded mostly noise. This is PCA as **compression** and **denoising**.
+
+### PCA inside a model pipeline
+
+```python title="pca_pipeline.py" run
+import time
+from sklearn.linear_model import LogisticRegression
+from sklearn.model_selection import cross_val_score
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
+
+for k in (5, 10, 20, 30, None):
+    steps = [StandardScaler()] + ([PCA(n_components=k)] if k else []) + [LogisticRegression(max_iter=5000)]
+    start = time.perf_counter()
+    acc = cross_val_score(make_pipeline(*steps), X, y, cv=5).mean()
+    print(f"{('PCA ' + str(k)) if k else 'no PCA (64)':>12}: CV accuracy = {acc:.3f}   ({time.perf_counter() - start:.1f}s)")
+```
+{/* output:start */}
+```output
+       PCA 5: CV accuracy = 0.771   (0.2s)
+      PCA 10: CV accuracy = 0.840   (0.2s)
+      PCA 20: CV accuracy = 0.899   (0.2s)
+      PCA 30: CV accuracy = 0.907   (0.1s)
+ no PCA (64): CV accuracy = 0.920   (0.1s)
+```
+{/* output:end */}
+
+About 30 components get within roughly one percentage point of the full 64-feature model, with half the inputs. On wide datasets (thousands of features) the same trick cuts training time and memory dramatically — and it removes multicollinearity, because principal components are **uncorrelated** by construction.
+
+:::fromnotes[PCA (notes p. 36)]
+Your PCA summary is accurate — direction of maximum variance, eigenvectors = directions, eigenvalues = variance, PC1 captures the most, components at 90° — and your cumulative example (60 + 10 + 5 + 4 + 2 = 81%) is exactly the cumulative curve plotted above. The derivation by hand is in **3.4**.
+:::
+
+## 🌀 Non-linear embeddings: t-SNE and UMAP
+
+PCA is **linear** — it can only rotate and flatten. When the structure is curved (images, text embeddings, single-cell biology), **t-SNE** and **UMAP** produce far better 2-D maps.
+
+| | t-SNE | UMAP |
+|---|---|---|
+| Full name | t-distributed Stochastic Neighbor Embedding | Uniform Manifold Approximation and Projection |
+| How | match pairwise **neighbour probabilities** in high-D and 2-D (Student-t in 2-D), minimise **KL divergence** | build a fuzzy **neighbour graph** in high-D, optimise a 2-D graph to match it (**cross-entropy**) |
+| Preserves | **local** structure (clusters) | local and more of the **global** structure |
+| Speed | slow on large data | faster, scales to millions |
+| New data | ❌ no `transform` (refit everything) | ✅ `transform` new points |
+| Key settings | `perplexity` (5–50) | `n_neighbors` (local vs global), `min_dist` (tightness) |
+| Use for | **visualisation only** | visualisation, and as features for clustering |
+
+```python title="embeddings.py" run caption="The same 64-D digits embedded in 2-D by PCA, t-SNE and UMAP"
+from sklearn.manifold import TSNE
+import umap
+
+X_std = StandardScaler().fit_transform(X)
+embeddings = {}
+for name, reducer in [("PCA", PCA(n_components=2)),
+                      ("t-SNE (perplexity 30)", TSNE(n_components=2, perplexity=30, random_state=0)),
+                      ("UMAP (n_neighbors 15)", umap.UMAP(n_neighbors=15, min_dist=0.1, random_state=0))]:
+    start = time.perf_counter()
+    embeddings[name] = reducer.fit_transform(X_std)
+    print(f"{name:24s} {time.perf_counter() - start:5.1f}s")
+
+fig, axes = plt.subplots(1, 3, figsize=(16, 5))
+for ax, (name, emb) in zip(axes, embeddings.items()):
+    sc = ax.scatter(emb[:, 0], emb[:, 1], c=y, cmap="tab10", s=6)
+    for digit in range(10):                                        # label each cluster at its median
+        cx, cy = np.median(emb[y == digit], axis=0)
+        ax.text(cx, cy, str(digit), fontsize=14, weight="bold", ha="center", va="center",
+                bbox=dict(boxstyle="circle,pad=0.2", fc="white", alpha=0.8))
+    ax.set_title(name)
+    ax.set_xticks([]); ax.set_yticks([])
+plt.tight_layout()
+plt.show()
+```
+{/* output:start */}
+```output
+PCA                        0.0s
+t-SNE (perplexity 30)      4.7s
+UMAP (n_neighbors 15)     12.3s
+```
+<Figure src="/img/generated/04-data-preprocessing-09-dimensionality-reduction/fig-03.png" caption="The same 64-D digits embedded in 2-D by PCA, t-SNE and UMAP" />
+{/* output:end */}
+
+PCA's two components overlap most digits; t-SNE and UMAP separate the ten digits into distinct islands **without ever seeing the labels** (colours are added afterwards). UMAP's timing here includes a one-off compilation step on first use; on large datasets it is much faster than t-SNE.
+
+:::warning[How NOT to read a t-SNE or UMAP plot]
+- **Cluster sizes and the distances between clusters are not meaningful** — t-SNE in particular distorts global geometry.
+- Different `perplexity` / `n_neighbors` values and random seeds give different pictures — try several before concluding anything.
+- Don't feed t-SNE output to a model as features (there's no `transform` for new data); use PCA, or UMAP with care.
+:::
+
+:::fromnotes[t-SNE and UMAP (notes pp. 37–38)]
+Your notes capture both algorithms well: t-SNE **preserves local structure**, using pairwise similarity scores, a Student-t distribution in the low-dimensional space and **KL-divergence minimisation**; UMAP preserves **local and global** structure by matching a high-dimensional graph and a low-dimensional graph with **cross-entropy**. Add two practical rules: t-SNE is for **visualisation only**, and t-SNE distances *between* clusters (and cluster sizes) should not be interpreted — exactly the "structure changes from the original" point in your image sketch.
+:::
+
+## 🧰 Other reducers worth knowing
+
+| Method | Type | Use |
+|---|---|---|
+| **LDA** (Linear Discriminant Analysis) | linear, **supervised** | maximise class separation; ≤ (classes − 1) components |
+| **TruncatedSVD** | linear | PCA for **sparse** matrices (TF-IDF text, 7.x) |
+| **Kernel PCA** | non-linear | PCA with a kernel trick (curved structure) |
+| **Autoencoders** | non-linear, neural | learned compression; anomaly detection (6.10) |
+| **Embeddings** (word, sentence, image) | learned representations | the foundation of modern NLP and RAG (Parts 7–9) |
+
+:::usecase[Where dimensionality reduction shows up]
+- **Visualising embeddings**: plot thousands of customer-review or document embeddings with UMAP to see topics cluster (Part 9).
+- **Compressing sensor data**: hundreds of correlated vibration features → 10 principal components for a fault-detection model.
+- **Speeding up models** on wide data: genomics, images, survey batteries with hundreds of questions.
+- **Removing multicollinearity** before a linear model (components are uncorrelated).
+:::
+
+:::lab
+1. Re-run `embeddings.py` with `perplexity=5` and `perplexity=50`. How does the t-SNE map change?
+2. Use `PCA(n_components=0.9)` in the pipeline. How many components does it keep, and what is the accuracy?
+3. Apply PCA to the 8 numeric house features (standardised). How many components explain 90%?
+:::
+
+## ✅ Recap
+
+:::recap
+- High dimensions make data sparse and distances meaningless — the **curse of dimensionality**.
+- **Selection** keeps original columns; **extraction** (PCA, t-SNE, UMAP) builds new ones.
+- **PCA**: standardise (mixed units) → eigenvectors of the covariance matrix → keep enough components for ~90–95% variance; uncorrelated components; `inverse_transform` reconstructs.
+- Use PCA inside a **pipeline**; tune `n_components` like any hyper-parameter.
+- **t-SNE** (local structure, visualisation only) and **UMAP** (local + global, has `transform`) reveal non-linear clusters — don't over-interpret distances and sizes.
+:::
+
+<Quiz
+  questions={[
+    {q: 'What does PCA\'s first principal component represent?', options: ['The most important original feature', 'The direction of maximum variance', 'The class labels', 'The mean of the data'], answer: 1, explain: 'PC1 is the eigenvector of the covariance matrix with the largest eigenvalue — the direction of greatest spread.'},
+    {q: 'Why standardise before PCA on tabular data with mixed units?', options: ['PCA requires integers', 'Features in large units would dominate the variance', 'To remove outliers', 'It is never needed'], answer: 1, explain: 'PCA follows variance; rupees would swamp years unless features are put on the same scale.'},
+    {q: 'Which method cannot transform new, unseen points?', options: ['PCA', 'UMAP', 't-SNE', 'TruncatedSVD'], answer: 2, explain: 'scikit-learn\'s t-SNE only offers fit_transform; new points require refitting.'},
+    {q: 'In a t-SNE plot, two clusters are far apart. You can conclude…', options: ['They are very different in the original space', 'Not much — inter-cluster distances are not reliable in t-SNE', 'One is an outlier', 'They have different sizes'], answer: 1, explain: 't-SNE preserves local neighbourhoods, not global distances.'},
+    {q: 'PCA(n_components=0.95) means…', options: ['Keep 95 components', 'Keep components explaining 95% of the variance', 'Drop 5% of rows', 'Use 95% of features'], answer: 1, explain: 'A float between 0 and 1 sets the explained-variance target.'},
+  ]}
+/>

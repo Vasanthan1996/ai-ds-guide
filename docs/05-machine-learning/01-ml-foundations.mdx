@@ -1,0 +1,305 @@
+---
+title: "ML Foundations & Bias–Variance"
+sidebar_label: "5.1 · Foundations & Bias–Variance"
+hide_title: true
+part: 5
+module: "5.1"
+level: Beginner
+time: "100 min"
+sources: [notes, pg, extra]
+description: "The vocabulary and core ideas of machine learning: features and targets, parameters vs hyper-parameters, train/validation/test splits, baselines, underfitting and overfitting, the bias–variance trade-off (simulated), and learning curves that tell you whether more data will help."
+goals:
+  - 'Use ML vocabulary precisely: **features, target, parameters, hyper-parameters, loss, generalisation**'
+  - 'Explain **train / validation / test** splits and always start with a **baseline**'
+  - 'Recognise **underfitting** and **overfitting** from train vs test scores'
+  - 'Decompose error into **bias², variance and noise** (by simulation)'
+  - 'Read **learning curves** to decide between more data and a better model'
+---
+
+## 📖 The vocabulary
+
+| Term | Meaning | Churn example |
+|---|---|---|
+| **Sample / instance / row** | one example | one customer |
+| **Features** $X$ (inputs, predictors) | columns the model uses | tenure, monthly charges, contract |
+| **Target / label** $y$ | what we want to predict | churned (0/1) |
+| **Model** $f$ | a function $\hat{y} = f(X)$ with adjustable parts | logistic regression |
+| **Parameters** | learned **from data** during `fit` | the regression coefficients |
+| **Hyper-parameters** | chosen **by you** before training | `C`, `max_depth`, `n_neighbors`, learning rate |
+| **Loss function** | how wrong a prediction is, minimised during training | log loss, squared error |
+| **Training** | finding parameters that minimise the loss on training data | `model.fit(X_train, y_train)` |
+| **Inference / prediction** | applying the fitted model to new data | `model.predict(X_new)` |
+| **Generalisation** | performing well on **unseen** data — the real goal | |
+
+:::analogy[Students and exams]
+A model is a student, the training set is the textbook's worked examples, and the test set is the final exam. A student who **memorises** the worked examples (overfitting) aces the homework and fails the exam. A student who barely studied (underfitting) fails both. We want the student who **understood the method** — that's generalisation.
+:::
+
+## ✂️ Train, validation and test sets
+
+| Set | Used for | Typical share |
+|---|---|---|
+| **Training** | fitting the parameters | 60–80% |
+| **Validation** | choosing hyper-parameters, features, thresholds, comparing models (often replaced by **cross-validation** on the training set, 5.8) | 10–20% |
+| **Test** | one final, unbiased estimate of real-world performance | 10–20% |
+
+```python title="splits.py" run
+import numpy as np
+import pandas as pd
+from sklearn.model_selection import train_test_split
+
+df = pd.read_csv("data/customers_churn_clean.csv")
+train_val, test = train_test_split(df, test_size=0.2, random_state=42, stratify=df["churned"])
+train, val = train_test_split(train_val, test_size=0.25, random_state=42, stratify=train_val["churned"])
+
+for name, part in [("train", train), ("validation", val), ("test", test)]:
+    print(f"{name:10s} {len(part):>5} rows ({len(part) / len(df):.0%})   churn rate {part['churned'].mean():.1%}")
+```
+{/* output:start */}
+```output
+train       1200 rows (60%)   churn rate 23.9%
+validation   400 rows (20%)   churn rate 23.8%
+test         400 rows (20%)   churn rate 23.8%
+```
+{/* output:end */}
+
+:::tip[`random_state` and `stratify`]
+`random_state` makes the split **reproducible** (same rows every run). `stratify=y` keeps the class proportions identical in every split — essential for imbalanced targets.
+:::
+
+### Always start with a baseline
+
+```python title="baselines.py" run
+from sklearn.dummy import DummyClassifier, DummyRegressor
+from sklearn.linear_model import LinearRegression, LogisticRegression
+from sklearn.metrics import accuracy_score, mean_absolute_error, roc_auc_score
+
+# Classification baseline: always predict the majority class
+features = ["tenure_months", "monthly_charges", "support_tickets", "last_login_days"]
+dummy = DummyClassifier(strategy="most_frequent").fit(train[features], train["churned"])
+logit = LogisticRegression(max_iter=1000).fit(train[features], train["churned"])
+print(f"Churn  — majority-class accuracy {accuracy_score(val['churned'], dummy.predict(val[features])):.3f} | "
+      f"logistic accuracy {accuracy_score(val['churned'], logit.predict(val[features])):.3f}, "
+      f"AUC {roc_auc_score(val['churned'], logit.predict_proba(val[features])[:, 1]):.3f}")
+
+# Regression baseline: always predict the training mean
+houses = pd.read_csv("data/house_prices.csv").query("area_sqft >= 300")
+h_tr, h_te = train_test_split(houses, test_size=0.25, random_state=0)
+mean_model = DummyRegressor(strategy="mean").fit(h_tr[["area_sqft"]], h_tr["price_lakh"])
+lin = LinearRegression().fit(h_tr[["area_sqft"]], h_tr["price_lakh"])
+print(f"Prices — predict-the-mean MAE {mean_absolute_error(h_te['price_lakh'], mean_model.predict(h_te[['area_sqft']])):.1f} lakh | "
+      f"linear-on-area MAE {mean_absolute_error(h_te['price_lakh'], lin.predict(h_te[['area_sqft']])):.1f} lakh")
+```
+{/* output:start */}
+```output
+Churn  — majority-class accuracy 0.762 | logistic accuracy 0.805, AUC 0.802
+Prices — predict-the-mean MAE 44.3 lakh | linear-on-area MAE 41.0 lakh
+```
+{/* output:end */}
+
+A model is only useful if it clearly beats a baseline. The logistic model's 80% accuracy sounds impressive until you notice that predicting "no churn" for everyone already scores 76%. And price-from-area beats "predict the average" by only about 3 lakh MAE — area alone isn't enough (locality matters a lot, as 5.2 shows).
+
+## 🎢 Underfitting and overfitting
+
+Let's fit polynomials of increasing degree to 30 noisy points from a smooth curve:
+
+```python title="over_under.py" run caption="Degree 1 underfits, degree 4 fits, degree 15 memorises the noise"
+import matplotlib.pyplot as plt
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import PolynomialFeatures, StandardScaler
+from sklearn.metrics import mean_squared_error
+
+rng = np.random.default_rng(1)
+true_f = lambda x: np.sin(2 * np.pi * x)
+x_train = np.sort(rng.uniform(0, 1, 30)); y_train = true_f(x_train) + rng.normal(0, 0.25, 30)
+x_test = rng.uniform(0, 1, 300);          y_test = true_f(x_test) + rng.normal(0, 0.25, 300)
+
+def poly_model(degree):
+    return make_pipeline(PolynomialFeatures(degree), StandardScaler(), LinearRegression())
+
+grid = np.linspace(0, 1, 400)
+fig, axes = plt.subplots(1, 3, figsize=(15, 3.8), sharey=True)
+for ax, degree, verdict in zip(axes, [1, 4, 15], ["underfit (high bias)", "good fit", "overfit (high variance)"]):
+    model = poly_model(degree).fit(x_train[:, None], y_train)
+    rmse_tr = mean_squared_error(y_train, model.predict(x_train[:, None])) ** 0.5
+    rmse_te = mean_squared_error(y_test, model.predict(x_test[:, None])) ** 0.5
+    ax.scatter(x_train, y_train, s=18, color="#475569", label="training points")
+    ax.plot(grid, true_f(grid), color="#16a34a", ls="--", lw=1.5, label="true function")
+    ax.plot(grid, model.predict(grid[:, None]), color="#dc2626", lw=2, label=f"degree {degree}")
+    ax.set(title=f"degree {degree}: {verdict}\ntrain RMSE {rmse_tr:.2f} · test RMSE {rmse_te:.2f}", ylim=(-2, 2))
+    print(f"degree {degree:>2}: train RMSE {rmse_tr:.3f}   test RMSE {rmse_te:.3f}")
+axes[0].legend(loc="lower left", fontsize=8)
+plt.tight_layout()
+plt.show()
+```
+{/* output:start */}
+```output
+degree  1: train RMSE 0.460   test RMSE 0.538
+degree  4: train RMSE 0.208   test RMSE 0.262
+degree 15: train RMSE 0.192   test RMSE 0.304
+```
+<Figure src="/img/generated/05-machine-learning-01-ml-foundations/fig-01.png" caption="Degree 1 underfits, degree 4 fits, degree 15 memorises the noise" />
+{/* output:end */}
+
+| | Underfitting | Good fit | Overfitting |
+|---|---|---|---|
+| Training error | **high** | low | **very low** |
+| Test error | high | **low** | **high** |
+| Gap (test − train) | small | small | **large** |
+| Cause | model too simple, weak features | — | model too flexible, too little data, noisy features |
+| Fixes | more features, more flexible model, less regularisation, train longer | — | more data, regularisation (5.4), simpler model, feature selection, early stopping, ensembles |
+
+```python title="complexity_curve.py" run caption="Training error keeps falling; test error is U-shaped"
+degrees = range(1, 16)
+train_err, test_err = [], []
+for d in degrees:
+    tr, te = [], []
+    for seed in range(30):                                   # average over 30 random training sets
+        r = np.random.default_rng(seed)
+        xs = r.uniform(0, 1, 30); ys = true_f(xs) + r.normal(0, 0.25, 30)
+        m = poly_model(d).fit(xs[:, None], ys)
+        tr.append(mean_squared_error(ys, m.predict(xs[:, None])))
+        te.append(mean_squared_error(y_test, m.predict(x_test[:, None])))
+    train_err.append(np.mean(tr)); test_err.append(np.median(te))
+
+fig, ax = plt.subplots(figsize=(8, 3.8))
+ax.plot(degrees, train_err, "o-", color="#2563eb", label="training error")
+ax.plot(degrees, test_err, "o-", color="#dc2626", label="test error")
+best = degrees[int(np.argmin(test_err))]
+ax.axvline(best, color="#16a34a", ls="--", label=f"sweet spot (degree {best})")
+ax.set(yscale="log", xlabel="model complexity (polynomial degree)", ylabel="MSE (log scale)")
+ax.annotate("underfitting", (1.3, test_err[0] * 1.15), color="#475569")
+ax.annotate("overfitting", (12, test_err[11] * 1.3), color="#475569")
+ax.legend()
+plt.tight_layout()
+plt.show()
+```
+{/* output:start */}
+<Figure src="/img/generated/05-machine-learning-01-ml-foundations/fig-02.png" caption="Training error keeps falling; test error is U-shaped" />
+{/* output:end */}
+
+## ⚖️ The bias–variance trade-off
+
+For squared error, the expected test error at a point splits into three parts:
+
+$$\mathbb{E}\big[(y - \hat{f}(x))^2\big] = \underbrace{\big(\mathbb{E}[\hat{f}(x)] - f(x)\big)^2}_{\text{bias}^2} + \underbrace{\mathbb{E}\big[(\hat{f}(x) - \mathbb{E}[\hat{f}(x)])^2\big]}_{\text{variance}} + \underbrace{\sigma^2}_{\text{irreducible noise}}$$
+
+- **Bias**: error from wrong assumptions — a straight line can't follow a curve, no matter how much data it sees.
+- **Variance**: how much the fitted model **changes when the training data changes** — a degree-15 polynomial reshapes itself around every new noise pattern.
+- **Noise**: randomness in the data itself; no model can remove it.
+
+```python title="bias_variance_sim.py" run caption="100 models trained on 100 different samples — low degree is stable but wrong, high degree is right on average but unstable"
+x_eval = np.linspace(0.05, 0.95, 50)
+rows = {}
+fig, axes = plt.subplots(1, 3, figsize=(15, 3.6), sharey=True)
+for ax, d in zip(axes, [1, 4, 12]):
+    preds = []
+    for seed in range(100):
+        r = np.random.default_rng(100 + seed)
+        xs = r.uniform(0, 1, 30); ys = true_f(xs) + r.normal(0, 0.25, 30)
+        p = poly_model(d).fit(xs[:, None], ys).predict(x_eval[:, None])
+        preds.append(p)
+        if seed < 25:
+            ax.plot(x_eval, p, color="#f87171", alpha=0.35, lw=1)
+    preds = np.array(preds)
+    ax.plot(x_eval, true_f(x_eval), color="#16a34a", lw=2.5, label="true f(x)")
+    ax.plot(x_eval, preds.mean(axis=0), color="#1d4ed8", lw=2.5, ls="--", label="average model")
+    ax.set(title=f"degree {d}", ylim=(-2, 2))
+    rows[f"degree {d}"] = {"bias²": np.mean((preds.mean(axis=0) - true_f(x_eval)) ** 2),
+                           "variance": np.mean(preds.var(axis=0)), "noise σ²": 0.25 ** 2}
+axes[0].legend(loc="lower left", fontsize=8)
+plt.tight_layout()
+plt.show()
+
+table = pd.DataFrame(rows).T
+table["expected test MSE"] = table.sum(axis=1)
+table.round(3)
+```
+{/* output:start */}
+<DataFrame data={{"kind": "DataFrame", "columns": ["bias²", "variance", "noise σ²", "expected test MSE"], "index": ["degree 1", "degree 4", "degree 12"], "indexName": "", "rows": [["0.160", "0.018", "0.062", "0.240"], ["0.003", "0.011", "0.062", "0.076"], ["0.002", "0.089", "0.062", "0.153"]], "shape": [3, 4], "truncated": false}} />
+<Figure src="/img/generated/05-machine-learning-01-ml-foundations/fig-03.png" caption="100 models trained on 100 different samples — low degree is stable but wrong, high degree is right on average but unstable" />
+{/* output:end */}
+
+:::fromnotes[Bias and variance (notes p. 15)]
+Your table is right: a **best-fit** model has low bias and low variance, an **underfit** model has high bias (and low variance), an **overfit** model has low bias and high variance. Your two worked examples are also judged correctly — train/test R² of **60% / 58%** is underfitting (both scores are low), and **98% / 70%** is overfitting (huge gap). Three refinements:
+
+- **Bias** isn't simply "the error" — it's the error caused by the model's **assumptions** (too simple), visible as poor **training** performance.
+- **Variance** isn't the train–test difference itself; it's how much the model **changes with different training data**. A large train–test gap is the *symptom* we observe.
+- "**Gap < 5% is good**" is a useful rule of thumb, not a law: what counts as acceptable depends on the metric, the noise in the data and the size of the test set (small test sets give noisy scores). A small gap with low scores (your 60/58 example) is still a bad model.
+:::
+
+## 📈 Learning curves: more data or a better model?
+
+A **learning curve** plots training and validation scores against the amount of training data.
+
+```python title="learning_curves.py" run caption="Learning curves: an underfitting linear model vs an overfitting deep tree on the churn data"
+from sklearn.model_selection import learning_curve, StratifiedKFold
+from sklearn.tree import DecisionTreeClassifier
+from sklearn.impute import SimpleImputer
+
+X = df[["tenure_months", "monthly_charges", "support_tickets", "last_login_days", "satisfaction", "age"]]
+y = df["churned"]
+cv = StratifiedKFold(5, shuffle=True, random_state=0)
+models = {
+    "Logistic regression (simple)": make_pipeline(SimpleImputer(strategy="median"), StandardScaler(),
+                                                  LogisticRegression(max_iter=1000)),
+    "Decision tree, no depth limit (flexible)": make_pipeline(SimpleImputer(strategy="median"),
+                                                              DecisionTreeClassifier(random_state=0)),
+}
+fig, axes = plt.subplots(1, 2, figsize=(13, 3.8), sharey=True)
+for ax, (name, model) in zip(axes, models.items()):
+    sizes, tr, va = learning_curve(model, X, y, cv=cv, scoring="roc_auc",
+                                   train_sizes=np.linspace(0.1, 1.0, 8), n_jobs=-1)
+    ax.plot(sizes, tr.mean(axis=1), "o-", color="#2563eb", label="training score")
+    ax.plot(sizes, va.mean(axis=1), "o-", color="#dc2626", label="validation score")
+    ax.fill_between(sizes, va.mean(axis=1) - va.std(axis=1), va.mean(axis=1) + va.std(axis=1), color="#fecaca", alpha=0.5)
+    ax.set(title=name, xlabel="training examples", ylabel="ROC-AUC", ylim=(0.5, 1.02))
+    ax.legend(loc="lower right")
+    print(f"{name:42s} final train {tr.mean(axis=1)[-1]:.3f}  validation {va.mean(axis=1)[-1]:.3f}")
+plt.tight_layout()
+plt.show()
+```
+{/* output:start */}
+```output
+Logistic regression (simple)               final train 0.800  validation 0.796
+Decision tree, no depth limit (flexible)   final train 1.000  validation 0.584
+```
+<Figure src="/img/generated/05-machine-learning-01-ml-foundations/fig-04.png" caption="Learning curves: an underfitting linear model vs an overfitting deep tree on the churn data" />
+{/* output:end */}
+
+| What you see | Diagnosis | What helps |
+|---|---|---|
+| Both curves low and close together | **high bias** | better features, more flexible model — **more data won't help** |
+| Training high, validation much lower, gap shrinking as data grows | **high variance** | **more data**, regularisation, simpler model |
+| Both high and close | good fit | ship it (after the test set agrees) |
+
+:::fromnotes[Types of learning (notes p. 28)]
+Your split of unsupervised learning into **clustering** and **association rule mining** (market-basket analysis), with K-Means, hierarchical clustering, GMM and DBSCAN as the clustering algorithms, matches modules **5.9** and **5.10**. Modern practice adds **anomaly detection** and **dimensionality reduction** (4.9) to the unsupervised family, and **self-supervised** learning — the foundation of LLMs.
+:::
+
+:::lab
+1. In `over_under.py`, increase the training points from 30 to 300. What happens to the degree-15 model's test RMSE — and why?
+2. Add `max_depth=4` to the decision tree in `learning_curves.py`. How do the curves change?
+3. Add a `DummyClassifier(strategy="stratified")` to `baselines.py`. Why is its accuracy lower than the majority-class baseline?
+:::
+
+## ✅ Recap
+
+:::recap
+- **Parameters** are learned; **hyper-parameters** are chosen. Training minimises a **loss**; the goal is **generalisation**.
+- Split into **train / validation (or CV) / test**; stratify; fix `random_state`; touch the test set once.
+- Always compare against a **baseline** (majority class, mean).
+- **Underfitting** = high training error (high **bias**); **overfitting** = low training error, high test error (high **variance**).
+- Expected error = **bias² + variance + noise**; flexible models trade bias for variance.
+- **Learning curves** tell you whether **more data** (variance problem) or a **better model/features** (bias problem) will help.
+:::
+
+<Quiz
+  questions={[
+    {q: 'Which of these is a hyper-parameter?', options: ['A regression coefficient', 'The max_depth of a decision tree', 'A predicted probability', 'The intercept'], answer: 1, explain: 'max_depth is set before training; coefficients and intercepts are learned parameters.'},
+    {q: 'Training R² = 0.99, test R² = 0.62. The model is most likely…', options: ['Underfitting', 'Overfitting', 'Perfect', 'Biased towards the test set'], answer: 1, explain: 'Excellent training fit with a big drop on unseen data = high variance.'},
+    {q: 'Training and validation scores are both low and close together. More data will…', options: ['Fix the problem', 'Probably not help much — the model is too simple (high bias)', 'Cause overfitting', 'Lower the training score to zero'], answer: 1, explain: 'High bias needs better features or a more flexible model.'},
+    {q: 'Variance (in bias–variance) measures…', options: ['The spread of the target', 'How much the fitted model changes with different training samples', 'The test error', 'The noise in the data'], answer: 1, explain: 'High-variance models change a lot when trained on different data.'},
+    {q: 'Why compare with a baseline such as DummyClassifier?', options: ['It is required by scikit-learn', 'To know whether the model adds value beyond a trivial rule', 'To tune hyper-parameters', 'To scale features'], answer: 1, explain: 'High accuracy can be meaningless if the majority-class rule scores the same.'},
+  ]}
+/>

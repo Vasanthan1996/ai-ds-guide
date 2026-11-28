@@ -1,0 +1,278 @@
+---
+title: "Neural Network Fundamentals"
+sidebar_label: "6.1 · NN Fundamentals"
+hide_title: true
+part: 6
+module: "6.1"
+level: Intermediate
+time: "110 min"
+sources: [notes, pg, extra]
+description: "From the biological neuron to multi-layer networks: the perceptron and its learning rule, why XOR needs a hidden layer, every common activation function and its derivative, the anatomy and parameter count of an MLP, a forward pass in NumPy, and how to pair output layers with loss functions."
+goals:
+  - 'Explain the **perceptron** as a weighted sum plus an **activation**'
+  - 'Show why a single neuron cannot learn **XOR** and how a **hidden layer** fixes it'
+  - 'Compare **sigmoid, tanh, ReLU, Leaky ReLU, GELU and softmax**'
+  - 'Describe an **MLP** (input, hidden, output layers) and count its **parameters**'
+  - 'Pair the **output activation** with the right **loss function**'
+---
+
+## 🧬 From neuron to perceptron
+
+A biological neuron receives signals through dendrites, sums them in the cell body and **fires** if the total is strong enough. The **artificial neuron** (perceptron) copies the idea:
+
+1. **Weighted sum** of the inputs plus a bias: $z = w_1x_1 + w_2x_2 + \dots + w_nx_n + b = \mathbf{w}\cdot\mathbf{x} + b$
+2. **Activation**: $a = f(z)$ — a function that decides how strongly the neuron "fires".
+
+```mermaid
+flowchart LR
+  X1["x₁"] -- "w₁" --> S(("Σ<br/>w·x + b"))
+  X2["x₂"] -- "w₂" --> S
+  X3["x₃"] -- "w₃" --> S
+  B["bias b"] --> S
+  S --> F(("f(z)<br/>activation"))
+  F --> Y["output a"]
+```
+
+:::fromnotes[Neurons and perceptrons (notes pp. 42–43)]
+Your notes describe it exactly: an ANN is inspired by **biological neurons**; a **perceptron** is one single neuron made of **Σ (summation)** and **S (activation)**; step 1 multiplies inputs by weights and adds them ($x_1w_1 + x_2w_2 + b\,w_b$ — linear), step 2 applies an activation to capture **non-linearity**; and the weights start **random**. Your analogy with $y = mx + c$ is spot on: without an activation, a neuron *is* linear regression.
+
+One correction on p. 42: an **epoch** is not "one forward + one backward propagation". It is **one complete pass over the entire training set**, which usually contains **many** forward/backward passes — one per mini-batch (6.4).
+:::
+
+### The perceptron learning rule
+
+The original perceptron (Rosenblatt, 1958) uses a **step** activation and a simple update: when it misclassifies an example, nudge the weights towards the correct answer, $\mathbf{w} \leftarrow \mathbf{w} + \eta\,(y - \hat{y})\,\mathbf{x}$.
+
+```python title="perceptron.py" run
+import numpy as np
+
+def train_perceptron(X, y, lr=0.1, epochs=20):
+    w, b = np.zeros(X.shape[1]), 0.0
+    for epoch in range(epochs):
+        errors = 0
+        for xi, yi in zip(X, y):
+            y_hat = 1 if xi @ w + b > 0 else 0          # step activation
+            update = lr * (yi - y_hat)                 # 0 when correct
+            w += update * xi
+            b += update
+            errors += int(update != 0)
+        if errors == 0:
+            return w, b, epoch + 1
+    return w, b, None
+
+X = np.array([[0, 0], [0, 1], [1, 0], [1, 1]])
+for name, y in [("AND", np.array([0, 0, 0, 1])), ("OR", np.array([0, 1, 1, 1])), ("XOR", np.array([0, 1, 1, 0]))]:
+    w, b, converged = train_perceptron(X, y)
+    preds = (X @ w + b > 0).astype(int)
+    status = f"learned in {converged} epochs" if converged else "FAILED to converge"
+    print(f"{name:3s}: weights {np.round(w, 2)}, bias {b:+.2f}, predictions {preds} vs target {y} → {status}")
+```
+{/* output:start */}
+```output
+AND: weights [0.2 0.1], bias -0.20, predictions [0 0 0 1] vs target [0 0 0 1] → learned in 6 epochs
+OR : weights [0.1 0.1], bias +0.00, predictions [0 1 1 1] vs target [0 1 1 1] → learned in 4 epochs
+XOR: weights [-0.1  0. ], bias +0.10, predictions [1 1 0 0] vs target [0 1 1 0] → FAILED to converge
+```
+{/* output:end */}
+
+A single neuron draws **one straight line**. AND and OR are linearly separable; **XOR** is not — no line separates (0,1),(1,0) from (0,0),(1,1). This limitation (Minsky & Papert, 1969) stalled neural-network research for years, until **hidden layers** trained by **backpropagation** (6.2) solved it.
+
+## ⚡ Activation functions
+
+Without non-linear activations, stacking layers is pointless: a chain of linear functions is still linear. Activations let networks bend decision boundaries and approximate any function.
+
+```python title="activations.py" run caption="Common activation functions (top) and their derivatives (bottom)"
+import matplotlib.pyplot as plt
+from scipy.special import erf
+
+z = np.linspace(-5, 5, 400)
+acts = {
+    "sigmoid": (1 / (1 + np.exp(-z))),
+    "tanh": np.tanh(z),
+    "ReLU": np.maximum(0, z),
+    "Leaky ReLU (0.1)": np.where(z > 0, z, 0.1 * z),
+    "GELU": 0.5 * z * (1 + erf(z / np.sqrt(2))),
+}
+fig, axes = plt.subplots(2, 5, figsize=(17, 6), sharex=True)
+for col, (name, a) in enumerate(acts.items()):
+    axes[0, col].plot(z, a, color="#db2777", lw=2.5)
+    axes[0, col].set_title(name)
+    axes[1, col].plot(z, np.gradient(a, z), color="#2563eb", lw=2.5)
+    axes[1, col].set_title(f"derivative of {name}", fontsize=9)
+    for r in (0, 1):
+        axes[r, col].axhline(0, color="gray", lw=0.6); axes[r, col].axvline(0, color="gray", lw=0.6)
+plt.tight_layout()
+plt.show()
+
+def softmax(v):
+    e = np.exp(v - v.max())
+    return e / e.sum()
+print("softmax([2.0, 1.0, 0.1]) =", np.round(softmax(np.array([2.0, 1.0, 0.1])), 3), "→ sums to 1")
+```
+{/* output:start */}
+```output
+softmax([2.0, 1.0, 0.1]) = [0.659 0.242 0.099] → sums to 1
+```
+<Figure src="/img/generated/06-deep-learning-01-nn-fundamentals/fig-01.png" caption="Common activation functions (top) and their derivatives (bottom)" />
+{/* output:end */}
+
+| Activation | Formula | Range | Use | Watch out |
+|---|---|---|---|---|
+| **Linear** | $z$ | $(-\infty, \infty)$ | **output** of regression | no non-linearity |
+| **Sigmoid** | $\frac{1}{1+e^{-z}}$ | (0, 1) | **binary output** (probability), gates in LSTMs | saturates → vanishing gradients (max derivative 0.25) |
+| **Tanh** | $\frac{e^z - e^{-z}}{e^z + e^{-z}}$ | (−1, 1) | RNN hidden states | saturates too, but zero-centred |
+| **ReLU** | $\max(0, z)$ | [0, ∞) | **default for hidden layers** | "dead" neurons stuck at 0 |
+| **Leaky ReLU / ELU** | $\max(\alpha z, z)$ | $(-\infty, \infty)$ | fixes dead ReLUs | extra hyper-parameter |
+| **GELU / SiLU (Swish)** | smooth ReLU-like | ≈ [−0.17, ∞) | **Transformers**, modern CNNs | slightly costlier |
+| **Softmax** | $\frac{e^{z_i}}{\sum_j e^{z_j}}$ | (0, 1), sums to 1 | **multi-class output** | use on the output layer only |
+
+:::fromnotes[Activation functions (notes p. 44)]
+Your list and formulas are correct: **linear** for continuous outputs, **sigmoid** for binary classes (cat vs dog), **softmax** for multi-class, **tanh** with range −1 to +1 (used in RNNs) and **ReLU** = "if the input is less than zero the output is 0" ($z < 0 \Rightarrow 0$, $z \ge 0 \Rightarrow z$). One precision: sigmoid doesn't output "0 or 1" — it outputs a **probability between 0 and 1**; you get a 0/1 class by applying a **threshold** (usually 0.5).
+:::
+
+## 🏗️ Multi-layer perceptrons (MLPs)
+
+An **MLP** stacks layers of neurons. Every neuron in a **dense** (fully connected) layer receives every output of the previous layer.
+
+```mermaid
+flowchart LR
+  subgraph IN["Input layer"]
+    I1(("x₁")); I2(("x₂"))
+  end
+  subgraph H1["Hidden layer 1 · ReLU"]
+    A1(("h")); A2(("h")); A3(("h")); A4(("h"))
+  end
+  subgraph H2["Hidden layer 2 · ReLU"]
+    B1(("h")); B2(("h")); B3(("h"))
+  end
+  subgraph OUT["Output · sigmoid"]
+    O(("ŷ"))
+  end
+  I1 --> A1 & A2 & A3 & A4
+  I2 --> A1 & A2 & A3 & A4
+  A1 & A2 & A3 & A4 --> B1 & B2 & B3
+  B1 & B2 & B3 --> O
+```
+
+For a whole **batch** of inputs a layer is one matrix multiplication (3.4): $\mathbf{H} = f(\mathbf{X}\mathbf{W} + \mathbf{b})$.
+
+```python title="forward_pass.py" run
+rng = np.random.default_rng(0)
+relu = lambda v: np.maximum(0, v)
+sigmoid = lambda v: 1 / (1 + np.exp(-v))
+
+X_batch = rng.normal(size=(5, 2))                   # 5 samples, 2 features
+W1, b1 = rng.normal(0, 0.5, (2, 4)), np.zeros(4)    # input → 4 hidden units
+W2, b2 = rng.normal(0, 0.5, (4, 3)), np.zeros(3)    # 4 → 3 hidden units
+W3, b3 = rng.normal(0, 0.5, (3, 1)), np.zeros(1)    # 3 → 1 output
+
+H1 = relu(X_batch @ W1 + b1)
+H2 = relu(H1 @ W2 + b2)
+y_hat = sigmoid(H2 @ W3 + b3)
+print("shapes:", X_batch.shape, "→", H1.shape, "→", H2.shape, "→", y_hat.shape)
+print("predicted probabilities:", np.round(y_hat.ravel(), 3))
+
+n_params = sum(w.size + b.size for w, b in [(W1, b1), (W2, b2), (W3, b3)])
+print(f"parameters: (2×4 + 4) + (4×3 + 3) + (3×1 + 1) = {n_params}")
+```
+{/* output:start */}
+```output
+shapes: (5, 2) → (5, 4) → (5, 3) → (5, 1)
+predicted probabilities: [0.495 0.5   0.47  0.5   0.378]
+parameters: (2×4 + 4) + (4×3 + 3) + (3×1 + 1) = 31
+```
+{/* output:end */}
+
+:::tip[Counting parameters]
+A dense layer with $n_{in}$ inputs and $n_{out}$ units has $n_{in} \times n_{out}$ weights **plus** $n_{out}$ biases. A 784 → 128 → 10 MNIST network therefore has $(784 \cdot 128 + 128) + (128 \cdot 10 + 10) = 101{,}770$ parameters — which `model.summary()` (6.4) will confirm.
+:::
+
+### Hidden layers bend the boundary
+
+```python title="mlp_boundary.py" run caption="A single neuron (logistic regression) vs MLPs of increasing size on XOR-like and moon-shaped data"
+from sklearn.datasets import make_moons
+from sklearn.linear_model import LogisticRegression
+from sklearn.neural_network import MLPClassifier
+from sklearn.inspection import DecisionBoundaryDisplay
+
+rng = np.random.default_rng(1)
+X_xor = rng.uniform(-1, 1, (400, 2))
+y_xor = (X_xor[:, 0] * X_xor[:, 1] > 0).astype(int)              # XOR pattern: quadrants
+X_moon, y_moon = make_moons(400, noise=0.2, random_state=0)
+
+models = [("1 neuron (logistic)", LogisticRegression()),
+          ("MLP: 1 hidden layer × 4", MLPClassifier((4,), max_iter=3000, random_state=0)),
+          ("MLP: 2 hidden layers × 16", MLPClassifier((16, 16), max_iter=3000, random_state=0))]
+fig, axes = plt.subplots(2, 3, figsize=(14, 8.5))
+for row, (X_, y_) in enumerate([(X_xor, y_xor), (X_moon, y_moon)]):
+    for col, (name, m) in enumerate(models):
+        m.fit(X_, y_)
+        ax = axes[row, col]
+        DecisionBoundaryDisplay.from_estimator(m, X_, cmap="PiYG", alpha=0.3, ax=ax, response_method="predict")
+        ax.scatter(X_[:, 0], X_[:, 1], c=y_, cmap="PiYG", s=10, edgecolors="k", linewidths=0.3)
+        ax.set_title(f"{name}\naccuracy {m.score(X_, y_):.2f}", fontsize=10)
+        ax.set_xticks([]); ax.set_yticks([])
+plt.tight_layout()
+plt.show()
+```
+{/* output:start */}
+<Figure src="/img/generated/06-deep-learning-01-nn-fundamentals/fig-02.png" caption="A single neuron (logistic regression) vs MLPs of increasing size on XOR-like and moon-shaped data" />
+{/* output:end */}
+
+The **universal approximation theorem** says one hidden layer with enough units can approximate any continuous function. In practice, **deeper** networks learn hierarchical features far more efficiently than one enormous layer.
+
+:::fromnotes[Multi-layer perceptron (notes p. 59)]
+Your MLP drawing has the right structure — inputs $x_1, x_2$ and bias, dense hidden layers H1–H3 with **ReLU**, and an output layer with **sigmoid** for binary data (cat/dog). A small refinement: for a **binary** problem one output neuron with sigmoid is enough (it gives P(dog); P(cat) = 1 − P(dog)). Two output neurons are used with **softmax** instead — the multi-class setup generalised to two classes.
+:::
+
+## 🎯 Output layers and losses go together
+
+| Task | Output layer | Loss | Keras string |
+|---|---|---|---|
+| Regression | 1 unit, **linear** | MSE (or MAE, Huber) | `"mse"` |
+| Binary classification | 1 unit, **sigmoid** | **binary cross-entropy** | `"binary_crossentropy"` |
+| Multi-class (one label) | k units, **softmax** | **categorical cross-entropy** (one-hot labels) / **sparse** CCE (integer labels) | `"categorical_crossentropy"` / `"sparse_categorical_crossentropy"` |
+| Multi-label (several labels) | k units, **sigmoid** | binary cross-entropy | `"binary_crossentropy"` |
+
+Cross-entropy for one example with true class $c$ is simply $-\log \hat{p}_c$: a confident correct prediction ($\hat{p}_c = 0.95$) costs 0.05, a confident wrong one ($\hat{p}_c = 0.01$) costs 4.6.
+
+```python title="cross_entropy.py" run
+for p in (0.95, 0.6, 0.3, 0.01):
+    print(f"predicted probability of the TRUE class = {p:<5} → cross-entropy loss = {-np.log(p):.3f}")
+```
+{/* output:start */}
+```output
+predicted probability of the TRUE class = 0.95  → cross-entropy loss = 0.051
+predicted probability of the TRUE class = 0.6   → cross-entropy loss = 0.511
+predicted probability of the TRUE class = 0.3   → cross-entropy loss = 1.204
+predicted probability of the TRUE class = 0.01  → cross-entropy loss = 4.605
+```
+{/* output:end */}
+
+:::lab
+1. Add a hidden layer to the perceptron idea: hand-pick weights for a 2-2-1 network with step activations that solves XOR (hint: one hidden unit computes OR, the other AND).
+2. In `mlp_boundary.py`, replace ReLU (default) with `activation="logistic"` (sigmoid) in the MLPs. What changes?
+3. Count the parameters of a 3,072 → 512 → 256 → 10 network (a CIFAR-10 MLP). Why would a CNN (6.7) be more efficient?
+:::
+
+## ✅ Recap
+
+:::recap
+- A neuron computes a **weighted sum + bias**, then an **activation**; one neuron draws one linear boundary (can't learn XOR).
+- **Hidden layers + non-linear activations** let networks learn curved boundaries; depth learns hierarchical features.
+- Activations: **ReLU** (hidden default), **GELU** (Transformers), **sigmoid** (binary output, gates), **tanh** (RNNs), **softmax** (multi-class output).
+- A dense layer = `X @ W + b` then activation; parameters = $n_{in} \times n_{out} + n_{out}$.
+- Pair outputs and losses: linear + MSE, sigmoid + BCE, softmax + (sparse) categorical CE.
+- An **epoch** = one full pass over the training data (many mini-batch updates).
+:::
+
+<Quiz
+  questions={[
+    {q: 'Why can a single perceptron not learn XOR?', options: ['It has too few weights', 'XOR is not linearly separable and a single neuron draws one straight line', 'XOR needs a sigmoid', 'The learning rate is too small'], answer: 1, explain: 'No single line separates the XOR classes; a hidden layer is needed.'},
+    {q: 'Which activation is the usual default for hidden layers?', options: ['Sigmoid', 'Softmax', 'ReLU', 'Linear'], answer: 2, explain: 'ReLU is cheap and does not saturate for positive inputs.'},
+    {q: 'A dense layer with 100 inputs and 50 units has how many parameters?', options: ['150', '5,000', '5,050', '5,100'], answer: 2, explain: '100 × 50 weights + 50 biases = 5,050.'},
+    {q: 'Which output/loss pair suits classifying images into 10 classes with integer labels?', options: ['sigmoid + MSE', 'softmax + sparse categorical cross-entropy', 'linear + MAE', 'ReLU + binary cross-entropy'], answer: 1, explain: 'Softmax gives class probabilities; sparse CCE accepts integer labels directly.'},
+    {q: 'What is an epoch?', options: ['One forward and one backward pass', 'One complete pass over the whole training set', 'One mini-batch', 'One weight update'], answer: 1, explain: 'An epoch contains many mini-batch updates.'},
+    {q: 'Without non-linear activations, a 10-layer network is equivalent to…', options: ['A decision tree', 'A single linear layer', 'A CNN', 'An RNN'], answer: 1, explain: 'A composition of linear functions is linear.'},
+  ]}
+/>

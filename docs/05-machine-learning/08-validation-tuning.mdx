@@ -1,0 +1,357 @@
+---
+title: "Cross-Validation & Hyperparameter Tuning"
+sidebar_label: "5.8 · Cross-Validation & Tuning"
+hide_title: true
+part: 5
+module: "5.8"
+level: Advanced
+time: "120 min"
+sources: [notes, pg, extra]
+description: "Reliable model evaluation with k-fold, stratified, group and time-series cross-validation; validation curves; hyper-parameter search with GridSearchCV, RandomizedSearchCV and Bayesian optimisation (Optuna); nested cross-validation; and the final, single evaluation on the test set."
+goals:
+  - 'Explain why a single train/test split is **noisy** and how **k-fold CV** fixes it'
+  - 'Choose the right splitter: **KFold, StratifiedKFold, GroupKFold, TimeSeriesSplit**'
+  - 'Use **validation curves** to see a hyper-parameter''s effect'
+  - 'Tune with **GridSearchCV**, **RandomizedSearchCV** and **Optuna**'
+  - 'Report an unbiased estimate with **nested CV** / a locked **test set**'
+---
+
+## 🎲 One split is a noisy estimate
+
+```python title="holdout_noise.py" run
+import numpy as np
+import pandas as pd
+from sklearn.compose import ColumnTransformer
+from sklearn.impute import SimpleImputer
+from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import roc_auc_score
+from sklearn.model_selection import train_test_split, cross_val_score, StratifiedKFold
+from sklearn.pipeline import Pipeline, make_pipeline
+from sklearn.preprocessing import OneHotEncoder, OrdinalEncoder, StandardScaler
+
+df = pd.read_csv("data/customers_churn_clean.csv")
+X, y = df.drop(columns=["customer_id", "signup_date", "churned"]), df["churned"]
+numeric = ["age", "tenure_months", "monthly_charges", "total_charges", "support_tickets", "last_login_days", "satisfaction"]
+prep = ColumnTransformer([
+    ("num", make_pipeline(SimpleImputer(strategy="median"), StandardScaler()), numeric),
+    ("cat", OneHotEncoder(handle_unknown="ignore"), ["gender", "city", "payment_method"]),
+    ("ord", OrdinalEncoder(categories=[["Basic", "Standard", "Premium"], ["Monthly", "Quarterly", "Yearly"]]),
+     ["plan", "contract"]),
+])
+model = Pipeline([("prep", prep), ("lr", LogisticRegression(max_iter=2000))])
+
+scores = []
+for seed in range(10):                                   # the SAME model, ten different random splits
+    X_tr, X_te, y_tr, y_te = train_test_split(X, y, test_size=0.2, random_state=seed, stratify=y)
+    scores.append(roc_auc_score(y_te, model.fit(X_tr, y_tr).predict_proba(X_te)[:, 1]))
+print("hold-out AUC with 10 different splits:", np.round(scores, 3))
+print(f"range {min(scores):.3f} – {max(scores):.3f}")
+
+cv_scores = cross_val_score(model, X, y, cv=StratifiedKFold(5, shuffle=True, random_state=0), scoring="roc_auc")
+print(f"\n5-fold CV: {np.round(cv_scores, 3)} → mean {cv_scores.mean():.3f} ± {cv_scores.std():.3f}")
+```
+{/* output:start */}
+```output
+hold-out AUC with 10 different splits: [0.84  0.81  0.85  0.834 0.822 0.839 0.849 0.867 0.83  0.803]
+range 0.803 – 0.867
+
+5-fold CV: [0.866 0.853 0.858 0.808 0.835] → mean 0.844 ± 0.021
+```
+{/* output:end */}
+
+Depending on which rows land in the test set, the "same" model scores anywhere in that range. With **k-fold cross-validation** every row is used for validation exactly once, and you get both a mean **and** a spread.
+
+<Flow
+  compact
+  title="🔁 5-fold cross-validation"
+  steps={[
+    {icon: '✂️', title: 'Split', text: '5 equal folds', detail: 'Shuffle (if rows are independent) and cut the training data into k folds.'},
+    {icon: '🏋️', title: 'Train on 4', text: 'fit pipeline', detail: 'Fit the whole pipeline (preprocessing + model) on k − 1 folds.'},
+    {icon: '🧪', title: 'Validate on 1', text: 'score', detail: 'Score on the held-out fold.'},
+    {icon: '🔄', title: 'Rotate', text: 'k times', detail: 'Repeat so every fold is the validation fold once.'},
+    {icon: '📊', title: 'Summarise', text: 'mean ± std', detail: 'Report the mean (expected performance) and the standard deviation (stability).'},
+  ]}
+/>
+
+## 🧩 Choosing a splitter
+
+```python title="cv_schemes.py" run caption="Which rows land in the validation fold (red) for each splitter"
+import matplotlib.pyplot as plt
+from sklearn.model_selection import KFold, GroupKFold, TimeSeriesSplit
+
+n = 40
+y_demo = np.r_[np.zeros(30, int), np.ones(10, int)]                 # imbalanced labels
+groups = np.repeat(np.arange(10), 4)                                # 10 customers × 4 rows each
+splitters = {"KFold (shuffled)": KFold(4, shuffle=True, random_state=0),
+             "StratifiedKFold": StratifiedKFold(4, shuffle=True, random_state=0),
+             "GroupKFold": GroupKFold(4),
+             "TimeSeriesSplit": TimeSeriesSplit(4)}
+fig, axes = plt.subplots(1, 4, figsize=(16, 2.8), sharey=True)
+for ax, (name, sp) in zip(axes, splitters.items()):
+    for i, (tr, va) in enumerate(sp.split(np.zeros((n, 1)), y_demo, groups)):
+        row = np.full(n, np.nan)
+        row[tr], row[va] = 0, 1
+        ax.scatter(range(n), [i] * n, c=row, cmap="coolwarm", marker="s", s=28, vmin=0, vmax=1)
+    ax.scatter(range(n), [-1] * n, c=y_demo, cmap="Greens", marker="s", s=28)
+    ax.set(title=name, yticks=list(range(-1, 4)), xlabel="row index")
+axes[0].set_yticklabels(["class"] + [f"split {i + 1}" for i in range(4)])
+plt.tight_layout()
+plt.show()
+```
+{/* output:start */}
+<Figure src="/img/generated/05-machine-learning-08-validation-tuning/fig-01.png" caption="Which rows land in the validation fold (red) for each splitter" />
+{/* output:end */}
+
+| Splitter | Use when |
+|---|---|
+| `KFold(shuffle=True)` | regression with independent rows |
+| `StratifiedKFold` | **classification** — keeps class ratios in every fold (default for classifiers in `cross_val_score`) |
+| `GroupKFold` / `StratifiedGroupKFold` | several rows per **customer / patient / store** — a group never appears on both sides |
+| `TimeSeriesSplit` | **time-ordered** data — always train on the past, validate on the future (5.11) |
+| `RepeatedStratifiedKFold` | small datasets — repeat CV with different shuffles for a stabler estimate |
+| `LeaveOneOut` | tiny datasets (expensive, high variance) |
+
+## 📉 Validation curves
+
+A **validation curve** shows training and CV scores as **one** hyper-parameter changes — the bias–variance trade-off made visible:
+
+```python title="validation_curve.py" run caption="Tree depth: shallow trees underfit, deep trees overfit"
+from sklearn.model_selection import validation_curve
+from sklearn.tree import DecisionTreeClassifier
+
+tree_model = Pipeline([("prep", prep), ("tree", DecisionTreeClassifier(min_samples_leaf=5, random_state=0))])
+depths = np.arange(1, 16)
+train_s, val_s = validation_curve(tree_model, X, y, param_name="tree__max_depth", param_range=depths,
+                                  cv=StratifiedKFold(5, shuffle=True, random_state=0), scoring="roc_auc", n_jobs=-1)
+best_depth = depths[int(np.argmax(val_s.mean(axis=1)))]
+fig, ax = plt.subplots(figsize=(8, 3.6))
+ax.plot(depths, train_s.mean(axis=1), "o-", color="#2563eb", label="training")
+ax.plot(depths, val_s.mean(axis=1), "o-", color="#dc2626", label="cross-validation")
+ax.fill_between(depths, val_s.mean(axis=1) - val_s.std(axis=1), val_s.mean(axis=1) + val_s.std(axis=1), color="#fecaca", alpha=0.5)
+ax.axvline(best_depth, color="#16a34a", ls="--", label=f"best max_depth = {best_depth}")
+ax.set(xlabel="max_depth", ylabel="ROC-AUC")
+ax.legend()
+plt.tight_layout()
+plt.show()
+```
+{/* output:start */}
+<Figure src="/img/generated/05-machine-learning-08-validation-tuning/fig-02.png" caption="Tree depth: shallow trees underfit, deep trees overfit" />
+{/* output:end */}
+
+## 🎛️ Hyper-parameter search
+
+We'll tune a LightGBM model on a training set and keep a test set locked away:
+
+```python title="setup_search.py" run
+from lightgbm import LGBMClassifier
+
+X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.25, random_state=42, stratify=y)
+cv = StratifiedKFold(5, shuffle=True, random_state=0)
+tree_prep = ColumnTransformer([
+    ("num", "passthrough", numeric),                         # LightGBM handles NaN natively
+    ("cat", OneHotEncoder(handle_unknown="ignore"), ["gender", "city", "payment_method"]),
+    ("ord", OrdinalEncoder(categories=[["Basic", "Standard", "Premium"], ["Monthly", "Quarterly", "Yearly"]]),
+     ["plan", "contract"]),
+])
+lgbm = Pipeline([("prep", tree_prep), ("m", LGBMClassifier(n_estimators=200, random_state=0, verbose=-1,
+                                                          n_jobs=1))])   # 1 thread per model; CV runs folds in parallel
+base = cross_val_score(lgbm, X_train, y_train, cv=cv, scoring="roc_auc").mean()
+print(f"LightGBM with default-ish settings: CV ROC-AUC {base:.3f}")
+```
+{/* output:start */}
+```output
+LightGBM with default-ish settings: CV ROC-AUC 0.782
+```
+{/* output:end */}
+
+### Grid search — every combination
+
+```python title="grid_search.py" run
+import time
+from sklearn.model_selection import GridSearchCV
+
+grid = {
+    "m__learning_rate": [0.01, 0.03, 0.1],
+    "m__num_leaves": [4, 8, 16],
+    "m__min_child_samples": [20, 60],
+}
+start = time.perf_counter()
+gs = GridSearchCV(lgbm, grid, cv=cv, scoring="roc_auc", n_jobs=-1).fit(X_train, y_train)
+print(f"{len(gs.cv_results_['params'])} combinations × 5 folds = {5 * len(gs.cv_results_['params'])} fits "
+      f"in {time.perf_counter() - start:.1f}s")
+print("best_params_:", gs.best_params_)
+print(f"best_score_ : {gs.best_score_:.3f}")
+
+results = pd.DataFrame(gs.cv_results_)
+cols = ["param_m__learning_rate", "param_m__num_leaves", "param_m__min_child_samples", "mean_test_score", "std_test_score"]
+results.sort_values("rank_test_score")[cols].head(5).round(4)
+```
+{/* output:start */}
+```output
+18 combinations × 5 folds = 90 fits in 3.8s
+best_params_: {'m__learning_rate': 0.03, 'm__min_child_samples': 60, 'm__num_leaves': 4}
+best_score_ : 0.826
+```
+<DataFrame data={{"kind": "DataFrame", "columns": ["param_m__learning_rate", "param_m__num_leaves", "param_m__min_child_samples", "mean_test_score", "std_test_score"], "index": ["9", "6", "4", "10", "5"], "indexName": "", "rows": [["0.03", "4", "60", "0.8260", "0.0291"], ["0.03", "4", "20", "0.8235", "0.0316"], ["0.01", "8", "60", "0.8223", "0.0261"], ["0.03", "8", "60", "0.8216", "0.0219"], ["0.01", "16", "60", "0.8200", "0.0230"]], "shape": [5, 5], "truncated": false}} />
+{/* output:end */}
+
+:::fromnotes[Grid search vs random search (notes p. 27)]
+Your notes summarise the two strategies — grid search checks everything, random search **randomly picks values** — and list the right random-search settings (`n_iter=10`, `cv=5`, `scoring="accuracy"`) with a 5-fold diagram. Two corrections:
+
+- Grid search tries **every combination of hyper-parameter values** — not "all the data points". The data is the same in every trial; only the settings change.
+- The results live on the fitted **search object**: `search.best_params_`, `search.best_score_`, `search.best_estimator_`, `search.cv_results_` — not on a data frame (`data_frame.best_params_`). You can turn `cv_results_` into a DataFrame, as above.
+:::
+
+### Randomized search — sample the space
+
+Grid search explodes combinatorially (5 parameters × 5 values = 3,125 combinations). **Random search** samples a fixed number of combinations from **distributions** — and tends to find good settings faster because only a few hyper-parameters usually matter.
+
+```python title="random_search.py" run
+from scipy.stats import loguniform, randint, uniform
+from sklearn.model_selection import RandomizedSearchCV
+
+distributions = {
+    "m__learning_rate": loguniform(0.005, 0.2),       # sample on a log scale
+    "m__num_leaves": randint(3, 64),
+    "m__min_child_samples": randint(5, 150),
+    "m__subsample": uniform(0.5, 0.5), "m__subsample_freq": [1],
+    "m__colsample_bytree": uniform(0.4, 0.6),
+    "m__reg_lambda": loguniform(1e-3, 30),
+}
+start = time.perf_counter()
+rs = RandomizedSearchCV(lgbm, distributions, n_iter=25, cv=cv, scoring="roc_auc", random_state=0, n_jobs=-1).fit(X_train, y_train)
+print(f"{rs.n_iter} sampled combinations in {time.perf_counter() - start:.1f}s")
+print(f"best_score_ : {rs.best_score_:.3f}")
+print("best_params_:", {k.replace("m__", ""): (round(float(v), 4) if isinstance(v, float) else v) for k, v in rs.best_params_.items()})
+```
+{/* output:start */}
+```output
+25 sampled combinations in 5.8s
+best_score_ : 0.833
+best_params_: {'colsample_bytree': 0.8805, 'learning_rate': 0.0341, 'min_child_samples': 147, 'num_leaves': 42, 'reg_lambda': 0.7328, 'subsample': 0.5717, 'subsample_freq': 1}
+```
+{/* output:end */}
+
+### Bayesian optimisation with Optuna
+
+**Optuna** learns from previous trials which regions of the search space look promising (Tree-structured Parzen Estimator) and samples there more often — typically reaching good settings in fewer trials.
+
+```python title="optuna_search.py" run caption="Optuna: score of each trial and the best-so-far"
+import optuna
+from sklearn.base import clone
+
+optuna.logging.set_verbosity(optuna.logging.WARNING)
+
+def objective(trial):
+    params = {
+        "m__learning_rate": trial.suggest_float("learning_rate", 0.005, 0.2, log=True),
+        "m__num_leaves": trial.suggest_int("num_leaves", 3, 64),
+        "m__min_child_samples": trial.suggest_int("min_child_samples", 5, 150),
+        "m__colsample_bytree": trial.suggest_float("colsample_bytree", 0.4, 1.0),
+        "m__reg_lambda": trial.suggest_float("reg_lambda", 1e-3, 30, log=True),
+    }
+    candidate = clone(lgbm).set_params(**params)              # clone: never mutate the shared pipeline
+    return cross_val_score(candidate, X_train, y_train, cv=cv, scoring="roc_auc", n_jobs=-1).mean()
+
+study = optuna.create_study(direction="maximize", sampler=optuna.samplers.TPESampler(seed=0))
+study.optimize(objective, n_trials=25)
+print(f"best CV ROC-AUC {study.best_value:.3f} with", {k: round(v, 4) if isinstance(v, float) else v for k, v in study.best_params.items()})
+
+values = [t.value for t in study.trials]
+fig, ax = plt.subplots(figsize=(8, 3.4))
+ax.scatter(range(len(values)), values, color="#94a3b8", s=18, label="trial")
+ax.plot(np.maximum.accumulate(values), color="#16a34a", lw=2, label="best so far")
+ax.set(xlabel="trial", ylabel="CV ROC-AUC")
+ax.legend()
+plt.tight_layout()
+plt.show()
+```
+{/* output:start */}
+```output
+best CV ROC-AUC 0.828 with {'learning_rate': 0.0168, 'num_leaves': 49, 'min_child_samples': 117, 'colsample_bytree': 0.4846, 'reg_lambda': 0.0866}
+```
+<Figure src="/img/generated/05-machine-learning-08-validation-tuning/fig-03.png" caption="Optuna: score of each trial and the best-so-far" />
+{/* output:end */}
+
+| Method | Strategy | Pros | Cons |
+|---|---|---|---|
+| **GridSearchCV** | every combination | exhaustive, simple, reproducible | explodes with many parameters |
+| **RandomizedSearchCV** | `n_iter` random samples from distributions | scales to many parameters; easy | doesn't learn from earlier trials |
+| **HalvingGridSearchCV / HalvingRandomSearchCV** | successive halving: many candidates on little data, the best get more | fast for large spaces | experimental API |
+| **Optuna / Hyperopt** (Bayesian) | models the score surface, focuses on promising regions | efficient; pruning of bad trials | extra dependency |
+
+:::tip[Tuning priorities]
+Tuning gives modest gains compared with **better features** and **more/cleaner data**. Here it lifted LightGBM from 0.78 to about 0.83, mostly by fixing an **over-complex default** (smaller trees, larger leaves) — on an already sensible configuration expect +0.5–2%, not miracles. Tune the few hyper-parameters that matter most (learning rate + number of trees with early stopping, tree size, regularisation), use log scales for rates and penalties, and stop when improvements fall within the CV standard deviation.
+:::
+
+## 🧪 Nested CV and the final test
+
+The best CV score from a search is **optimistically biased** — you picked the maximum of many noisy estimates. Two honest options:
+
+- **Nested CV**: an outer CV loop evaluates the *whole search procedure* (an inner CV tunes inside each outer training fold).
+- **Locked test set**: tune with CV on the training set, then evaluate **once** on the test set.
+
+```python title="nested_and_test.py" run
+outer = StratifiedKFold(5, shuffle=True, random_state=1)
+inner_search = RandomizedSearchCV(lgbm, distributions, n_iter=8, cv=StratifiedKFold(3, shuffle=True, random_state=0),
+                                  scoring="roc_auc", random_state=0, n_jobs=-1)
+nested = cross_val_score(inner_search, X_train, y_train, cv=outer, scoring="roc_auc")
+print(f"nested CV estimate of the tuned model: {nested.mean():.3f} ± {nested.std():.3f}")
+print(f"(compare: best_score_ of the random search {rs.best_score_:.3f})")
+
+final = rs.best_estimator_                                    # refit on all training data by default
+print(f"\nFINAL test ROC-AUC (touched once): {roc_auc_score(y_test, final.predict_proba(X_test)[:, 1]):.3f}")
+baseline_lr = model.fit(X_train, y_train)
+print(f"logistic-regression baseline on the same test set: {roc_auc_score(y_test, baseline_lr.predict_proba(X_test)[:, 1]):.3f}")
+```
+{/* output:start */}
+```output
+nested CV estimate of the tuned model: 0.831 ± 0.022
+(compare: best_score_ of the random search 0.833)
+
+FINAL test ROC-AUC (touched once): 0.840
+logistic-regression baseline on the same test set: 0.863
+```
+{/* output:end */}
+
+Two lessons in one output. First, the nested-CV estimate sits slightly **below** the search's own best score — the selection optimism is real, even if small here. Second, after all that tuning the **logistic-regression baseline still wins** on this dataset (its churn signal is mostly linear in the log-odds). That's not a failure — it's exactly why baselines are part of every comparison: you would ship the simpler, faster, more explainable model.
+{/* output:start */}
+```output
+nested CV estimate of the tuned model: 0.831 ± 0.022
+(compare: best_score_ of the random search 0.833)
+
+FINAL test ROC-AUC (touched once): 0.840
+logistic-regression baseline on the same test set: 0.863
+```
+{/* output:end */}
+
+:::fromnotes[Train/test gap as a diagnostic (notes p. 15)]
+The train-vs-test comparison in your notes (98% vs 70% → overfit) is the same idea behind validation curves and nested CV: always compare performance on data the model **learned from** with data it **didn't**. CV makes that comparison stable by repeating it k times.
+:::
+
+:::lab
+1. Replace `StratifiedKFold` with `RepeatedStratifiedKFold(n_splits=5, n_repeats=3)` in `holdout_noise.py`. How much does the standard deviation shrink?
+2. Add `"m__n_estimators": randint(100, 800)` to the random-search space. Does it help?
+3. Use `GroupKFold` with `groups=df["city"]` — does the model generalise to cities it has never seen?
+:::
+
+## ✅ Recap
+
+:::recap
+- A single split is noisy; **k-fold CV** gives a mean **and** a spread. Put the **whole pipeline** inside CV.
+- Splitters: **Stratified** (classification), **Group** (repeated entities), **TimeSeries** (temporal), **Repeated** (small data).
+- **Validation curves** show how one hyper-parameter trades bias for variance.
+- **Grid** (all combinations), **Random** (sampled distributions), **Bayesian/Optuna** (learns from trials); read `best_params_`, `best_score_`, `best_estimator_`, `cv_results_`.
+- The best search score is optimistic → **nested CV** or a **locked test set**, evaluated once.
+- Tuning helps a little; **features and data** help a lot — and keep a simple **baseline** in every comparison.
+:::
+
+<Quiz
+  questions={[
+    {q: 'In 5-fold CV, how many times is each row used for validation?', options: ['0', '1', '4', '5'], answer: 1, explain: 'Each row sits in exactly one validation fold.'},
+    {q: 'You have several transactions per customer. Which splitter avoids leakage?', options: ['KFold', 'StratifiedKFold', 'GroupKFold', 'LeaveOneOut'], answer: 2, explain: 'GroupKFold keeps each customer\'s rows on one side of the split.'},
+    {q: 'A grid with 4 learning rates, 5 depths and 3 leaf sizes, evaluated with 5-fold CV, requires…', options: ['12 fits', '60 fits', '300 fits', '20 fits'], answer: 2, explain: '4 × 5 × 3 = 60 combinations × 5 folds = 300 fits.'},
+    {q: 'Why is best_score_ from a search optimistic?', options: ['It uses the test set', 'It is the maximum of many noisy CV estimates', 'It ignores the folds', 'It is computed on training predictions'], answer: 1, explain: 'Selecting the best of many noisy scores favours lucky ones — use nested CV or a test set.'},
+    {q: 'Which attribute holds the refitted best model after GridSearchCV?', options: ['best_params_', 'best_estimator_', 'cv_results_', 'best_index_'], answer: 1, explain: 'With refit=True (default) best_estimator_ is retrained on the full training data.'},
+  ]}
+/>

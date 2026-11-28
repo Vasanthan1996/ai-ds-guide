@@ -1,0 +1,271 @@
+---
+title: "Regularization & Training Control"
+sidebar_label: "6.6 · Regularization & Callbacks"
+hide_title: true
+part: 6
+module: "6.6"
+level: Advanced
+time: "110 min"
+sources: [notes, pg, extra]
+description: "Diagnose and fix overfitting in neural networks: L2 weight decay, dropout, batch normalisation and smaller models compared on the same data; then control training with callbacks — EarlyStopping, ModelCheckpoint, ReduceLROnPlateau, custom callbacks — plus gradient clipping and the PyTorch equivalents."
+goals:
+  - 'Recognise **overfitting** in learning curves'
+  - 'Apply and compare **L2 weight decay, dropout and batch normalisation**'
+  - 'Use **EarlyStopping, ModelCheckpoint and ReduceLROnPlateau** callbacks'
+  - 'Write a **custom callback** and use **gradient clipping**'
+  - 'Map each technique to its **PyTorch** equivalent'
+---
+
+## 📉 An overfitting network
+
+A large network trained on a small dataset memorises it. We use 10,000 Fashion-MNIST images and a 2 × 512 network:
+
+```python title="setup.py" run caption="Baseline: training accuracy keeps rising while validation loss turns upwards"
+import numpy as np
+import matplotlib.pyplot as plt
+import keras
+from keras import layers, regularizers
+
+(x_all, y_all), (x_test, y_test) = keras.datasets.fashion_mnist.load_data()
+x_all = x_all.reshape(-1, 784).astype("float32") / 255.0
+x_test = x_test.reshape(-1, 784).astype("float32") / 255.0
+x_train, y_train = x_all[:10_000], y_all[:10_000]          # deliberately small training set
+x_val, y_val = x_all[50_000:], y_all[50_000:]
+
+def build(l2=0.0, dropout=0.0, batchnorm=False, width=512):
+    keras.utils.set_random_seed(0)
+    model = keras.Sequential([keras.Input(shape=(784,))])
+    for _ in range(2):
+        model.add(layers.Dense(width, kernel_regularizer=regularizers.l2(l2) if l2 else None))
+        if batchnorm:
+            model.add(layers.BatchNormalization())
+        model.add(layers.Activation("relu"))
+        if dropout:
+            model.add(layers.Dropout(dropout))
+    model.add(layers.Dense(10, activation="softmax"))
+    model.compile(optimizer=keras.optimizers.Adam(1e-3), loss="sparse_categorical_crossentropy", metrics=["accuracy"])
+    return model
+
+EPOCHS = 25
+baseline = build().fit(x_train, y_train, validation_data=(x_val, y_val), epochs=EPOCHS, batch_size=128, verbose=0).history
+
+fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12, 3.8))
+ax1.plot(baseline["accuracy"], label="train"); ax1.plot(baseline["val_accuracy"], label="validation")
+ax1.set(title="accuracy", xlabel="epoch"); ax1.legend()
+ax2.plot(baseline["loss"], label="train"); ax2.plot(baseline["val_loss"], label="validation")
+best = int(np.argmin(baseline["val_loss"]))
+ax2.axvline(best, color="#16a34a", ls="--", label=f"best val loss (epoch {best + 1})")
+ax2.set(title="loss", xlabel="epoch"); ax2.legend()
+plt.tight_layout()
+plt.show()
+print(f"final train acc {baseline['accuracy'][-1]:.3f} vs val acc {baseline['val_accuracy'][-1]:.3f}; "
+      f"val loss best at epoch {best + 1}, then rises from {min(baseline['val_loss']):.3f} to {baseline['val_loss'][-1]:.3f}")
+```
+{/* output:start */}
+```output
+final train acc 0.960 vs val acc 0.859; val loss best at epoch 12, then rises from 0.418 to 0.528
+```
+<Figure src="/img/generated/06-deep-learning-06-training-control/fig-01.png" caption="Baseline: training accuracy keeps rising while validation loss turns upwards" />
+{/* output:end */}
+
+The classic overfitting signature: training accuracy approaches 100% while **validation loss bottoms out early and then climbs** — the model becomes more confidently wrong on unseen data.
+
+## 🛡️ Regularisation techniques
+
+| Technique | How it works | Keras | PyTorch |
+|---|---|---|---|
+| **L2 / weight decay** | penalise large weights ($\lambda \sum w^2$) | `kernel_regularizer=regularizers.l2(1e-4)` or `AdamW(weight_decay=…)` | `torch.optim.AdamW(..., weight_decay=1e-4)` |
+| **L1** | penalise $\lambda \sum \lvert w \rvert$ → sparse weights | `regularizers.l1(…)` | add `λ·Σ|w|` to the loss |
+| **Dropout** | randomly zero a fraction of activations **during training** | `layers.Dropout(0.3)` | `nn.Dropout(0.3)` |
+| **Batch normalisation** | normalise each layer's inputs per mini-batch; stabilises and speeds training | `layers.BatchNormalization()` | `nn.BatchNorm1d/2d` |
+| **Early stopping** | stop when validation stops improving | `callbacks.EarlyStopping` | a few lines in your loop |
+| **Data augmentation** | create varied copies of training images (6.7) | `layers.RandomFlip`, `RandomRotation`… | `torchvision.transforms` |
+| **Smaller model / more data** | fewer parameters, more examples | — | — |
+
+```python title="compare.py" run caption="Validation loss of the same network with different regularisation"
+variants = {
+    "baseline": dict(),
+    "L2 (1e-4)": dict(l2=1e-4),
+    "dropout 0.4": dict(dropout=0.4),
+    "batch norm + dropout 0.3": dict(batchnorm=True, dropout=0.3),
+    "smaller (64 units)": dict(width=64),
+}
+results, curves = {}, {}
+for name, kw in variants.items():
+    hist = build(**kw).fit(x_train, y_train, validation_data=(x_val, y_val), epochs=EPOCHS,
+                           batch_size=128, verbose=0).history
+    curves[name] = hist["val_loss"]
+    results[name] = {"best val acc": max(hist["val_accuracy"]), "final val acc": hist["val_accuracy"][-1],
+                     "final train acc": hist["accuracy"][-1], "final val loss": hist["val_loss"][-1],
+                     "best epoch": int(np.argmin(hist["val_loss"])) + 1}
+
+fig, ax = plt.subplots(figsize=(9, 4))
+for name, vl in curves.items():
+    ax.plot(range(1, EPOCHS + 1), vl, lw=2, label=name)
+ax.set(xlabel="epoch", ylabel="validation loss", ylim=(0.25, 0.8))
+ax.legend()
+plt.tight_layout()
+plt.show()
+
+import pandas as pd
+pd.DataFrame(results).T.round(3)
+```
+{/* output:start */}
+<DataFrame data={{"kind": "DataFrame", "columns": ["best val acc", "final val acc", "final train acc", "final val loss", "best epoch"], "index": ["baseline", "L2 (1e-4)", "dropout 0.4", "batch norm + dropout 0.3", "smaller (64 units)"], "indexName": "", "rows": [["0.865", "0.859", "0.960", "0.528", "12"], ["0.871", "0.868", "0.952", "0.553", "14"], ["0.870", "0.868", "0.906", "0.403", "13"], ["0.859", "0.844", "0.962", "0.535", "4"], ["0.862", "0.862", "0.929", "0.434", "16"]], "shape": [5, 5], "truncated": false}} />
+<Figure src="/img/generated/06-deep-learning-06-training-control/fig-02.png" caption="Validation loss of the same network with different regularisation" />
+{/* output:end */}
+
+:::fromnotes[Controlling overfitting (notes p. 60)]
+Your list covers the main tools — **dropout** in hidden layers, **batch normalisation**, **L1** (absolute value of coefficients) and **L2** (squared value) regularisation, **checkpoints**, **early stopping** and an **LR scheduler** — with the right imports (`from tf.keras import layers, regularizers`, `layers.BatchNormalization()`). Two corrections:
+
+- Dropout does **not** remove "the lowest-coefficient / negative-weight neurons". It switches off a **random** subset of neurons (e.g. 20–50%) on **every training step**, so the network can't rely on any single neuron. At prediction time dropout is **off** and all neurons are used.
+- Batch normalisation is primarily a **normalisation** layer (it stabilises and speeds up training by keeping each layer's inputs well-scaled); its regularising effect is a side benefit, not its main purpose.
+:::
+
+:::tip[Dropout is train-only]
+Keras switches dropout off automatically in `evaluate()` / `predict()`; in PyTorch you must call `model.eval()`. Typical rates: 0.1–0.3 after convolutional layers, 0.3–0.5 in large dense layers.
+:::
+
+## ⏱️ Callbacks: controlling training automatically
+
+**Callbacks** are hooks Keras calls at the start/end of epochs and batches. Your notes use the three most useful ones together:
+
+```python title="callbacks.py" run
+from keras import callbacks
+
+lr_scheduler = callbacks.ReduceLROnPlateau(monitor="val_loss", factor=0.2,   # new_lr = lr × 0.2
+                                           patience=3, min_lr=1e-6, verbose=1)
+early_stop = callbacks.EarlyStopping(monitor="val_loss", patience=5, restore_best_weights=True, verbose=1)
+checkpoint = callbacks.ModelCheckpoint("best_model.keras", monitor="val_loss", save_best_only=True, verbose=0)
+
+model = build(dropout=0.3, batchnorm=True)
+history = model.fit(x_train, y_train, validation_data=(x_val, y_val), epochs=60, batch_size=128, verbose=0,
+                    callbacks=[checkpoint, early_stop, lr_scheduler])
+
+h = history.history
+print(f"\nstopped after {len(h['loss'])} of 60 epochs")
+print("learning rates used:", sorted({float(round(v, 6)) for v in h["learning_rate"]}, reverse=True))
+best_model = keras.models.load_model("best_model.keras")
+print(f"best checkpoint — val acc {best_model.evaluate(x_val, y_val, verbose=0)[1]:.4f}, "
+      f"test acc {best_model.evaluate(x_test, y_test, verbose=0)[1]:.4f}")
+```
+{/* output:start */}
+```output
+Epoch 7: ReduceLROnPlateau reducing learning rate to 0.00020000000949949026.
+
+Epoch 11: ReduceLROnPlateau reducing learning rate to 4.0000001899898055e-05.
+
+Epoch 15: ReduceLROnPlateau reducing learning rate to 8.000000525498762e-06.
+Epoch 17: early stopping
+Restoring model weights from the end of the best epoch: 12.
+
+stopped after 17 of 60 epochs
+learning rates used: [0.001, 0.0002, 4e-05, 8e-06]
+best checkpoint — val acc 0.8748, test acc 0.8659
+```
+{/* output:end */}
+
+:::fromnotes[Callbacks (notes pp. 61–62)]
+Your callback code is correct and matches the block above: `ReduceLROnPlateau(monitor="val_loss", factor=0.2, patience=3, verbose=1)`, `EarlyStopping(patience=3, restore_best_weights=True)`, `ModelCheckpoint("best_model.keras", monitor="val_loss", save_best_only=True, verbose=1)`, passed together as `model.fit(..., callbacks=[checkpoint, early_stop, lr_sch])` — "all are interconnected". One correction: **`factor` is a multiplier, not an interval** — when validation loss hasn't improved for `patience` epochs, the learning rate becomes `lr × factor` (0.001 → 0.0002). `patience` is the number of epochs without improvement it waits. Give `EarlyStopping` a slightly **larger** patience than `ReduceLROnPlateau`, so the lower learning rate gets a chance to help before training stops.
+:::
+
+| Callback | What it does | Key arguments |
+|---|---|---|
+| `EarlyStopping` | stop when the monitored metric stops improving | `monitor`, `patience`, `restore_best_weights` |
+| `ModelCheckpoint` | save the model (or the best one) during training | `filepath`, `monitor`, `save_best_only` |
+| `ReduceLROnPlateau` | lower the learning rate when progress stalls | `factor`, `patience`, `min_lr` |
+| `LearningRateScheduler` | set the learning rate with your own function per epoch | `schedule(epoch, lr)` |
+| `CSVLogger` | write metrics to a CSV file | `filename` |
+| `TensorBoard` | logs for the TensorBoard dashboard | `log_dir` |
+
+### A custom callback
+
+```python title="custom_callback.py" run
+class GapMonitor(callbacks.Callback):
+    """Warn when the train/validation accuracy gap grows too large."""
+    def __init__(self, max_gap=0.05):
+        super().__init__()
+        self.max_gap = max_gap
+
+    def on_epoch_end(self, epoch, logs=None):
+        gap = logs["accuracy"] - logs["val_accuracy"]
+        if gap > self.max_gap:
+            print(f"epoch {epoch + 1}: train–val gap {gap:.3f} > {self.max_gap} → overfitting warning")
+            self.model.stop_training = True          # callbacks can stop training themselves
+
+gap_history = build().fit(x_train, y_train, validation_data=(x_val, y_val), epochs=EPOCHS, batch_size=128,
+                          verbose=0, callbacks=[GapMonitor(0.05)])
+print(f"training ran for {len(gap_history.history['loss'])} epochs")
+```
+{/* output:start */}
+```output
+epoch 5: train–val gap 0.056 > 0.05 → overfitting warning
+training ran for 5 epochs
+```
+{/* output:end */}
+
+### Gradient clipping
+
+```python title="clipping.py" run
+opt = keras.optimizers.Adam(learning_rate=1e-3, clipnorm=1.0)   # rescale gradients whose norm exceeds 1.0
+print(type(opt).__name__, "with clipnorm =", opt.clipnorm)
+```
+{/* output:start */}
+```output
+Adam with clipnorm = 1.0
+```
+{/* output:end */}
+
+Clipping caps the size of each update — standard for RNNs (6.9) and Transformers, where exploding gradients are common.
+
+## 🔁 The same controls in PyTorch
+
+```python
+optimizer = torch.optim.AdamW(model.parameters(), lr=1e-3, weight_decay=1e-4)     # L2-style weight decay
+scheduler = torch.optim.lr_scheduler.ReduceLROnPlateau(optimizer, factor=0.2, patience=3)
+best_loss, bad_epochs, patience = float("inf"), 0, 5
+
+for epoch in range(100):
+    train_one_epoch(model, train_loader, optimizer)          # inside: loss.backward();
+                                                             # torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
+    val_loss = evaluate(model, val_loader)                   # model.eval() + torch.no_grad()
+    scheduler.step(val_loss)                                 # ReduceLROnPlateau
+    if val_loss < best_loss:                                 # ModelCheckpoint + EarlyStopping
+        best_loss, bad_epochs = val_loss, 0
+        torch.save(model.state_dict(), "best_model.pt")
+    else:
+        bad_epochs += 1
+        if bad_epochs >= patience:
+            break
+model.load_state_dict(torch.load("best_model.pt", weights_only=True))   # restore_best_weights
+```
+
+:::usecase[A sensible default recipe]
+For a new network: **AdamW** (lr 1e-3, weight decay 1e-4) → **dropout 0.2–0.5** in dense parts → **batch norm** in deep CNNs → **EarlyStopping(patience≈5–10, restore_best_weights=True)** + **ReduceLROnPlateau(factor 0.2–0.5, patience≈3)** + **ModelCheckpoint** → data augmentation for images. Then tune only what the learning curves say is wrong.
+:::
+
+:::lab
+1. Combine L2 *and* dropout in `compare.py`. Is the result better than either alone?
+2. Change `EarlyStopping(patience=5)` to `patience=1`. Does training stop too early?
+3. Train the baseline on **50,000** images instead of 10,000. How much does more data reduce overfitting compared with regularisation?
+:::
+
+## ✅ Recap
+
+:::recap
+- Overfitting signature: training accuracy ↑, **validation loss turns upward**.
+- Regularise with **L2/weight decay**, **dropout** (random, training only), **batch normalisation**, **smaller models**, **more/augmented data**.
+- Callbacks: **EarlyStopping** (`restore_best_weights=True`), **ModelCheckpoint** (`save_best_only=True`), **ReduceLROnPlateau** (`new_lr = lr × factor` after `patience` epochs).
+- Custom callbacks hook into `on_epoch_end` etc.; **gradient clipping** (`clipnorm`) prevents exploding updates.
+- PyTorch: `AdamW(weight_decay)`, `nn.Dropout`, `nn.BatchNorm`, `lr_scheduler`, manual early stopping + `state_dict` checkpoints.
+:::
+
+<Quiz
+  questions={[
+    {q: 'Which curve pattern signals overfitting?', options: ['Both losses decrease together', 'Training loss falls while validation loss rises', 'Both losses are flat and high', 'Validation loss below training loss'], answer: 1, explain: 'The model improves on training data while getting worse on unseen data.'},
+    {q: 'Dropout(0.3) during training…', options: ['Removes 30% of the weights permanently', 'Randomly zeroes 30% of the layer\'s outputs on each training step', 'Drops 30% of the data', 'Lowers the learning rate by 30%'], answer: 1, explain: 'A new random subset is dropped each step; dropout is disabled at inference.'},
+    {q: 'ReduceLROnPlateau(factor=0.2, patience=3) with lr = 0.001 will…', options: ['Set lr to 0.2', 'Multiply lr by 0.2 (→ 0.0002) after 3 epochs without improvement', 'Reduce lr every 3 epochs regardless', 'Stop training'], answer: 1, explain: 'factor is a multiplier applied when the monitored metric plateaus.'},
+    {q: 'What does restore_best_weights=True do in EarlyStopping?', options: ['Saves a file', 'Rolls the model back to the epoch with the best monitored value', 'Restarts training', 'Freezes the best layer'], answer: 1, explain: 'Without it you keep the (worse) weights from the last epoch.'},
+    {q: 'Gradient clipping is mainly used to prevent…', options: ['Underfitting', 'Exploding gradients / unstable updates', 'Class imbalance', 'Data leakage'], answer: 1, explain: 'It caps the gradient norm before the update.'},
+  ]}
+/>

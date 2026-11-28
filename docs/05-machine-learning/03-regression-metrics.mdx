@@ -1,0 +1,257 @@
+---
+title: "Regression Metrics"
+sidebar_label: "5.3 · Regression Metrics"
+hide_title: true
+part: 5
+module: "5.3"
+level: Intermediate
+time: "70 min"
+sources: [notes, pg, extra]
+description: "MAE, MSE, RMSE, R² and adjusted R², MAPE, RMSLE and median absolute error — computed by hand and with scikit-learn, with guidance on which metric fits which business question, why R² can be negative, and how to report errors people understand."
+goals:
+  - 'Compute **MAE, MSE, RMSE, R²** by hand and with scikit-learn'
+  - 'Explain how **outliers** affect MAE vs RMSE'
+  - 'Interpret **R²**, know why it can be **negative**, and use **adjusted R²**'
+  - 'Use **MAPE, RMSLE and median AE** when relative errors matter'
+  - 'Choose and **communicate** the right metric for a business problem'
+---
+
+## 🧮 The core metrics
+
+With actual values $y_i$, predictions $\hat{y}_i$, errors $e_i = y_i - \hat{y}_i$ and $n$ rows:
+
+| Metric | Formula | Units | Reads as |
+|---|---|---|---|
+| **MAE** — mean absolute error | $\frac{1}{n}\sum \lvert e_i\rvert$ | same as $y$ | "on average we're off by…" |
+| **MSE** — mean squared error | $\frac{1}{n}\sum e_i^2$ | $y$ squared | training loss; hard to interpret |
+| **RMSE** — root mean squared error | $\sqrt{\text{MSE}}$ | same as $y$ | like MAE but punishes big misses more |
+| **R²** — coefficient of determination | $1 - \dfrac{\sum (y_i - \hat{y}_i)^2}{\sum (y_i - \bar{y})^2}$ | none | share of variance explained vs predicting the mean |
+| **MAPE** — mean absolute % error | $\frac{100\%}{n}\sum \left\lvert \frac{e_i}{y_i} \right\rvert$ | % | "on average we're off by x%" |
+| **RMSLE** | $\sqrt{\frac{1}{n}\sum (\log(1+\hat{y}_i) - \log(1+y_i))^2}$ | none | relative error; penalises under-prediction more |
+| **Median AE** | median of $\lvert e_i\rvert$ | same as $y$ | typical error, ignores outliers |
+
+```python title="by_hand.py" run
+import numpy as np
+import pandas as pd
+from sklearn.metrics import (mean_absolute_error, mean_squared_error, root_mean_squared_error, r2_score,
+                             mean_absolute_percentage_error, median_absolute_error)
+
+actual = np.array([65.0, 80.0, 120.0, 95.0, 150.0])        # house prices, ₹ lakh
+predicted = np.array([70.0, 76.0, 110.0, 98.0, 131.0])
+
+table = pd.DataFrame({"actual": actual, "predicted": predicted})
+table["error"] = table["actual"] - table["predicted"]
+table["|error|"] = table["error"].abs()
+table["error²"] = table["error"] ** 2
+print(table.to_string(index=False), "\n")
+
+mae = table["|error|"].mean()
+mse = table["error²"].mean()
+r2 = 1 - table["error²"].sum() / ((actual - actual.mean()) ** 2).sum()
+print(f"by hand : MAE {mae:.2f}  MSE {mse:.2f}  RMSE {np.sqrt(mse):.2f}  R² {r2:.3f}")
+print(f"sklearn : MAE {mean_absolute_error(actual, predicted):.2f}  MSE {mean_squared_error(actual, predicted):.2f}  "
+      f"RMSE {root_mean_squared_error(actual, predicted):.2f}  R² {r2_score(actual, predicted):.3f}")
+print(f"MAPE {mean_absolute_percentage_error(actual, predicted):.1%}   median AE {median_absolute_error(actual, predicted):.2f}")
+```
+{/* output:start */}
+```output
+ actual  predicted  error  |error|  error²
+   65.0       70.0   -5.0      5.0    25.0
+   80.0       76.0    4.0      4.0    16.0
+  120.0      110.0   10.0     10.0   100.0
+   95.0       98.0   -3.0      3.0     9.0
+  150.0      131.0   19.0     19.0   361.0 
+
+by hand : MAE 8.20  MSE 102.20  RMSE 10.11  R² 0.887
+sklearn : MAE 8.20  MSE 102.20  RMSE 10.11  R² 0.887
+MAPE 7.4%   median AE 5.00
+```
+{/* output:end */}
+
+:::fromnotes[Regression metrics (notes p. 14)]
+Your list of metrics — MAE, MSE, RMSE and R² — and the idea that MSE squares errors "to eliminate negatives" are right. Three fixes:
+
+- **Arithmetic**: the example "Error = 4250 − 400 = 250" doesn't add up — $4250 - 400 = 3850$ (perhaps $650 - 400 = 250$ was intended).
+- **MSE needs the sum**: $\text{MSE} = \frac{1}{n}\sum (y_{pred} - y_{act})^2$ — the notes write the square of a single error divided by n.
+- **R²**: the notes write $R^2 = \frac{\sum(\hat{y} - \bar{y})^2}{\sum(y - \bar{y})^2}$ (explained ÷ total variation). That equals the standard definition $1 - \frac{SS_{res}}{SS_{tot}}$ **only** for an OLS model with an intercept, evaluated on its own training data. Use $1 - SS_{res}/SS_{tot}$ (what `r2_score` computes) — it works for any model and any dataset, and it can be **negative** (below).
+:::
+
+## 🎯 MAE vs RMSE: one big miss
+
+```python title="mae_vs_rmse.py" run
+errors_small = np.array([10, 10, 10, 10, 10])
+errors_one_big = np.array([2, 2, 2, 2, 42])            # same total absolute error (50)
+
+for name, e in [("five errors of 10", errors_small), ("four of 2, one of 42", errors_one_big)]:
+    print(f"{name:22s} MAE = {np.mean(np.abs(e)):5.1f}   RMSE = {np.sqrt(np.mean(e ** 2)):5.1f}")
+```
+{/* output:start */}
+```output
+five errors of 10      MAE =  10.0   RMSE =  10.0
+four of 2, one of 42   MAE =  10.0   RMSE =  18.9
+```
+{/* output:end */}
+
+Both have MAE = 10, but RMSE nearly doubles when one prediction is badly wrong. Use **RMSE** when large errors are disproportionately costly (under-stocking a hospital ward); use **MAE** (or median AE) when every rupee of error costs the same and you don't want a few outliers to dominate.
+
+## 📊 Evaluating a real model
+
+```python title="real_model.py" run caption="Predicted vs actual (left) and the distribution of percentage errors (right)"
+import matplotlib.pyplot as plt
+from sklearn.compose import ColumnTransformer, TransformedTargetRegressor
+from sklearn.linear_model import LinearRegression
+from sklearn.model_selection import train_test_split
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import OneHotEncoder
+
+houses = pd.read_csv("data/house_prices.csv").query("area_sqft >= 300").dropna().reset_index(drop=True)
+train, test = train_test_split(houses, test_size=0.25, random_state=0)
+numeric = ["area_sqft", "bedrooms", "bathrooms", "age_years", "floor", "total_floors", "metro_distance_km"]
+prep = ColumnTransformer([("num", "passthrough", numeric),
+                          ("cat", OneHotEncoder(drop="first"), ["locality", "parking", "furnishing"])])
+model = TransformedTargetRegressor(Pipeline([("prep", prep), ("lr", LinearRegression())]),
+                                   func=np.log, inverse_func=np.exp).fit(train, train["price_lakh"])
+y_true, y_pred = test["price_lakh"].to_numpy(), model.predict(test)
+
+def report(y, p, n_features):
+    n = len(y)
+    r2 = r2_score(y, p)
+    return {"MAE": mean_absolute_error(y, p), "RMSE": root_mean_squared_error(y, p),
+            "median AE": median_absolute_error(y, p), "MAPE %": 100 * mean_absolute_percentage_error(y, p),
+            "RMSLE": np.sqrt(np.mean((np.log1p(p) - np.log1p(y)) ** 2)),
+            "R²": r2, "adjusted R²": 1 - (1 - r2) * (n - 1) / (n - n_features - 1)}
+
+n_feat = len(model.regressor_.named_steps["prep"].get_feature_names_out())
+print(pd.Series(report(y_true, y_pred, n_feat)).round(3).to_string())
+
+pct_err = (y_pred - y_true) / y_true * 100
+print(f"\n{np.mean(np.abs(pct_err) <= 10):.0%} of test flats are predicted within ±10% of their price")
+
+fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12, 4.2))
+ax1.scatter(y_true, y_pred, s=10, alpha=0.6, color="#0369a1")
+lim = [0, max(y_true.max(), y_pred.max()) * 1.05]
+ax1.plot(lim, lim, color="#dc2626", ls="--", label="perfect prediction")
+ax1.set(xscale="log", yscale="log", xlabel="actual price (₹ lakh)", ylabel="predicted price (₹ lakh)",
+        title="Predicted vs actual (log axes)")
+ax1.legend()
+ax2.hist(pct_err, bins=40, color="#0ea5e9", edgecolor="white")
+ax2.axvline(0, color="#dc2626")
+ax2.set(xlabel="prediction error (%)", ylabel="flats", title="Percentage errors")
+plt.tight_layout()
+plt.show()
+```
+{/* output:start */}
+```output
+MAE             9.600
+RMSE           14.599
+median AE       6.325
+MAPE %          9.102
+RMSLE           0.117
+R²              0.925
+adjusted R²     0.920
+
+67% of test flats are predicted within ±10% of their price
+```
+<Figure src="/img/generated/05-machine-learning-03-regression-metrics/fig-01.png" caption="Predicted vs actual (left) and the distribution of percentage errors (right)" />
+{/* output:end */}
+
+:::tip[Translate metrics for stakeholders]
+"MAPE 9%" means little to a sales head; *"for 2 out of 3 flats our estimate is within ±10% of the final price"* does. Report errors in business units (₹, days, units) and as **coverage** ("x% of predictions within ±y").
+:::
+
+## 📉 Understanding R²
+
+$R^2 = 1 - \dfrac{SS_{res}}{SS_{tot}}$ compares your model with the simplest possible model — **always predicting the mean**:
+
+| R² | Meaning |
+|---|---|
+| 1 | perfect predictions |
+| 0.8 | the model removes 80% of the squared error of the mean-predictor |
+| 0 | no better than predicting the mean |
+| **< 0** | **worse** than predicting the mean (possible on test data!) |
+
+```python title="negative_r2.py" run
+y = np.array([100, 120, 140, 160, 180])
+print(f"predict the mean        R² = {r2_score(y, np.full(5, y.mean())):.2f}")
+print(f"good model              R² = {r2_score(y, [104, 117, 143, 158, 176]):.2f}")
+print(f"model trained elsewhere R² = {r2_score(y, [150, 160, 120, 110, 190]):.2f}   <- worse than the mean")
+```
+{/* output:start */}
+```output
+predict the mean        R² = 0.00
+good model              R² = 0.99
+model trained elsewhere R² = -0.77   <- worse than the mean
+```
+{/* output:end */}
+
+:::warning[R² isn't comparable across datasets]
+R² depends on how spread out $y$ is: the same model with the same errors gets a higher R² on a dataset with more variety. A model predicting flats in one locality may have a low R² yet tiny errors. Always report an **error metric in real units** (MAE/RMSE) alongside R².
+:::
+
+### Adjusted R²
+
+Plain R² **never decreases** when you add a feature — even pure noise — on the training data. **Adjusted R²** penalises extra features:
+
+$$R^2_{adj} = 1 - (1 - R^2)\,\frac{n - 1}{n - p - 1}$$
+
+```python title="adjusted_r2.py" run
+rng = np.random.default_rng(0)
+X_base = pd.get_dummies(train[["area_sqft", "locality"]], drop_first=True, dtype=float)
+y_log = np.log(train["price_lakh"])
+for n_noise in (0, 20, 100):
+    X = X_base.copy()
+    for i in range(n_noise):
+        X[f"noise_{i}"] = rng.normal(size=len(X))
+    r2 = LinearRegression().fit(X, y_log).score(X, y_log)
+    n, p = X.shape
+    print(f"+{n_noise:>3} noise features: R² {r2:.4f}   adjusted R² {1 - (1 - r2) * (n - 1) / (n - p - 1):.4f}")
+```
+{/* output:start */}
+```output
++  0 noise features: R² 0.9019   adjusted R² 0.9010
++ 20 noise features: R² 0.9044   adjusted R² 0.9012
++100 noise features: R² 0.9124   adjusted R² 0.8996
+```
+{/* output:end */}
+
+## 🧭 Choosing a metric
+
+| Situation | Metric |
+|---|---|
+| Errors cost the same per unit; outliers in the data | **MAE** (or median AE) |
+| Big misses are much worse than small ones | **RMSE** |
+| Targets span orders of magnitude (₹10 to ₹10 lakh); relative error matters | **MAPE**, **RMSLE** (or evaluate on log scale) |
+| Under-prediction worse than over-prediction (stock-outs) | **RMSLE**, quantile / pinball loss |
+| Targets can be 0 or near 0 | **avoid MAPE** (division by ~0) — use MAE or **sMAPE / WAPE** |
+| Comparing models on the same data | any of the above + **R²** for context |
+| Explaining to a business audience | MAE in ₹ / units + **coverage** ("80% within ±10%") |
+
+:::mistake[MAPE with zeros]
+MAPE divides by the actual value. For sales data with zero-sale days, one zero makes MAPE infinite and tiny actuals inflate it massively. Use **WAPE** = $\sum \lvert e_i \rvert / \sum \lvert y_i \rvert$ instead — common in demand forecasting (5.11).
+:::
+
+:::lab
+1. Compute WAPE for the house-price model and compare it with MAPE.
+2. Evaluate the **raw-price** model from 5.2 with the same `report()` function. Which metrics change most, and why?
+3. Find the five flats with the largest percentage error. What do they have in common?
+:::
+
+## ✅ Recap
+
+:::recap
+- **MAE** = average absolute error (robust, in units); **RMSE** = penalises large errors; **MSE** = training loss.
+- **R² = 1 − SS_res / SS_tot**: improvement over predicting the mean; can be **negative** on test data; not comparable across datasets.
+- **Adjusted R²** penalises useless features.
+- **MAPE / RMSLE** for relative errors (avoid MAPE with zeros → **WAPE**).
+- Report a real-unit error plus **coverage** for stakeholders.
+:::
+
+<Quiz
+  questions={[
+    {q: 'Errors are [3, −4, 5]. What is the MAE?', options: ['1.33', '4', '16.7', '4.08'], answer: 1, explain: '(|3| + |−4| + |5|) / 3 = 12 / 3 = 4.'},
+    {q: 'Which metric is most affected by a single very large error?', options: ['MAE', 'Median AE', 'RMSE', 'MAPE'], answer: 2, explain: 'Squaring makes large errors dominate RMSE.'},
+    {q: 'A model has R² = −0.3 on the test set. This means…', options: ['A calculation error', 'It is worse than always predicting the mean', 'It explains 30% of the variance', 'It is overfitting by 30%'], answer: 1, explain: 'Negative R² = larger squared error than the mean-predictor.'},
+    {q: 'You add 50 random features to a regression. On the training data, R²…', options: ['decreases', 'stays the same or increases', 'becomes negative', 'becomes 1'], answer: 1, explain: 'More parameters can only fit training data as well or better — use adjusted R² or a test set.'},
+    {q: 'Daily sales include many zero-sale days. Which metric should you avoid?', options: ['MAE', 'RMSE', 'MAPE', 'WAPE'], answer: 2, explain: 'MAPE divides by actual values, exploding when they are zero.'},
+  ]}
+/>

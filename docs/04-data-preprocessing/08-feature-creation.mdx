@@ -1,0 +1,313 @@
+---
+title: "Feature Creation"
+sidebar_label: "4.8 · Feature Creation"
+hide_title: true
+part: 4
+module: "4.8"
+level: Intermediate
+time: "100 min"
+sources: [pg, extra]
+description: "Engineer the features that make models smart: date and time parts, ratios and rates, behavioural flags, binning, cyclical encoding of hours, group aggregates computed without leakage, polynomial interactions and simple text features — and measure how much they improve real models."
+goals:
+  - 'Extract **date/time** features and encode cyclical time with **sin/cos**'
+  - 'Build **ratios, rates and flags** from domain knowledge'
+  - 'Use **binning** (`cut`, `qcut`) and **polynomial / interaction** features'
+  - 'Compute **group aggregates** from training data only'
+  - 'Measure the **impact** of engineered features on model performance'
+---
+
+## 💡 Why create features?
+
+Models only find patterns in the columns you give them. A fraud model given `amount` and `avg_amount_30d` separately must *discover* that their **ratio** matters; give it `amount / avg_amount_30d` and the pattern is handed over directly. Good feature engineering injects **domain knowledge** — and on tabular data it often beats switching to a fancier algorithm.
+
+| Family | Examples |
+|---|---|
+| **Date / time** | year, month, day of week, hour, is_weekend, days since an event, tenure |
+| **Ratios & rates** | price per sq ft, tickets per month, amount ÷ usual amount, debt-to-income |
+| **Flags** | is_night, is_disengaged, has_complaint, value was missing |
+| **Binning** | age groups, tenure bands, income quartiles |
+| **Cyclical** | hour of day, month of year as sin/cos pairs |
+| **Aggregates** | average amount per merchant, number of orders per customer in the last 30 days |
+| **Interactions & polynomials** | area × locality rate, x², x·y |
+| **Text** | length, word count, keyword flags (Part 7 goes much further) |
+
+## 📅 Date and time features
+
+```python title="date_features.py" run
+import numpy as np
+import pandas as pd
+
+customers = pd.read_csv("data/customers_churn_clean.csv", parse_dates=["signup_date"])
+snapshot = pd.Timestamp("2025-07-01")
+
+dates = customers[["customer_id", "signup_date"]].copy()
+dates["signup_year"] = dates["signup_date"].dt.year
+dates["signup_month"] = dates["signup_date"].dt.month
+dates["signup_weekday"] = dates["signup_date"].dt.day_name()
+dates["signed_up_on_weekend"] = dates["signup_date"].dt.dayofweek >= 5
+dates["days_since_signup"] = (snapshot - dates["signup_date"]).dt.days
+dates["signup_quarter"] = dates["signup_date"].dt.to_period("Q").astype(str)
+dates.head()
+```
+{/* output:start */}
+<DataFrame data={{"kind": "DataFrame", "columns": ["customer_id", "signup_date", "signup_year", "signup_month", "signup_weekday", "signed_up_on_weekend", "days_since_signup", "signup_quarter"], "index": ["0", "1", "2", "3", "4"], "indexName": "", "rows": [["C11971", "2019-02-12", "2019", "2", "Tuesday", "False", "2331", "2019Q1"], ["C11727", "2024-12-06", "2024", "12", "Friday", "False", "207", "2024Q4"], ["C10528", "2020-12-05", "2020", "12", "Saturday", "True", "1669", "2020Q4"], ["C10995", "2023-11-10", "2023", "11", "Friday", "False", "599", "2023Q4"], ["C11125", "2024-10-16", "2024", "10", "Wednesday", "False", "258", "2024Q4"]], "shape": [5, 8], "truncated": false}} />
+{/* output:end */}
+
+:::tip[Always measure time relative to a snapshot date]
+Features like "days since signup" or "days since last purchase" must be computed **as of the moment you would make the prediction** (the snapshot), not "today". Mixing in information from after the snapshot is **temporal leakage** (4.10).
+:::
+
+## ➗ Ratios, rates and flags (churn)
+
+```python title="churn_features.py" run
+def add_churn_features(df: pd.DataFrame) -> pd.DataFrame:
+    out = df.copy()
+    months = out["tenure_months"].clip(lower=1)
+    out["avg_monthly_spend"] = out["total_charges"] / months                   # actual spend per month
+    out["tickets_per_month"] = out["support_tickets"] / months * 12            # annualised complaint rate
+    out["is_disengaged"] = (out["last_login_days"] > 30).astype(int)          # hasn't logged in for a month
+    out["is_new_customer"] = (out["tenure_months"] < 6).astype(int)
+    out["satisfaction_missing"] = out["satisfaction"].isna().astype(int)       # informative gap (4.2)
+    out["low_satisfaction"] = (out["satisfaction"] <= 2).astype(int)
+    out["tenure_band"] = pd.cut(out["tenure_months"], bins=[-1, 6, 12, 24, 48, 120],
+                                labels=["0-6", "7-12", "13-24", "25-48", "49+"])
+    return out
+
+enriched = add_churn_features(customers)
+(enriched.groupby("tenure_band", observed=True)["churned"]
+         .agg(customers="size", churn_rate="mean")
+         .round(3))
+```
+{/* output:start */}
+<DataFrame data={{"kind": "DataFrame", "columns": ["customers", "churn_rate"], "index": ["0-6", "7-12", "13-24", "25-48", "49+"], "indexName": "tenure_band", "rows": [["193", "0.404"], ["169", "0.450"], ["281", "0.363"], ["623", "0.202"], ["734", "0.129"]], "shape": [5, 2], "truncated": false}} />
+{/* output:end */}
+
+```python title="flag_rates.py" run
+for flag in ["is_disengaged", "is_new_customer", "satisfaction_missing", "low_satisfaction"]:
+    rates = enriched.groupby(flag)["churned"].mean()
+    print(f"{flag:22s} churn rate when 0: {rates[0]:.1%}   when 1: {rates[1]:.1%}")
+```
+{/* output:start */}
+```output
+is_disengaged          churn rate when 0: 20.4%   when 1: 56.8%
+is_new_customer        churn rate when 0: 22.4%   when 1: 39.8%
+satisfaction_missing   churn rate when 0: 22.1%   when 1: 34.9%
+low_satisfaction       churn rate when 0: 18.8%   when 1: 46.8%
+```
+{/* output:end */}
+
+## 🗂️ Binning
+
+| Function | Bins by | Example |
+|---|---|---|
+| `pd.cut(x, bins=[...])` | **fixed edges** you choose (business meaning) | tenure bands 0–6, 7–12 … months |
+| `pd.qcut(x, q=4)` | **quantiles** (equal-sized groups) | spend quartiles |
+| `KBinsDiscretizer` | uniform / quantile / k-means edges, **learned on train** | inside pipelines |
+
+```python title="binning.py" run
+enriched["spend_quartile"] = pd.qcut(enriched["monthly_charges"], q=4, labels=["Q1 low", "Q2", "Q3", "Q4 high"])
+print(enriched.groupby("spend_quartile", observed=True)["monthly_charges"].agg(["min", "max", "size"]).round(0))
+```
+{/* output:start */}
+```output
+                  min     max  size
+spend_quartile                     
+Q1 low          214.0   400.0   504
+Q2              401.0   676.0   496
+Q3              677.0   815.0   500
+Q4 high         816.0  1424.0   500
+```
+{/* output:end */}
+
+:::warning[Binning throws away information]
+Binning turns a precise number into a coarse category. It helps when the relationship is genuinely step-like (tax slabs, age-based rules) or to make a linear model capture a non-linear shape — but tree models usually do better with the raw number.
+:::
+
+## 🕐 Cyclical features: hours and months
+
+Hour 23 and hour 0 are **one hour apart**, but as numbers they're 23 apart. Mapping time onto a **circle** with sine and cosine fixes this:
+
+$$\text{hour\_sin} = \sin\!\left(\frac{2\pi \cdot \text{hour}}{24}\right) \qquad \text{hour\_cos} = \cos\!\left(\frac{2\pi \cdot \text{hour}}{24}\right)$$
+
+```python title="cyclical.py" run caption="Hours as numbers (left) vs on a circle (right) — 23:00 sits next to 00:00"
+import matplotlib.pyplot as plt
+
+hours = np.arange(24)
+h_sin, h_cos = np.sin(2 * np.pi * hours / 24), np.cos(2 * np.pi * hours / 24)
+
+fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(11, 4.2))
+ax1.scatter(hours, np.zeros(24), c=hours, cmap="twilight", s=80)
+ax1.set(title="hour as a number: 23 is far from 0", yticks=[], xlabel="hour")
+ax2.scatter(h_cos, h_sin, c=hours, cmap="twilight", s=80)
+for h in (0, 6, 12, 18, 23):
+    ax2.annotate(f"{h}:00", (h_cos[h] * 1.15, h_sin[h] * 1.15), ha="center", fontsize=9)
+ax2.set(title="(cos, sin): 23:00 is next to 00:00", xlim=(-1.4, 1.4), ylim=(-1.4, 1.4))
+ax2.set_aspect("equal")
+plt.tight_layout()
+plt.show()
+
+print(f"distance 23:00 ↔ 00:00 — raw: {abs(23 - 0)}, circular: {np.hypot(h_cos[23] - h_cos[0], h_sin[23] - h_sin[0]):.2f}")
+print(f"distance 11:00 ↔ 12:00 — raw: {abs(11 - 12)}, circular: {np.hypot(h_cos[11] - h_cos[12], h_sin[11] - h_sin[12]):.2f}")
+```
+{/* output:start */}
+```output
+distance 23:00 ↔ 00:00 — raw: 23, circular: 0.26
+distance 11:00 ↔ 12:00 — raw: 1, circular: 0.26
+```
+<Figure src="/img/generated/04-data-preprocessing-08-feature-creation/fig-01.png" caption="Hours as numbers (left) vs on a circle (right) — 23:00 sits next to 00:00" />
+{/* output:end */}
+
+## 🧮 Group aggregates — without leakage
+
+Aggregates describe an entity's context: how big is this transaction **compared with what is normal for this merchant category**? The group statistics must be **learned from the training data** and then mapped onto validation, test and production rows.
+
+```python title="group_aggregates.py" run
+from sklearn.model_selection import train_test_split
+
+tx = pd.read_csv("data/card_transactions.csv")
+train, test = train_test_split(tx, test_size=0.3, random_state=42, stratify=tx["is_fraud"])
+
+category_median = train.groupby("merchant_category")["amount"].median()        # learned on TRAIN
+merchant_volume = train["merchant_id"].value_counts()
+
+def add_fraud_features(df: pd.DataFrame) -> pd.DataFrame:
+    out = df.copy()
+    out["amount_vs_usual"] = out["amount"] / out["avg_amount_30d"]                       # ratio to own history
+    out["amount_vs_category"] = out["amount"] / out["merchant_category"].map(category_median)
+    out["merchant_volume"] = out["merchant_id"].map(merchant_volume).fillna(0)          # unseen merchant → 0
+    out["is_night"] = out["hour"].between(0, 5).astype(int)
+    out["hour_sin"] = np.sin(2 * np.pi * out["hour"] / 24)
+    out["hour_cos"] = np.cos(2 * np.pi * out["hour"] / 24)
+    out["log_amount"] = np.log1p(out["amount"])
+    return out
+
+train_fe, test_fe = add_fraud_features(train), add_fraud_features(test)
+(train_fe.groupby("is_fraud")
+         .agg(median_amount_vs_usual=("amount_vs_usual", "median"),
+              median_amount_vs_category=("amount_vs_category", "median"),
+              share_at_night=("is_night", "mean"))
+         .round(2).rename(index={0: "legit", 1: "fraud"}))
+```
+{/* output:start */}
+<DataFrame data={{"kind": "DataFrame", "columns": ["median_amount_vs_usual", "median_amount_vs_category", "share_at_night"], "index": ["legit", "fraud"], "indexName": "is_fraud", "rows": [["1.15", "0.99", "0.04"], ["1.84", "1.93", "0.39"]], "shape": [2, 3], "truncated": false}} />
+{/* output:end */}
+
+## 📈 Does it actually help? Measure it
+
+```python title="impact.py" run
+from sklearn.compose import ColumnTransformer
+from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import average_precision_score, roc_auc_score
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import FunctionTransformer, OneHotEncoder, StandardScaler
+
+def score(numeric_cols, name, log=True):
+    steps = ([("log", FunctionTransformer(np.log1p))] if log else []) + [("scale", StandardScaler())]
+    prep = ColumnTransformer([
+        ("num", Pipeline(steps), numeric_cols),
+        ("cat", OneHotEncoder(handle_unknown="ignore"), ["merchant_category"]),
+    ])
+    model = Pipeline([("prep", prep), ("lr", LogisticRegression(max_iter=3000))])
+    model.fit(train_fe, train_fe["is_fraud"])
+    proba = model.predict_proba(test_fe)[:, 1]
+    print(f"{name:32s} ROC-AUC {roc_auc_score(test_fe['is_fraud'], proba):.3f}   "
+          f"PR-AUC {average_precision_score(test_fe['is_fraud'], proba):.3f}")
+
+raw_cols = ["amount", "hour", "distance_from_home_km", "is_international", "tx_last_24h",
+            "card_age_months", "avg_amount_30d"]
+score(raw_cols, "raw features (scaled only)", log=False)
+score(raw_cols, "+ log transform")
+score(raw_cols + ["is_night"], "+ is_night flag")
+score(raw_cols + ["is_night", "amount_vs_usual", "amount_vs_category"], "+ ratio features")
+```
+{/* output:start */}
+```output
+raw features (scaled only)       ROC-AUC 0.810   PR-AUC 0.435
++ log transform                  ROC-AUC 0.826   PR-AUC 0.550
++ is_night flag                  ROC-AUC 0.831   PR-AUC 0.558
++ ratio features                 ROC-AUC 0.828   PR-AUC 0.556
+```
+{/* output:end */}
+
+Reading the results:
+
+- The **log transform** gives the biggest jump (PR-AUC 0.44 → 0.55): fraud amounts are spread over orders of magnitude, and logs put them on a scale where a linear model can use them.
+- The **is_night** flag adds a little: a linear model can't express "risky from 0 to 5 a.m., safe at noon" from a raw `hour` number.
+- The **ratio features add nothing here** — not because they're useless, but because the model already sees log(amount) and log(avg_amount_30d), and $\log(a/b) = \log a - \log b$ is a combination it can learn by itself.
+
+:::tip[Engineer what the model can't build itself]
+Features pay off when they express something the model **cannot construct on its own**: a threshold or range (night), a non-linear shape, a comparison with a group (amount vs. category median). Tree ensembles find thresholds by themselves but split **one feature at a time**, so ratios and differences still help them; linear models need ranges, curves and interactions spelled out.
+:::
+
+## ✖️ Polynomial and interaction features
+
+`PolynomialFeatures` creates all products of features up to a degree — letting a linear model fit curves and interactions:
+
+```python title="polynomial.py" run
+from sklearn.preprocessing import PolynomialFeatures
+
+small = pd.DataFrame({"area": [1000, 1500], "age": [5, 20]})
+poly = PolynomialFeatures(degree=2, include_bias=False)
+pd.DataFrame(poly.fit_transform(small), columns=poly.get_feature_names_out(), dtype=int)
+```
+{/* output:start */}
+<DataFrame data={{"kind": "DataFrame", "columns": ["area", "age", "area^2", "area age", "age^2"], "index": ["0", "1"], "indexName": "", "rows": [["1000", "5", "1000000", "5000", "25"], ["1500", "20", "2250000", "30000", "400"]], "shape": [2, 5], "truncated": false}} />
+{/* output:end */}
+
+:::warning[Feature explosion]
+With *n* features, degree 2 creates about *n²/2* new columns and degree 3 about *n³/6* — 50 features become 1,325 at degree 2. Use polynomials on a few chosen features, with regularisation (5.4), or let tree models capture interactions instead. `interaction_only=True` keeps only products (x·y), not powers.
+:::
+
+## 📝 Simple text features
+
+```python title="text_features.py" run
+tickets = pd.Series([
+    "App crashes every time I open my bill!!!",
+    "Thanks, issue resolved quickly",
+    "Cancel my subscription now. Worst service. Refund??",
+])
+pd.DataFrame({
+    "chars": tickets.str.len(),
+    "words": tickets.str.split().str.len(),
+    "exclamations": tickets.str.count("!"),
+    "questions": tickets.str.count(r"\?"),
+    "mentions_cancel": tickets.str.contains("cancel|refund", case=False).astype(int),
+    "upper_ratio": tickets.apply(lambda s: sum(c.isupper() for c in s) / len(s)).round(3),
+})
+```
+{/* output:start */}
+<DataFrame data={{"kind": "DataFrame", "columns": ["chars", "words", "exclamations", "questions", "mentions_cancel", "upper_ratio"], "index": ["0", "1", "2"], "indexName": "", "rows": [["40", "8", "3", "0", "0", "0.050"], ["30", "4", "0", "0", "0", "0.033"], ["51", "7", "0", "2", "1", "0.059"]], "shape": [3, 6], "truncated": false}} />
+{/* output:end */}
+
+Part 7 (NLP) replaces these hand-made counts with TF-IDF vectors and embeddings.
+
+:::usecase[A feature store]
+In production, teams compute features like *"transactions in the last 24 h"* or *"days since last login"* in a **feature store** (Feast, Databricks, SageMaker, Vertex AI), which guarantees the **same definitions** are used for training and for real-time prediction — eliminating a major source of training/serving skew (12.x).
+:::
+
+:::lab
+1. Add `amount_vs_usual > 3` as a flag (`is_spike`) and test it with `score(...)`.
+2. Using `enriched`, compute the churn rate by `spend_quartile` and `contract` together (`pivot_table`). Which segment is the riskiest?
+3. Encode `signup_month` cyclically and check whether signup season relates to churn.
+:::
+
+## ✅ Recap
+
+:::recap
+- Feature creation injects **domain knowledge**: dates, ratios, rates, flags, bins, cyclical encodings, aggregates, interactions, text statistics.
+- Compute time-based features **relative to a snapshot date**.
+- Encode periodic values (hour, weekday, month) with **sin/cos**.
+- Learn **group aggregates on training data only**, then map them to test/production rows (unseen groups need a default).
+- **Measure** each new feature's effect with a held-out set or cross-validation — keep what helps.
+- Watch for **feature explosion** with polynomials; regularise or prefer trees for interactions.
+:::
+
+<Quiz
+  questions={[
+    {q: 'Why encode hour of day with sin and cos?', options: ['To scale it to [0, 1]', 'So that 23:00 and 00:00 are close together', 'To remove outliers', 'Because trees require it'], answer: 1, explain: 'Mapping hours onto a circle preserves their cyclical nature.'},
+    {q: 'Average amount per merchant category should be computed on…', options: ['The full dataset', 'The test set', 'The training set, then mapped to test rows', 'Each row separately'], answer: 2, explain: 'Like any learned statistic, compute it from training data to avoid leakage.'},
+    {q: 'pd.qcut(x, 4) creates bins that…', options: ['Have equal width', 'Contain roughly equal numbers of rows', 'Follow business rules', 'Are always 0–25–50–75–100'], answer: 1, explain: 'qcut uses quantiles, so each bin holds about a quarter of the data.'},
+    {q: 'PolynomialFeatures(degree=2) on features [a, b] produces…', options: ['a, b', 'a, b, a², ab, b²', 'a², b²', 'a·b only'], answer: 1, explain: 'All terms up to degree 2 (include_bias=False drops the constant 1).'},
+    {q: 'Which engineered feature best captures "unusually large purchase for this card"?', options: ['amount', 'hour', 'amount ÷ avg_amount_30d', 'merchant_category'], answer: 2, explain: 'The ratio compares the transaction with the card\'s own recent behaviour.'},
+  ]}
+/>

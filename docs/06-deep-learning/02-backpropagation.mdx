@@ -1,0 +1,308 @@
+---
+title: "Forward & Backpropagation"
+sidebar_label: "6.2 · Forward & Backprop"
+hide_title: true
+part: 6
+module: "6.2"
+level: Advanced
+time: "130 min"
+sources: [notes, pg, extra]
+description: "How networks learn: the forward pass, loss functions, the chain rule as backpropagation on a computational graph, a fully worked numeric example checked against PyTorch autograd, a NumPy network trained from scratch, vanishing and exploding gradients, and weight initialisation."
+goals:
+  - 'Trace a **forward pass** and compute the **loss**'
+  - 'Apply the **chain rule** backwards through a network (**backpropagation**)'
+  - 'Verify gradients by hand, with a **numerical gradient check** and with **autograd**'
+  - 'Train a two-layer network **from scratch** in NumPy'
+  - 'Explain **vanishing/exploding gradients** and why **initialisation** (Xavier, He) matters'
+---
+
+## 🔁 The training loop in one picture
+
+```mermaid
+flowchart LR
+  X["📥 inputs x"] --> F["➡️ forward pass<br/>layer by layer"]
+  F --> P["🎯 prediction ŷ"]
+  P --> L["📉 loss L(ŷ, y)"]
+  Y["✅ true y"] --> L
+  L --> B["⬅️ backward pass<br/>∂L/∂w for every weight"]
+  B --> U["🔧 update<br/>w ← w − η·∂L/∂w"]
+  U --> F
+```
+
+1. **Forward pass** — compute every layer's output and the prediction.
+2. **Loss** — measure how wrong the prediction is.
+3. **Backward pass (backpropagation)** — use the **chain rule** to compute how the loss changes with each weight.
+4. **Update** — move every weight a small step against its gradient (gradient descent, 3.4 / 6.3).
+
+:::fromnotes[Forward and backward propagation (notes pp. 45–48)]
+Your diagrams capture the full loop: inputs $x_1, x_2$ and bias with weights $w_1, w_2, w_b$ → $\Sigma$ ($x_1w_1 + x_2w_2 + b\,w_b$) → activation → predicted output → **loss/cost** against the actual output → **backward propagation** using derivatives, where "each and every weight will be recalculated": $\Delta W_1 = \partial \text{Loss}/\partial W_1$, $\Delta W_2 = \partial \text{Loss}/\partial W_2$, $\Delta W_b = \partial \text{Loss}/\partial W_b$ — "the change of weight or gradient of weight" — and then $W_{new} = W_{old} - \eta \cdot \Delta W$ with the learning rate $\eta$. That is exactly backpropagation + gradient descent. (Pages 47–48 are repeat scans of 45–46.) One correction to the cost-function list: **binary cross-entropy** is for **binary** (two-class, or multi-label) targets — it is labelled "[categorical]" in the notes; **categorical cross-entropy** is the multi-class one.
+:::
+
+## 🧮 A worked example by hand
+
+A tiny network: 2 inputs → 2 hidden units (sigmoid) → 1 output (sigmoid), binary cross-entropy loss.
+
+$$h = \sigma(\mathbf{x} W_1 + \mathbf{b}_1) \qquad \hat{y} = \sigma(h \cdot \mathbf{w}_2 + b_2) \qquad L = -[y \log \hat{y} + (1 - y)\log(1 - \hat{y})]$$
+
+Backpropagation applies the chain rule from the loss back to each weight. Two results make it neat:
+
+- For sigmoid + binary cross-entropy, $\dfrac{\partial L}{\partial z_2} = \hat{y} - y$ (the error).
+- For a sigmoid unit, $\sigma'(z) = \sigma(z)(1 - \sigma(z))$ (3.4).
+
+So, layer by layer:
+
+$$\frac{\partial L}{\partial \mathbf{w}_2} = h^\top(\hat{y} - y) \qquad \frac{\partial L}{\partial h} = (\hat{y} - y)\,\mathbf{w}_2^\top \qquad \frac{\partial L}{\partial z_1} = \frac{\partial L}{\partial h} \odot h(1 - h) \qquad \frac{\partial L}{\partial W_1} = \mathbf{x}^\top \frac{\partial L}{\partial z_1}$$
+
+```python title="backprop_by_hand.py" run
+import numpy as np
+
+sigmoid = lambda z: 1 / (1 + np.exp(-z))
+x = np.array([[0.5, -1.2]])                 # one example, 2 features
+y = np.array([[1.0]])                       # true label
+W1 = np.array([[0.1, -0.3], [0.4, 0.2]]); b1 = np.array([[0.0, 0.1]])
+w2 = np.array([[0.7], [-0.5]]);           b2 = np.array([[0.05]])
+
+# ---- forward pass ----
+z1 = x @ W1 + b1;  h = sigmoid(z1)
+z2 = h @ w2 + b2;  y_hat = sigmoid(z2)
+loss = -(y * np.log(y_hat) + (1 - y) * np.log(1 - y_hat)).item()
+print(f"hidden h = {np.round(h, 4)}, prediction ŷ = {y_hat.item():.4f}, loss = {loss:.4f}")
+
+# ---- backward pass (chain rule) ----
+dz2 = y_hat - y                              # ∂L/∂z2  (sigmoid + BCE)
+dw2 = h.T @ dz2                              # ∂L/∂w2
+db2 = dz2.sum(axis=0, keepdims=True)
+dh = dz2 @ w2.T                              # ∂L/∂h
+dz1 = dh * h * (1 - h)                       # ∂L/∂z1  (sigmoid derivative)
+dW1 = x.T @ dz1                              # ∂L/∂W1
+db1 = dz1.sum(axis=0, keepdims=True)
+print("∂L/∂w2 =", np.round(dw2.ravel(), 5))
+print("∂L/∂W1 =", np.round(dW1, 5).tolist())
+
+# ---- one gradient-descent step ----
+lr = 0.5
+w2_new, W1_new = w2 - lr * dw2, W1 - lr * dW1
+y_hat_new = sigmoid(sigmoid(x @ W1_new + b1) @ w2_new + b2).item()
+print(f"after one update: ŷ {y_hat.item():.4f} → {y_hat_new:.4f} (closer to y = 1)")
+```
+{/* output:start */}
+```output
+hidden h = [[0.3941 0.428 ]], prediction ŷ = 0.5279, loss = 0.6388
+∂L/∂w2 = [-0.18605 -0.20204]
+∂L/∂W1 = [[-0.03945, 0.02889], [0.09469, -0.06934]]
+after one update: ŷ 0.5279 → 0.5521 (closer to y = 1)
+```
+{/* output:end */}
+
+### Check 1: numerical gradients
+
+A gradient can be approximated by nudging one weight: $\frac{\partial L}{\partial w} \approx \frac{L(w + \epsilon) - L(w - \epsilon)}{2\epsilon}$. If backprop is right, both agree to many decimals — the classic **gradient check**.
+
+```python title="gradient_check.py" run
+def loss_fn(W1_, w2_):
+    yh = sigmoid(sigmoid(x @ W1_ + b1) @ w2_ + b2)
+    return -(y * np.log(yh) + (1 - y) * np.log(1 - yh)).item()
+
+eps = 1e-6
+numeric_dW1 = np.zeros_like(W1)
+for i in range(W1.shape[0]):
+    for j in range(W1.shape[1]):
+        Wp, Wm = W1.copy(), W1.copy()
+        Wp[i, j] += eps; Wm[i, j] -= eps
+        numeric_dW1[i, j] = (loss_fn(Wp, w2) - loss_fn(Wm, w2)) / (2 * eps)
+print("backprop  ∂L/∂W1:", np.round(dW1, 8).tolist())
+print("numerical ∂L/∂W1:", np.round(numeric_dW1, 8).tolist())
+print("max difference  :", f"{np.abs(dW1 - numeric_dW1).max():.2e}")
+```
+{/* output:start */}
+```output
+backprop  ∂L/∂W1: [[-0.03945304, 0.02889187], [0.0946873, -0.0693405]]
+numerical ∂L/∂W1: [[-0.03945304, 0.02889187], [0.0946873, -0.0693405]]
+max difference  : 1.23e-10
+```
+{/* output:end */}
+
+### Check 2: automatic differentiation (PyTorch)
+
+Frameworks build the **computational graph** during the forward pass and run backprop for you with `loss.backward()`:
+
+```python title="autograd.py" run
+import torch
+
+tW1 = torch.tensor(W1, requires_grad=True); tw2 = torch.tensor(w2, requires_grad=True)
+tx, ty = torch.tensor(x), torch.tensor(y)
+t_hat = torch.sigmoid(torch.sigmoid(tx @ tW1 + torch.tensor(b1)) @ tw2 + torch.tensor(b2))
+t_loss = torch.nn.functional.binary_cross_entropy(t_hat, ty)
+t_loss.backward()                                   # backpropagation in one line
+print("autograd ∂L/∂W1:", np.round(tW1.grad.numpy(), 5).tolist())
+print("autograd ∂L/∂w2:", np.round(tw2.grad.numpy().ravel(), 5))
+```
+{/* output:start */}
+```output
+autograd ∂L/∂W1: [[-0.03945, 0.02889], [0.09469, -0.06934]]
+autograd ∂L/∂w2: [-0.18605 -0.20204]
+```
+{/* output:end */}
+
+Three different methods, identical gradients. In practice you never write backprop by hand — but understanding it explains *why* networks fail to train (below).
+
+## 🏋️ A network trained from scratch
+
+```python title="numpy_network.py" run caption="A NumPy network learning the moons: loss curve and the decision boundary at four stages"
+import matplotlib.pyplot as plt
+from sklearn.datasets import make_moons
+
+X, y_m = make_moons(600, noise=0.2, random_state=0)
+Y = y_m.reshape(-1, 1)
+rng = np.random.default_rng(0)
+W1 = rng.normal(0, np.sqrt(2 / 2), (2, 16)); b1 = np.zeros((1, 16))      # He initialisation for ReLU
+W2 = rng.normal(0, np.sqrt(1 / 16), (16, 1)); b2 = np.zeros((1, 1))
+lr, losses, snapshots = 0.5, [], {}
+
+def predict(Xq):
+    return sigmoid(np.maximum(0, Xq @ W1 + b1) @ W2 + b2)
+
+for epoch in range(1, 3001):
+    # forward
+    z1 = X @ W1 + b1; a1 = np.maximum(0, z1)              # ReLU hidden layer
+    p = sigmoid(a1 @ W2 + b2)
+    loss = -np.mean(Y * np.log(p + 1e-12) + (1 - Y) * np.log(1 - p + 1e-12))
+    # backward (averaged over the batch)
+    dz2 = (p - Y) / len(X)
+    dW2 = a1.T @ dz2;  db2 = dz2.sum(axis=0, keepdims=True)
+    dz1 = (dz2 @ W2.T) * (z1 > 0)                         # ReLU derivative: 1 where z > 0
+    dW1 = X.T @ dz1;   db1 = dz1.sum(axis=0, keepdims=True)
+    # update
+    W1 -= lr * dW1; b1 -= lr * db1; W2 -= lr * dW2; b2 -= lr * db2
+    losses.append(loss)
+    if epoch in (1, 50, 300, 3000):
+        snapshots[epoch] = (W1.copy(), b1.copy(), W2.copy(), b2.copy())
+
+accuracy = np.mean((predict(X) > 0.5) == Y)
+print(f"final loss {losses[-1]:.3f}, training accuracy {accuracy:.3f}")
+
+xx, yy = np.meshgrid(np.linspace(-1.6, 2.6, 200), np.linspace(-1.1, 1.6, 200))
+grid = np.c_[xx.ravel(), yy.ravel()]
+fig, axes = plt.subplots(1, 5, figsize=(18, 3.4))
+axes[0].plot(losses, color="#db2777"); axes[0].set(title="training loss", xlabel="epoch", yscale="log")
+for ax, (ep, (sW1, sb1, sW2, sb2)) in zip(axes[1:], snapshots.items()):
+    zz = sigmoid(np.maximum(0, grid @ sW1 + sb1) @ sW2 + sb2).reshape(xx.shape)
+    ax.contourf(xx, yy, zz, levels=20, cmap="PiYG", alpha=0.6)
+    ax.scatter(X[:, 0], X[:, 1], c=y_m, cmap="PiYG", s=6, edgecolors="k", linewidths=0.2)
+    ax.set(title=f"after epoch {ep}", xticks=[], yticks=[])
+plt.tight_layout()
+plt.show()
+```
+{/* output:start */}
+```output
+final loss 0.060, training accuracy 0.977
+```
+<Figure src="/img/generated/06-deep-learning-02-backpropagation/fig-01.png" caption="A NumPy network learning the moons: loss curve and the decision boundary at four stages" />
+{/* output:end */}
+
+Every line of that loop is what `model.fit()` (Keras) or a PyTorch training loop does for you — on GPUs, with better optimisers and mini-batches.
+
+## 🌫️ Vanishing and exploding gradients
+
+Backprop **multiplies** derivatives layer after layer. Sigmoid derivatives are at most 0.25, so in a deep sigmoid network the gradient reaching the first layers shrinks exponentially — those layers barely learn (**vanishing gradients**). If per-layer factors exceed 1, gradients **explode** instead.
+
+```python title="vanishing.py" run caption="Gradient size per layer in a 12-layer network: sigmoid vs ReLU"
+torch.manual_seed(0)
+
+def layer_grad_norms(activation, depth=12, width=64):
+    layers = []
+    for _ in range(depth):
+        lin = torch.nn.Linear(width, width)
+        torch.nn.init.kaiming_normal_(lin.weight, nonlinearity="relu") if activation is torch.nn.ReLU \
+            else torch.nn.init.xavier_normal_(lin.weight)
+        layers += [lin, activation()]
+    net = torch.nn.Sequential(*layers, torch.nn.Linear(width, 1))
+    out = net(torch.randn(256, width)).pow(2).mean()
+    out.backward()
+    return [m.weight.grad.norm().item() for m in net if isinstance(m, torch.nn.Linear)][:-1]
+
+fig, ax = plt.subplots(figsize=(8, 3.6))
+for act, color in [(torch.nn.Sigmoid, "#dc2626"), (torch.nn.ReLU, "#16a34a")]:
+    norms = layer_grad_norms(act)
+    ax.plot(range(1, 13), norms, "o-", color=color, label=act.__name__)
+    print(f"{act.__name__:8s} gradient norm  layer 1: {norms[0]:.2e}   layer 12: {norms[-1]:.2e}")
+ax.set(yscale="log", xlabel="layer (1 = closest to the input)", ylabel="‖∂L/∂W‖ (log)")
+ax.legend()
+plt.tight_layout()
+plt.show()
+```
+{/* output:start */}
+```output
+Sigmoid  gradient norm  layer 1: 7.41e-09   layer 12: 7.93e-01
+ReLU     gradient norm  layer 1: 2.67e-02   layer 12: 2.80e-01
+```
+<Figure src="/img/generated/06-deep-learning-02-backpropagation/fig-02.png" caption="Gradient size per layer in a 12-layer network: sigmoid vs ReLU" />
+{/* output:end */}
+
+| Problem | Symptom | Fixes |
+|---|---|---|
+| **Vanishing gradients** | early layers stop learning; loss plateaus | ReLU-family activations, good initialisation, **batch normalisation**, **residual (skip) connections**, LSTM/GRU gates for sequences |
+| **Exploding gradients** | loss becomes `NaN` / jumps wildly | **gradient clipping**, lower learning rate, good initialisation, normalisation |
+
+### Weight initialisation
+
+Weights must start **random** (identical weights would make every neuron learn the same thing) and at the **right scale**, so signals neither die out nor blow up as they pass through many layers:
+
+| Scheme | Variance of weights | Use with |
+|---|---|---|
+| **Xavier / Glorot** | $\frac{2}{n_{in} + n_{out}}$ | sigmoid, tanh |
+| **He / Kaiming** | $\frac{2}{n_{in}}$ | ReLU family |
+
+```python title="initialisation.py" run caption="Spread of activations through 20 ReLU layers with different initial weight scales"
+rng = np.random.default_rng(0)
+x0 = rng.normal(size=(1000, 256))
+fig, ax = plt.subplots(figsize=(8, 3.6))
+for name, std, color in [("too small (0.01)", 0.01, "#f59e0b"), ("He: √(2/n)", np.sqrt(2 / 256), "#16a34a"),
+                         ("too large (0.2)", 0.2, "#dc2626")]:
+    a, stds = x0, []
+    for _ in range(20):
+        a = np.maximum(0, a @ rng.normal(0, std, (256, 256)))
+        stds.append(a.std())
+    ax.plot(range(1, 21), stds, "o-", color=color, label=name)
+    print(f"{name:18s} activation std after 20 layers: {stds[-1]:.3e}")
+ax.set(yscale="log", xlabel="layer", ylabel="std of activations (log)")
+ax.legend()
+plt.tight_layout()
+plt.show()
+```
+{/* output:start */}
+```output
+too small (0.01)   activation std after 20 layers: 1.034e-19
+He: √(2/n)         activation std after 20 layers: 8.836e-01
+too large (0.2)    activation std after 20 layers: 8.486e+06
+```
+<Figure src="/img/generated/06-deep-learning-02-backpropagation/fig-03.png" caption="Spread of activations through 20 ReLU layers with different initial weight scales" />
+{/* output:end */}
+
+Keras uses Glorot-uniform by default for `Dense` layers and PyTorch uses a Kaiming-uniform variant for `nn.Linear`; you rarely need to change them, but now you know why they exist.
+
+:::lab
+1. In `numpy_network.py`, replace ReLU with sigmoid in the hidden layer (forward **and** backward). How does training speed change?
+2. Change the learning rate to 5.0 and to 0.01. What happens to the loss curve?
+3. Add `torch.nn.utils.clip_grad_norm_(net.parameters(), 1.0)` in `vanishing.py` after `backward()` with a too-large initialisation. What does clipping do to the gradient norms?
+:::
+
+## ✅ Recap
+
+:::recap
+- Training loop: **forward → loss → backward → update**, repeated over mini-batches and epochs.
+- **Backpropagation** = the **chain rule** applied from the loss back through each layer; for sigmoid + BCE the output error is $\hat{y} - y$.
+- Verify gradients with a **numerical check** or **autograd** (`loss.backward()`).
+- Sigmoid/tanh deep stacks suffer **vanishing gradients**; large weights cause **exploding gradients** — fix with ReLU, **He/Xavier initialisation**, batch norm, residual connections, gradient clipping.
+- Use **binary cross-entropy** for binary/multi-label outputs and **categorical cross-entropy** for multi-class.
+:::
+
+<Quiz
+  questions={[
+    {q: 'Backpropagation is essentially…', options: ['Random search', 'The chain rule applied backwards through the network', 'A type of activation', 'Gradient boosting'], answer: 1, explain: 'It computes ∂L/∂w for every weight by chaining local derivatives from the loss backwards.'},
+    {q: 'For a sigmoid output with binary cross-entropy, ∂L/∂z at the output equals…', options: ['y − ŷ', 'ŷ − y', 'ŷ(1 − ŷ)', '1'], answer: 1, explain: 'The sigmoid derivative cancels nicely, leaving prediction minus target.'},
+    {q: 'Why do deep sigmoid networks suffer from vanishing gradients?', options: ['Sigmoid is not differentiable', 'Each layer multiplies the gradient by a derivative ≤ 0.25', 'Sigmoid outputs negative values', 'They have too few parameters'], answer: 1, explain: 'Repeated multiplication by small derivatives shrinks the gradient exponentially.'},
+    {q: 'He (Kaiming) initialisation is designed for…', options: ['Sigmoid', 'Tanh', 'ReLU-family activations', 'Softmax'], answer: 2, explain: 'Variance 2/n_in compensates for ReLU zeroing half of its inputs.'},
+    {q: 'A gradient check compares backprop gradients with…', options: ['Random numbers', 'Finite-difference (numerical) estimates', 'The loss value', 'The learning rate'], answer: 1, explain: '(L(w+ε) − L(w−ε)) / 2ε approximates the true derivative.'},
+  ]}
+/>

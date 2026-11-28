@@ -1,0 +1,260 @@
+---
+title: "Regularization: Ridge, Lasso, ElasticNet"
+sidebar_label: "5.4 · Regularization"
+hide_title: true
+part: 5
+module: "5.4"
+level: Intermediate
+time: "90 min"
+sources: [notes, pg, extra]
+description: "Tame overfitting by penalising large coefficients: Ridge (L2), Lasso (L1) and ElasticNet, the role of λ (alpha), coefficient paths, automatic feature selection with Lasso, choosing alpha by cross-validation, the p > n case, and regularisation in logistic regression (C = 1/λ)."
+goals:
+  - 'Explain regularisation as **loss + penalty** and the role of **λ (alpha)**'
+  - 'Compare **Ridge (L2)**, **Lasso (L1)** and **ElasticNet**'
+  - 'Read **coefficient paths** and use Lasso for **feature selection**'
+  - 'Choose alpha with **RidgeCV / LassoCV / ElasticNetCV**'
+  - 'Regularise **logistic regression** with `C` and `penalty`'
+---
+
+## 🎚️ The idea: penalise complexity
+
+Overfit models tend to have **huge coefficients** that bend the fit around noise. Regularisation adds a penalty for large coefficients to the loss, so the model must trade a little training error for simplicity:
+
+| Model | Minimises | Effect |
+|---|---|---|
+| OLS | $\text{RSS}$ | no penalty |
+| **Ridge** (L2) | $\text{RSS} + \lambda \sum_j \beta_j^2$ | shrinks all coefficients smoothly towards 0 |
+| **Lasso** (L1) | $\text{RSS} + \lambda \sum_j \lvert\beta_j\rvert$ | shrinks and sets some **exactly to 0** → feature selection |
+| **ElasticNet** | $\text{RSS} + \lambda\left[\rho \sum \lvert\beta_j\rvert + \tfrac{1-\rho}{2}\sum \beta_j^2\right]$ | mix of both (`l1_ratio` = ρ) |
+
+$\lambda$ (called **`alpha`** in scikit-learn) controls the strength: $\lambda = 0$ is plain OLS; a very large $\lambda$ shrinks every coefficient to ~0 (an underfit, nearly constant model). The intercept is not penalised.
+
+:::fromnotes[Regularisation (notes p. 16)]
+Your notes describe regularisation correctly as a **penalisation technique to avoid overfitting**, with Lasso ($\text{RSS} + \sum|\beta|$), Ridge ($\text{RSS} + \sum\beta^2$) and **Elastic Net = Lasso + Ridge**. Two fixes:
+
+- The penalty has a **strength λ** in front of the sum: $\text{RSS} + \lambda\sum|\beta_j|$. Without λ you can't control how much to regularise.
+- **LASSO** stands for **Least Absolute Shrinkage and Selection Operator** (the notes swap "selection" and "shrinkage").
+
+Your point that Lasso "identifies features not related to the target" is exactly right — it zeroes their coefficients (demonstrated below).
+:::
+
+:::danger[Always scale before regularising]
+The penalty treats every coefficient equally, but a coefficient's size depends on its feature's units (₹ vs lakh). Put a `StandardScaler` in front of Ridge/Lasso/ElasticNet — otherwise the penalty hits features unevenly.
+:::
+
+## 🧪 Ridge taming an overfit polynomial
+
+```python title="ridge_smoothing.py" run caption="A degree-15 polynomial with increasing Ridge penalty"
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+from sklearn.linear_model import LinearRegression, Ridge, Lasso, ElasticNet
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import PolynomialFeatures, StandardScaler
+from sklearn.metrics import root_mean_squared_error
+
+rng = np.random.default_rng(1)
+f = lambda x: np.sin(2 * np.pi * x)
+x_tr = np.sort(rng.uniform(0, 1, 30)); y_tr = f(x_tr) + rng.normal(0, 0.25, 30)
+x_te = rng.uniform(0, 1, 300);         y_te = f(x_te) + rng.normal(0, 0.25, 300)
+grid = np.linspace(0, 1, 400)
+
+fig, axes = plt.subplots(1, 4, figsize=(16, 3.6), sharey=True)
+for ax, alpha in zip(axes, [0, 1e-4, 1e-2, 10]):
+    reg = LinearRegression() if alpha == 0 else Ridge(alpha=alpha)
+    model = make_pipeline(PolynomialFeatures(15), StandardScaler(), reg).fit(x_tr[:, None], y_tr)
+    rmse = root_mean_squared_error(y_te, model.predict(x_te[:, None]))
+    coef_size = np.abs(model[-1].coef_).max()
+    ax.scatter(x_tr, y_tr, s=14, color="#475569")
+    ax.plot(grid, f(grid), color="#16a34a", ls="--", lw=1.5)
+    ax.plot(grid, model.predict(grid[:, None]), color="#dc2626", lw=2)
+    ax.set(title=f"alpha = {alpha:g}\ntest RMSE {rmse:.2f} · max |coef| {coef_size:,.0f}", ylim=(-2, 2))
+    print(f"alpha = {alpha:<7g} test RMSE {rmse:.3f}   largest |coefficient| {coef_size:,.1f}")
+plt.tight_layout()
+plt.show()
+```
+{/* output:start */}
+```output
+alpha = 0       test RMSE 0.304   largest |coefficient| 1,652.2
+alpha = 0.0001  test RMSE 0.268   largest |coefficient| 11.8
+alpha = 0.01    test RMSE 0.277   largest |coefficient| 4.0
+alpha = 10      test RMSE 0.450   largest |coefficient| 0.3
+```
+<Figure src="/img/generated/05-machine-learning-04-regularization/fig-01.png" caption="A degree-15 polynomial with increasing Ridge penalty" />
+{/* output:end */}
+
+A tiny amount of Ridge collapses coefficients from the thousands to single digits and turns the wiggly curve into a smooth one; too much (alpha = 10) flattens it into underfitting. **λ is the bias–variance dial** (5.1).
+
+## 🛤️ Coefficient paths: Ridge vs Lasso
+
+```python title="coefficient_paths.py" run caption="As alpha grows, Ridge shrinks coefficients smoothly; Lasso drives them to exactly zero one by one"
+from sklearn.model_selection import train_test_split
+
+houses = pd.read_csv("data/house_prices.csv").query("area_sqft >= 300").dropna().reset_index(drop=True)
+X = pd.get_dummies(houses.drop(columns="price_lakh"), columns=["locality", "parking", "furnishing"],
+                   drop_first=True, dtype=float)
+for i in range(3):
+    X[f"noise_{i}"] = rng.normal(size=len(X))                     # three useless features
+y = np.log(houses["price_lakh"])
+X_tr, X_te, y_tr, y_te = train_test_split(X, y, test_size=0.25, random_state=0)
+scaler = StandardScaler().fit(X_tr)
+Xs_tr, Xs_te = scaler.transform(X_tr), scaler.transform(X_te)
+
+alphas = np.logspace(-4, 1, 60)
+ridge_path = np.array([Ridge(alpha=a * len(X_tr)).fit(Xs_tr, y_tr).coef_ for a in alphas])
+lasso_path = np.array([Lasso(alpha=a, max_iter=20_000).fit(Xs_tr, y_tr).coef_ for a in alphas])
+
+highlight = {"area_sqft": "#dc2626", "locality_Tambaram": "#2563eb", "age_years": "#16a34a", "noise_0": "#f59e0b"}
+fig, axes = plt.subplots(1, 2, figsize=(14, 4.5), sharey=True)
+for ax, path, title in [(axes[0], ridge_path, "Ridge (L2)"), (axes[1], lasso_path, "Lasso (L1)")]:
+    for j, col in enumerate(X.columns):
+        ax.plot(alphas, path[:, j], color=highlight.get(col, "#cbd5e1"), lw=2.2 if col in highlight else 1,
+                label=col if col in highlight else None)
+    ax.set(xscale="log", xlabel="alpha (penalty strength)", title=title)
+    ax.axhline(0, color="black", lw=0.6)
+axes[0].set_ylabel("standardised coefficient")
+axes[1].legend(loc="upper right", fontsize=8)
+plt.tight_layout()
+plt.show()
+
+for a in (1e-3, 1e-2, 5e-2):
+    nonzero = np.sum(Lasso(alpha=a, max_iter=20_000).fit(Xs_tr, y_tr).coef_ != 0)
+    print(f"Lasso alpha = {a:<6g}: {nonzero:>2} of {X.shape[1]} coefficients non-zero")
+```
+{/* output:start */}
+```output
+Lasso alpha = 0.001 : 19 of 20 coefficients non-zero
+Lasso alpha = 0.01  : 14 of 20 coefficients non-zero
+Lasso alpha = 0.05  : 10 of 20 coefficients non-zero
+```
+<Figure src="/img/generated/05-machine-learning-04-regularization/fig-02.png" caption="As alpha grows, Ridge shrinks coefficients smoothly; Lasso drives them to exactly zero one by one" />
+{/* output:end */}
+
+:::analogy[Why L1 gives exact zeros]
+Picture the coefficients needing to stay inside a "budget" region. The L2 budget is a **circle** — the best point on its smooth edge rarely lands exactly on an axis. The L1 budget is a **diamond** with sharp corners **on the axes**, and the optimum very often hits a corner — where some coefficients are exactly zero.
+:::
+
+## 🎛️ Choosing alpha by cross-validation
+
+```python title="cv_alpha.py" run
+from sklearn.linear_model import RidgeCV, LassoCV, ElasticNetCV
+from sklearn.metrics import r2_score
+
+models = {
+    "OLS": LinearRegression(),
+    "RidgeCV": RidgeCV(alphas=np.logspace(-3, 3, 50)),
+    "LassoCV": LassoCV(alphas=np.logspace(-4, 0, 50), cv=5, max_iter=20_000, random_state=0),
+    "ElasticNetCV": ElasticNetCV(l1_ratio=[0.2, 0.5, 0.8, 1.0], alphas=np.logspace(-4, 0, 40),
+                                 cv=5, max_iter=20_000, random_state=0),
+}
+rows = {}
+for name, m in models.items():
+    m.fit(Xs_tr, y_tr)
+    pred = np.exp(m.predict(Xs_te))
+    rows[name] = {"alpha": getattr(m, "alpha_", 0.0), "l1_ratio": getattr(m, "l1_ratio_", np.nan),
+                  "non-zero coefs": int(np.sum(np.abs(m.coef_) > 1e-10)),
+                  "test R² (log)": r2_score(y_te, m.predict(Xs_te)),
+                  "test RMSE (₹ lakh)": root_mean_squared_error(np.exp(y_te), pred)}
+pd.DataFrame(rows).T.round(4)
+```
+{/* output:start */}
+<DataFrame data={{"kind": "DataFrame", "columns": ["alpha", "l1_ratio", "non-zero coefs", "test R² (log)", "test RMSE (₹ lakh)"], "index": ["OLS", "RidgeCV", "LassoCV", "ElasticNetCV"], "indexName": "", "rows": [["0.0000", "NaN", "20", "0.9362", "14.6192"], ["3.5565", "NaN", "20", "0.9356", "14.7388"], ["0.0003", "NaN", "19", "0.9362", "14.6092"], ["0.0011", "0.2", "20", "0.9361", "14.6347"]], "shape": [4, 5], "truncated": false}} />
+{/* output:end */}
+
+With 1,000+ rows and ~20 features, regularisation barely changes accuracy here — the data is plentiful relative to the number of features. Its real power shows when features are **many** relative to rows:
+
+## 📐 When features outnumber rows (p > n)
+
+```python title="p_greater_n.py" run
+from sklearn.datasets import make_regression
+
+X_wide, y_wide, true_coef = make_regression(n_samples=120, n_features=300, n_informative=10,
+                                            noise=10, coef=True, random_state=0)
+Xw_tr, Xw_te, yw_tr, yw_te = train_test_split(X_wide, y_wide, test_size=0.3, random_state=0)
+
+for name, m in [("OLS", LinearRegression()),
+                ("RidgeCV", RidgeCV(alphas=np.logspace(-2, 4, 50))),
+                ("LassoCV", LassoCV(cv=5, random_state=0, max_iter=50_000))]:
+    m.fit(Xw_tr, yw_tr)
+    found = np.flatnonzero(np.abs(m.coef_) > 1e-6)
+    hits = len(set(found) & set(np.flatnonzero(true_coef)))
+    print(f"{name:8s} test R² {r2_score(yw_te, m.predict(Xw_te)):6.3f}   non-zero coefs {len(found):>3}   "
+          f"true informative features recovered {hits}/10")
+```
+{/* output:start */}
+```output
+OLS      test R² -0.287   non-zero coefs 300   true informative features recovered 10/10
+RidgeCV  test R² -0.168   non-zero coefs 300   true informative features recovered 10/10
+LassoCV  test R²  0.991   non-zero coefs  72   true informative features recovered 10/10
+```
+{/* output:end */}
+
+With 300 features and only 84 training rows, OLS fits the training data perfectly and fails on the test set (negative R²). Ridge can't remove the 290 useless features, so it barely helps when only a few features matter. Lasso keeps all 10 informative features (plus some small spurious coefficients) and reaches R² ≈ 0.99 — this is why L1 models are popular in genomics, text and marketing-mix models. The logistic example below shows the same effect on churn: at C = 0.1 the model uses 13 of 22 features and scores best.
+
+## 🔐 Regularised logistic regression
+
+`LogisticRegression` is **regularised by default** (L2). Its strength is set by **`C` = 1/λ** — so a **smaller C means stronger regularisation**:
+
+| Parameter | Values | Notes |
+|---|---|---|
+| `C` | e.g. 0.001 … 1000 (default 1.0) | smaller = simpler model |
+| `penalty` | `"l2"` (default), `"l1"`, `"elasticnet"`, `None` | L1/elasticnet need `solver="saga"` (or `"liblinear"` for L1) |
+| `l1_ratio` | 0 … 1 | for `penalty="elasticnet"` |
+
+```python title="logistic_regularization.py" run
+from sklearn.linear_model import LogisticRegression
+from sklearn.model_selection import cross_val_score
+from sklearn.impute import SimpleImputer
+
+churn = pd.read_csv("data/customers_churn_clean.csv")
+Xc = pd.get_dummies(churn.drop(columns=["customer_id", "signup_date", "churned"]), drop_first=True, dtype=float)
+yc = churn["churned"]
+for C in (0.001, 0.01, 0.1, 1, 100):
+    pipe = make_pipeline(SimpleImputer(strategy="median"), StandardScaler(),
+                         LogisticRegression(C=C, penalty="l1", solver="liblinear"))
+    auc = cross_val_score(pipe, Xc, yc, cv=5, scoring="roc_auc").mean()
+    n_used = np.sum(pipe.fit(Xc, yc)[-1].coef_ != 0)
+    print(f"C = {C:<6g} CV ROC-AUC {auc:.3f}   features used {n_used:>2} / {Xc.shape[1]}")
+```
+{/* output:start */}
+```output
+C = 0.001  CV ROC-AUC 0.500   features used  0 / 22
+C = 0.01   CV ROC-AUC 0.818   features used  6 / 22
+C = 0.1    CV ROC-AUC 0.850   features used 13 / 22
+C = 1      CV ROC-AUC 0.847   features used 21 / 22
+C = 100    CV ROC-AUC 0.846   features used 22 / 22
+```
+{/* output:end */}
+
+:::usecase[Where regularisation is standard practice]
+- **Credit scoring & churn**: L2-regularised logistic regression — stable, explainable coefficients for regulators.
+- **Text classification**: thousands of TF-IDF features → L1/L2 logistic regression or linear SVM (Part 7).
+- **Marketing-mix & genomics**: many correlated features, few rows → Ridge / ElasticNet.
+- **Neural networks**: the same L2 idea appears as **weight decay** (6.6).
+:::
+
+:::lab
+1. In `ridge_smoothing.py`, replace `Ridge` with `Lasso` (use alphas 1e-4, 1e-3, 1e-2). How do the curves differ?
+2. In `p_greater_n.py`, increase `n_samples` to 2,000. Does OLS catch up?
+3. Use `ElasticNetCV` on the wide data. Which `l1_ratio` does it choose?
+:::
+
+## ✅ Recap
+
+:::recap
+- Regularisation = **loss + λ × penalty**; λ (`alpha`) trades bias for variance.
+- **Ridge (L2)**: shrinks all coefficients, great with correlated features. **Lasso (L1)**: zeros some → **feature selection**. **ElasticNet**: both.
+- **Scale features** first; choose alpha with **RidgeCV / LassoCV / ElasticNetCV**.
+- Biggest gains when features are **many relative to rows** (p ≈ n or p > n).
+- Logistic regression: **C = 1/λ** (smaller C = stronger), `penalty="l1"` with `liblinear`/`saga`.
+:::
+
+<Quiz
+  questions={[
+    {q: 'Which penalty can set coefficients exactly to zero?', options: ['L2 (Ridge)', 'L1 (Lasso)', 'Both equally', 'Neither'], answer: 1, explain: 'The L1 penalty\'s corners on the axes produce sparse solutions.'},
+    {q: 'Increasing alpha in Ridge regression…', options: ['Increases variance', 'Shrinks coefficients and increases bias', 'Adds features', 'Removes the intercept'], answer: 1, explain: 'A stronger penalty means a simpler, more biased but lower-variance model.'},
+    {q: 'In scikit-learn\'s LogisticRegression, a smaller C means…', options: ['Weaker regularisation', 'Stronger regularisation', 'No regularisation', 'More iterations'], answer: 1, explain: 'C is the inverse of the regularisation strength.'},
+    {q: 'Why standardise features before Lasso?', options: ['Lasso needs positive values', 'The penalty depends on coefficient size, which depends on feature units', 'To speed up prediction', 'It is optional'], answer: 1, explain: 'Without scaling, features in small units are penalised more heavily than others.'},
+    {q: 'You have 500 features and 200 rows, and expect only a few features to matter. A good first model is…', options: ['Plain OLS', 'LassoCV', 'Polynomial regression', 'KNN with all features'], answer: 1, explain: 'L1 regularisation handles p > n and selects a sparse set of features.'},
+  ]}
+/>

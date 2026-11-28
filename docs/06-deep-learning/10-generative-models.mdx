@@ -1,0 +1,753 @@
+---
+title: "Autoencoders, GANs & Diffusion"
+sidebar_label: "6.10 · Generative Models"
+hide_title: true
+part: 6
+module: "6.10"
+level: Advanced
+time: "150 min"
+sources: [pg, extra]
+description: "Networks that create: autoencoders for compression, denoising and anomaly detection (with defect localisation), variational autoencoders and their latent space, a conditional GAN that draws digits on demand, and diffusion models — the forward noising process, a denoiser trained from scratch, and how Stable Diffusion turns a prompt into an image."
+goals:
+  - 'Contrast **discriminative** and **generative** models and name the main generative families'
+  - 'Build **autoencoders** for compression, **denoising** and **anomaly detection** — and know when trees still win'
+  - 'Explain the **VAE**: latent distributions, the reparameterisation trick, reconstruction + KL loss'
+  - 'Train a **conditional GAN** and recognise mode collapse and training instability'
+  - 'Explain **diffusion**: forward noising, noise prediction, reverse sampling, latent diffusion and guidance'
+---
+
+## 🎨 From recognising to creating
+
+Every model so far was **discriminative**: given an input, predict a label. **Generative** models learn what the data itself looks like — well enough to produce **new** examples.
+
+| | Discriminative | Generative |
+|---|---|---|
+| Learns | the boundary between classes, $P(y \mid x)$ | the data distribution, $P(x)$ or $P(x \mid y)$ |
+| Answers | "Is this transaction fraud?" · "Which digit is this?" | "Draw a 7" · "Write a reply" · "Is this image unlike anything normal?" |
+| Examples | logistic regression, random forests, CNN classifiers | autoencoders, VAEs, GANs, diffusion models, LLMs |
+
+<CardGrid
+  min={200}
+  cards={[
+    {icon: '🗜️', title: 'Autoencoders', text: 'Squeeze the input through a bottleneck and rebuild it — compression, denoising, anomaly detection.', color: '#2563eb'},
+    {icon: '🌌', title: 'VAEs', text: 'Autoencoders with a smooth, probabilistic latent space you can sample new data from.', color: '#7c3aed'},
+    {icon: '🥊', title: 'GANs', text: 'A generator and a discriminator trained against each other until fakes look real.', color: '#dc2626'},
+    {icon: '🌫️', title: 'Diffusion', text: 'Learn to remove noise step by step; start from pure noise to create. Powers modern image and video generation.', color: '#0891b2'},
+    {icon: '📝', title: 'Autoregressive', text: 'Predict the next token given all previous ones — the engine of LLMs (Part 8).', color: '#16a34a'},
+  ]}
+/>
+
+<Timeline
+  items={[
+    {year: '2006', icon: '🗜️', title: 'Deep autoencoders', text: 'Hinton & Salakhutdinov show deep autoencoders compress images far better than PCA.'},
+    {year: '2013', icon: '🌌', title: 'Variational autoencoder', text: 'Kingma & Welling make autoencoders generative with a probabilistic latent space.'},
+    {year: '2014', icon: '🥊', title: 'Generative adversarial networks', text: 'Goodfellow et al. pit a generator against a discriminator.'},
+    {year: '2015', icon: '🧱', title: 'DCGAN', text: 'Convolutional GAN design rules make GAN training far more reliable.'},
+    {year: '2018', icon: '🧑', title: 'StyleGAN', text: 'Photorealistic faces of people who do not exist.'},
+    {year: '2020', icon: '🌫️', title: 'DDPM', text: 'Ho, Jain & Abbeel: denoising diffusion matches GAN image quality with stable training.'},
+    {year: '2022', icon: '🖼️', title: 'Stable Diffusion & ChatGPT', text: 'Open-weights text-to-image latent diffusion; LLM chat goes mainstream.'},
+    {year: '2024', icon: '🎬', title: 'Diffusion transformers', text: 'Transformer-based diffusion and flow-matching models for high-resolution images and video.'},
+  ]}
+/>
+
+## 🗜️ Autoencoders: compress, then rebuild
+
+An **autoencoder** is trained to output **its own input**. The catch is a narrow **bottleneck** in the middle: to rebuild 784 pixels from 32 numbers, the network must learn what actually matters about the data.
+
+```mermaid
+flowchart LR
+  X["input x<br/>784 pixels"] --> E["Encoder<br/>784 → 256 → 32"] --> Z(("latent code z<br/>32 numbers")) --> D["Decoder<br/>32 → 256 → 784"] --> R["reconstruction x̂<br/>784 pixels"]
+  R -. "loss = ‖x − x̂‖²" .-> X
+```
+
+```python title="autoencoder.py" run caption="Fashion-MNIST test images (top) rebuilt from 32 numbers by the autoencoder (middle) and by 32 PCA components (bottom)"
+import torch                         # this page uses both frameworks: import PyTorch/torchvision BEFORE TensorFlow —
+from torchvision import datasets     # the reverse order can crash some installs with "LLVM ERROR ... registered more than once"
+import numpy as np
+import matplotlib.pyplot as plt
+import keras
+from keras import layers
+from sklearn.decomposition import PCA
+
+(x_train, y_train), (x_test, y_test) = keras.datasets.fashion_mnist.load_data()
+x_train = x_train.reshape(-1, 784).astype("float32") / 255      # 60,000 × 784 pixels in [0, 1]
+x_test = x_test.reshape(-1, 784).astype("float32") / 255
+
+keras.utils.set_random_seed(0)
+encoder = keras.Sequential([keras.Input(shape=(784,)),
+                            layers.Dense(256, activation="relu"),
+                            layers.Dense(32, activation="relu")], name="encoder")       # 784 → 32
+decoder = keras.Sequential([keras.Input(shape=(32,)),
+                            layers.Dense(256, activation="relu"),
+                            layers.Dense(784, activation="sigmoid")], name="decoder")   # 32 → 784
+autoencoder = keras.Sequential([encoder, decoder])
+autoencoder.compile(optimizer="adam", loss="mse")
+autoencoder.fit(x_train, x_train, epochs=10, batch_size=256, verbose=0)           # the target IS the input
+
+recon_ae = autoencoder.predict(x_test, verbose=0)
+pca = PCA(n_components=32).fit(x_train)                                            # the linear alternative (4.9)
+recon_pca = pca.inverse_transform(pca.transform(x_test))
+print(f"compression: 784 → 32 numbers per image ({784 // 32}× smaller)")
+print(f"test reconstruction MSE — autoencoder {np.mean((recon_ae - x_test) ** 2):.4f} | PCA {np.mean((recon_pca - x_test) ** 2):.4f}")
+
+fig, axes = plt.subplots(3, 8, figsize=(12, 4.8))
+for j in range(8):
+    for i, (imgs, name) in enumerate([(x_test, "original"), (recon_ae, "autoencoder"), (recon_pca, "PCA")]):
+        axes[i, j].imshow(imgs[j].reshape(28, 28), cmap="gray_r")
+        axes[i, j].set_xticks([])
+        axes[i, j].set_yticks([])
+        if j == 0:
+            axes[i, j].set_ylabel(name, fontsize=11)
+plt.tight_layout()
+plt.show()
+```
+{/* output:start */}
+```output
+compression: 784 → 32 numbers per image (24× smaller)
+test reconstruction MSE — autoencoder 0.0114 | PCA 0.0151
+```
+<Figure src="/img/generated/06-deep-learning-10-generative-models/fig-01.png" caption="Fashion-MNIST test images (top) rebuilt from 32 numbers by the autoencoder (middle) and by 32 PCA components (bottom)" />
+{/* output:end */}
+
+With the same 32 numbers, the autoencoder rebuilds the images more accurately than PCA: its nonlinear layers can bend to fit the data, while PCA can only project onto a flat subspace. (A *linear* autoencoder trained with MSE learns the same subspace as PCA.) The `encoder` on its own is now a feature extractor: `encoder.predict(images)` gives 32-number embeddings for clustering, visualisation or a downstream classifier.
+
+| Use | How |
+|---|---|
+| **Dimensionality reduction** | keep the encoder; use the latent code as features |
+| **Anomaly detection** | train on normal data; high reconstruction error = unusual |
+| **Denoising** | train noisy input → clean target |
+| **Generation** | make the latent space regular (VAE), then decode new codes |
+| **Compression inside other models** | Stable Diffusion works in the latent space of an autoencoder (below) |
+
+## 🚨 Anomaly detection: learn "normal", flag the rest
+
+An autoencoder only learns to rebuild the kind of data it was trained on. Show it something different and the reconstruction fails — so **reconstruction error is an anomaly score**. No labels needed: train on (mostly) normal data.
+
+```python title="novelty.py" run caption="Reconstruction errors: the autoencoder rebuilds clothing well and handwritten digits badly"
+from sklearn.metrics import roc_auc_score
+
+(_, _), (digits, _) = keras.datasets.mnist.load_data()
+digits = digits.reshape(-1, 784).astype("float32") / 255       # images the autoencoder has never seen
+
+def recon_error(x):
+    return np.mean((autoencoder.predict(x, verbose=0) - x) ** 2, axis=1)     # one score per image
+
+err_fashion, err_digits = recon_error(x_test), recon_error(digits)
+is_novel = np.r_[np.zeros(len(err_fashion)), np.ones(len(err_digits))]
+print(f"median error — clothing (familiar) {np.median(err_fashion):.4f} | digits (novel) {np.median(err_digits):.4f}")
+print(f"ROC-AUC for 'is this NOT clothing?' from reconstruction error alone: {roc_auc_score(is_novel, np.r_[err_fashion, err_digits]):.3f}")
+
+fig, ax = plt.subplots(figsize=(9, 3.4))
+bins = np.linspace(0, 0.1, 60)
+ax.hist(np.clip(err_fashion, 0, 0.1), bins=bins, alpha=0.6, color="#2563eb", label="Fashion-MNIST test (normal)")
+ax.hist(np.clip(err_digits, 0, 0.1), bins=bins, alpha=0.6, color="#dc2626", label="MNIST digits (novel)")
+ax.set(xlabel="reconstruction error per image (values above 0.1 shown at 0.1)", ylabel="images")
+ax.legend()
+plt.tight_layout()
+plt.show()
+```
+{/* output:start */}
+```output
+median error — clothing (familiar) 0.0093 | digits (novel) 0.0407
+ROC-AUC for 'is this NOT clothing?' from reconstruction error alone: 0.977
+```
+<Figure src="/img/generated/06-deep-learning-10-generative-models/fig-02.png" caption="Reconstruction errors: the autoencoder rebuilds clothing well and handwritten digits badly" />
+{/* output:end */}
+
+A harder, more realistic test: **small defects** on otherwise normal items. We draw a thin line (a "scratch") on half of 2,000 test images and ask the same autoencoder to find them:
+
+```python title="defects.py" run caption="Scratched items: the error map lights up where the reconstruction disagrees with the input"
+gen = np.random.default_rng(1)
+scratched = x_test[:2000].reshape(-1, 28, 28).copy()
+has_scratch = np.zeros(2000, dtype=int)
+for i in range(0, 2000, 2):                                         # every other image gets a 2-pixel-thick line
+    r, c, length = gen.integers(4, 24), gen.integers(2, 12), gen.integers(8, 14)
+    scratched[i, r:r + 2, c:c + length] = 1.0
+    has_scratch[i] = 1
+scratched = scratched.reshape(-1, 784)
+
+recon_s = autoencoder.predict(scratched, verbose=0)
+error_map = (recon_s - scratched) ** 2                              # per-pixel squared error
+score_mean = error_map.mean(axis=1)                                 # average over the whole image
+score_worst = np.sort(error_map, axis=1)[:, -20:].mean(axis=1)      # average of the 20 worst pixels
+print(f"ROC-AUC finding scratches — mean error {roc_auc_score(has_scratch, score_mean):.3f} | worst-20-pixel error {roc_auc_score(has_scratch, score_worst):.3f}")
+
+fig, axes = plt.subplots(3, 5, figsize=(10, 6.4))
+for j, i in enumerate([0, 2, 4, 6, 8]):
+    for row, (img, cmap, name) in enumerate([(scratched[i], "gray_r", "input"),
+                                             (recon_s[i], "gray_r", "reconstruction"),
+                                             (error_map[i], "inferno", "error map")]):
+        axes[row, j].imshow(img.reshape(28, 28), cmap=cmap)
+        axes[row, j].set_xticks([])
+        axes[row, j].set_yticks([])
+        if j == 0:
+            axes[row, j].set_ylabel(name, fontsize=11)
+plt.tight_layout()
+plt.show()
+```
+{/* output:start */}
+```output
+ROC-AUC finding scratches — mean error 0.790 | worst-20-pixel error 0.829
+```
+<Figure src="/img/generated/06-deep-learning-10-generative-models/fig-03.png" caption="Scratched items: the error map lights up where the reconstruction disagrees with the input" />
+{/* output:end */}
+
+Two lessons. First, the reconstruction quietly "repairs" the item, so the **error map localises** the defect. Second, scoring by the **worst region** beats averaging over the whole image: a small defect is diluted in the mean, and some items (bags, sandals) are simply harder to rebuild than others. Scratches that land on dark fabric stay hard to see at all — the same is true for a human inspector.
+
+:::usecase[Visual inspection on a production line]
+Defects are rare and come in endless varieties, so you can't collect labelled examples of every kind. Instead: train on images of **good parts only**, score each new part by its worst-region reconstruction error, set the threshold from known-good validation parts (for example, their 99.5th percentile), and send flagged parts — with their **error maps** — to a human. Public benchmark: **MVTec AD**. Strong modern methods (PatchCore, PaDiM) compare features from a **pretrained CNN** (6.8) rather than raw pixels, and work with only a few hundred good images.
+:::
+
+Does the same trick help on **tabular** data? Here is the fraud dataset from 5.11, with the same seven features and the Isolation Forest it used:
+
+```python title="tabular_ae.py" run
+import pandas as pd
+from sklearn.preprocessing import StandardScaler
+from sklearn.ensemble import IsolationForest
+from sklearn.metrics import average_precision_score
+
+tx = pd.read_csv("data/card_transactions.csv")
+feats = pd.DataFrame({
+    "log_amount": np.log1p(tx["amount"]),
+    "amount_vs_usual": np.log(tx["amount"] / tx["avg_amount_30d"]),
+    "log_distance": np.log1p(tx["distance_from_home_km"]),
+    "tx_last_24h": tx["tx_last_24h"],
+    "is_night": tx["hour"].between(0, 5).astype(int),
+    "is_international": tx["is_international"],
+    "log_card_age": np.log1p(tx["card_age_months"]),
+})
+X_tab = StandardScaler().fit_transform(feats).astype("float32")
+y_tab = tx["is_fraud"].to_numpy()                                   # used ONLY to evaluate
+
+keras.utils.set_random_seed(0)
+tab_ae = keras.Sequential([keras.Input(shape=(7,)),
+                           layers.Dense(16, activation="relu"), layers.Dense(2),      # 7 → 2 bottleneck
+                           layers.Dense(16, activation="relu"), layers.Dense(7)])
+tab_ae.compile(optimizer="adam", loss="mse")
+tab_ae.fit(X_tab, X_tab, epochs=20, batch_size=256, verbose=0)
+
+scores = {"Autoencoder 7 → 2 → 7": np.mean((tab_ae.predict(X_tab, verbose=0) - X_tab) ** 2, axis=1),
+          "Isolation Forest (5.11)": -IsolationForest(n_estimators=300, random_state=0).fit(X_tab).score_samples(X_tab)}
+pd.DataFrame({name: {"ROC-AUC": roc_auc_score(y_tab, s), "PR-AUC": average_precision_score(y_tab, s),
+                     "frauds in top 100": int(y_tab[np.argsort(s)[-100:]].sum())}
+              for name, s in scores.items()}).T.round(3)
+```
+{/* output:start */}
+<DataFrame data={{"kind": "DataFrame", "columns": ["ROC-AUC", "PR-AUC", "frauds in top 100"], "index": ["Autoencoder 7 → 2 → 7", "Isolation Forest (5.11)"], "indexName": "", "rows": [["0.770", "0.216", "52"], ["0.785", "0.297", "63"]], "shape": [2, 3], "truncated": false}} />
+{/* output:end */}
+
+An honest result: on **seven tabular features**, the autoencoder is decent but the Isolation Forest is better and needs no tuning. Autoencoders earn their place on **high-dimensional** inputs — images, audio, multichannel sensor streams, hundreds of features — where tree-based detectors struggle.
+
+## 🧽 Denoising autoencoders
+
+Train with a **noisy input** and the **clean image** as the target, and the network learns to remove noise — useful for scanned documents, low-light photos and medical images.
+
+```python title="denoising.py" run caption="Denoising autoencoder on MNIST test digits: noisy input (top), network output (middle), clean original (bottom)"
+(m_train, _), (m_test, _) = keras.datasets.mnist.load_data()
+m_train = m_train[:20000, ..., None].astype("float32") / 255       # 20,000 digits keep this quick on a CPU
+m_test = m_test[..., None].astype("float32") / 255
+noise_gen = np.random.default_rng(0)
+add_noise = lambda x: np.clip(x + 0.5 * noise_gen.normal(size=x.shape), 0, 1).astype("float32")
+noisy_train, noisy_test = add_noise(m_train), add_noise(m_test)
+
+keras.utils.set_random_seed(0)
+denoiser = keras.Sequential([
+    keras.Input(shape=(28, 28, 1)),
+    layers.Conv2D(32, 3, strides=2, padding="same", activation="relu"),            # 28×28 → 14×14
+    layers.Conv2D(64, 3, strides=2, padding="same", activation="relu"),            # 14×14 → 7×7
+    layers.Conv2DTranspose(64, 3, strides=2, padding="same", activation="relu"),   # 7×7 → 14×14
+    layers.Conv2DTranspose(32, 3, strides=2, padding="same", activation="relu"),   # 14×14 → 28×28
+    layers.Conv2D(1, 3, padding="same", activation="sigmoid"),
+])
+denoiser.compile(optimizer="adam", loss="binary_crossentropy")
+denoiser.fit(noisy_train, m_train, epochs=3, batch_size=128, verbose=0)           # noisy in → clean out
+cleaned = denoiser.predict(noisy_test, verbose=0)
+print(f"MSE against the clean digits — noisy input {np.mean((noisy_test - m_test) ** 2):.4f} | denoised {np.mean((cleaned - m_test) ** 2):.4f}")
+
+fig, axes = plt.subplots(3, 8, figsize=(12, 4.8))
+for j in range(8):
+    for i, (imgs, name) in enumerate([(noisy_test, "noisy"), (cleaned, "denoised"), (m_test, "clean")]):
+        axes[i, j].imshow(imgs[j, ..., 0], cmap="gray_r")
+        axes[i, j].set_xticks([])
+        axes[i, j].set_yticks([])
+        if j == 0:
+            axes[i, j].set_ylabel(name, fontsize=11)
+plt.tight_layout()
+plt.show()
+```
+{/* output:start */}
+```output
+MSE against the clean digits — noisy input 0.1157 | denoised 0.0148
+```
+<Figure src="/img/generated/06-deep-learning-10-generative-models/fig-04.png" caption="Denoising autoencoder on MNIST test digits: noisy input (top), network output (middle), clean original (bottom)" />
+{/* output:end */}
+
+`Conv2DTranspose` (a "transposed convolution") is the learnable **upsampling** layer: the mirror image of a strided convolution. Keep this denoiser in mind — a **diffusion model** is a denoiser trained at *every* noise level and then applied over and over, starting from pure noise.
+
+## 🌌 Variational autoencoders (VAE)
+
+Can we generate new images by decoding random latent codes? With a plain autoencoder, not reliably: nothing forces its latent space to be **continuous** — codes between training points may decode to garbage. A **VAE** fixes this:
+
+- the encoder outputs a **distribution** for each input — a mean $\mu$ and a standard deviation $\sigma$ per latent dimension — not a single point;
+- the decoder reconstructs from a **sample** $z = \mu + \sigma \odot \varepsilon$, with $\varepsilon \sim \mathcal{N}(0, I)$ (the **reparameterisation trick**: the randomness sits in $\varepsilon$, so gradients still flow through $\mu$ and $\sigma$);
+- a **KL-divergence** penalty pulls every distribution towards the standard normal, packing the codes into one smooth region.
+
+$$
+\mathcal{L} = \underbrace{\text{BCE}(x, \hat{x})}_{\text{reconstruct the input}} \; + \; \underbrace{-\tfrac{1}{2} \sum_j \left(1 + \log \sigma_j^2 - \mu_j^2 - \sigma_j^2\right)}_{\text{KL}\left(q(z \mid x) \,\|\, \mathcal{N}(0, I)\right)}
+$$
+
+To generate, skip the encoder: sample $z \sim \mathcal{N}(0, I)$ and decode. We train a VAE on MNIST with a **2-dimensional** latent space so we can see it — in PyTorch this time, because a custom loss is natural there:
+
+```python title="vae.py" run
+import os
+import torch
+from torch import nn
+import torch.nn.functional as F
+from torchvision import datasets
+
+root = os.path.expanduser("~/datasets")
+mnist_train = datasets.MNIST(root, train=True, download=True)
+mnist_test = datasets.MNIST(root, train=False, download=True)
+X_img = mnist_train.data.float().div(255).view(-1, 784)                 # 60,000 × 784 in [0, 1]
+Xt_img, yt_img = mnist_test.data.float().div(255).view(-1, 784), mnist_test.targets
+
+class VAE(nn.Module):
+    def __init__(self, latent_dim=2):
+        super().__init__()
+        self.encoder = nn.Sequential(nn.Linear(784, 512), nn.ReLU(), nn.Linear(512, 256), nn.ReLU())
+        self.to_mu = nn.Linear(256, latent_dim)            # mean of q(z|x)
+        self.to_logvar = nn.Linear(256, latent_dim)        # log-variance (any real number; exp() makes it positive)
+        self.decoder = nn.Sequential(nn.Linear(latent_dim, 256), nn.ReLU(),
+                                     nn.Linear(256, 512), nn.ReLU(), nn.Linear(512, 784))
+
+    def forward(self, x):
+        h = self.encoder(x)
+        mu, logvar = self.to_mu(h), self.to_logvar(h)
+        z = mu + torch.exp(0.5 * logvar) * torch.randn_like(mu)     # reparameterisation trick
+        return self.decoder(z), mu, logvar                           # decoder outputs logits
+
+torch.manual_seed(0)
+vae = VAE()
+optimizer = torch.optim.Adam(vae.parameters(), lr=1e-3)
+for epoch in range(1, 11):
+    perm = torch.randperm(len(X_img))
+    total_rec = total_kl = 0.0
+    for i in range(0, len(X_img), 128):
+        x = X_img[perm[i:i + 128]]
+        logits, mu, logvar = vae(x)
+        rec = F.binary_cross_entropy_with_logits(logits, x, reduction="sum")
+        kl = -0.5 * torch.sum(1 + logvar - mu.pow(2) - logvar.exp())
+        loss = (rec + kl) / len(x)
+        optimizer.zero_grad()
+        loss.backward()
+        optimizer.step()
+        total_rec, total_kl = total_rec + rec.item(), total_kl + kl.item()
+    if epoch in (1, 2, 5, 10):
+        print(f"epoch {epoch:>2}: reconstruction {total_rec / len(X_img):6.1f} + KL {total_kl / len(X_img):4.2f} per image")
+```
+{/* output:start */}
+```output
+epoch  1: reconstruction  177.9 + KL 4.10 per image
+epoch  2: reconstruction  154.7 + KL 5.33 per image
+epoch  5: reconstruction  142.9 + KL 6.09 per image
+epoch 10: reconstruction  137.0 + KL 6.47 per image
+```
+{/* output:end */}
+
+```python title="vae_latent.py" run caption="Left: test digits encoded into the VAE's 2-D latent space (labels were never used in training). Right: decoding a 15 × 15 grid of latent points"
+from scipy.stats import norm
+
+vae.eval()
+with torch.no_grad():
+    mu_test = vae.to_mu(vae.encoder(Xt_img)).numpy()                      # where each test digit lands
+    q = norm.ppf(np.linspace(0.05, 0.95, 15))                             # evenly spaced quantiles of N(0, 1)
+    grid = np.array([[zx, zy] for zy in q[::-1] for zx in q], dtype="float32")
+    generated = torch.sigmoid(vae.decoder(torch.from_numpy(grid))).view(15, 15, 28, 28)
+canvas = generated.permute(0, 2, 1, 3).reshape(15 * 28, 15 * 28).numpy()
+
+fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(13, 6.2))
+sc = ax1.scatter(mu_test[:, 0], mu_test[:, 1], c=yt_img.numpy(), cmap="tab10", s=3)
+ax1.legend(*sc.legend_elements(), title="digit", loc="upper right", fontsize=8)
+ax1.set(xlabel="$z_1$", ylabel="$z_2$", title="10,000 test digits in latent space")
+ax2.imshow(canvas, cmap="gray_r")
+ax2.set_title("new digits decoded from a grid of latent codes")
+ax2.axis("off")
+plt.tight_layout()
+plt.show()
+```
+{/* output:start */}
+<Figure src="/img/generated/06-deep-learning-10-generative-models/fig-05.png" caption="Left: test digits encoded into the VAE's 2-D latent space (labels were never used in training). Right: decoding a 15 × 15 grid of latent points" />
+{/* output:end */}
+
+Without ever seeing a label, the VAE has sorted the digits into regions — and because the space is continuous, walking across it **morphs** one digit smoothly into another. Two dimensions are enough to see this but too few for sharp images; real VAEs use dozens to thousands of latent dimensions. VAEs tend to produce slightly **blurry** samples — one reason GANs and diffusion took over image generation — but they remain everywhere as **encoders into a latent space**, including inside Stable Diffusion.
+
+## 🥊 Generative adversarial networks (GANs)
+
+:::analogy[Counterfeiter vs detective]
+A **generator** (counterfeiter) turns random noise into fake images. A **discriminator** (detective) sees real and fake images and predicts which is which. Each improves by beating the other — until the fakes are good enough that the detective can do no better than guess.
+:::
+
+```mermaid
+flowchart LR
+  N["random noise z<br/>+ requested digit"] --> G["Generator"] --> F["fake image"]
+  R["real images<br/>+ their digits"] --> D["Discriminator"]
+  F --> D
+  D --> P{"real or fake?"}
+  P -. "D's loss: classify correctly" .-> D
+  P -. "G's loss: fool D" .-> G
+```
+
+The two networks play a **minimax game**:
+
+$$
+\min_G \max_D \; \mathbb{E}_{x \sim \text{data}}\left[\log D(x)\right] + \mathbb{E}_{z \sim \mathcal{N}(0, I)}\left[\log\left(1 - D(G(z))\right)\right]
+$$
+
+In practice the generator maximises $\log D(G(z))$ instead (the "non-saturating" loss — it gives stronger gradients early on, when the fakes are obviously fake). Each training step has two parts: **update D** on a batch of real images (target "real") and fakes (target "fake"); then **update G** so that D labels its fakes "real".
+
+We train a **conditional GAN (cGAN)**: both networks also receive the digit label, so we can ask the generator for a *specific* digit — a miniature version of a text prompt.
+
+```python title="cgan.py" run caption="Conditional GAN samples with fixed noise: each row asks the generator for one digit (0–9)"
+X_gan = mnist_train.data.float().div(127.5).sub(1).unsqueeze(1)    # (60000, 1, 28, 28) scaled to [-1, 1] for tanh
+Y_gan = mnist_train.targets
+Z_DIM = 64
+
+class Generator(nn.Module):
+    def __init__(self):
+        super().__init__()
+        self.label_emb = nn.Embedding(10, 10)                        # "which digit?" → 10 learned numbers
+        self.net = nn.Sequential(
+            nn.Linear(Z_DIM + 10, 64 * 7 * 7), nn.BatchNorm1d(64 * 7 * 7), nn.ReLU(),
+            nn.Unflatten(1, (64, 7, 7)),
+            nn.ConvTranspose2d(64, 32, 4, stride=2, padding=1), nn.BatchNorm2d(32), nn.ReLU(),   # 7 → 14
+            nn.ConvTranspose2d(32, 1, 4, stride=2, padding=1), nn.Tanh())                         # 14 → 28
+
+    def forward(self, z, digit):
+        return self.net(torch.cat([z, self.label_emb(digit)], dim=1))
+
+class Discriminator(nn.Module):
+    def __init__(self):
+        super().__init__()
+        self.label_emb = nn.Embedding(10, 28 * 28)                   # the label as an extra image channel
+        self.net = nn.Sequential(
+            nn.Conv2d(2, 32, 4, stride=2, padding=1), nn.LeakyReLU(0.2),                          # 28 → 14
+            nn.Conv2d(32, 64, 4, stride=2, padding=1), nn.BatchNorm2d(64), nn.LeakyReLU(0.2),     # 14 → 7
+            nn.Flatten(), nn.Linear(64 * 7 * 7, 1))                                               # real/fake logit
+
+    def forward(self, img, digit):
+        return self.net(torch.cat([img, self.label_emb(digit).view(-1, 1, 28, 28)], dim=1))
+
+torch.manual_seed(0)
+G, D = Generator(), Discriminator()
+bce = nn.BCEWithLogitsLoss()
+opt_G = torch.optim.Adam(G.parameters(), lr=2e-4, betas=(0.5, 0.999))   # the DCGAN recipe
+opt_D = torch.optim.Adam(D.parameters(), lr=2e-4, betas=(0.5, 0.999))
+fixed_z = torch.randn(80, Z_DIM)
+fixed_digits = torch.arange(10).repeat_interleave(8)                     # eight samples of each digit
+snapshots = {}
+for epoch in range(1, 6):
+    perm = torch.randperm(len(X_gan))
+    sum_D = sum_G = 0.0
+    for i in range(0, len(X_gan), 128):
+        real, digit = X_gan[perm[i:i + 128]], Y_gan[perm[i:i + 128]]
+        b = len(real)
+        fake = G(torch.randn(b, Z_DIM), digit)
+        # 1) discriminator step: real → 0.9 ("label smoothing"), fake → 0
+        loss_D = bce(D(real, digit), torch.full((b, 1), 0.9)) + bce(D(fake.detach(), digit), torch.zeros(b, 1))
+        opt_D.zero_grad()
+        loss_D.backward()
+        opt_D.step()
+        # 2) generator step: make the discriminator call the fakes real
+        loss_G = bce(D(fake, digit), torch.ones(b, 1))
+        opt_G.zero_grad()
+        loss_G.backward()
+        opt_G.step()
+        sum_D, sum_G = sum_D + loss_D.item() * b, sum_G + loss_G.item() * b
+    G.eval()
+    with torch.no_grad():
+        snapshots[epoch] = G(fixed_z, fixed_digits)
+    G.train()
+    print(f"epoch {epoch}: discriminator loss {sum_D / len(X_gan):.2f} | generator loss {sum_G / len(X_gan):.2f}")
+print(f"parameters — generator {sum(p.numel() for p in G.parameters()):,} | discriminator {sum(p.numel() for p in D.parameters()):,}")
+
+fig, axes = plt.subplots(1, 2, figsize=(9, 6))
+for ax, ep in zip(axes, [1, 5]):
+    sheet = snapshots[ep].view(10, 8, 28, 28).permute(0, 2, 1, 3).reshape(280, 224)
+    ax.imshow(sheet, cmap="gray")
+    ax.set_title(f"after epoch {ep}")
+    ax.axis("off")
+plt.tight_layout()
+plt.show()
+```
+{/* output:start */}
+```output
+epoch 1: discriminator loss 0.70 | generator loss 1.87
+epoch 2: discriminator loss 0.93 | generator loss 1.36
+epoch 3: discriminator loss 0.87 | generator loss 1.48
+epoch 4: discriminator loss 0.89 | generator loss 1.49
+epoch 5: discriminator loss 0.94 | generator loss 1.41
+parameters — generator 274,949 | discriminator 44,993
+```
+<Figure src="/img/generated/06-deep-learning-10-generative-models/fig-06.png" caption="Conditional GAN samples with fixed noise: each row asks the generator for one digit (0–9)" />
+{/* output:end */}
+
+Notice that the losses **don't fall steadily** the way a classifier's do: the two players keep each other in balance, so the loss values say little about image quality. After five CPU epochs (about 2½ minutes) the digits are recognisable and almost every row obeys its label — the 8s are the weakest; more epochs sharpen them.
+
+| GAN problem | What you see | Common fixes |
+|---|---|---|
+| **Mode collapse** | the generator produces only a few kinds of output | conditional GANs, minibatch discrimination, WGAN-GP |
+| **Non-convergence** | quality oscillates; losses swing back and forth | lower learning rates, Adam with β₁ = 0.5, spectral normalisation |
+| **Discriminator wins too fast** | generator gradients vanish, fakes stop improving | non-saturating loss, label smoothing, noise on D's inputs |
+| **Hard to evaluate** | losses don't track quality | look at samples; Fréchet Inception Distance (FID) |
+
+<CardGrid
+  min={210}
+  cards={[
+    {icon: '🧑', title: 'Synthetic faces & art', text: 'StyleGAN generates high-resolution faces and lets you edit age, pose or lighting in its latent space.', color: '#7c3aed'},
+    {icon: '🔄', title: 'Image-to-image', text: 'pix2pix (sketch → photo, map → satellite) and CycleGAN (horse ↔ zebra, summer ↔ winter) without paired data.', color: '#0891b2'},
+    {icon: '🔍', title: 'Super-resolution', text: 'SRGAN/ESRGAN upscale and restore old photos and low-resolution video.', color: '#16a34a'},
+    {icon: '📊', title: 'Synthetic data', text: 'Augment rare classes or share privacy-preserving synthetic tables (CTGAN in the SDV library).', color: '#d97706'},
+  ]}
+/>
+
+## 🌫️ Diffusion models
+
+Diffusion models generate by **removing noise**. Training needs only two ingredients: a fixed way to add noise, and a network that learns to predict that noise.
+
+**1 · The forward process** gradually destroys an image with Gaussian noise over $T$ steps (with a small, increasing variance $\beta_t$ at each step). Conveniently, you can jump straight to any step $t$:
+
+$$
+x_t = \sqrt{\bar\alpha_t}\, x_0 + \sqrt{1 - \bar\alpha_t}\, \varepsilon, \qquad \varepsilon \sim \mathcal{N}(0, I), \quad \bar\alpha_t = \prod_{s \le t} (1 - \beta_s)
+$$
+
+```python title="forward_diffusion.py" run caption="The forward process on a photo (DDPM's linear schedule, T = 1000). Photo: scikit-learn sample image 'flower.jpg', Flickr user vultilion, CC BY 2.0"
+from sklearn.datasets import load_sample_image
+
+flower = load_sample_image("flower.jpg")[::2, ::2] / 255.0 * 2 - 1      # 214 × 320 colour image scaled to [-1, 1]
+T = 1000
+betas = np.linspace(1e-4, 0.02, T)                                       # DDPM's linear noise schedule
+alpha_bar = np.cumprod(1 - betas)
+eps = np.random.default_rng(0).normal(size=flower.shape)
+steps = [0, 50, 100, 250, 500, 999]
+fig, axes = plt.subplots(1, len(steps), figsize=(15, 2.6))
+for ax, t in zip(axes, steps):
+    x_t = np.sqrt(alpha_bar[t]) * flower + np.sqrt(1 - alpha_bar[t]) * eps      # jump straight to step t
+    ax.imshow(np.clip((x_t + 1) / 2, 0, 1))
+    ax.set_title(f"t = {t}  ·  signal ×{np.sqrt(alpha_bar[t]):.2f}", fontsize=10)
+    ax.axis("off")
+plt.tight_layout()
+plt.show()
+```
+{/* output:start */}
+<Figure src="/img/generated/06-deep-learning-10-generative-models/fig-07.png" caption="The forward process on a photo (DDPM's linear schedule, T = 1000). Photo: scikit-learn sample image 'flower.jpg', Flickr user vultilion, CC BY 2.0" />
+{/* output:end */}
+
+**2 · Training**: pick a clean example and a random step $t$, noise it with the formula above, and train a network $\varepsilon_\theta(x_t, t)$ to predict the noise that was added — plain mean-squared error:
+
+$$
+\mathcal{L} = \mathbb{E}_{x_0,\, t,\, \varepsilon} \left\| \varepsilon - \varepsilon_\theta(x_t, t) \right\|^2
+$$
+
+**3 · Sampling** runs the process backwards: start from pure noise $x_T$ and repeatedly subtract the predicted noise (adding a little fresh noise at each step except the last):
+
+$$
+x_{t-1} = \frac{1}{\sqrt{\alpha_t}} \left( x_t - \frac{\beta_t}{\sqrt{1 - \bar\alpha_t}}\, \varepsilon_\theta(x_t, t) \right) + \sqrt{\beta_t}\, z, \qquad \alpha_t = 1 - \beta_t
+$$
+
+Image models need a large U-Net or transformer and a GPU. The **algorithm**, though, is identical for any data — so we train a complete diffusion model on a 2-D dataset: 20,000 points shaped like the letters **"AI"**.
+
+```python title="ddpm_2d.py" run
+# 1) the data: 20,000 points sampled from the rendered text "AI"
+fig_txt = plt.figure(figsize=(4, 2), dpi=100)
+fig_txt.text(0.5, 0.5, "AI", fontsize=110, fontweight="bold", ha="center", va="center")
+fig_txt.canvas.draw()
+ink = np.asarray(fig_txt.canvas.buffer_rgba())[..., 0] < 128            # True where the letters are
+plt.close(fig_txt)
+rows_px, cols_px = np.nonzero(ink)
+pick_gen = np.random.default_rng(0)
+pick = pick_gen.choice(len(cols_px), 20_000)
+raw = np.stack([cols_px[pick] + pick_gen.uniform(size=20_000), -(rows_px[pick] + pick_gen.uniform(size=20_000))], axis=1)
+pts_mean, pts_std = raw.mean(axis=0), raw.std(axis=0)
+data2d = torch.tensor((raw - pts_mean) / pts_std, dtype=torch.float32)
+
+# 2) the noise schedule — 200 steps is plenty for 2-D data
+T2 = 200
+betas2 = torch.linspace(1e-4, 0.07, T2)
+alphas2 = 1 - betas2
+abar2 = torch.cumprod(alphas2, dim=0)
+print(f"signal left at the final step: √ᾱ_T = {abar2[-1].sqrt():.3f}  (essentially pure noise)")
+
+# 3) the denoiser: given a noisy point x_t and the step t, predict the noise that was added
+class NoisePredictor(nn.Module):
+    def __init__(self, hidden=256):
+        super().__init__()
+        self.t_emb = nn.Embedding(T2, 32)                                # each step t gets a learned vector
+        self.net = nn.Sequential(nn.Linear(2 + 32, hidden), nn.SiLU(), nn.Linear(hidden, hidden), nn.SiLU(),
+                                 nn.Linear(hidden, hidden), nn.SiLU(), nn.Linear(hidden, 2))
+
+    def forward(self, x, t):
+        return self.net(torch.cat([x, self.t_emb(t)], dim=1))
+
+torch.manual_seed(0)
+eps_model = NoisePredictor()
+opt = torch.optim.Adam(eps_model.parameters(), lr=2e-3)
+lr_sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=10_000)
+for step in range(10_000):
+    x0 = data2d[torch.randint(0, len(data2d), (1024,))]
+    t = torch.randint(0, T2, (1024,))
+    noise = torch.randn_like(x0)
+    x_t = abar2[t].sqrt()[:, None] * x0 + (1 - abar2[t]).sqrt()[:, None] * noise    # noise each point to its step
+    loss = F.mse_loss(eps_model(x_t, t), noise)                                        # learn to predict that noise
+    opt.zero_grad()
+    loss.backward()
+    opt.step()
+    lr_sched.step()
+    if step % 2500 == 0 or step == 9_999:
+        print(f"step {step:>5}: noise-prediction MSE {loss.item():.3f}")
+```
+{/* output:start */}
+```output
+signal left at the final step: √ᾱ_T = 0.028  (essentially pure noise)
+step     0: noise-prediction MSE 0.984
+step  2500: noise-prediction MSE 0.341
+step  5000: noise-prediction MSE 0.339
+step  7500: noise-prediction MSE 0.304
+step  9999: noise-prediction MSE 0.272
+```
+{/* output:end */}
+
+The loss can't reach zero — at high noise levels the added noise is genuinely unpredictable — but the model learns enough to reverse the process:
+
+```python title="ddpm_sample.py" run caption="Top: the forward process destroys the data. Bottom: the trained model turns fresh Gaussian noise into new points shaped like the data"
+@torch.no_grad()
+def sample(n=4000):
+    x = torch.randn(n, 2)                                          # start from pure noise
+    path = {T2: x.clone()}
+    for t in reversed(range(T2)):
+        eps_hat = eps_model(x, torch.full((n,), t))
+        x = (x - betas2[t] / (1 - abar2[t]).sqrt() * eps_hat) / alphas2[t].sqrt()   # remove predicted noise
+        if t > 0:
+            x = x + betas2[t].sqrt() * torch.randn_like(x)                          # small fresh noise
+        path[t] = x.clone()
+    return path
+
+torch.manual_seed(1)
+path = sample()
+
+def on_letters(p):                                                 # share of points that land on the letters
+    cols = np.floor(p[:, 0] * pts_std[0] + pts_mean[0]).astype(int)
+    rows = np.floor(-(p[:, 1] * pts_std[1] + pts_mean[1])).astype(int)
+    inside = (rows >= 0) & (rows < ink.shape[0]) & (cols >= 0) & (cols < ink.shape[1])
+    return ink[rows[inside], cols[inside]].sum() / len(p)
+
+print(f"points on the letters — generated samples {on_letters(path[0].numpy()):.0%} | pure noise {on_letters(path[T2].numpy()):.0%}")
+
+fig, axes = plt.subplots(2, 6, figsize=(15, 5.4))
+for ax, t in zip(axes[0], [0, 10, 25, 50, 100, 199]):
+    xt = abar2[t].sqrt() * data2d[:4000] + (1 - abar2[t]).sqrt() * torch.randn(4000, 2)
+    ax.scatter(xt[:, 0], xt[:, 1], s=1, color="#64748b")
+    ax.set_title(f"forward · t = {t}")
+for ax, t in zip(axes[1], [200, 120, 80, 40, 20, 0]):
+    ax.scatter(path[t][:, 0], path[t][:, 1], s=1, color="#7c3aed")
+    ax.set_title(f"reverse · t = {t}")
+for ax in axes.ravel():
+    ax.set(xlim=(-3, 3), ylim=(-3, 3), xticks=[], yticks=[])
+    ax.set_aspect("equal")
+plt.tight_layout()
+plt.show()
+```
+{/* output:start */}
+```output
+points on the letters — generated samples 88% | pure noise 45%
+```
+<Figure src="/img/generated/06-deep-learning-10-generative-models/fig-08.png" caption="Top: the forward process destroys the data. Bottom: the trained model turns fresh Gaussian noise into new points shaped like the data" />
+{/* output:end */}
+
+The shape appears only in the **last few dozen steps** — early steps decide the coarse layout, late steps the fine detail. Fine structure is the hardest part: the hole in the "A" is still blurry after 10,000 training steps, and more training or a bigger network sharpens it. Every run from new noise gives a new sample.
+
+### 🖼️ From toy to Stable Diffusion
+
+Text-to-image systems scale the same recipe with three additions:
+
+```mermaid
+flowchart LR
+  P["prompt<br/>'a temple at sunrise'"] --> TE["Text encoder<br/>(CLIP / T5)"]
+  N["random latent noise<br/>64 × 64 × 4"] --> U["Denoiser<br/>U-Net or transformer<br/>× 20–50 steps"]
+  TE -- "cross-attention" --> U
+  U --> L["clean latent"] --> VD["VAE decoder"] --> I["image<br/>512 × 512 × 3"]
+```
+
+1. **Latent diffusion** — diffusing 512 × 512 × 3 pixels directly is expensive, so a VAE first compresses images into a 64 × 64 × 4 latent (48× fewer numbers); the diffusion happens there and the VAE decoder renders the result.
+2. **Text conditioning** — a text encoder turns the prompt into vectors that the denoiser reads through **cross-attention** (Part 7 explains attention).
+3. **Classifier-free guidance** — the model is trained both with and without the prompt; at sampling time the two noise predictions are extrapolated to follow the prompt more strongly:
+   $\hat\varepsilon = \varepsilon_\theta(x_t, \varnothing) + w \left(\varepsilon_\theta(x_t, \text{prompt}) - \varepsilon_\theta(x_t, \varnothing)\right)$, where $w$ is the **guidance scale**.
+
+```python title="stable_diffusion.py — needs a GPU and downloads a few GB of weights on first run"
+# pip install diffusers transformers accelerate
+import torch
+from diffusers import AutoPipelineForText2Image
+
+pipe = AutoPipelineForText2Image.from_pretrained(
+    "stable-diffusion-v1-5/stable-diffusion-v1-5", torch_dtype=torch.float16
+).to("cuda")
+
+image = pipe(
+    prompt="a watercolour painting of a South Indian temple tower at sunrise, warm colours",
+    negative_prompt="blurry, low quality, text, watermark",   # steer away from these
+    num_inference_steps=30,                                   # denoising steps: more = slower, finer detail
+    guidance_scale=7.5,                                       # classifier-free guidance strength w
+    generator=torch.Generator("cuda").manual_seed(42),        # same seed + same settings → same image
+).images[0]
+image.save("temple.png")
+```
+
+| Knob | Effect |
+|---|---|
+| `num_inference_steps` | quality vs speed; modern samplers (DDIM, DPM-Solver++) need 20–30 steps instead of 1,000 |
+| `guidance_scale` | higher = follows the prompt more literally (too high → oversaturated, artefacts) |
+| `negative_prompt` | concepts to steer away from |
+| `generator` seed | reproducibility — change it for variations |
+| model choice | distilled "turbo" models generate in 1–4 steps; transformer-based models (Stable Diffusion 3, FLUX) follow long prompts better |
+
+## ⚖️ Choosing a generative model
+
+| | Autoencoder | VAE | GAN | Diffusion | Autoregressive (LLMs) |
+|---|---|---|---|---|---|
+| Learns to | compress & rebuild | map data to a smooth latent distribution | fool a discriminator | remove noise step by step | predict the next token |
+| New samples? | not reliably | yes, often blurry | yes, sharp | yes, sharp and diverse | yes |
+| Training | easy | easy | unstable | stable | stable, very large scale |
+| Generation speed | one pass | one pass | one pass | many steps (distillation helps) | one token at a time |
+| Typical uses | embeddings, denoising, anomaly detection | latent spaces, molecule design | super-resolution, image translation, synthetic data | text-to-image, video, audio | text, code, chat (Part 8) |
+
+:::warning[Use generative models responsibly]
+The same tools that restore photos can fabricate them. Don't generate realistic images or voices of real people without their consent; check the **licence** of model weights and training data before commercial use; label synthetic media — **content credentials (C2PA)** and invisible watermarks support this, and regulations such as the EU AI Act require deepfakes to be disclosed. Generated images and synthetic data also inherit the **biases** of their training data.
+:::
+
+:::lab
+1. Re-train the autoencoder with bottlenecks of 8, 16 and 64. Plot reconstruction MSE against size, next to PCA with the same number of components. Where does the gap shrink?
+2. Train the defect detector's autoencoder on **one** class only (for example, sneakers, label 7) and test on sneakers with and without scratches. Does the ROC-AUC rise? Why?
+3. Multiply the VAE's KL term by 0 (a plain autoencoder) and by 4 (a "β-VAE"). How do the latent scatter and the generated grid change?
+4. Train the cGAN for 10 epochs, then generate 64 samples of the digit 8 from different noise vectors. Are they diverse, or has the generator collapsed to a few styles?
+5. Replace "AI" in the diffusion example with your initials, and try `T2 = 50`. What happens to sample quality?
+:::
+
+## ✅ Recap
+
+:::recap
+- **Generative** models learn the data distribution and can create new examples; families: autoencoders/VAEs, GANs, diffusion, autoregressive (LLMs).
+- **Autoencoders**: encoder → bottleneck → decoder, trained to reproduce the input; nonlinear "PCA"; **denoising** variant: noisy in → clean out.
+- **Anomaly detection**: train on normal data; score by reconstruction error (worst region for small defects); error maps **localise** defects. On low-dimensional tabular data, Isolation Forest is hard to beat.
+- **VAE**: encoder outputs $\mu, \sigma$; sample with the **reparameterisation trick**; loss = reconstruction + **KL**; decode $z \sim \mathcal{N}(0, I)$ to generate.
+- **GAN**: generator vs discriminator in a minimax game; **conditional** GANs take labels; watch for **mode collapse** and instability.
+- **Diffusion**: add noise in a fixed forward process, train a network to **predict the noise**, sample by denoising from pure noise; Stable Diffusion = **latent** diffusion + **text cross-attention** + **classifier-free guidance**.
+:::
+
+<Quiz
+  questions={[
+    {q: 'An autoencoder is trained with which target?', options: ['The class label', 'Its own input', 'Random noise', 'The next image in the dataset'], answer: 1, explain: 'It reconstructs its input through a bottleneck; for a denoising autoencoder the target is the clean version of the input.'},
+    {q: 'A production line trains an autoencoder on images of good parts only. A new part has an unusually high reconstruction error. What does this suggest?', options: ['The part is probably defective or unusual', 'The model is overfitting', 'The part is a perfect example', 'The learning rate is too high'], answer: 0, explain: 'The model only learned to rebuild normal parts; a poor reconstruction flags something it has not seen.'},
+    {q: 'Why does a VAE use the reparameterisation trick z = μ + σ·ε?', options: ['To make training faster on GPUs', 'So gradients can flow through μ and σ while the randomness sits in ε', 'To remove the need for a decoder', 'To make the latent space discrete'], answer: 1, explain: 'Sampling directly is not differentiable; moving the randomness into ε keeps the path through μ and σ differentiable.'},
+    {q: 'A GAN generator keeps producing nearly the same image for every noise vector. This is…', options: ['Overfitting', 'Mode collapse', 'Vanishing gradients in the generator only', 'Classifier-free guidance'], answer: 1, explain: 'The generator has collapsed onto a few outputs that fool the discriminator.'},
+    {q: 'What does the network in a diffusion model learn to predict during training?', options: ['The class of the image', 'The noise that was added to a clean example at step t', 'The next pixel', 'Whether an image is real or fake'], answer: 1, explain: 'It is trained with MSE between the true and predicted noise; sampling repeatedly removes predicted noise starting from pure noise.'},
+  ]}
+/>

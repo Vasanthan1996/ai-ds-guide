@@ -1,0 +1,347 @@
+---
+title: "Multicollinearity & Feature Selection"
+sidebar_label: "4.7 · Multicollinearity & Selection"
+hide_title: true
+part: 4
+module: "4.7"
+level: Intermediate
+time: "110 min"
+sources: [notes, pg, extra]
+description: "Detect multicollinearity with correlation matrices and VIF and see how it destabilises coefficients; then select features with filter (variance, correlation, mutual information, SelectKBest), wrapper (RFE, sequential selection) and embedded methods (Lasso, tree importances, permutation importance)."
+goals:
+  - 'Define **multicollinearity** and measure it with **VIF**'
+  - 'Show how collinear features make **coefficients unstable**'
+  - 'Apply **filter** methods: variance threshold, correlation, **mutual information**, `SelectKBest`'
+  - 'Apply **wrapper** methods: **RFE / RFECV** and sequential feature selection'
+  - 'Apply **embedded** methods: **Lasso**, tree importances and **permutation importance**'
+---
+
+## 🎯 Why select features?
+
+More features are not always better. Irrelevant or redundant features add **noise**, slow training, make models harder to explain, and raise the risk of **overfitting** — especially with small datasets.
+
+<CardGrid
+  min={200}
+  cards={[
+    {icon: '🎯', title: 'Better generalisation', text: 'Fewer noisy inputs → less overfitting.', color: '#16a34a'},
+    {icon: '⚡', title: 'Faster & cheaper', text: 'Less data to collect, store, compute and monitor in production.', color: '#2563eb'},
+    {icon: '🔍', title: 'Interpretability', text: 'A model with 8 features is easier to explain than one with 80.', color: '#7c3aed'},
+    {icon: '🧱', title: 'Stable coefficients', text: 'Removing redundant (collinear) features stabilises linear models.', color: '#ea580c'},
+  ]}
+/>
+
+## 🔗 Multicollinearity
+
+**Multicollinearity** means that **two or more input features are strongly correlated with each other**, so one can be predicted from the others. Property listings, for example, often contain both *super built-up area* and *carpet area* — two measurements of the same thing.
+
+```python title="collinear_data.py" run
+import numpy as np
+import pandas as pd
+
+rng = np.random.default_rng(0)
+houses = pd.read_csv("data/house_prices.csv")
+houses = houses[houses["area_sqft"] >= 300].dropna().reset_index(drop=True)
+houses["carpet_area"] = (houses["area_sqft"] * 0.78 + rng.normal(0, 25, len(houses))).round()   # second measurement
+
+numeric = ["area_sqft", "carpet_area", "bedrooms", "bathrooms", "age_years", "floor", "total_floors", "metro_distance_km"]
+houses[numeric].corr().round(2)
+```
+{/* output:start */}
+<DataFrame data={{"kind": "DataFrame", "columns": ["area_sqft", "carpet_area", "bedrooms", "bathrooms", "age_years", "floor", "total_floors", "metro_distance_km"], "index": ["area_sqft", "carpet_area", "bedrooms", "bathrooms", "age_years", "floor", "total_floors", "metro_distance_km"], "indexName": "", "rows": [["1.00", "1.00", "0.77", "0.71", "-0.03", "-0.01", "-0.01", "-0.06"], ["1.00", "1.00", "0.77", "0.70", "-0.03", "-0.01", "-0.00", "-0.06"], ["0.77", "0.77", "1.00", "0.88", "-0.05", "-0.02", "-0.03", "-0.05"], ["0.71", "0.70", "0.88", "1.00", "-0.07", "-0.04", "-0.04", "-0.06"], ["-0.03", "-0.03", "-0.05", "-0.07", "1.00", "-0.00", "0.02", "0.01"], ["-0.01", "-0.01", "-0.02", "-0.04", "-0.00", "1.00", "0.61", "-0.03"], ["-0.01", "-0.00", "-0.03", "-0.04", "0.02", "0.61", "1.00", "-0.04"], ["-0.06", "-0.06", "-0.05", "-0.06", "0.01", "-0.03", "-0.04", "1.00"]], "shape": [8, 8], "truncated": false}} />
+{/* output:end */}
+
+### Variance Inflation Factor (VIF)
+
+For each feature $j$, regress it on **all the other features** and take that regression's $R_j^2$:
+
+$$\text{VIF}_j = \frac{1}{1 - R_j^2}$$
+
+If the other features explain 90% of feature $j$'s variance, $\text{VIF}_j = 1/(1-0.9) = 10$: its coefficient's variance is inflated **10×** compared with a feature unrelated to the rest.
+
+| VIF | Interpretation |
+|---|---|
+| 1 | not correlated with other features |
+| 1 – 5 | moderate — usually fine |
+| 5 – 10 | high — investigate |
+| > 10 | severe — drop, combine or regularise |
+
+```python title="vif.py" run
+from statsmodels.stats.outliers_influence import variance_inflation_factor
+from statsmodels.tools.tools import add_constant
+
+def vif_table(df: pd.DataFrame) -> pd.Series:
+    X = add_constant(df)                                  # VIF must be computed with an intercept
+    return pd.Series([variance_inflation_factor(X.values, i) for i in range(1, X.shape[1])],
+                     index=df.columns, name="VIF").sort_values(ascending=False)
+
+vif_table(houses[numeric]).round(1)
+```
+{/* output:start */}
+<DataFrame data={{"kind": "Series", "columns": ["VIF"], "index": ["area_sqft", "carpet_area", "bedrooms", "bathrooms", "total_floors", "floor", "metro_distance_km", "age_years"], "indexName": "", "rows": [["277.4"], ["275.9"], ["5.5"], ["4.6"], ["1.6"], ["1.6"], ["1.0"], ["1.0"]], "shape": [8, 1], "truncated": false}} />
+{/* output:end */}
+
+```python title="vif_drop.py" run
+def drop_high_vif(df: pd.DataFrame, threshold: float = 5.0) -> list[str]:
+    """Repeatedly drop the feature with the highest VIF until all are below the threshold."""
+    cols = list(df.columns)
+    while True:
+        vifs = vif_table(df[cols])
+        if vifs.iloc[0] < threshold:
+            return cols
+        print(f"dropping {vifs.index[0]:12s} (VIF = {vifs.iloc[0]:.1f})")
+        cols.remove(vifs.index[0])
+
+kept = drop_high_vif(houses[numeric])          # drops whichever twin is (slightly) more collinear
+print("\nkept:", kept)
+vif_table(houses[kept]).round(2)
+```
+{/* output:start */}
+```output
+dropping area_sqft    (VIF = 277.4)
+dropping bedrooms     (VIF = 5.5)
+
+kept: ['carpet_area', 'bathrooms', 'age_years', 'floor', 'total_floors', 'metro_distance_km']
+```
+<DataFrame data={{"kind": "Series", "columns": ["VIF"], "index": ["bathrooms", "carpet_area", "floor", "total_floors", "age_years", "metro_distance_km"], "indexName": "", "rows": [["2.00"], ["1.99"], ["1.59"], ["1.59"], ["1.01"], ["1.01"]], "shape": [6, 1], "truncated": false}} />
+{/* output:end */}
+
+:::tip[Drop, combine or regularise?]
+Dropping the highest-VIF feature is simple, but you can also **combine** collinear features (e.g. average them, or build a ratio such as `area_per_bedroom`), use **PCA** (4.9), or keep them all and use **Ridge** regression (5.4), which handles correlated inputs gracefully.
+:::
+
+### Why it matters: unstable coefficients
+
+```python title="unstable_coefficients.py" run
+from sklearn.linear_model import LinearRegression
+
+def bootstrap_coefs(cols, n_boot=300):
+    coefs = []
+    for _ in range(n_boot):
+        sample = houses.sample(len(houses), replace=True, random_state=int(rng.integers(1e9)))
+        coefs.append(LinearRegression().fit(sample[cols], sample["price_lakh"]).coef_)
+    return pd.DataFrame(coefs, columns=cols)
+
+alone = bootstrap_coefs(["area_sqft"])
+both = bootstrap_coefs(["area_sqft", "carpet_area"])
+print("₹ lakh per extra sq ft across 300 bootstrap samples:\n")
+print(f"area_sqft alone          : mean {alone['area_sqft'].mean():.3f}, std {alone['area_sqft'].std():.3f}")
+print(f"area_sqft with carpet    : mean {both['area_sqft'].mean():.3f}, std {both['area_sqft'].std():.3f}")
+print(f"carpet_area with area    : mean {both['carpet_area'].mean():.3f}, std {both['carpet_area'].std():.3f}")
+print(f"share of samples where a coefficient turns NEGATIVE: {(both < 0).any(axis=1).mean():.0%}")
+```
+{/* output:start */}
+```output
+₹ lakh per extra sq ft across 300 bootstrap samples:
+
+area_sqft alone          : mean 0.143, std 0.017
+area_sqft with carpet    : mean 0.135, std 0.054
+carpet_area with area    : mean 0.011, std 0.066
+share of samples where a coefficient turns NEGATIVE: 42%
+```
+{/* output:end */}
+
+With both area measurements in the model, the coefficients swing wildly from sample to sample — sometimes one even becomes **negative** ("bigger flats are cheaper") — even though **predictions** stay about as good. Multicollinearity is mainly a problem for **interpreting** coefficients and for numerical stability, less so for pure prediction accuracy.
+
+:::fromnotes[Multicollinearity and VIF (notes pp. 8–9, 16)]
+Your VIF formula $\text{VIF} = 1/(1-R_i^2)$ and the interpretation bands (1 = none, 1–5 moderate, > 5 high) are correct, and so is the advice on p. 9 to **keep only one of two features that carry the same information** (age and experience). One definition needs fixing: p. 8 says an independent variable is "highly correlated **to the dependent variable**". Multicollinearity is correlation **among the independent variables themselves**. A feature that is highly correlated with the **target** is exactly what you *want* — that's a strong predictor, not a problem.
+
+On p. 16 you also list VIF / the correlation matrix as a way to remove columns before regularisation — exactly the workflow above.
+:::
+
+## 🧪 Three families of feature selection
+
+| Family | How it works | Examples | Pros | Cons |
+|---|---|---|---|---|
+| **Filter** | score each feature independently of any model | variance threshold, correlation, chi², ANOVA F, **mutual information** | very fast, model-agnostic | ignores feature interactions & redundancy |
+| **Wrapper** | train models on feature subsets, keep the best subset | **RFE**, forward/backward **sequential selection** | finds good subsets for *your* model | slow; can overfit the selection |
+| **Embedded** | selection happens during training | **Lasso (L1)**, tree importances, ElasticNet | single training run, accounts for interactions | tied to that model type |
+
+Let's prepare a modelling table with the locality one-hot encoded:
+
+```python title="prepare.py" run
+X = pd.get_dummies(houses.drop(columns=["price_lakh"]), columns=["locality", "parking", "furnishing"],
+                   drop_first=True, dtype=int)
+y = houses["price_lakh"]
+X["constant_flag"] = 1                                       # a useless constant column
+X["noise_1"] = rng.normal(size=len(X))                       # two pure-noise columns
+X["noise_2"] = rng.normal(size=len(X))
+print(X.shape)
+print(list(X.columns))
+```
+{/* output:start */}
+```output
+(1134, 21)
+['area_sqft', 'bedrooms', 'bathrooms', 'age_years', 'floor', 'total_floors', 'metro_distance_km', 'carpet_area', 'locality_Anna Nagar', 'locality_OMR', 'locality_Porur', 'locality_Sholinganallur', 'locality_T Nagar', 'locality_Tambaram', 'locality_Velachery', 'parking_Yes', 'furnishing_Semi-furnished', 'furnishing_Unfurnished', 'constant_flag', 'noise_1', 'noise_2']
+```
+{/* output:end */}
+
+### Filter methods
+
+```python title="filter_methods.py" run rows=20
+from sklearn.feature_selection import VarianceThreshold, mutual_info_regression, f_regression
+
+vt = VarianceThreshold(threshold=0.0).fit(X)
+print("Removed by VarianceThreshold:", list(X.columns[~vt.get_support()]), "\n")
+
+X_f = X.drop(columns="constant_flag")
+scores = pd.DataFrame({
+    "|corr| with price": X_f.corrwith(y).abs(),
+    "F-statistic": f_regression(X_f, y)[0],
+    "mutual info": mutual_info_regression(X_f, y, random_state=0),
+}).sort_values("mutual info", ascending=False)
+scores.round(3)
+```
+{/* output:start */}
+```output
+Removed by VarianceThreshold: ['constant_flag']
+```
+<DataFrame data={{"kind": "DataFrame", "columns": ["|corr| with price", "F-statistic", "mutual info"], "index": ["area_sqft", "carpet_area", "bedrooms", "bathrooms", "locality_Tambaram", "locality_T Nagar", "age_years", "locality_Anna Nagar", "locality_Porur", "locality_OMR", "noise_1", "noise_2", "locality_Sholinganallur", "parking_Yes", "metro_distance_km", "floor", "total_floors", "locality_Velachery", "furnishing_Unfurnished", "furnishing_Semi-furnished"], "indexName": "", "rows": [["0.799", "2003.195", "0.402"], ["0.798", "1986.150", "0.378"], ["0.470", "321.508", "0.242"], ["0.464", "311.396", "0.194"], ["0.205", "49.559", "0.080"], ["0.163", "30.803", "0.062"], ["0.100", "11.343", "0.061"], ["0.130", "19.449", "0.047"], ["0.101", "11.630", "0.043"], ["0.052", "3.105", "0.039"], ["0.019", "0.405", "0.038"], ["0.056", "3.527", "0.020"], ["0.020", "0.466", "0.014"], ["0.026", "0.761", "0.008"], ["0.117", "15.612", "0.000"], ["0.025", "0.688", "0.000"], ["0.022", "0.527", "0.000"], ["0.015", "0.248", "0.000"], ["0.011", "0.147", "0.000"], ["0.010", "0.119", "0.000"]], "shape": [20, 3], "truncated": false}} />
+{/* output:end */}
+
+**Mutual information** measures *any* dependency (not just linear), so it catches relationships Pearson misses (3.3). Notice the noise columns at (or near) the bottom.
+
+```python title="select_k_best.py" run
+from sklearn.feature_selection import SelectKBest
+from sklearn.model_selection import cross_val_score
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
+
+for k in (3, 6, 10, X_f.shape[1]):
+    pipe = make_pipeline(StandardScaler(), SelectKBest(f_regression, k=k), LinearRegression())
+    r2 = cross_val_score(pipe, X_f, y, cv=5, scoring="r2").mean()
+    print(f"k = {k:>2} features → CV R² = {r2:.3f}")
+```
+{/* output:start */}
+```output
+k =  3 features → CV R² = 0.466
+k =  6 features → CV R² = 0.612
+k = 10 features → CV R² = 0.679
+k = 20 features → CV R² = 0.759
+```
+{/* output:end */}
+
+Here the linear model keeps improving as features are added — with 1,134 rows and 20 features, even the noise columns do little harm. Selection pays off most when features are **many relative to rows** (text, genomics, sensor data) or when every feature costs money to collect.
+{/* output:start */}
+```output
+k =  3 features → CV R² = 0.466
+k =  6 features → CV R² = 0.612
+k = 10 features → CV R² = 0.679
+k = 20 features → CV R² = 0.759
+```
+{/* output:end */}
+
+:::warning[Select inside the pipeline]
+The selector is placed **inside** the pipeline, so in each CV fold it chooses features using only that fold's training data. Selecting features on the whole dataset first and *then* cross-validating is a form of **data leakage** — dramatically demonstrated in 4.10.
+:::
+
+### Wrapper methods: Recursive Feature Elimination
+
+RFE fits a model, drops the weakest feature (smallest |coefficient| or importance), refits, and repeats. `RFECV` picks the number of features by cross-validation.
+
+```python title="rfecv.py" run
+from sklearn.feature_selection import RFECV
+
+rfecv = RFECV(estimator=LinearRegression(), step=1, cv=5, scoring="r2", min_features_to_select=2)
+rfecv.fit(StandardScaler().fit_transform(X_f), y)
+selected = X_f.columns[rfecv.support_]
+print(f"RFECV kept {rfecv.n_features_} of {X_f.shape[1]} features:")
+print(list(selected))
+print("dropped:", list(X_f.columns[~rfecv.support_]))
+```
+{/* output:start */}
+```output
+RFECV kept 11 of 20 features:
+['area_sqft', 'bedrooms', 'age_years', 'metro_distance_km', 'carpet_area', 'locality_OMR', 'locality_Porur', 'locality_Sholinganallur', 'locality_T Nagar', 'locality_Tambaram', 'locality_Velachery']
+dropped: ['bathrooms', 'floor', 'total_floors', 'locality_Anna Nagar', 'parking_Yes', 'furnishing_Semi-furnished', 'furnishing_Unfurnished', 'noise_1', 'noise_2']
+```
+{/* output:end */}
+
+### Embedded methods: Lasso and tree importances
+
+```python title="embedded.py" run caption="Lasso coefficients vs random-forest permutation importance"
+import matplotlib.pyplot as plt
+from sklearn.linear_model import LassoCV
+from sklearn.ensemble import RandomForestRegressor
+from sklearn.inspection import permutation_importance
+from sklearn.model_selection import train_test_split
+
+X_tr, X_te, y_tr, y_te = train_test_split(X_f, y, test_size=0.25, random_state=0)
+
+scaler = StandardScaler().fit(X_tr)
+lasso = LassoCV(cv=5, random_state=0).fit(scaler.transform(X_tr), y_tr)
+lasso_coef = pd.Series(lasso.coef_, index=X_f.columns)
+print(f"LassoCV alpha = {lasso.alpha_:.3f}; zeroed features: {list(lasso_coef[lasso_coef == 0].index)}")
+print("noise coefficients:", lasso_coef[["noise_1", "noise_2"]].round(3).to_dict())
+
+from sklearn.linear_model import Lasso
+for alpha in (1, 3, 10):                          # stronger penalty -> more coefficients exactly 0
+    coef = Lasso(alpha=alpha).fit(scaler.transform(X_tr), y_tr).coef_
+    print(f"alpha = {alpha:>2}: {np.sum(coef == 0):>2} of {len(coef)} coefficients are exactly zero")
+
+rf = RandomForestRegressor(n_estimators=300, random_state=0, n_jobs=-1).fit(X_tr, y_tr)
+perm = permutation_importance(rf, X_te, y_te, n_repeats=10, random_state=0, n_jobs=-1)
+perm_imp = pd.Series(perm.importances_mean, index=X_f.columns)
+
+fig, axes = plt.subplots(1, 2, figsize=(13, 5))
+order = lasso_coef.abs().sort_values().index
+axes[0].barh(order, lasso_coef[order], color=np.where(lasso_coef[order] == 0, "#cbd5e1", "#0ea5e9"))
+axes[0].set_title("Lasso coefficients (standardised features)")
+order = perm_imp.sort_values().index
+axes[1].barh(order, perm_imp[order], color="#0284c7")
+axes[1].set_title("Random forest — permutation importance (test R² drop)")
+plt.tight_layout()
+plt.show()
+```
+{/* output:start */}
+```output
+LassoCV alpha = 0.086; zeroed features: []
+noise coefficients: {'noise_1': -0.15, 'noise_2': -1.891}
+alpha =  1:  3 of 20 coefficients are exactly zero
+alpha =  3:  6 of 20 coefficients are exactly zero
+alpha = 10: 16 of 20 coefficients are exactly zero
+```
+<Figure src="/img/generated/04-data-preprocessing-07-feature-selection/fig-01.png" caption="Lasso coefficients vs random-forest permutation importance" />
+{/* output:end */}
+
+Two things to notice. Lasso gives `bedrooms` a large **negative** coefficient: holding area fixed, more bedrooms means smaller rooms — and the collinearity between area, carpet area and bedrooms exaggerates such effects. The random forest, by contrast, spreads importance between the two area twins, so each looks less important than area really is.
+
+:::tip[Impurity importance vs permutation importance]
+`rf.feature_importances_` (impurity-based) is computed on **training** data and is biased towards high-cardinality and continuous features — random noise columns can look important. **Permutation importance** measures how much the **test** score drops when one feature is shuffled, which is more trustworthy. Both are covered again in **5.12 Explainability**.
+:::
+
+## 🧭 Which method when?
+
+| Situation | Good choice |
+|---|---|
+| Thousands of features (text, genomics) | fast **filters** first (variance, mutual information), then embedded |
+| Linear model, interpretability matters | **VIF** check + **Lasso** / RFECV |
+| Tree ensembles | **permutation importance**; drop features with ~0 or negative importance |
+| Small dataset | prefer embedded/regularised models over aggressive wrapper search (overfitting the selection) |
+| Always | do selection **inside** cross-validation / pipelines |
+
+:::lab
+1. Remove `carpet_area` and re-run `unstable_coefficients.py`. What happens to the coefficient's standard deviation?
+2. Use `SequentialFeatureSelector(LinearRegression(), n_features_to_select=6, direction="forward")` and compare its choice with RFECV's.
+3. Compare impurity importance (`rf.feature_importances_`) for `noise_1` with its permutation importance.
+:::
+
+## ✅ Recap
+
+:::recap
+- **Multicollinearity** = inputs correlated **with each other**; detect with the correlation matrix and **VIF = 1/(1 − R²ⱼ)** (> 5–10 is high).
+- It makes **coefficients unstable and hard to interpret**; fix by dropping, combining, PCA or **Ridge**.
+- **Filter** (variance, correlation, F-test, mutual information) → fast, model-agnostic.
+- **Wrapper** (RFE/RFECV, sequential selection) → tailored to a model, slower.
+- **Embedded** (Lasso zeros, tree / permutation importance) → selection during training.
+- Do selection **inside** pipelines / CV to avoid leakage.
+:::
+
+<Quiz
+  questions={[
+    {q: 'Multicollinearity is a strong correlation between…', options: ['A feature and the target', 'Two or more input features', 'Predictions and residuals', 'Train and test sets'], answer: 1, explain: 'It is about inputs predicting each other; correlation with the target is desirable.'},
+    {q: 'A feature has R² = 0.95 when regressed on the other features. Its VIF is…', options: ['0.95', '1.05', '5', '20'], answer: 3, explain: 'VIF = 1 / (1 − 0.95) = 20 — severe multicollinearity.'},
+    {q: 'Which method can detect a non-linear dependency between a feature and the target?', options: ['Pearson correlation', 'F-test', 'Mutual information', 'VarianceThreshold'], answer: 2, explain: 'Mutual information measures any statistical dependency, linear or not.'},
+    {q: 'Lasso performs feature selection because…', options: ['It uses trees', 'Its L1 penalty can shrink coefficients exactly to zero', 'It removes rows', 'It standardises the data'], answer: 1, explain: 'The L1 penalty produces sparse solutions — zero coefficients mean dropped features.'},
+    {q: 'Why is permutation importance usually preferred over impurity-based importance?', options: ['It is faster', 'It is measured on held-out data and is less biased towards continuous/high-cardinality features', 'It only works for linear models', 'It never changes'], answer: 1, explain: 'Impurity importance comes from training data and can inflate noise features.'},
+  ]}
+/>

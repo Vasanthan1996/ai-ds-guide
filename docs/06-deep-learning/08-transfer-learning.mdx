@@ -1,0 +1,333 @@
+---
+title: "Transfer Learning & Object Detection"
+sidebar_label: "6.8 · Transfer Learning & Detection"
+hide_title: true
+part: 6
+module: "6.8"
+level: Advanced
+time: "140 min"
+sources: [notes, pg, extra]
+description: "Reuse what a network learned on 1.2 million ImageNet images: classify with a pretrained MobileNetV2, extract features for a small dataset, fine-tune the top layers, and see transfer learning beat training from scratch with only 200 images per class. Then the ideas behind object detection and segmentation — bounding boxes, IoU, non-max suppression, YOLO and friends."
+goals:
+  - 'Explain **transfer learning**: feature extraction vs **fine-tuning**'
+  - 'Load a **pretrained model** (`include_top`, `weights`, `preprocess_input`) and classify images'
+  - 'Train a classifier on **frozen features** and compare with training **from scratch**'
+  - '**Fine-tune** the top layers safely (frozen BN, tiny learning rate)'
+  - 'Explain **object detection** (boxes, **IoU**, **NMS**, mAP) and **segmentation**'
+---
+
+## 🎁 Why transfer learning?
+
+Training a strong vision model from scratch needs **millions** of labelled images and lots of GPU time. But the features a network learns on a large dataset — edges, textures, shapes, object parts — are useful for almost **any** image task. **Transfer learning** reuses them:
+
+```mermaid
+flowchart LR
+  subgraph PRE["Pretrained on ImageNet (1.2 M images, 1,000 classes)"]
+    A["early layers<br/>edges, colours"] --> B["middle layers<br/>textures, parts"] --> C["late layers<br/>object concepts"] --> T["original head<br/>1,000 classes ❌"]
+  end
+  C --> N["NEW head<br/>your classes ✅"]
+```
+
+| Strategy | What you train | When |
+|---|---|---|
+| **Feature extraction** | only a new head on top of a **frozen** base | small dataset (hundreds–thousands of images) |
+| **Fine-tuning** | the new head **+ the top layers** of the base, with a tiny learning rate | more data, or images quite different from ImageNet |
+| **Train from scratch** | everything | huge dataset, or a very different domain (medical scans, satellite bands) |
+
+## 1️⃣ Use a pretrained model as-is
+
+```python title="imagenet_classify.py" run caption="A pretrained ImageNet model's top-3 guesses for CIFAR-10 images (upscaled from 32×32)"
+import time
+import numpy as np
+import matplotlib.pyplot as plt
+import tensorflow as tf
+import keras
+from keras import layers
+from keras.applications.mobilenet_v2 import MobileNetV2, preprocess_input, decode_predictions
+
+(x_train, y_train), (x_test, y_test) = keras.datasets.cifar10.load_data()
+y_train, y_test = y_train.ravel(), y_test.ravel()
+class_names = ["airplane", "automobile", "bird", "cat", "deer", "dog", "frog", "horse", "ship", "truck"]
+
+imagenet_model = MobileNetV2(weights="imagenet")                 # full model incl. the 1,000-class head
+print(f"MobileNetV2: {imagenet_model.count_params():,} parameters, input {imagenet_model.input_shape}")
+
+pick = [int(np.flatnonzero(y_test == c)[0]) for c in (1, 8, 9, 7, 5)]   # automobile, ship, truck, horse, dog
+samples = x_test[pick]
+batch = preprocess_input(tf.image.resize(samples.astype("float32"), (224, 224)))   # pixels → [−1, 1]
+decoded = decode_predictions(imagenet_model.predict(batch, verbose=0), top=3)
+
+fig, axes = plt.subplots(1, 5, figsize=(16, 3.6))
+for ax, img, preds, true in zip(axes, samples, decoded, y_test[pick]):
+    ax.imshow(img); ax.axis("off")
+    ax.set_title(f"CIFAR label: {class_names[true]}\n" + "\n".join(f"{name} {p:.0%}" for _, name, p in preds), fontsize=8)
+plt.tight_layout()
+plt.show()
+```
+{/* output:start */}
+```output
+MobileNetV2: 3,538,984 parameters, input (None, 224, 224, 3)
+```
+<Figure src="/img/generated/06-deep-learning-08-transfer-learning/fig-01.png" caption="A pretrained ImageNet model's top-3 guesses for CIFAR-10 images (upscaled from 32×32)" />
+{/* output:end */}
+
+Look closely at the guesses: some are sensible ImageNet classes for the object, others are wrong — the model was trained on sharp 224 × 224 photographs, and these are 32 × 32 thumbnails blown up seven times (a **domain shift**). And even when it is right, its head predicts **ImageNet's** 1,000 classes, not our 10. So we keep the learned *features* and replace the *head*.
+
+## 2️⃣ Feature extraction: freeze the base, train a new head
+
+A small, realistic scenario: **only 200 labelled images per class** (2,000 in total).
+
+```python title="small_dataset.py" run
+rng = np.random.default_rng(0)
+idx = np.concatenate([rng.choice(np.flatnonzero(y_train == c), 200, replace=False) for c in range(10)])
+x_small, y_small = x_train[idx], y_train[idx]
+x_eval, y_eval = x_test[:2000], y_test[:2000]
+print("training images:", x_small.shape, "| per class:", np.bincount(y_small))
+```
+{/* output:start */}
+```output
+training images: (2000, 32, 32, 3) | per class: [200 200 200 200 200 200 200 200 200 200]
+```
+{/* output:end */}
+
+**Baseline — a CNN trained from scratch** on those 2,000 images:
+
+```python title="from_scratch.py" run
+keras.utils.set_random_seed(0)
+scratch = keras.Sequential([
+    keras.Input(shape=(32, 32, 3)), layers.Rescaling(1 / 255),
+    layers.Conv2D(32, 3, padding="same", activation="relu"), layers.MaxPooling2D(),
+    layers.Conv2D(64, 3, padding="same", activation="relu"), layers.MaxPooling2D(),
+    layers.Flatten(), layers.Dropout(0.5), layers.Dense(10, activation="softmax"),
+])
+scratch.compile(optimizer="adam", loss="sparse_categorical_crossentropy", metrics=["accuracy"])
+scratch.fit(x_small, y_small, epochs=30, batch_size=64, verbose=0)
+scratch_acc = scratch.evaluate(x_eval, y_eval, verbose=0)[1]
+print(f"from scratch (2,000 images): test accuracy {scratch_acc:.3f}")
+```
+{/* output:start */}
+```output
+from scratch (2,000 images): test accuracy 0.477
+```
+{/* output:end */}
+
+**Transfer — frozen MobileNetV2 features + a simple classifier:**
+
+```python title="feature_extraction.py" run
+IMG_SIZE = 160
+base_model = MobileNetV2(input_shape=(IMG_SIZE, IMG_SIZE, 3), include_top=False,   # drop the ImageNet head
+                         weights="imagenet", pooling="avg")                          # → one 1,280-d vector per image
+base_model.trainable = False                                                          # freeze: no weight updates
+
+def extract_features(images, batch_size=100):
+    feats = []
+    for i in range(0, len(images), batch_size):
+        b = tf.image.resize(images[i:i + batch_size].astype("float32"), (IMG_SIZE, IMG_SIZE))
+        feats.append(base_model.predict(preprocess_input(b), verbose=0))
+    return np.concatenate(feats)
+
+start = time.perf_counter()
+F_small, F_eval = extract_features(x_small), extract_features(x_eval)
+print(f"features: {F_small.shape} train, {F_eval.shape} eval ({time.perf_counter() - start:.0f}s)")
+
+head = keras.Sequential([keras.Input(shape=(1280,)), layers.Dropout(0.3), layers.Dense(10, activation="softmax")])
+head.compile(optimizer=keras.optimizers.Adam(1e-3), loss="sparse_categorical_crossentropy", metrics=["accuracy"])
+keras.utils.set_random_seed(0)
+head.fit(F_small, y_small, epochs=40, batch_size=64, verbose=0)
+transfer_acc = head.evaluate(F_eval, y_eval, verbose=0)[1]
+print(f"transfer learning (frozen MobileNetV2 + Dense head): test accuracy {transfer_acc:.3f}")
+print(f"→ {transfer_acc / scratch_acc:.1f}× the accuracy of the from-scratch CNN on the same 2,000 images")
+```
+{/* output:start */}
+```output
+features: (2000, 1280) train, (2000, 1280) eval (28s)
+transfer learning (frozen MobileNetV2 + Dense head): test accuracy 0.688
+→ 1.4× the accuracy of the from-scratch CNN on the same 2,000 images
+```
+{/* output:end */}
+
+With the same tiny dataset, the pretrained features lift accuracy dramatically — the network already "knows" what fur, wheels, wings and water look like.
+
+:::fromnotes[Using a trained model (notes p. 69)]
+Your workflow is the standard Keras recipe: load a dataset (`tfds.load("tf_flowers", with_info=True, as_supervised=True)`), read the label names from `info.features["label"].names`, **resize every image to the same size** (160 × 160, the same `IMG_SIZE` used above), build on a pretrained `base_model`, set **`base_model.trainable = False`** ("no training happened" in the base) and use **`include_top=False`** to **remove the top layer**. Two refinements:
+
+- `include_top=False` is passed **when you create the base model** — `MobileNetV2(include_top=False, weights="imagenet", input_shape=(160, 160, 3))` — not inside your own `build_model` function.
+- Instead of dividing by 255, use the model's own **`preprocess_input`**: MobileNetV2 was trained on pixels scaled to **[−1, 1]**, so `image / 255.0` feeds it inputs on the wrong scale. Each architecture ships its own `preprocess_input`.
+
+(The `tf_flowers` download needs internet access; the code here uses CIFAR-10 so it runs anywhere, but the steps are identical.)
+:::
+
+## 3️⃣ Fine-tuning: unfreeze the top layers
+
+After the new head has learned, unfreeze the **last few blocks** of the base and continue training with a **very small learning rate**, so the pretrained features adapt to your data without being destroyed.
+
+```python title="fine_tuning.py" run
+inputs = keras.Input(shape=(IMG_SIZE, IMG_SIZE, 3))
+x = base_model(inputs, training=False)               # keep BatchNorm layers in inference mode
+x = layers.Dropout(0.3)(x)
+outputs = head.layers[-1](x)                          # reuse the trained Dense head
+model = keras.Model(inputs, outputs)
+
+base_model.trainable = True
+for layer in base_model.layers[:-30]:                  # freeze everything except the last 30 layers
+    layer.trainable = False
+trainable = sum(np.prod(w.shape) for w in model.trainable_weights)
+print(f"trainable parameters now: {trainable:,} of {model.count_params():,}")
+
+model.compile(optimizer=keras.optimizers.Adam(1e-5),   # 100× smaller learning rate
+              loss="sparse_categorical_crossentropy", metrics=["accuracy"])
+X_small = preprocess_input(tf.image.resize(x_small.astype("float32"), (IMG_SIZE, IMG_SIZE)))
+start = time.perf_counter()
+model.fit(X_small, y_small, epochs=3, batch_size=32, verbose=0)
+X_eval = preprocess_input(tf.image.resize(x_eval.astype("float32"), (IMG_SIZE, IMG_SIZE)))
+fine_acc = model.evaluate(X_eval, y_eval, verbose=0)[1]
+print(f"after 3 fine-tuning epochs ({time.perf_counter() - start:.0f}s): test accuracy {fine_acc:.3f} "
+      f"(frozen features: {transfer_acc:.3f}, from scratch: {scratch_acc:.3f})")
+```
+{/* output:start */}
+```output
+trainable parameters now: 1,538,890 of 2,270,794
+after 3 fine-tuning epochs (76s): test accuracy 0.689 (frozen features: 0.688, from scratch: 0.477)
+```
+{/* output:end */}
+
+Here fine-tuning adds almost nothing: with only 2,000 images and three epochs, the frozen features were already doing the heavy lifting. Fine-tuning pays off with **more data** (thousands of images per class), more epochs, or images that look **unlike ImageNet** (X-rays, satellite imagery, microscopy).
+
+:::warning[Fine-tuning pitfalls]
+- **Train the new head first**, then unfreeze — otherwise large random-head gradients wreck the pretrained weights.
+- Use a **tiny learning rate** (1e-5 – 1e-4) for the unfrozen layers.
+- Keep **BatchNormalization** layers in inference mode (`training=False` when calling the base) — updating their statistics on a small dataset hurts.
+- Fine-tuning on a CPU is slow; on a GPU (or free Colab/Kaggle) it takes seconds.
+:::
+
+### The same idea in PyTorch
+
+```python
+import torchvision
+from torch import nn
+
+model = torchvision.models.resnet50(weights="IMAGENET1K_V2")      # pretrained backbone
+for p in model.parameters():
+    p.requires_grad = False                                       # freeze everything
+model.fc = nn.Linear(model.fc.in_features, num_classes)            # new trainable head
+preprocess = torchvision.models.ResNet50_Weights.IMAGENET1K_V2.transforms()   # the matching preprocessing
+optimizer = torch.optim.AdamW(model.fc.parameters(), lr=1e-3)
+# later: unfreeze model.layer4 and train it with lr=1e-5 (fine-tuning)
+```
+
+:::usecase[Transfer learning everywhere]
+Defect detection on factory images with a few hundred photos, plant-disease classification, X-ray triage, retail shelf monitoring — and the same principle drives NLP: **every LLM application in Parts 8–10 is transfer learning**, from fine-tuning BERT to adapting LLMs with LoRA.
+:::
+
+## 🎯 Beyond classification: detection and segmentation
+
+| Task | Output | Example | Models |
+|---|---|---|---|
+| **Classification** | one label per image | "dog" | ResNet, EfficientNet, ViT |
+| **Object detection** | a **bounding box + label + score** per object | 3 cars and 2 people with boxes | YOLO, SSD, RetinaNet, Faster R-CNN, DETR |
+| **Semantic segmentation** | a label for **every pixel** | road / sky / car pixels | U-Net, DeepLab |
+| **Instance segmentation** | a pixel mask per **object** | each person outlined separately | Mask R-CNN, YOLO-seg, SAM |
+
+### IoU — how much do two boxes overlap?
+
+**Intersection over Union** compares a predicted box with the ground truth: area of overlap ÷ area of union. A detection usually counts as correct when **IoU ≥ 0.5**.
+
+$$\text{IoU} = \frac{\lvert A \cap B \rvert}{\lvert A \cup B \rvert}$$
+
+### Non-max suppression (NMS)
+
+Detectors propose many overlapping boxes for the same object. **NMS** keeps the highest-scoring box and removes others that overlap it by more than a threshold.
+
+```python title="iou_nms.py" run caption="Raw detections (left) and after non-max suppression (right)"
+import matplotlib.patches as patches
+
+def iou(a, b):
+    """Boxes as (x1, y1, x2, y2)."""
+    ix1, iy1, ix2, iy2 = max(a[0], b[0]), max(a[1], b[1]), min(a[2], b[2]), min(a[3], b[3])
+    inter = max(0, ix2 - ix1) * max(0, iy2 - iy1)
+    area = lambda r: (r[2] - r[0]) * (r[3] - r[1])
+    return inter / (area(a) + area(b) - inter)
+
+def nms(boxes, scores, threshold=0.5):
+    order = np.argsort(scores)[::-1]
+    keep = []
+    while len(order):
+        best, order = order[0], order[1:]
+        keep.append(best)
+        order = np.array([i for i in order if iou(boxes[best], boxes[i]) < threshold], dtype=int)
+    return keep
+
+boxes = np.array([[30, 40, 130, 160], [35, 45, 135, 150], [25, 35, 125, 165],     # three boxes on object 1
+                  [170, 60, 260, 170], [175, 70, 255, 160]])                        # two boxes on object 2
+scores = np.array([0.92, 0.85, 0.70, 0.88, 0.60])
+print(f"IoU(box 0, box 1) = {iou(boxes[0], boxes[1]):.2f}   IoU(box 0, box 3) = {iou(boxes[0], boxes[3]):.2f}")
+keep = nms(boxes, scores, threshold=0.5)
+print("kept boxes:", [int(i) for i in keep], "with scores", scores[keep])
+
+fig, axes = plt.subplots(1, 2, figsize=(11, 4))
+for ax, idxs, title in [(axes[0], range(len(boxes)), "raw detections"), (axes[1], keep, "after NMS (IoU > 0.5 removed)")]:
+    ax.set(xlim=(0, 300), ylim=(200, 0), title=title)
+    for i in idxs:
+        x1, y1, x2, y2 = boxes[i]
+        ax.add_patch(patches.Rectangle((x1, y1), x2 - x1, y2 - y1, fill=False, lw=2,
+                                       color="#db2777" if i < 3 else "#2563eb"))
+        ax.text(x1, y1 - 4, f"{scores[i]:.2f}", fontsize=8)
+plt.tight_layout()
+plt.show()
+```
+{/* output:start */}
+```output
+IoU(box 0, box 1) = 0.80   IoU(box 0, box 3) = 0.00
+kept boxes: [0, 3] with scores [0.92 0.88]
+```
+<Figure src="/img/generated/06-deep-learning-08-transfer-learning/fig-02.png" caption="Raw detections (left) and after non-max suppression (right)" />
+{/* output:end */}
+
+| Detection concept | Meaning |
+|---|---|
+| **Anchor boxes** | predefined box shapes the network adjusts (YOLOv2–v5, SSD, Faster R-CNN) |
+| **One-stage** detectors | predict boxes and classes in one pass — fast (YOLO, SSD, RetinaNet) |
+| **Two-stage** detectors | propose regions, then classify them — accurate, slower (Faster R-CNN) |
+| **mAP** (mean average precision) | the standard detection metric: average precision per class, averaged (often at IoU 0.5 or 0.5:0.95) |
+
+### Using a modern detector (YOLO)
+
+```python
+# pip install ultralytics          (downloads pretrained weights on first use)
+from ultralytics import YOLO
+
+model = YOLO("yolo11n.pt")                               # small, fast COCO-pretrained detector (80 classes)
+results = model("street.jpg", conf=0.4)                  # boxes, classes, confidences
+for box in results[0].boxes:
+    print(model.names[int(box.cls)], float(box.conf), box.xyxy.tolist())
+results[0].save("street_detected.jpg")                   # image with drawn boxes
+
+# Fine-tune on your own labelled images (YOLO-format dataset described in data.yaml):
+model.train(data="defects/data.yaml", epochs=50, imgsz=640)
+```
+
+:::lab
+1. Replace `LogisticRegression`-style head with a two-layer head (`Dense(256, relu)` → `Dense(10)`) on the frozen features. Does it help?
+2. Repeat the comparison with only **50 images per class**. How do scratch and transfer accuracy change?
+3. In `iou_nms.py`, set the NMS threshold to 0.9. Why do duplicate boxes survive?
+:::
+
+## ✅ Recap
+
+:::recap
+- **Transfer learning** reuses features learned on large datasets: **feature extraction** (frozen base + new head) for small data; **fine-tuning** (unfreeze top layers, tiny LR, BN in inference mode) for more data.
+- Create the base with `include_top=False`, `weights="imagenet"`, the right input size, and use the model's **`preprocess_input`**.
+- With 200 images per class, frozen MobileNetV2 features beat a CNN trained from scratch by a wide margin.
+- **Detection** = boxes + labels + scores; evaluate overlap with **IoU**, remove duplicates with **NMS**, score with **mAP**; YOLO/SSD (one-stage) vs Faster R-CNN (two-stage).
+- **Segmentation** labels pixels: semantic (U-Net) vs instance (Mask R-CNN).
+:::
+
+<Quiz
+  questions={[
+    {q: 'You have 300 labelled images of machine defects. Best first approach?', options: ['Train a ResNet from scratch', 'Feature extraction with a pretrained CNN + small head', 'Use k-means', 'Collect 1 million images first'], answer: 1, explain: 'Pretrained features need very little data to train a good head.'},
+    {q: 'What does include_top=False do?', options: ['Freezes the model', 'Removes the original classification head', 'Removes the first layer', 'Disables pretrained weights'], answer: 1, explain: 'You get the convolutional base and add your own head.'},
+    {q: 'Why use a tiny learning rate when fine-tuning?', options: ['To train faster', 'To adapt pretrained weights gently without destroying them', 'Because BatchNorm needs it', 'It is required by Keras'], answer: 1, explain: 'Large updates would overwrite the useful pretrained features.'},
+    {q: 'Two boxes have intersection 40 and union 100. IoU is…', options: ['0.4', '0.6', '2.5', '40'], answer: 0, explain: 'IoU = intersection / union = 40 / 100.'},
+    {q: 'Non-max suppression…', options: ['Removes low-resolution images', 'Keeps the best box and removes overlapping duplicates', 'Normalises pixel values', 'Trains the detector'], answer: 1, explain: 'It suppresses boxes that overlap a higher-scoring box above a threshold.'},
+  ]}
+/>

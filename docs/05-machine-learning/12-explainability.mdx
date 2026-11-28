@@ -1,0 +1,413 @@
+---
+title: "Explainability & Model Persistence"
+sidebar_label: "5.12 · Explainability & Persistence"
+hide_title: true
+part: 5
+module: "5.12"
+level: Advanced
+time: "120 min"
+sources: [pg, extra]
+description: "Open the black box: global explanations with permutation importance and partial-dependence/ICE plots, local explanations with SHAP (beeswarm and waterfall) turned into plain-language reason codes, a quick fairness check — then save models properly with joblib, metadata, data fingerprints and a model card."
+goals:
+  - 'Distinguish **global** and **local** explanations and **model-specific** vs **model-agnostic** methods'
+  - 'Use **permutation importance** and **partial dependence / ICE** plots'
+  - 'Explain individual predictions with **SHAP** and generate **reason codes**'
+  - 'Run a basic **fairness** check across groups'
+  - 'Persist models with **joblib + metadata**, and write a **model card**'
+---
+
+## 🔍 Why explain models?
+
+<CardGrid
+  min={200}
+  cards={[
+    {icon: '🤝', title: 'Trust', text: 'Business users adopt models they understand ("why is this customer high-risk?").', color: '#2563eb'},
+    {icon: '🐞', title: 'Debugging', text: 'Explanations expose leakage, spurious features and data errors.', color: '#dc2626'},
+    {icon: '⚖️', title: 'Regulation', text: 'Credit, insurance and hiring decisions often require reasons (e.g. adverse-action notices, EU AI Act).', color: '#7c3aed'},
+    {icon: '🎯', title: 'Action', text: 'Reasons tell the retention team WHAT to fix for each customer.', color: '#16a34a'},
+  ]}
+/>
+
+| | Global (whole model) | Local (one prediction) |
+|---|---|---|
+| **Model-specific** | linear coefficients, tree impurity importance | path through a decision tree |
+| **Model-agnostic** | **permutation importance**, **partial dependence** | **SHAP**, LIME, counterfactuals, ICE curves |
+
+We'll explain a gradient-boosting churn model:
+
+```python title="model.py" run
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+from sklearn.compose import ColumnTransformer
+from sklearn.model_selection import train_test_split
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import OneHotEncoder, OrdinalEncoder
+from sklearn.metrics import roc_auc_score
+from lightgbm import LGBMClassifier
+
+df = pd.read_csv("data/customers_churn_clean.csv")
+numeric = ["age", "tenure_months", "monthly_charges", "total_charges", "support_tickets", "last_login_days", "satisfaction"]
+X = df.drop(columns=["customer_id", "signup_date", "churned"]).astype({c: float for c in numeric})   # floats: needed by PDP
+y = df["churned"]
+X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.25, random_state=42, stratify=y)
+
+prep = ColumnTransformer([
+    ("num", "passthrough", numeric),
+    ("cat", OneHotEncoder(handle_unknown="ignore", sparse_output=False), ["gender", "city", "payment_method"]),
+    ("ord", OrdinalEncoder(categories=[["Basic", "Standard", "Premium"], ["Monthly", "Quarterly", "Yearly"]]),
+     ["plan", "contract"]),
+], verbose_feature_names_out=False).set_output(transform="pandas")
+
+model = Pipeline([("prep", prep),
+                  ("gbm", LGBMClassifier(n_estimators=300, learning_rate=0.03, num_leaves=8, min_child_samples=40,
+                                         subsample=0.8, subsample_freq=1, colsample_bytree=0.8,
+                                         random_state=0, verbose=-1, n_jobs=1))]).fit(X_train, y_train)
+print(f"test ROC-AUC {roc_auc_score(y_test, model.predict_proba(X_test)[:, 1]):.3f}")
+```
+{/* output:start */}
+```output
+test ROC-AUC 0.838
+```
+{/* output:end */}
+
+## 🌍 Global explanations
+
+### Permutation importance
+
+Shuffle one feature in the **test** set and measure how much the score drops. A big drop means the model relies on that feature.
+
+```python title="permutation.py" run caption="Permutation importance on the test set (mean ± std over 20 shuffles)"
+from sklearn.inspection import permutation_importance
+
+perm = permutation_importance(model, X_test, y_test, scoring="roc_auc", n_repeats=20, random_state=0, n_jobs=1)
+imp = pd.DataFrame({"mean": perm.importances_mean, "std": perm.importances_std}, index=X_test.columns).sort_values("mean")
+
+fig, ax = plt.subplots(figsize=(8, 4.5))
+ax.barh(imp.index, imp["mean"], xerr=imp["std"], color="#0ea5e9")
+ax.set(xlabel="drop in test ROC-AUC when the feature is shuffled", title="Permutation importance")
+plt.tight_layout()
+plt.show()
+imp.sort_values("mean", ascending=False).round(4).head(6)
+```
+{/* output:start */}
+<DataFrame data={{"kind": "DataFrame", "columns": ["mean", "std"], "index": ["contract", "tenure_months", "satisfaction", "last_login_days", "support_tickets", "monthly_charges"], "indexName": "", "rows": [["0.1063", "0.0169"], ["0.0583", "0.0104"], ["0.0457", "0.0069"], ["0.0456", "0.0075"], ["0.0379", "0.0090"], ["0.0067", "0.0043"]], "shape": [6, 2], "truncated": false}} />
+<Figure src="/img/generated/05-machine-learning-12-explainability/fig-01.png" caption="Permutation importance on the test set (mean ± std over 20 shuffles)" />
+{/* output:end */}
+
+Because it works on the **original** columns (before one-hot encoding), permutation importance gives one score per business feature — `city` as a whole, not seven dummy columns.
+
+### Partial dependence and ICE
+
+A **partial dependence plot (PDP)** shows how the average prediction changes as one feature varies, holding the others as they are. **ICE** (Individual Conditional Expectation) curves show the same for individual customers — revealing whether the effect is the same for everyone.
+
+```python title="pdp.py" run caption="Partial dependence (thick line) and ICE curves (thin lines) for three features"
+from sklearn.inspection import PartialDependenceDisplay
+
+fig, axes = plt.subplots(1, 3, figsize=(15, 4))
+PartialDependenceDisplay.from_estimator(
+    model, X_test.sample(300, random_state=0), ["tenure_months", "last_login_days", "support_tickets"],
+    kind="both", subsample=60, random_state=0, ax=axes,
+    ice_lines_kw={"color": "#94a3b8", "alpha": 0.3}, pd_line_kw={"color": "#dc2626", "lw": 3})
+for ax in axes:
+    ax.set_ylabel("predicted churn probability")
+plt.tight_layout()
+plt.show()
+```
+{/* output:start */}
+<Figure src="/img/generated/05-machine-learning-12-explainability/fig-02.png" caption="Partial dependence (thick line) and ICE curves (thin lines) for three features" />
+{/* output:end */}
+
+The curves confirm the EDA (4.1) with model logic: churn risk **falls** with tenure and **rises** with days since last login and with support tickets — and the ICE lines show the shape is similar across customers.
+
+## 🎯 Local explanations with SHAP
+
+**SHAP** (SHapley Additive exPlanations) splits each prediction into **contributions from each feature**, based on Shapley values from game theory:
+
+$$\text{prediction} = \underbrace{\text{base value}}_{\text{average prediction}} + \sum_{j} \phi_j$$
+
+Each $\phi_j$ is how much feature $j$ pushed **this** prediction up or down (here in log-odds). For tree models, `TreeExplainer` computes them exactly and fast.
+
+```python title="shap_global.py" run caption="SHAP beeswarm: each dot is a customer; colour = feature value, position = effect on the prediction"
+import shap
+
+X_test_t = model.named_steps["prep"].transform(X_test)
+explainer = shap.TreeExplainer(model.named_steps["gbm"])
+sv = explainer(X_test_t)                                       # Explanation object (log-odds units)
+
+shap.plots.beeswarm(sv, max_display=10, show=False)
+plt.gcf().set_size_inches(9, 5)
+plt.tight_layout()
+plt.show()
+```
+{/* output:start */}
+<Figure src="/img/generated/05-machine-learning-12-explainability/fig-03.png" caption="SHAP beeswarm: each dot is a customer; colour = feature value, position = effect on the prediction" />
+{/* output:end */}
+
+How to read the beeswarm: for `last_login_days`, **red** (high values) dots sit on the **right** (push towards churn), blue dots on the left. For `contract`, high values (yearly) push **left** (towards staying).
+
+```python title="shap_local.py" run caption="Waterfall: why one customer got a high churn score"
+proba = model.predict_proba(X_test)[:, 1]
+i = int(np.argmax(proba))                                       # the highest-risk test customer
+print(f"customer {df.loc[X_test.index[i], 'customer_id']}: predicted churn probability {proba[i]:.1%}")
+print(X_test.iloc[i][["contract", "tenure_months", "last_login_days", "support_tickets", "satisfaction", "plan"]].to_dict())
+
+shap.plots.waterfall(sv[i], max_display=8, show=False)
+plt.gcf().set_size_inches(9, 4.8)
+plt.tight_layout()
+plt.show()
+```
+{/* output:start */}
+```output
+customer C10991: predicted churn probability 95.0%
+{'contract': 'Monthly', 'tenure_months': 7.0, 'last_login_days': 49.0, 'support_tickets': 5.0, 'satisfaction': 1.0, 'plan': 'Standard'}
+```
+<Figure src="/img/generated/05-machine-learning-12-explainability/fig-04.png" caption="Waterfall: why one customer got a high churn score" />
+{/* output:end */}
+
+### Reason codes in plain language
+
+```python title="reason_codes.py" run
+TEMPLATES = {
+    "last_login_days": "hasn't logged in for {v:.0f} days",
+    "support_tickets": "raised {v:.0f} support tickets",
+    "tenure_months": "has been a customer for only {v:.0f} months",
+    "satisfaction": "rated satisfaction {v:.0f}/5",
+    "contract": "is on a {label} contract",
+    "monthly_charges": "pays ₹{v:,.0f} per month",
+    "plan": "is on the {label} plan",
+}
+LABELS = {"contract": ["Monthly", "Quarterly", "Yearly"], "plan": ["Basic", "Standard", "Premium"]}
+
+def reasons(idx, top=3):
+    contrib = pd.Series(sv[idx].values, index=X_test_t.columns)
+    out = []
+    for feat in contrib.sort_values(ascending=False).index[:top]:          # strongest pushes towards churn
+        v = X_test_t.iloc[idx][feat]
+        label = LABELS[feat][int(v)] if feat in LABELS and not np.isnan(v) else ""
+        text = TEMPLATES.get(feat, feat + " = {v}").format(v=v, label=label) if not pd.isna(v) else f"{feat} is missing"
+        out.append(f"{text}  (+{contrib[feat]:.2f} log-odds)")
+    return out
+
+for idx in np.argsort(proba)[-3:][::-1]:
+    print(f"\n{df.loc[X_test.index[idx], 'customer_id']} — churn risk {proba[idx]:.0%}")
+    for r in reasons(idx):
+        print("   •", r)
+```
+{/* output:start */}
+```output
+C10991 — churn risk 95%
+   • hasn't logged in for 49 days  (+1.09 log-odds)
+   • rated satisfaction 1/5  (+1.03 log-odds)
+   • has been a customer for only 7 months  (+0.87 log-odds)
+
+C11946 — churn risk 92%
+   • rated satisfaction 1/5  (+1.06 log-odds)
+   • is on a Monthly contract  (+0.97 log-odds)
+   • raised 5 support tickets  (+0.93 log-odds)
+
+C11153 — churn risk 92%
+   • hasn't logged in for 41 days  (+1.14 log-odds)
+   • rated satisfaction 2/5  (+0.97 log-odds)
+   • has been a customer for only 15 months  (+0.93 log-odds)
+```
+{/* output:end */}
+
+These sentences can go straight into a CRM screen: the retention agent sees **why** the customer is at risk and what to talk about.
+
+:::warning[Explanations explain the model, not the world]
+SHAP says which inputs drove **the model's** output — not what **causes** churn. With correlated features (tenure and total charges), credit can be split between them in unintuitive ways. Use explanations for transparency and debugging; use experiments for causal claims.
+:::
+
+:::tip[Other local methods]
+- **LIME** fits a small linear model around one prediction (works for text and images too).
+- **Counterfactuals**: "if satisfaction were 4 instead of 2, the risk would drop below 30%" — actionable for users (library: DiCE).
+- **Anchors**: if-then rules that "anchor" a prediction.
+:::
+
+## ⚖️ A quick fairness check
+
+Models can treat groups differently even without using a sensitive attribute directly (proxies). A first check compares predictions and errors **across groups**:
+
+```python title="fairness.py" run
+from sklearn.metrics import recall_score, precision_score
+
+pred = (proba >= 0.3).astype(int)
+check = pd.DataFrame({"gender": X_test["gender"].to_numpy(), "y": y_test.to_numpy(), "pred": pred})
+fair = check.groupby("gender").apply(lambda g: pd.Series({
+    "customers": len(g), "actual churn rate": g["y"].mean(), "flagged rate": g["pred"].mean(),
+    "recall": recall_score(g["y"], g["pred"]), "precision": precision_score(g["y"], g["pred"], zero_division=0)}),
+    include_groups=False)
+fair.round(3)
+```
+{/* output:start */}
+<DataFrame data={{"kind": "DataFrame", "columns": ["customers", "actual churn rate", "flagged rate", "recall", "precision"], "index": ["Female", "Male"], "indexName": "gender", "rows": [["231", "0.255", "0.316", "0.627", "0.507"], ["269", "0.223", "0.320", "0.683", "0.477"]], "shape": [2, 5], "truncated": false}} />
+{/* output:end */}
+
+| Fairness idea | Compares | Here |
+|---|---|---|
+| **Demographic parity** | flagged rate across groups | similar flagged rates? |
+| **Equal opportunity** | recall (TPR) across groups | are churners in each group caught equally? |
+| **Predictive parity** | precision across groups | is a flag equally reliable for each group? |
+
+For decisions about **people** (credit, hiring, insurance, healthcare), fairness reviews are part of model governance — tools such as **Fairlearn** and **AIF360** support deeper analysis. These criteria can conflict; choosing between them is a policy decision, not just a technical one.
+
+## 💾 Model persistence done properly
+
+A model file alone isn't enough to reproduce or audit a prediction six months later. Save the **pipeline** together with **metadata**:
+
+```python title="persist.py" run
+import hashlib, json, joblib, platform, sklearn, lightgbm
+from datetime import date
+
+joblib.dump(model, "churn_model.joblib", compress=3)                      # the whole pipeline
+
+with open("data/customers_churn_clean.csv", "rb") as f:
+    data_fingerprint = hashlib.sha256(f.read()).hexdigest()[:16]          # which data trained this model?
+
+metadata = {
+    "model_name": "churn-lgbm",
+    "version": "1.0.0",
+    "trained_on": str(date.today()),
+    "training_data": {"file": "customers_churn_clean.csv", "sha256_prefix": data_fingerprint,
+                      "rows": int(len(X_train)), "positive_rate": round(float(y_train.mean()), 4)},
+    "features": list(X.columns),
+    "metrics": {"test_roc_auc": round(float(roc_auc_score(y_test, proba)), 4)},
+    "decision_threshold": 0.3,
+    "environment": {"python": platform.python_version(), "scikit-learn": sklearn.__version__,
+                    "lightgbm": lightgbm.__version__},
+}
+with open("churn_model.json", "w") as f:
+    json.dump(metadata, f, indent=2)
+
+loaded = joblib.load("churn_model.joblib")
+same = np.allclose(loaded.predict_proba(X_test)[:, 1], proba)
+print(json.dumps(metadata, indent=2))
+print("\nreloaded model gives identical predictions:", same)
+```
+{/* output:start */}
+```output
+{
+  "model_name": "churn-lgbm",
+  "version": "1.0.0",
+  "trained_on": "2026-11-27",
+  "training_data": {
+    "file": "customers_churn_clean.csv",
+    "sha256_prefix": "9ac3b7bd37a8c828",
+    "rows": 1500,
+    "positive_rate": 0.2387
+  },
+  "features": [
+    "age",
+    "gender",
+    "city",
+    "plan",
+    "contract",
+    "tenure_months",
+    "monthly_charges",
+    "total_charges",
+    "support_tickets",
+    "last_login_days",
+    "payment_method",
+    "satisfaction"
+  ],
+  "metrics": {
+    "test_roc_auc": 0.8378
+  },
+  "decision_threshold": 0.3,
+  "environment": {
+    "python": "3.13.18",
+    "scikit-learn": "1.9.1",
+    "lightgbm": "4.7.0"
+  }
+}
+
+reloaded model gives identical predictions: True
+```
+{/* output:end */}
+
+| Format | Pros | Cons |
+|---|---|---|
+| **joblib / pickle** | saves any Python object, including pipelines | executes code on load (trust only your own files); tied to library versions |
+| **skops** (`skops.io`) | safer loading of scikit-learn models (no arbitrary code) | scikit-learn ecosystem only |
+| **Native formats** (`booster.save_model`, CatBoost `.cbm`, Keras `.keras`) | stable, cross-language for that library | the preprocessing pipeline must be saved separately |
+| **ONNX** (`skl2onnx`, `onnxmltools`) | language-neutral, fast inference (C++, C#, JavaScript, mobile) | not every transformer converts |
+| **MLflow** model registry (12.x) | versions, stages, lineage, one-line serving | infrastructure to run |
+
+### A minimal model card
+
+A **model card** documents what a model is for, how it was evaluated and where it shouldn't be used:
+
+```python title="model_card.py" run
+card = f"""# Model card — {metadata['model_name']} v{metadata['version']}
+
+**Purpose:** rank subscribers by 90-day churn risk for the retention team.
+**Not for:** pricing, credit or any decision that denies service.
+
+**Training data:** {metadata['training_data']['rows']} customers ({metadata['training_data']['file']},
+fingerprint {metadata['training_data']['sha256_prefix']}); churn rate {metadata['training_data']['positive_rate']:.1%}.
+
+**Performance (held-out test):** ROC-AUC {metadata['metrics']['test_roc_auc']:.3f}; at threshold
+{metadata['decision_threshold']} recall {recall_score(y_test, pred):.2f}, precision {precision_score(y_test, pred):.2f}.
+
+**Top drivers (permutation importance):** {', '.join(imp.sort_values('mean', ascending=False).index[:4])}.
+
+**Fairness check:** flagged rate by gender {', '.join(f'{g} {r:.0%}' for g, r in fair['flagged rate'].items())}.
+
+**Limitations:** synthetic training data; recalibrate if the churn rate shifts; retrain quarterly;
+monitor input drift (Part 12).
+"""
+print(card)
+```
+{/* output:start */}
+```output
+# Model card — churn-lgbm v1.0.0
+
+**Purpose:** rank subscribers by 90-day churn risk for the retention team.
+**Not for:** pricing, credit or any decision that denies service.
+
+**Training data:** 1500 customers (customers_churn_clean.csv,
+fingerprint 9ac3b7bd37a8c828); churn rate 23.9%.
+
+**Performance (held-out test):** ROC-AUC 0.838; at threshold
+0.3 recall 0.66, precision 0.49.
+
+**Top drivers (permutation importance):** contract, tenure_months, satisfaction, last_login_days.
+
+**Fairness check:** flagged rate by gender Female 32%, Male 32%.
+
+**Limitations:** synthetic training data; recalibrate if the churn rate shifts; retrain quarterly;
+monitor input drift (Part 12).
+```
+{/* output:end */}
+
+:::usecase[In regulated industries]
+Banks and insurers keep exactly this kind of documentation — data lineage, validation results, explanations, fairness tests and monitoring plans — for **model risk management** reviews. Building the habit on every project makes your models easier to ship anywhere.
+:::
+
+:::lab
+1. Compute permutation importance for the **logistic-regression** model of 5.5 and compare the ranking with LightGBM's.
+2. Find a customer predicted **just below** the threshold and list the features that would push them over (SHAP values that are negative but close to zero).
+3. Save the model with `skops.io` (`pip install skops`) and compare loading it with joblib.
+:::
+
+## ✅ Recap
+
+:::recap
+- **Global** (whole model) vs **local** (one prediction); **model-specific** vs **model-agnostic** methods.
+- **Permutation importance** (test set, per original feature) and **PDP/ICE** plots show what drives the model overall.
+- **SHAP** decomposes each prediction into feature contributions (base value + Σφ); beeswarm = global view, waterfall = local; turn top contributions into **reason codes**.
+- Explanations describe the **model**, not causation; correlated features share credit.
+- Check **fairness** across groups (flag rate, recall, precision).
+- Persist the **pipeline + metadata** (version, data fingerprint, features, metrics, environment) and write a **model card**.
+:::
+
+<Quiz
+  questions={[
+    {q: 'Permutation importance measures…', options: ['The size of a coefficient', 'How much a metric drops when one feature\'s values are shuffled', 'The number of splits on a feature', 'Correlation with the target'], answer: 1, explain: 'Breaking the link between a feature and the target reveals how much the model relies on it.'},
+    {q: 'In SHAP, the prediction equals…', options: ['The largest SHAP value', 'The base value plus the sum of all SHAP values', 'The mean of the SHAP values', 'The base value times the SHAP values'], answer: 1, explain: 'SHAP explanations are additive: prediction = base value + Σ φⱼ.'},
+    {q: 'ICE curves differ from partial dependence because they…', options: ['Use the test set', 'Show the effect for each individual instance instead of the average', 'Only work for linear models', 'Use SHAP values'], answer: 1, explain: 'PDP is the average of the ICE curves.'},
+    {q: 'Which is a risk of joblib/pickle files?', options: ['They are always huge', 'Loading one can execute arbitrary code', 'They cannot store pipelines', 'They only store coefficients'], answer: 1, explain: 'Only load pickles you trust; consider skops or ONNX for sharing.'},
+    {q: 'Equal opportunity compares which metric across groups?', options: ['Accuracy', 'Recall (true-positive rate)', 'Flagged rate', 'ROC-AUC'], answer: 1, explain: 'Equal opportunity asks whether actual positives in each group are detected at the same rate.'},
+  ]}
+/>

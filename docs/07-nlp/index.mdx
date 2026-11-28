@@ -1,0 +1,61 @@
+---
+title: "NLP for the LLM Era"
+sidebar_label: "📍 Part 7 Overview"
+hide_title: true
+part: 7
+description: "Natural language processing from raw text to Transformers: cleaning and tokenizing, linguistic features with spaCy and NLTK, bag-of-words and TF-IDF search, subword tokenizers and word embeddings, sentiment and topic classification, sequence-to-sequence models with attention, and a GPT-style Transformer trained from scratch."
+---
+
+<PartOverview part={7} />
+
+## 💬 Why NLP still matters when LLMs exist
+
+Large language models (Part 8) can classify, extract and summarise text with a prompt. So why learn classic NLP?
+
+- **Cost and speed** — a TF-IDF + logistic-regression model classifies a million support tickets in seconds on a laptop, for free.
+- **Search and RAG** — keyword search (TF-IDF, BM25), tokenization and embeddings are the foundations of retrieval-augmented generation (Part 9).
+- **Understanding LLMs** — tokens, embeddings, attention and Transformers *are* how LLMs work; this part builds each one by hand.
+- **Data work** — cleaning, deduplicating and analysing text is everyday data-science work, with or without an LLM.
+
+<Timeline
+  items={[
+    {year: '1950s–80s', icon: '📏', title: 'Rules', text: 'Hand-written grammars and pattern rules; brittle outside their domain.'},
+    {year: '1990s–2000s', icon: '📊', title: 'Statistics', text: 'Bag-of-words, n-gram language models, Naive Bayes, HMMs and CRFs learned from data.'},
+    {year: '2013', icon: '🧭', title: 'Word embeddings', text: 'word2vec: words become dense vectors whose geometry captures meaning.'},
+    {year: '2014–15', icon: '🔁', title: 'Seq2seq & attention', text: 'Encoder–decoder RNNs with attention transform machine translation.'},
+    {year: '2017', icon: '⚡', title: 'Transformer', text: '"Attention Is All You Need" drops recurrence; training parallelises across whole sequences.'},
+    {year: '2018–20', icon: '🧱', title: 'Pretrained models', text: 'BERT (understanding) and GPT (generation): pretrain once on huge text, fine-tune cheaply.'},
+    {year: '2022+', icon: '✨', title: 'LLMs & assistants', text: 'Instruction-tuned LLMs follow natural-language prompts — the subject of Parts 8–10.'},
+  ]}
+/>
+
+<Flow
+  title="🗺️ The path through this part"
+  steps={[
+    {icon: '🧹', title: 'Foundations', text: '7.1', detail: 'Cleaning, tokenizing, stopwords, stemming vs lemmatization, POS tags, named entities, corpus statistics.'},
+    {icon: '🧮', title: 'BoW & TF-IDF', text: '7.2', detail: 'Turn text into numbers; build a search engine with TF-IDF and BM25; topic modelling.'},
+    {icon: '🧩', title: 'Tokens & embeddings', text: '7.3', detail: 'Byte-pair encoding from scratch, word2vec, pretrained vectors, analogies and similarity.'},
+    {icon: '😊', title: 'Classification', text: '7.4', detail: 'Lexicon sentiment, ML pipelines, error analysis, multi-label news topics.'},
+    {icon: '🎯', title: 'Attention', text: '7.5', detail: 'Encoder–decoder RNNs and attention, trained on a date-translation task with alignment heatmaps.'},
+    {icon: '⚡', title: 'Transformers', text: '7.6', detail: 'Self-attention, multi-head attention, a mini-GPT trained from scratch, and Hugging Face.'},
+  ]}
+/>
+
+## 📚 Data used in this part
+
+| Corpus | What it is | Used for |
+|---|---|---|
+| **NLTK movie_reviews** | 2,000 film reviews, positive/negative | word statistics, sentiment classification |
+| **NLTK twitter_samples** | 10,000 labelled tweets | lexicon sentiment, short-text classification |
+| **NLTK Reuters-21578** | 10,788 news articles, 90 topic labels | search engine, topic models, multi-label classification |
+| **NLTK Gutenberg & Brown** | public-domain books and a balanced English corpus | frequency analysis, word2vec, a character-level GPT |
+| **spaCy `en_core_web_md`** | English pipeline with 300-d word vectors | tokenization, POS, entities, pretrained embeddings |
+
+:::info[Setup]
+```bash
+pip install nltk spacy gensim tokenizers scikit-learn torch
+python -m spacy download en_core_web_md
+python -c "import nltk; [nltk.download(p) for p in ['punkt_tab','stopwords','wordnet','omw-1.4','averaged_perceptron_tagger_eng','movie_reviews','twitter_samples','reuters','gutenberg','brown','vader_lexicon']]"
+```
+Hugging Face examples download pretrained models on first use — run those on a machine with internet (or Google Colab).
+:::

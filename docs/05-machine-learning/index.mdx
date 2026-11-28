@@ -1,0 +1,64 @@
+---
+title: "Machine Learning"
+sidebar_label: "📍 Part 5 Overview"
+hide_title: true
+part: 5
+description: "Classical machine learning with scikit-learn: the bias–variance trade-off, regression and its metrics, regularisation, the main classification algorithms and metrics, ensembles and gradient boosting, cross-validation and tuning, clustering, association rules, anomaly detection and time series, and explaining and saving models."
+---
+
+<PartOverview part={5} />
+
+## 🤖 What "machine learning" means
+
+A machine-learning model **learns a mapping from inputs to outputs from examples**, instead of following rules a programmer wrote by hand. Give it past loans and whether they defaulted, and it learns which patterns signal risk.
+
+<CardGrid
+  min={210}
+  cards={[
+    {icon: '🎯', title: 'Supervised', text: 'Learn from labelled examples. Regression predicts numbers (price); classification predicts categories (churn yes/no). Modules 5.2 – 5.8.', color: '#2563eb'},
+    {icon: '🧩', title: 'Unsupervised', text: 'Find structure without labels: clustering (5.9), association rules (5.10), anomaly detection (5.11), dimensionality reduction (4.9).', color: '#7c3aed'},
+    {icon: '🎮', title: 'Reinforcement', text: 'An agent learns by trial and reward (games, robotics, RLHF for LLMs) — introduced conceptually in Parts 8 and 10.', color: '#ea580c'},
+    {icon: '🪞', title: 'Self-supervised', text: 'Labels come from the data itself (predict the next word). The engine behind LLMs — Parts 7–9.', color: '#16a34a'},
+  ]}
+/>
+
+<Flow
+  title="🔁 The end-to-end ML workflow"
+  steps={[
+    {icon: '❓', title: 'Frame', text: 'business → ML task', detail: 'What decision will the prediction drive? Regression or classification? What is the cost of each kind of error? What does success look like?'},
+    {icon: '🧹', title: 'Prepare', text: 'Part 4', detail: 'Clean, split, engineer and encode features inside a pipeline.'},
+    {icon: '📏', title: 'Baseline', text: 'dummy / simple model', detail: 'A trivial baseline (mean, majority class) and a simple model tell you what "good" means.'},
+    {icon: '🏋️', title: 'Train & compare', text: '5.2 – 5.7', detail: 'Try several algorithm families with cross-validation.'},
+    {icon: '🎛️', title: 'Tune', text: '5.8', detail: 'Search hyper-parameters; pick the decision threshold.'},
+    {icon: '🧪', title: 'Evaluate', text: '5.3, 5.6', detail: 'Held-out test set, the right metric, error analysis.'},
+    {icon: '🔍', title: 'Explain', text: '5.12', detail: 'Which features drive predictions? Is the model fair and sensible?'},
+    {icon: '🚀', title: 'Deploy & monitor', text: 'Part 12', detail: 'Save the pipeline, serve it, monitor drift and retrain.'},
+  ]}
+/>
+
+## 📂 Datasets used in this part
+
+| Dataset | Task | Modules |
+|---|---|---|
+| [house_prices.csv](pathname:///data/house_prices.csv) | regression — predict price (₹ lakh) | 5.2 – 5.4, 5.7, 5.12 |
+| [customers_churn_clean.csv](pathname:///data/customers_churn_clean.csv) | binary classification — churn | 5.5 – 5.8, 5.12 |
+| [card_transactions.csv](pathname:///data/card_transactions.csv) | imbalanced classification / anomalies — fraud | 5.6, 5.11 |
+| [mall_customers.csv](pathname:///data/mall_customers.csv) | clustering — customer segments | 5.9 |
+| [grocery_baskets.csv](pathname:///data/grocery_baskets.csv) | association rules — market baskets | 5.10 |
+| [daily_sales.csv](pathname:///data/daily_sales.csv) | time series — daily store sales | 5.11 |
+
+## 🗺️ Algorithm map
+
+| Family | Regression | Classification | Key idea |
+|---|---|---|---|
+| Linear models | Linear, Ridge, Lasso, ElasticNet | Logistic regression | weighted sum of features |
+| Instance-based | KNN regressor | KNN classifier | similar inputs → similar outputs |
+| Probabilistic | — | Naive Bayes | Bayes' theorem |
+| Kernel methods | SVR | SVM (SVC) | maximum-margin boundary, kernel trick |
+| Trees | Decision tree regressor | Decision tree classifier | if–else splits |
+| Ensembles | Random forest, gradient boosting, XGBoost, LightGBM, CatBoost | same | many trees vote / correct each other |
+| Neural networks | MLP (Part 6) | MLP, CNN, RNN (Part 6) | layers of learned features |
+
+:::tip[A practical default]
+For tabular business data, a well-tuned **gradient-boosting** model (LightGBM, XGBoost, CatBoost, HistGradientBoosting) is usually the strongest single model, while **logistic/linear regression** is the best first baseline and the easiest to explain. Most of this part builds the understanding to use both well.
+:::
