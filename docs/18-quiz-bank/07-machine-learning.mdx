@@ -1,0 +1,27 @@
+---
+title: "Machine Learning Quiz"
+sidebar_label: "Machine Learning"
+description: "12 multiple-choice questions on Machine Learning with instant answers and explanations."
+---
+
+# 🧩 Machine Learning — Quiz
+
+Pick an answer to see whether it's right and **why**. Revise with the **Machine Learning cheat sheet** and notes in [Notes & Downloads](../17-notes-downloads/index.mdx).
+
+<Quiz
+  title="🧩 Machine Learning · 12 questions"
+  questions={[
+    {q: "Fitting the scaler on the full dataset before splitting causes…", options: ["Underfitting", "Data leakage", "Class imbalance", "Faster training"], answer: 1, explain: "Test information leaks into training. Fit on train only (use a Pipeline)."},
+    {q: "Churn is 19% of rows. A model predicting 'No' for everyone has accuracy…", options: ["19%", "50%", "81%", "100%"], answer: 2, explain: "Accuracy misleads on imbalanced data — check recall, F1, PR-AUC."},
+    {q: "Recall =", options: ["TP/(TP+FP)", "TP/(TP+FN)", "TN/(TN+FP)", "(TP+TN)/N"], answer: 1, explain: "Share of actual positives that we caught."},
+    {q: "Lowering the classification threshold usually…", options: ["Raises precision, lowers recall", "Raises recall, lowers precision", "Changes nothing", "Raises both"], answer: 1, explain: "More cases predicted positive."},
+    {q: "Train error tiny, validation error high →", options: ["High bias", "High variance (overfitting)", "Perfect model", "Data leakage always"], answer: 1, explain: "Regularise, simplify, get more data."},
+    {q: "Which models need feature scaling most?", options: ["Decision tree, random forest", "KNN, SVM, logistic regression with regularisation", "Naive Bayes only", "None"], answer: 1, explain: "Distance- and gradient-based models are scale-sensitive."},
+    {q: "Random forest reduces mainly…", options: ["Bias", "Variance", "Training time", "Number of features"], answer: 1, explain: "Bagging averages many de-correlated trees."},
+    {q: "Gradient boosting builds trees that…", options: ["Are independent", "Fit the residuals of the previous trees", "Are always deep", "Use only one feature"], answer: 1, explain: "Sequential error correction."},
+    {q: "Choosing k for K-means — common methods:", options: ["Accuracy", "Elbow and silhouette", "R²", "ROC curve"], answer: 1, explain: "No labels → internal metrics."},
+    {q: "Why 5-fold cross-validation instead of one split?", options: ["Faster", "More reliable estimate (mean ± SD)", "Uses less data", "Removes outliers"], answer: 1, explain: "Each row is validated exactly once."},
+    {q: "Lasso (L1) differs from Ridge (L2) because it…", options: ["Can shrink coefficients exactly to zero", "Never shrinks", "Only works for trees", "Adds features"], answer: 0, explain: "L1 does feature selection."},
+    {q: "Time-series model validation should use…", options: ["Random KFold", "TimeSeriesSplit (train past, test future)", "Leave-one-out", "No validation"], answer: 1, explain: "Never train on the future."}
+  ]}
+/>

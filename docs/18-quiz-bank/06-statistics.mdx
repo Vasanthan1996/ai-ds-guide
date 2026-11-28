@@ -1,0 +1,27 @@
+---
+title: "Statistics Quiz"
+sidebar_label: "Statistics"
+description: "12 multiple-choice questions on Statistics with instant answers and explanations."
+---
+
+# 🧩 Statistics — Quiz
+
+Pick an answer to see whether it's right and **why**. Revise with the **Statistics cheat sheet** and notes in [Notes & Downloads](../17-notes-downloads/index.mdx).
+
+<Quiz
+  title="🧩 Statistics · 12 questions"
+  questions={[
+    {q: "Data: 2, 3, 3, 4, 100. Best measure of centre?", options: ["Mean", "Median", "Range", "Variance"], answer: 1, explain: "Median is robust to the outlier 100."},
+    {q: "Right-skewed data usually has…", options: ["mean < median", "mean > median", "mean = median", "no median"], answer: 1, explain: "The long right tail pulls the mean up."},
+    {q: "IQR outlier rule flags values beyond…", options: ["mean ± 1 SD", "Q1 − 1.5·IQR or Q3 + 1.5·IQR", "the 99th percentile only", "median ± IQR"], answer: 1, explain: "Tukey's fences."},
+    {q: "Central Limit Theorem says the distribution of sample means…", options: ["Matches the population shape", "Becomes approximately normal as n grows", "Is always uniform", "Has the same SD as the population"], answer: 1, explain: "And its SD (standard error) = σ/√n."},
+    {q: "Sample size goes from 25 to 100. Standard error becomes…", options: ["4× smaller", "2× smaller", "the same", "2× larger"], answer: 1, explain: "SE ∝ 1/√n; √4 = 2."},
+    {q: "p-value = 0.03 means…", options: ["3% chance H₀ is true", "If H₀ were true, data this extreme would occur 3% of the time", "97% chance H₁ is true", "The effect is large"], answer: 1, explain: "It's a probability of the data given H₀, not of H₀."},
+    {q: "Comparing mean charges of churned vs stayed customers (independent groups):", options: ["Paired t-test", "Two-sample (Welch) t-test", "Chi-square", "Pearson r"], answer: 1, explain: "Two independent means → t-test."},
+    {q: "Is churn related to plan type (both categorical)?", options: ["ANOVA", "Chi-square test of independence", "t-test", "Regression only"], answer: 1, explain: "Contingency table → chi-square."},
+    {q: "A Type I error is…", options: ["Missing a real effect", "Rejecting a true H₀ (false positive)", "Using the wrong test", "Small sample"], answer: 1, explain: "Its probability is α."},
+    {q: "r = 0.83 between area and price means…", options: ["Area causes price", "Strong positive linear relationship", "83% of prices are correct", "No relationship"], answer: 1, explain: "Correlation is not causation."},
+    {q: "P(A|B) by Bayes =", options: ["P(B|A)·P(A)/P(B)", "P(A)·P(B)", "P(A)+P(B)", "P(B)/P(A)"], answer: 0, explain: "Bayes' theorem."},
+    {q: "95% CI for a mean is roughly…", options: ["x̄ ± 1.96·SE", "x̄ ± SD", "median ± IQR", "x̄ ± 3·SE"], answer: 0, explain: "For large n; use t* for small samples."}
+  ]}
+/>

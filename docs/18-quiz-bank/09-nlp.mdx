@@ -1,0 +1,27 @@
+---
+title: "NLP Quiz"
+sidebar_label: "NLP"
+description: "12 multiple-choice questions on NLP with instant answers and explanations."
+---
+
+# 🧩 NLP — Quiz
+
+Pick an answer to see whether it's right and **why**. Revise with the **NLP cheat sheet** and notes in [Notes & Downloads](../17-notes-downloads/index.mdx).
+
+<Quiz
+  title="🧩 NLP · 12 questions"
+  questions={[
+    {q: "TF-IDF gives higher weight to words that are…", options: ["Frequent in every document", "Frequent in this document but rare across documents", "Stop-words", "Long"], answer: 1, explain: "IDF down-weights common words."},
+    {q: "Lemmatisation vs stemming — lemmatisation…", options: ["Chops suffixes crudely", "Returns dictionary base forms (better → good)", "Removes stop-words", "Is always faster"], answer: 1, explain: "Stemming is rule-based and crude."},
+    {q: "Why be careful removing stop-words for sentiment?", options: ["They are long", "Words like 'not' flip meaning", "They cause errors", "They are numbers"], answer: 1, explain: "'not good' ≠ 'good'."},
+    {q: "Static embeddings (Word2Vec) can't…", options: ["Represent words as vectors", "Give different vectors for 'bank' (river) vs 'bank' (money)", "Measure similarity", "Be trained"], answer: 1, explain: "Contextual models like BERT can."},
+    {q: "Self-attention computes…", options: ["softmax(QKᵀ/√d)·V", "QK + V", "max(Q, K)", "TF × IDF"], answer: 0, explain: "Scaled dot-product attention."},
+    {q: "BERT is mainly an…", options: ["Encoder (understanding tasks)", "Decoder (generation)", "Image model", "RNN"], answer: 0, explain: "GPT is decoder-only; T5 is encoder–decoder."},
+    {q: "Subword tokenisation (BPE/WordPiece) helps with…", options: ["Rare and new words", "Grammar checking", "Speeding GPUs", "Removing punctuation"], answer: 0, explain: "Unknown words split into known pieces."},
+    {q: "Metric for NER?", options: ["BLEU", "Entity-level F1", "RMSE", "Perplexity only"], answer: 1, explain: "BLEU is for translation, ROUGE for summaries."},
+    {q: "Cosine similarity of two identical TF-IDF vectors?", options: ["0", "0.5", "1", "-1"], answer: 2, explain: "Same direction → cos 0° = 1."},
+    {q: "Strong, fast baseline for text classification?", options: ["GPT-4 fine-tuning", "TF-IDF + logistic regression", "CNN on pixels", "K-means"], answer: 1, explain: "Always start with a simple baseline."},
+    {q: "n-grams (ngram_range=(1,2)) add…", options: ["Characters", "Word pairs like 'not good'", "Sentences", "Embeddings"], answer: 1, explain: "Bigrams capture short phrases."},
+    {q: "Positional encoding in Transformers exists because…", options: ["Attention alone has no sense of word order", "It reduces parameters", "It removes stop-words", "It speeds tokenising"], answer: 0, explain: "Order must be injected explicitly."}
+  ]}
+/>

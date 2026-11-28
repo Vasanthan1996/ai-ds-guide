@@ -1,0 +1,27 @@
+---
+title: "Generative AI Quiz"
+sidebar_label: "Generative AI"
+description: "12 multiple-choice questions on Generative AI with instant answers and explanations."
+---
+
+# 🧩 Generative AI — Quiz
+
+Pick an answer to see whether it's right and **why**. Revise with the **Generative AI cheat sheet** and notes in [Notes & Downloads](../17-notes-downloads/index.mdx).
+
+<Quiz
+  title="🧩 Generative AI · 12 questions"
+  questions={[
+    {q: "An LLM generates text by…", options: ["Retrieving whole sentences", "Predicting the next token repeatedly", "Copying the prompt", "Rule-based grammar"], answer: 1, explain: "Autoregressive next-token prediction."},
+    {q: "Higher temperature makes output…", options: ["More deterministic", "More random / creative", "Shorter", "Factually correct"], answer: 1, explain: "It flattens the probability distribution."},
+    {q: "Best first choice to answer questions from your company's changing policy documents?", options: ["Pre-train a new model", "RAG (retrieve relevant chunks + prompt)", "Fine-tune weekly", "Raise temperature"], answer: 1, explain: "RAG adds fresh facts and citations without retraining."},
+    {q: "Fine-tuning is most useful for…", options: ["Adding frequently changing facts", "Teaching a style, format or narrow skill", "Reducing cost to zero", "Avoiding evaluation"], answer: 1, explain: "Use LoRA/QLoRA for efficiency."},
+    {q: "Embeddings let us…", options: ["Compress images", "Find text with similar meaning via vector similarity", "Count words", "Encrypt data"], answer: 1, explain: "Similar meaning → nearby vectors."},
+    {q: "In RAG, chunk overlap helps to…", options: ["Save storage", "Avoid cutting an answer across chunk boundaries", "Speed up the LLM", "Remove duplicates"], answer: 1, explain: "Context near boundaries is kept in both chunks."},
+    {q: "Hybrid search combines…", options: ["Two LLMs", "Keyword (BM25) and vector search", "SQL and NoSQL", "Images and text"], answer: 1, explain: "Good for codes, names and exact terms plus meaning."},
+    {q: "A hallucination is…", options: ["A slow response", "A fluent but unsupported / false statement", "A tokenizer error", "A refusal"], answer: 1, explain: "Ground answers in retrieved sources and ask for citations."},
+    {q: "Faithfulness (RAG evaluation) checks whether…", options: ["The answer is supported by the retrieved context", "The retriever is fast", "The prompt is short", "The user is satisfied"], answer: 0, explain: "Other metrics: answer relevance, context recall/precision."},
+    {q: "Context window = ", options: ["Max tokens of input + output the model can handle", "Number of users", "GPU memory", "Training data size"], answer: 0, explain: "Long documents must be chunked or summarised."},
+    {q: "LoRA fine-tuning trains…", options: ["All weights", "Small low-rank adapter matrices", "Only the tokenizer", "Only embeddings"], answer: 1, explain: "Parameter-efficient fine-tuning."},
+    {q: "Prompt injection is…", options: ["A faster prompt", "Untrusted text that tries to override your instructions", "A token limit", "A sampling method"], answer: 1, explain: "Treat documents/user text as data; add guardrails."}
+  ]}
+/>

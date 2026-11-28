@@ -1,0 +1,59 @@
+name: churn-service CI/CD
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements-dev.txt
+      - name: Lint
+        run: ruff check churn_service tests tools
+      - name: AI-assistant instructions in sync with agent-rules.yaml
+        run: python tools/sync_agent_rules.py --check
+      - name: Unit, API and model-quality tests
+        run: pytest -q
+
+  build-and-push:
+    needs: test
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Train the release model
+        run: |
+          pip install -r requirements.txt
+          python -m churn_service.train --data data/customers_churn_clean.csv --out artifacts
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: ghcr.io/${{ github.repository }}:${{ github.sha }},ghcr.io/${{ github.repository }}:latest
+
+  deploy:
+    needs: build-and-push
+    runs-on: ubuntu-latest
+    environment: production          # requires a manual approval configured in the repo settings
+    steps:
+      - name: Deploy the new image
+        run: echo "e.g. update the Cloud Run / ECS / Kubernetes service to ghcr.io/${{ github.repository }}:${{ github.sha }}"

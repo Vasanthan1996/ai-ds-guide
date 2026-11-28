@@ -1,0 +1,27 @@
+---
+title: "Power BI Quiz"
+sidebar_label: "Power BI"
+description: "12 multiple-choice questions on Power BI with instant answers and explanations."
+---
+
+# 🧩 Power BI — Quiz
+
+Pick an answer to see whether it's right and **why**. Revise with the **Power BI cheat sheet** and notes in [Notes & Downloads](../17-notes-downloads/index.mdx).
+
+<Quiz
+  title="🧩 Power BI · 12 questions"
+  questions={[
+    {q: "In a star schema, which table holds the numeric events (one row per order line)?", options: ["Dimension", "Fact", "Bridge", "Calendar"], answer: 1, explain: "Facts hold measurable events; dimensions describe them."},
+    {q: "Default (recommended) relationship type between a dimension and a fact?", options: ["Many-to-many, both directions", "One-to-many, single direction", "One-to-one", "No relationship"], answer: 1, explain: "Filters flow from the one side (dimension) to the many side (fact)."},
+    {q: "Why is `Margin % = DIVIDE([Profit],[Sales])` better as a measure than a calculated column?", options: ["Columns can't divide", "Measures are recalculated in each filter context, so totals are correct", "Columns are slower to type", "Measures are stored on disk"], answer: 1, explain: "Ratios must be computed at query time for the current filters; summing row-level ratios gives wrong totals."},
+    {q: "`CALCULATE([Total Sales], REMOVEFILTERS(Customers[Region]))` returns…", options: ["Sales for the selected region", "Sales for all regions, ignoring the region filter", "An error", "Blank"], answer: 1, explain: "REMOVEFILTERS clears the filter on Region inside CALCULATE."},
+    {q: "Which function iterates row by row over a table?", options: ["SUM", "SUMX", "CALCULATE", "DIVIDE"], answer: 1, explain: "X-functions (SUMX, AVERAGEX, RANKX…) iterate."},
+    {q: "For SAMEPERIODLASTYEAR to work reliably you need…", options: ["A marked Date table related to the fact", "DirectQuery mode", "A bi-directional relationship", "Auto date/time only"], answer: 0, explain: "Time intelligence needs a proper, continuous, marked date table."},
+    {q: "Power Query step that turns 12 month columns into Month + Value rows?", options: ["Pivot", "Unpivot", "Merge", "Append"], answer: 1, explain: "Unpivot goes wide → long."},
+    {q: "Query folding means…", options: ["Steps are pushed back to the source as a native query", "Queries are hidden", "The model is compressed", "Visuals load lazily"], answer: 0, explain: "Folding lets the database do the work — faster refresh."},
+    {q: "Row-level security for regional managers commonly uses…", options: ["SELECTEDVALUE()", "USERPRINCIPALNAME()", "RANKX()", "TOTALYTD()"], answer: 1, explain: "Compare the signed-in user's email with a security table."},
+    {q: "A matrix shows the Margin % total as 18.3% although row values differ. Why isn't it their sum?", options: ["A bug", "The total row evaluates the measure in the total's filter context", "Totals are averages", "Rounding"], answer: 1, explain: "Measures are re-evaluated for the total; ratios aren't additive."},
+    {q: "Which mode copies data into Power BI's in-memory engine?", options: ["DirectQuery", "Live connection", "Import", "Streaming"], answer: 2, explain: "Import = fastest, needs scheduled refresh."},
+    {q: "`SELECTEDVALUE(Customers[Region], \"All\")` returns \"All\" when…", options: ["One region is selected", "Zero or several regions are selected", "Always", "Region column is text"], answer: 1, explain: "It returns the alternate result unless exactly one value is in context."}
+  ]}
+/>

@@ -1,0 +1,27 @@
+---
+title: "Python Quiz"
+sidebar_label: "Python"
+description: "12 multiple-choice questions on Python with instant answers and explanations."
+---
+
+# 🧩 Python — Quiz
+
+Pick an answer to see whether it's right and **why**. Revise with the **Python cheat sheet** and notes in [Notes & Downloads](../17-notes-downloads/index.mdx).
+
+<Quiz
+  title="🧩 Python · 12 questions"
+  questions={[
+    {q: "Output of `print([x*2 for x in range(4) if x % 2 == 0])`?", options: ["[0, 2, 4, 6]", "[0, 4]", "[2, 6]", "[0, 4, 8]"], answer: 1, explain: "x = 0, 2 → doubled → 0, 4."},
+    {q: "Which type is immutable?", options: ["list", "dict", "set", "tuple"], answer: 3, explain: "Tuples can't be changed after creation."},
+    {q: "`d.get('k', 0)` when 'k' is missing returns…", options: ["KeyError", "None", "0", "'k'"], answer: 2, explain: "get returns the default instead of raising."},
+    {q: "What does this print?", options: ["[1, 2, 3]", "[1, 2, 3, 4]", "Error", "[4]"], answer: 1, explain: "append changes the default list → [1, 2, 3, 4]. Beware: that default list is shared, so a second call would give [1, 2, 3, 4, 4].", code: "def add(x, lst=[1, 2, 3]):\n    lst.append(x)\n    return lst\nprint(add(4))"},
+    {q: "`df.loc[0:3]` on a default index returns how many rows?", options: ["3", "4", "2", "Error"], answer: 1, explain: "loc includes the end label."},
+    {q: "Correct way to set discount = 0 for Pune rows?", options: ["df[df.city=='Pune']['discount'] = 0", "df.loc[df.city=='Pune', 'discount'] = 0", "df.discount[df.city=='Pune'] == 0", "df.set('Pune', 0)"], answer: 1, explain: "Single .loc with mask + column avoids chained assignment."},
+    {q: "Share of each row in its group's total — which groupby method?", options: ["agg", "transform", "count", "apply always"], answer: 1, explain: "transform returns a same-length result aligned to rows."},
+    {q: "`pd.merge(a, b, how='left', on='id')` keeps…", options: ["Matching rows only", "All rows of a", "All rows of b", "All rows of both"], answer: 1, explain: "Left join."},
+    {q: "Wide month columns → long rows?", options: ["pivot", "melt", "concat", "stack_columns"], answer: 1, explain: "melt = wide → long."},
+    {q: "`np.array([1,2,3]) + 10` gives…", options: ["Error", "[11, 12, 13]", "[1,2,3,10]", "16"], answer: 1, explain: "Broadcasting adds 10 to every element."},
+    {q: "What does `yield` create?", options: ["A list", "A generator", "A class", "A thread"], answer: 1, explain: "Generators produce values lazily."},
+    {q: "`with open('f.txt') as f:` guarantees…", options: ["Faster reading", "The file is closed even if an error occurs", "UTF-8 encoding", "The file exists"], answer: 1, explain: "Context managers handle cleanup."}
+  ]}
+/>

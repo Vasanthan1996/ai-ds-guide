@@ -1,0 +1,27 @@
+---
+title: "Deep Learning Quiz"
+sidebar_label: "Deep Learning"
+description: "12 multiple-choice questions on Deep Learning with instant answers and explanations."
+---
+
+# 🧩 Deep Learning — Quiz
+
+Pick an answer to see whether it's right and **why**. Revise with the **Deep Learning cheat sheet** and notes in [Notes & Downloads](../17-notes-downloads/index.mdx).
+
+<Quiz
+  title="🧩 Deep Learning · 12 questions"
+  questions={[
+    {q: "Output activation for 10-class digit classification?", options: ["ReLU", "Sigmoid", "Softmax", "Tanh"], answer: 2, explain: "Softmax gives class probabilities summing to 1."},
+    {q: "Loss with integer labels 0–9 in Keras?", options: ["mse", "binary_crossentropy", "sparse_categorical_crossentropy", "hinge"], answer: 2, explain: "'sparse' = integer labels, no one-hot needed."},
+    {q: "Backpropagation computes…", options: ["Predictions", "Gradients of the loss w.r.t. weights", "The dataset mean", "Accuracy"], answer: 1, explain: "Chain rule from output back to inputs."},
+    {q: "Validation loss rises while training loss falls. Best quick fix?", options: ["Train longer", "EarlyStopping / dropout / more data", "Remove the validation set", "Increase learning rate"], answer: 1, explain: "Classic overfitting."},
+    {q: "Dense(64) layer after a 64-feature input has how many parameters?", options: ["64", "128", "4,096", "4,160"], answer: 3, explain: "64×64 weights + 64 biases = 4,160."},
+    {q: "Main advantage of convolution over dense layers on images?", options: ["More parameters", "Weight sharing & local patterns (translation-friendly)", "No training needed", "Works only on grayscale"], answer: 1, explain: "The same small filter slides across the image."},
+    {q: "Max-pooling 2×2 on a 6×6 feature map gives…", options: ["6×6", "3×3", "4×4", "12×12"], answer: 1, explain: "Halves height and width."},
+    {q: "LSTMs were designed to fix…", options: ["Overfitting", "Vanishing gradients over long sequences", "Slow GPUs", "Image noise"], answer: 1, explain: "Gates keep a long-term cell state."},
+    {q: "Adam optimizer combines…", options: ["Dropout and BatchNorm", "Momentum and adaptive per-parameter learning rates", "L1 and L2", "SGD and k-means"], answer: 1, explain: "It's the default choice for most tasks."},
+    {q: "Transfer learning with little data — first step?", options: ["Train from scratch", "Freeze a pretrained base, train a new head", "Remove all layers", "Use a bigger learning rate"], answer: 1, explain: "Then optionally unfreeze top layers to fine-tune."},
+    {q: "In PyTorch, why call `optimizer.zero_grad()` each step?", options: ["Reset weights", "Gradients accumulate by default", "Save memory only", "Switch to eval mode"], answer: 1, explain: "Otherwise gradients add up across steps."},
+    {q: "Dropout during inference is…", options: ["Applied the same way", "Turned off", "Doubled", "Applied only to the output"], answer: 1, explain: "model.eval() / training=False disables it."}
+  ]}
+/>

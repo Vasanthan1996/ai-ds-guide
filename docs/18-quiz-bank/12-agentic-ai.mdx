@@ -1,0 +1,27 @@
+---
+title: "Agentic AI Quiz"
+sidebar_label: "Agentic AI"
+description: "12 multiple-choice questions on Agentic AI with instant answers and explanations."
+---
+
+# 🧩 Agentic AI — Quiz
+
+Pick an answer to see whether it's right and **why**. Revise with the **Agentic AI cheat sheet** and notes in [Notes & Downloads](../17-notes-downloads/index.mdx).
+
+<Quiz
+  title="🧩 Agentic AI · 12 questions"
+  questions={[
+    {q: "An AI agent is best described as…", options: ["A single prompt", "An LLM in a loop that uses tools and memory to reach a goal", "A vector database", "A fine-tuned model"], answer: 1, explain: "Plan → act → observe → repeat."},
+    {q: "ReAct pattern alternates…", options: ["Read and write", "Reasoning (thought) and acting (tool call) with observations", "Training and testing", "Embedding and chunking"], answer: 1, explain: "Thought → Action → Observation."},
+    {q: "A tool definition given to the model must include…", options: ["Its source code", "Name, description and JSON parameter schema", "A GPU", "The database password"], answer: 1, explain: "The model chooses tools from their descriptions."},
+    {q: "Why set a maximum number of steps?", options: ["To save tokens/cost and avoid infinite loops", "To improve grammar", "Required by Python", "To increase randomness"], answer: 0, explain: "Also use timeouts and budgets."},
+    {q: "Long-term memory for an agent is often stored in…", options: ["The system clock", "A vector store or database", "The prompt title", "The GPU cache"], answer: 1, explain: "Retrieve relevant memories per step."},
+    {q: "Human-in-the-loop is essential before…", options: ["Reading a public web page", "Irreversible actions like payments, deletions or sending emails", "Summarising text", "Counting words"], answer: 1, explain: "Approvals for risky actions."},
+    {q: "MCP (Model Context Protocol) is…", options: ["A model", "An open standard for connecting tools and data sources to AI apps", "A GPU format", "A prompt style"], answer: 1, explain: "Write a tool server once, use it from many clients."},
+    {q: "Orchestrator–workers pattern:", options: ["One agent does everything", "A lead agent splits the task and delegates to worker agents", "Workers vote randomly", "No LLM is used"], answer: 1, explain: "Good for broad research tasks."},
+    {q: "Main downside of adding more agents?", options: ["Less flexibility", "More cost, latency and failure points", "Fewer tools", "No memory"], answer: 1, explain: "Use the simplest design that works."},
+    {q: "Tracing (e.g. LangSmith, Langfuse) helps you…", options: ["Train embeddings", "See each step, tool call, tokens and errors for debugging/evals", "Increase temperature", "Compress models"], answer: 1, explain: "Observability for agents."},
+    {q: "Least-privilege for tools means…", options: ["Give every tool admin rights", "Give each tool only the permissions it needs", "Disable all tools", "Share API keys in prompts"], answer: 1, explain: "Limits damage from mistakes or injection."},
+    {q: "LangGraph models an agent as…", options: ["A spreadsheet", "A graph of nodes (steps) with shared state and edges (control flow)", "A single function", "A CNN"], answer: 1, explain: "Supports loops, branches and checkpoints."}
+  ]}
+/>

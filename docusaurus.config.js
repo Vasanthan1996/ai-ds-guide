@@ -102,9 +102,9 @@ const config = {
       docs: {sidebar: {hideable: true, autoCollapseCategories: true}},
       tableOfContents: {minHeadingLevel: 2, maxHeadingLevel: 3},
       announcementBar: {
-        id: 'build-progress',
+        id: 'arivu-2026-11',
         content:
-          '🚀 New parts are added module by module — track your progress with the ✅ button at the end of every module!',
+          '🎓 <b>ARIVU · AI &amp; Data Science Training</b> — Pondicherry · Villupuram · 📞 8300094669 &nbsp;|&nbsp; New: <a href="/learn/notes-downloads">handwritten notes &amp; interview Q&amp;A</a> · <a href="/learn/quiz-bank">quiz bank</a> · <a href="/learn/animated-explainers">33 animated videos</a>',
         backgroundColor: '#1e1b4b',
         textColor: '#e0e7ff',
         isCloseable: true,
@@ -121,6 +121,9 @@ const config = {
             label: '📚 Learn',
           },
           {to: '/curriculum', label: '🗺️ Curriculum', position: 'left'},
+          {to: '/learn/animated-explainers', label: '🎬 Videos', position: 'left'},
+          {to: '/learn/notes-downloads', label: '✍️ Notes & Q&A', position: 'left'},
+          {to: '/learn/quiz-bank', label: '🧩 Quiz', position: 'left'},
           {to: '/downloads', label: '📥 PDFs', position: 'left'},
           {href: GITHUB_URL, label: 'GitHub', position: 'right'},
         ],
@@ -149,7 +152,7 @@ const config = {
             items: [{label: 'GitHub', href: GITHUB_URL}],
           },
         ],
-        copyright: `© ${new Date().getFullYear()} ${AUTHOR} · AI & Data Science Mastery · Built with Docusaurus`,
+        copyright: `© ${new Date().getFullYear()} ARIVU · AI & Data Science Training · ${AUTHOR} · Pondicherry · Villupuram · 8300094669`,
       },
       prism: {
         theme: prismThemes.oneDark,

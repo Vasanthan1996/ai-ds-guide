@@ -1,0 +1,27 @@
+---
+title: "Excel Quiz"
+sidebar_label: "Excel"
+description: "12 multiple-choice questions on Excel with instant answers and explanations."
+---
+
+# 🧩 Excel — Quiz
+
+Pick an answer to see whether it's right and **why**. Revise with the **Excel cheat sheet** and notes in [Notes & Downloads](../17-notes-downloads/index.mdx).
+
+<Quiz
+  title="🧩 Excel · 12 questions"
+  questions={[
+    {q: "You copy `=B2*$E$1` from C2 down to C3. What does C3 contain?", options: ["=B3*$E$1", "=B3*$E$2", "=B2*$E$1", "=C3*$E$1"], answer: 0, explain: "Relative `B2` moves to B3; absolute `$E$1` stays fixed."},
+    {q: "Which function sums Sales only where Region = \"South\" AND Category = \"Electronics\"?", options: ["SUMIF", "SUMIFS", "SUMPRODUCT only", "COUNTIFS"], answer: 1, explain: "SUMIFS handles multiple criteria; the sum range comes first."},
+    {q: "VLOOKUP cannot do which of these?", options: ["Exact match", "Approximate match", "Return a value from a column to the LEFT of the lookup column", "Look up text"], answer: 2, explain: "VLOOKUP searches the first column and returns to the right. Use XLOOKUP or INDEX/MATCH to look left."},
+    {q: "What does `=XLOOKUP(\"P09\", A2:A9, B2:B9, \"Not found\")` return if P09 is missing?", options: ["#N/A", "0", "Not found", "#VALUE!"], answer: 2, explain: "The 4th argument is the if_not_found value."},
+    {q: "A formula shows **#SPILL!**. The most likely cause is…", options: ["Division by zero", "Cells where the result must spill are not empty", "A deleted reference", "Text instead of a number"], answer: 1, explain: "Dynamic array results need empty cells to spill into."},
+    {q: "Numbers are left-aligned with a green triangle and SUM returns 0. Why?", options: ["The column is hidden", "They are stored as text", "Calculation is manual", "They are dates"], answer: 1, explain: "Numbers stored as text don't add up — convert with VALUE, Text to Columns or Power Query."},
+    {q: "Best tool to repeat the same cleaning on a new CSV every month?", options: ["Flash Fill", "Power Query", "Find & Replace", "Conditional formatting"], answer: 1, explain: "Power Query records the steps — just Refresh next month."},
+    {q: "In a PivotTable, which setting shows each region's share of the total?", options: ["Sum", "Show Values As → % of Grand Total", "Group", "Calculated item"], answer: 1, explain: "Show Values As offers % of total, running total, difference from, etc."},
+    {q: "`=PMT(10%/12, 36, -500000)` calculates…", options: ["Total interest", "Monthly EMI", "Future value", "Interest rate"], answer: 1, explain: "PMT returns the periodic payment for a loan."},
+    {q: "Which shortcut converts a range into an Excel Table?", options: ["Ctrl + T", "Ctrl + E", "Alt + =", "Ctrl + 1"], answer: 0, explain: "Ctrl+T creates a Table (auto-expanding, structured references)."},
+    {q: "`=IFS(A2>=90,\"A\",A2>=75,\"B\",TRUE,\"C\")` with A2 = 80 returns…", options: ["A", "B", "C", "#N/A"], answer: 1, explain: "The first true condition wins: 80 ≥ 75 → B."},
+    {q: "To change one input until a formula reaches a target value, use…", options: ["Scenario Manager", "Goal Seek", "Data Validation", "Solver is the only option"], answer: 1, explain: "Goal Seek changes one input to hit a target result."}
+  ]}
+/>

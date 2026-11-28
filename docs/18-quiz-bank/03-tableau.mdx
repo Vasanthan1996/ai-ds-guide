@@ -1,0 +1,27 @@
+---
+title: "Tableau Quiz"
+sidebar_label: "Tableau"
+description: "12 multiple-choice questions on Tableau with instant answers and explanations."
+---
+
+# 🧩 Tableau — Quiz
+
+Pick an answer to see whether it's right and **why**. Revise with the **Tableau cheat sheet** and notes in [Notes & Downloads](../17-notes-downloads/index.mdx).
+
+<Quiz
+  title="🧩 Tableau · 12 questions"
+  questions={[
+    {q: "A green pill in Tableau means the field is…", options: ["A measure", "Continuous", "Filtered", "A parameter"], answer: 1, explain: "Green = continuous (axis), blue = discrete (headers)."},
+    {q: "Correct profit ratio in Tableau?", options: ["AVG([Profit]/[Sales])", "SUM([Profit])/SUM([Sales])", "SUM([Profit]/[Sales])", "[Profit]/[Sales]"], answer: 1, explain: "Ratio of sums gives the true overall margin."},
+    {q: "`{FIXED [Customer] : MIN([Order Date])}` returns…", options: ["Each order's date", "Each customer's first order date", "The earliest date in the data", "An error"], answer: 1, explain: "FIXED computes at the customer level regardless of the view."},
+    {q: "To get Top 5 products *within* the selected region, the region filter must be…", options: ["A measure filter", "A context filter", "A table calculation filter", "Hidden"], answer: 1, explain: "Context filters run before Top N filters."},
+    {q: "Which LOD makes the calculation *finer* than the view?", options: ["FIXED", "INCLUDE", "EXCLUDE", "WINDOW"], answer: 1, explain: "INCLUDE adds a dimension to the view's level."},
+    {q: "Table calculations are computed…", options: ["In the database before aggregation", "On the aggregated results in the view", "Only in extracts", "Only on dimensions"], answer: 1, explain: "They operate on what's in the view; set Compute Using."},
+    {q: "`RUNNING_SUM(SUM([Sales]))` is a…", options: ["LOD expression", "Table calculation", "Basic calculation", "Parameter"], answer: 1, explain: "RUNNING_SUM, WINDOW_*, LOOKUP, RANK are table calcs."},
+    {q: "Default way Tableau 2020.2+ combines tables in the logical layer?", options: ["Joins", "Relationships", "Blends", "Unions"], answer: 1, explain: "Relationships avoid duplicating measures across levels of detail."},
+    {q: "A user wants to switch between Sales and Profit in the same chart. Use…", options: ["A set", "A parameter + CASE calculated field", "A group", "A hierarchy"], answer: 1, explain: "The parameter drives a calculated field that returns the chosen measure."},
+    {q: "Clicking a bar in one sheet filters the other sheets on a dashboard — this is a…", options: ["Filter action", "URL action", "Story", "Context filter"], answer: 0, explain: "Dashboard actions: filter, highlight, URL, set, parameter."},
+    {q: "Which file includes both the workbook and the extract?", options: [".twb", ".twbx", ".tds", ".tde only"], answer: 1, explain: "Packaged workbook (.twbx) bundles data and files."},
+    {q: "Row-level security on Tableau Server often uses…", options: ["USERNAME() in a data source filter", "INDEX()", "ATTR()", "TOTAL()"], answer: 0, explain: "Match the signed-in user to an entitlement table."}
+  ]}
+/>

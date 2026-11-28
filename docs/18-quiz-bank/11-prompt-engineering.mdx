@@ -1,0 +1,27 @@
+---
+title: "Prompt Engineering Quiz"
+sidebar_label: "Prompt Engineering"
+description: "12 multiple-choice questions on Prompt Engineering with instant answers and explanations."
+---
+
+# 🧩 Prompt Engineering — Quiz
+
+Pick an answer to see whether it's right and **why**. Revise with the **Prompt Engineering cheat sheet** and notes in [Notes & Downloads](../17-notes-downloads/index.mdx).
+
+<Quiz
+  title="🧩 Prompt Engineering · 12 questions"
+  questions={[
+    {q: "Which prompt is most effective?", options: ["\"Tell me about churn.\"", "\"You are a telecom analyst. Using the table below, list the top 3 churn drivers with % and one action each, as a markdown table.\"", "\"Churn??\"", "\"Write everything you know.\""], answer: 1, explain: "Role + context + task + format."},
+    {q: "Few-shot prompting means…", options: ["Very short prompts", "Including a few input→output examples", "Low temperature", "Several models"], answer: 1, explain: "Examples show the exact style and format."},
+    {q: "Chain-of-thought helps most with…", options: ["Spelling", "Multi-step reasoning and maths", "Image generation", "Translation of single words"], answer: 1, explain: "Ask the model to reason step by step."},
+    {q: "To get machine-readable output, ask for…", options: ["Bold text", "JSON with a defined schema (and validate it)", "Emojis", "A longer answer"], answer: 1, explain: "Structured output is parseable."},
+    {q: "Where should long reference documents go in a prompt?", options: ["Only in the system prompt title", "Usually first, with the question/instructions after", "Never included", "At the very end after the question always"], answer: 1, explain: "Long context first, question last tends to work well."},
+    {q: "Delimiters like ``` or <doc></doc> are used to…", options: ["Decorate", "Separate instructions from data clearly", "Reduce tokens", "Increase temperature"], answer: 1, explain: "Also helps against injection."},
+    {q: "Self-consistency means…", options: ["Asking once at temperature 0", "Sampling several reasoning paths and taking the majority answer", "Repeating the prompt", "Using the same seed"], answer: 1, explain: "Improves reliability on reasoning tasks."},
+    {q: "The model keeps adding extra commentary to JSON. Best fix?", options: ["Raise temperature", "State 'Return only JSON' and give an example; validate & retry", "Remove the schema", "Use a longer prompt with no format"], answer: 1, explain: "Explicit format + example + validation."},
+    {q: "Prompt chaining is…", options: ["One giant prompt", "Splitting a task into steps where each output feeds the next prompt", "Copying prompts", "Changing models"], answer: 1, explain: "Easier to debug and control."},
+    {q: "For reliable prompts in production you should…", options: ["Test once manually", "Build an evaluation set of inputs and track scores over versions", "Never change prompts", "Use max temperature"], answer: 1, explain: "Prompt versioning + evals."},
+    {q: "Positive instructions ('Write in plain English') vs negative ('Don't use jargon') — generally…", options: ["Negative only", "Positive, specific instructions work better", "No difference ever", "Both are ignored"], answer: 1, explain: "Tell the model what to do."},
+    {q: "To reduce made-up answers in a RAG prompt, add…", options: ["'Be creative'", "'Answer only from the context; if not found, say you don't know'", "More examples of fiction", "A higher top-p"], answer: 1, explain: "Grounding rule."}
+  ]}
+/>

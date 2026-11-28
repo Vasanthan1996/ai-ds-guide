@@ -1,0 +1,27 @@
+---
+title: "SQL Quiz"
+sidebar_label: "SQL"
+description: "12 multiple-choice questions on SQL with instant answers and explanations."
+---
+
+# 🧩 SQL — Quiz
+
+Pick an answer to see whether it's right and **why**. Revise with the **SQL cheat sheet** and notes in [Notes & Downloads](../17-notes-downloads/index.mdx).
+
+<Quiz
+  title="🧩 SQL · 12 questions"
+  questions={[
+    {q: "Logical order of execution starts with…", options: ["SELECT", "FROM", "WHERE", "ORDER BY"], answer: 1, explain: "FROM → WHERE → GROUP BY → HAVING → SELECT → ORDER BY."},
+    {q: "Filter groups whose total sales > 1,00,000:", options: ["WHERE SUM(sales) > 100000", "HAVING SUM(sales) > 100000", "GROUP BY sales > 100000", "ORDER BY SUM(sales)"], answer: 1, explain: "WHERE filters rows before grouping; HAVING filters groups."},
+    {q: "`WHERE manager_id = NULL` returns…", options: ["Rows with no manager", "No rows", "All rows", "An error in every DB"], answer: 1, explain: "Comparisons with NULL are unknown — use IS NULL."},
+    {q: "A LEFT JOIN from customers to orders returns…", options: ["Only customers with orders", "All customers; order columns NULL where none", "All orders", "Cartesian product"], answer: 1, explain: "Left join keeps every left row."},
+    {q: "Find customers with **no** orders:", options: ["INNER JOIN … WHERE o.id IS NULL", "LEFT JOIN … WHERE o.id IS NULL", "RIGHT JOIN only", "CROSS JOIN"], answer: 1, explain: "Anti-join pattern."},
+    {q: "Salaries 100, 90, 90, 80. DENSE_RANK of 80 (desc)?", options: ["4", "3", "2", "1"], answer: 1, explain: "DENSE_RANK has no gaps: 1, 2, 2, 3."},
+    {q: "Same data with RANK() — rank of 80?", options: ["3", "4", "2", "5"], answer: 1, explain: "RANK leaves a gap after ties: 1, 2, 2, 4."},
+    {q: "Running total by date:", options: ["SUM(x) GROUP BY date", "SUM(x) OVER (ORDER BY date)", "COUNT(*) OVER ()", "MAX(x) OVER (PARTITION BY date)"], answer: 1, explain: "A window SUM ordered by date accumulates."},
+    {q: "Previous month's value in the same row:", options: ["LEAD(x)", "LAG(x) OVER (ORDER BY month)", "FIRST_VALUE(x)", "NTILE(2)"], answer: 1, explain: "LAG looks back one row."},
+    {q: "Which is sargable (can use an index on order_date)?", options: ["WHERE YEAR(order_date) = 2025", "WHERE order_date >= '2025-01-01' AND order_date < '2026-01-01'", "WHERE CAST(order_date AS VARCHAR) LIKE '2025%'", "WHERE MONTH(order_date) > 0"], answer: 1, explain: "Avoid wrapping the column in a function."},
+    {q: "DELETE vs TRUNCATE — TRUNCATE…", options: ["Can have a WHERE clause", "Removes all rows quickly and resets identity", "Removes the table definition", "Is slower"], answer: 1, explain: "DROP removes the table; TRUNCATE empties it."},
+    {q: "3NF removes…", options: ["Repeating groups", "Partial dependency on part of a key", "Transitive dependency (non-key → non-key)", "All NULLs"], answer: 2, explain: "1NF atomic, 2NF full-key dependency, 3NF no transitive dependency."}
+  ]}
+/>

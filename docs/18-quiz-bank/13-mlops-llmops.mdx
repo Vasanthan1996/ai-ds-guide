@@ -1,0 +1,27 @@
+---
+title: "MLOps & LLMOps Quiz"
+sidebar_label: "MLOps & LLMOps"
+description: "12 multiple-choice questions on MLOps & LLMOps with instant answers and explanations."
+---
+
+# 🧩 MLOps & LLMOps — Quiz
+
+Pick an answer to see whether it's right and **why**. Revise with the **MLOps & LLMOps cheat sheet** and notes in [Notes & Downloads](../17-notes-downloads/index.mdx).
+
+<Quiz
+  title="🧩 MLOps & LLMOps · 12 questions"
+  questions={[
+    {q: "MLflow is mainly used for…", options: ["Data labelling", "Experiment tracking, model registry and packaging", "Dashboards", "Web hosting"], answer: 1, explain: "log_param, log_metric, log_model."},
+    {q: "Data drift means…", options: ["Code changes", "The input data distribution in production differs from training", "The model file moved", "GPU failure"], answer: 1, explain: "Monitor with PSI / KS tests."},
+    {q: "PSI above 0.25 usually indicates…", options: ["No change", "Significant shift — investigate / retrain", "Perfect accuracy", "Missing labels"], answer: 1, explain: "<0.1 stable, 0.1–0.25 moderate, >0.25 major."},
+    {q: "Concept drift is…", options: ["Inputs change", "The relationship between inputs and target changes", "Model gets bigger", "Docker update"], answer: 1, explain: "E.g. customer behaviour changes after a price change."},
+    {q: "Why Docker for model deployment?", options: ["Faster training", "Same environment everywhere (reproducible)", "Better accuracy", "Free GPUs"], answer: 1, explain: "Package code + dependencies."},
+    {q: "Canary deployment means…", options: ["Deploy to everyone at once", "Send a small % of traffic to the new model and increase if healthy", "Test only offline", "Keep two models forever"], answer: 1, explain: "Limits blast radius."},
+    {q: "Training-serving skew happens when…", options: ["Features are computed differently in training and production", "The model is too large", "Data is labelled", "The API is slow"], answer: 0, explain: "Feature stores and shared pipelines help."},
+    {q: "CT in MLOps stands for…", options: ["Cloud Tools", "Continuous Training", "Code Testing", "Central Tracking"], answer: 1, explain: "Retrain automatically on schedule or triggers."},
+    {q: "Shadow deployment:", options: ["The new model gets real traffic but its predictions aren't used — compared offline", "No logging", "Only for LLMs", "Delete old model"], answer: 0, explain: "Zero-risk real-world check."},
+    {q: "LLMOps adds which concern beyond classic MLOps?", options: ["Feature scaling", "Prompt versioning, LLM evals, token cost and guardrails", "Decision trees", "SQL joins"], answer: 1, explain: "Plus tracing and caching."},
+    {q: "A FastAPI prediction endpoint should validate input with…", options: ["print()", "Pydantic models", "Global variables", "Nothing"], answer: 1, explain: "Typed request/response schemas."},
+    {q: "DVC is used to…", options: ["Version large data/model files alongside Git", "Train models", "Serve APIs", "Draw charts"], answer: 0, explain: "Git tracks small pointer files."}
+  ]}
+/>
