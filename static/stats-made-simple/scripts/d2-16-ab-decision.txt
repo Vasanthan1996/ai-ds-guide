@@ -1,0 +1,15 @@
+﻿# From 'B Is Higher' to a Decision — narration script
+
+Tamil line to record + the English the video speaks. Start each line at the time shown.
+
+| Scene | Start | Tamil (record this) | English (in the video) |
+|---|---|---|---|
+| 1 | 0:00.5 | Detect ஆனது, மதிப்புள்ளது, காரணம் — மூன்றும் வேறு கேள்விகள் | Detectable, worth it, and causal are three different questions. |
+| 2 | 0:05.5 | Practical-ல் ஒவ்வொரு page-ம் 5,000 பேர் பார்த்தனர். A 12%, B 13.5% signup. | In the practical, 5,000 visitors saw each signup page. Page A converted 12 percent, page B 13.5 percent. |
+| 2 | 0:13.9 | அதாவது +1.5 percentage points, relative ஆக +12.5%. | That is plus 1.5 percentage points, or a 12.5 percent relative lift. |
+| 3 | 0:20.2 | முதல் கேள்வி: வித்தியாசம் கண்டறியக்கூடியதா? Chi-square 5.056, p = 0.0245 < 0.05. ஆம், கண்டறியக்கூடியது. | First question: is the difference detectable? Chi-square is 5.056 with p equal to 0.0245, below 0.05. So yes, it is detectable. |
+| 4 | 0:33.3 | இரண்டாவது கேள்வி: launch செய்ய மதிப்புள்ளதா? குறைந்தது +2 points லாபம் இருந்தால் மட்டுமே என்று குழு முன்பே முடிவு செய்தது. | Second question: is it worth launching? The team decided beforehand that only a gain of at least 2 points justifies the cost. |
+| 4 | 0:40.7 | 95% interval +0.19 முதல் +2.81 வரை. பூஜ்ஜியத்தை விலக்குகிறது, ஆனால் +2-ஐ கடந்து நிற்கிறது. மதிப்புள்ள லாபம் நிரூபிக்கப்படவில்லை. | The 95 percent interval runs from plus 0.19 to plus 2.81 points. It excludes zero, but it straddles plus 2. The worthwhile gain is not established. |
+| 5 | 0:52.5 | ஆக மூன்று தனி கூற்றுகள். கண்டறியக்கூடியது: ஆம். Launch மதிப்புள்ளது: நிரூபிக்கப்படவில்லை. காரணம்: experiment சரியாக நடந்திருந்தால் மட்டுமே. | So we have three separate claims. Detectable: yes. Worth launching: not established. Causal: only if the experiment ran correctly. |
+| 6 | 1:05.5 | நம்பகமான பரிந்துரை: ஆதாரத்தைச் சொல், முன்பே ஒப்புக்கொண்ட விதியுடன் ஒப்பிடு, வரம்புகளைக் குறிப்பிடு, கவனமான அடுத்த படியைப் பரிந்துரை. | A defensible recommendation states the evidence, compares it with the rule agreed in advance, names the limits, and proposes a careful next step. |
+| 6 | 1:13.9 | 'B அதிகம், launch செய்' என்று மட்டும் அல்ல. | Not just B is higher, so ship it. |

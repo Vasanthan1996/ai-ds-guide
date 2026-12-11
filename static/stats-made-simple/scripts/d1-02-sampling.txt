@@ -1,0 +1,18 @@
+﻿# Population, Sample & Bias — narration script
+
+Tamil line to record + the English the video speaks. Start each line at the time shown.
+
+| Scene | Start | Tamil (record this) | English (in the video) |
+|---|---|---|---|
+| 1 | 0:00.5 | சாம்பார் சுவை பார்க்க முழு பாத்திரமும் குடிக்க வேண்டாம்! | You don't drink the whole pot of sambar to taste it. |
+| 2 | 0:05.5 | சாம்பார் உப்பு பார்க்க முழு பாத்திரமும் குடிக்க வேண்டாம். ஒரு ஸ்பூன் போதும் — ஆனால் முதலில் கலக்க வேண்டும். | To check the salt in sambar, you don't drink the whole pot. One spoon is enough, but only if you stir first. |
+| 2 | 0:11.9 | பாத்திரம் = population. ஸ்பூன் = sample. கலக்குவது = random sampling. | The pot is the population. The spoon is the sample. Stirring is random sampling. |
+| 3 | 0:17.7 | 1000 வாடிக்கையாளர்கள் உள்ள ஒரு உணவகம். அவர்களின் சராசரி பில் (μ) ₹304 — இது population. | Here is a restaurant with one thousand customers. Their average bill, mu, is 304 rupees. That is the population. |
+| 3 | 0:25.5 | நாம் 50 பில்களை மட்டுமே பார்க்க முடியும். அவற்றின் சராசரி (x̄) தான் நம் கணிப்பு. | We can only check fifty bills. Their average, x bar, is our estimate of mu. |
+| 4 | 0:31.5 | Random samples உண்மையைச் சுற்றி சிதறுகின்றன — சில நேரம் அதிகம், சில நேரம் குறைவு, ஆனால் நியாயமானவை. | Random samples scatter around the truth. They are sometimes high, sometimes low, but fair on average. |
+| 4 | 0:37.9 | Stratified sample காலை-மாலை சரியான கலவையை வைத்திருப்பதால் இன்னும் அருகில் வருகிறது. | Stratified samples keep the right mix of morning and evening customers, so they land even closer. |
+| 4 | 0:43.6 | ஆனால் காலை வாடிக்கையாளர்களை மட்டும் கேட்டால் — ஒவ்வொரு முறையும் உண்மையை விட மிகக் குறைவு. இதுதான் bias. | But asking only morning customers lands far below the truth every single time. That is bias. |
+| 5 | 0:50.4 | நான்கு பொறிகள்: Convenience — எளிதாக கிடைப்பவர்களை மட்டும் கேட்பது. Coverage gap — online survey போன் இல்லாதவர்களை விடுகிறது. | Watch for four traps. Convenience: asking whoever is easy. Coverage gap: an online survey misses people without phones. |
+| 5 | 0:58.1 | Self-selection — கோபமான வாடிக்கையாளர்கள் மட்டும் review எழுதுவது. Survivorship — வெற்றி பெற்ற startups-ஐ மட்டும் ஆய்வு செய்வது. | Self-selection: only angry customers write reviews. Survivorship: studying only the startups that survived. |
+| 6 | 1:06.6 | நினைவில் வையுங்கள்: பெரிய sample எடுத்தால் random error குறையும். Bias குறையாது. | Remember: random error shrinks with a bigger sample. Bias does not. |
+| 6 | 1:10.9 | ஆயிரம் காலை வாடிக்கையாளர்களும் காலை வாடிக்கையாளர்கள் மட்டுமே. | A thousand morning customers are still only morning customers. |

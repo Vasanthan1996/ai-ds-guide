@@ -1,0 +1,17 @@
+﻿# Spread: Variance & Standard Deviation — narration script
+
+Tamil line to record + the English the video speaks. Start each line at the time shown.
+
+| Scene | Start | Tamil (record this) | English (in the video) |
+|---|---|---|---|
+| 1 | 0:00.5 | எவ்வளவு சிதறி இருக்கிறது? — 5 படிகளில் கணக்கிடுவோம் | How scattered is the data? Five simple steps. |
+| 2 | 0:05.5 | 5 deliveries முறையே 5, 10, 15, 20, 25 நிமிடம் தாமதம். | Five deliveries were late by 5, 10, 15, 20 and 25 minutes. |
+| 2 | 0:10.7 | எளிய அளவு range: பெரியது − சிறியது = 20 நிமிடம். ஆனால் இது இரண்டு மதிப்புகளை மட்டுமே பார்க்கிறது. | The quickest spread measure is the range: largest minus smallest, 20 minutes. But it only looks at two values. |
+| 3 | 0:18.6 | படி 1: ஒவ்வொரு மதிப்பும் mean 15-லிருந்து எவ்வளவு தூரம்? −10, −5, 0, +5, +10. | Step one: measure how far each value is from the mean of 15. These are the deviations: minus 10, minus 5, 0, plus 5, plus 10. |
+| 3 | 0:28.2 | ஆனால் கூட்டினால் பூஜ்ஜியம். நேர், எதிர் மதிப்புகள் எப்போதும் ஒன்றையொன்று ரத்து செய்கின்றன. | But if we add them, we get zero. Positives and negatives always cancel. |
+| 4 | 0:33.9 | படி 2: ஒவ்வொரு deviation-ஐயும் square செய். −10 → 100, −5 → 25. இனி ரத்து இல்லை. | Step two: square each deviation. Minus 10 becomes 100, minus 5 becomes 25. No more cancelling. |
+| 4 | 0:42.1 | படி 3: கூட்டு. 100 + 25 + 0 + 25 + 100 = 250. | Step three: add them. 100 plus 25 plus 0 plus 25 plus 100 equals 250. |
+| 5 | 0:50.4 | படி 4: வகு. இவை மட்டுமே முழு data என்றால் 5-ஆல் — variance 50. இது ஒரு sample என்றால் n−1 = 4-ஆல் — 62.5. | Step four: divide. If these five are everything, divide by 5 to get the variance, 50. If they are a sample, divide by 4, n minus 1, to get 62.5. |
+| 5 | 1:01.4 | படி 5: square root எடுத்தால் மீண்டும் நிமிடங்களில். Standard deviation சுமார் 7–8 நிமிடம். | Step five: take the square root to return to minutes. The standard deviation is about 7 to 8 minutes. |
+| 6 | 1:08.4 | இரண்டு தொடர்களின் mean-ம் 50. ஆனால் SD 1.41, 14.14 — பத்து மடங்கு வித்தியாசம். | Two series both have a mean of 50. Their standard deviations are 1.41 and 14.14, ten times different. |
+| 6 | 1:16.2 | நிலையான டீ கடைக்கும் கணிக்க முடியாத கடைக்கும் உள்ள வித்தியாசம் இதுதான். | That is exactly the difference between the steady tea shop and the unpredictable one. |

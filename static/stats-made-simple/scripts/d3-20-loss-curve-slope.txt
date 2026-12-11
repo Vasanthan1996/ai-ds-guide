@@ -1,0 +1,15 @@
+﻿# The Loss Curve & Its Slope — narration script
+
+Tamil line to record + the English the video speaks. Start each line at the time shown.
+
+| Scene | Start | Tamil (record this) | English (in the video) |
+|---|---|---|---|
+| 1 | 0:00.5 | மலைப்பாதையில் கீழே இறங்க — சரிவு எந்தப் பக்கம்? | To walk down a hill, which way does it slope? |
+| 2 | 0:05.5 | Items weight, அடிப்படை நேரம் இரண்டையும் நிலையாக வைத்து, a (கி.மீ-க்கு நிமிடம்) மதிப்புகளை மாற்றிப் பார். ஒவ்வொரு a-க்கும் ஒரு loss. | Keep the items weight and base time fixed, and try different values of a, the minutes per kilometre. Each a gives its own loss. |
+| 2 | 0:13.1 | சேர்த்து வரைந்தால் ஒரு பள்ளத்தாக்கு. மிகக் குறைந்த புள்ளி a = 3, loss = 0. | Plotted together they form a valley. The lowest point is at a equals 3, where the loss is zero. |
+| 3 | 0:20.2 | பனி மூடிய மலைப்பாதையில் நடக்கிறீர்கள். அடிப்பகுதி தெரியாது; ஆனால் காலடியில் சரிவை உணரலாம். | Imagine walking on a hill road in fog. You cannot see the bottom, but you can feel the slope under your feet. |
+| 3 | 0:26.4 | சரிவு நேர்மறை → வலப்பக்கம் உயர்கிறது, இடப்பக்கம் செல். எதிர்மறை → வலப்பக்கம் செல். பூஜ்ஜியம் → அடியில் இருக்கிறீர்கள். | Positive slope means the road rises to the right, so step left. Negative slope means step right. Zero slope means you are at the bottom. |
+| 4 | 0:36.0 | Derivative = ஒரு குறிப்பிட்ட புள்ளியில் உள்ள சரிவு — இப்போது எவ்வளவு வேகம் என்று காட்டும் speedometer போல. | The derivative is the slope at one exact point, like a speedometer showing how fast you are going right now. |
+| 4 | 0:42.2 | a = 4-ல் loss-ன் சரிவு +15. நேர்மறை → a அதிகரித்தால் loss அதிகரிக்கும் → a-வைக் குறைக்க வேண்டும். | At a equals 4 the slope of our loss is plus 15. Positive means the loss rises if a rises, so we should decrease a. |
+| 5 | 0:50.9 | உண்மையான model-க்கு பல weights. ஒவ்வொன்றுக்கும் ஒரு சரிவு சேர்த்தால் gradient. அது மேல்நோக்கி காட்டும். | A real model has many weights. Collect one slope per weight and you get the gradient. It points uphill. |
+| 5 | 0:56.8 | பெரிய மொழி மாதிரிகளுக்கு கோடிக்கணக்கான parameters — அவ்வளவு சரிவுகள்; யோசனை அதேதான். | Large language models have billions of parameters, so billions of slopes, but the idea is exactly the same. |

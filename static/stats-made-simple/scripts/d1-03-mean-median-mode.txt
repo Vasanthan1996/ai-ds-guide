@@ -1,0 +1,15 @@
+﻿# Mean, Median & Mode — narration script
+
+Tamil line to record + the English the video speaks. Start each line at the time shown.
+
+| Scene | Start | Tamil (record this) | English (in the video) |
+|---|---|---|---|
+| 1 | 0:00.5 | சராசரி சம்பளம் ₹45,700 — ஆனால் யாருக்கும் அவ்வளவு கிடைப்பதில்லை! | The average salary is ₹45.7k, yet almost nobody earns it. |
+| 2 | 0:06.6 | ஒரு சிறிய அலுவலகத்தில் 6 ஊழியர்கள். சம்பளம் (ஆயிரத்தில்): 10, 15, 20, 25, 30, 20. | A small office has six staff. Their monthly salaries, in thousands of rupees, are 10, 15, 20, 25, 30 and 20. |
+| 2 | 0:15.4 | கூட்டினால் 120; 6-ஆல் வகுத்தால் mean = ₹20 ஆயிரம். | Add them up, 120, and divide by 6. The mean is 20 thousand. |
+| 3 | 0:21.6 | Median: வரிசைப்படுத்தி நடுவில் உள்ளதை எடு. 6 மதிப்புகள் — நடுவில் இரண்டின் சராசரி = 20. | For the median, sort the salaries and take the middle. With six values, average the middle two: 20. |
+| 3 | 0:28.2 | Mode: அதிகம் வரும் மதிப்பு — 20 இருமுறை. மூன்றும் ஒன்றுதான்: ₹20 ஆயிரம். | The mode is the most common value. 20 appears twice. Here all three agree: 20 thousand. |
+| 4 | 0:35.5 | இப்போது ₹2 லட்சம் சம்பளம் வாங்கும் CEO சேர்கிறார். Mean 20-லிருந்து 45.7 ஆயிரமாக — இரண்டு மடங்குக்கு மேல்! | Now the CEO joins, earning 200 thousand. The mean jumps from 20 to 45.7 thousand. It more than doubled. |
+| 4 | 0:43.1 | ஆனால் median, mode இரண்டும் 20-லேயே. ஒரு தீவிர மதிப்பு mean-ஐ இழுத்தது, நடுவை அல்ல. | But the median and the mode stay at 20. One extreme value pulled the mean, not the middle. |
+| 5 | 0:49.7 | தீவிர மதிப்புகள் இல்லையென்றால் mean; இருந்தால் median — சம்பளம், வீட்டு விலை போல; | Use the mean when there are no extreme values, the median when there are, like salaries or house prices, |
+| 5 | 0:55.8 | categories-க்கு mode — அதிகம் விற்ற சட்டை அளவு போல. 'சராசரி சம்பளம்' என்றால் கேளுங்கள்: mean-ஆ, median-ஆ? | and the mode for categories, like the most sold shirt size. When you hear average salary, ask: mean or median? |

@@ -1,0 +1,16 @@
+﻿# Normal Curve & Z-Scores — narration script
+
+Tamil line to record + the English the video speaks. Start each line at the time shown.
+
+| Scene | Start | Tamil (record this) | English (in the video) |
+|---|---|---|---|
+| 1 | 0:00.5 | 70 மார்க் 80-ஐ விட சிறந்ததாக இருக்க முடியுமா? | Can 70 marks be better than 80? |
+| 2 | 0:05.5 | ப்ரியா கணிதத்தில் 70, ஆங்கிலத்தில் 80 எடுத்தாள். ஆங்கிலம் தான் சிறந்த பாடம் என்கிறார்கள் பெற்றோர். | Priya scored 70 in Maths and 80 in English. Her parents say English is her best subject. |
+| 2 | 0:10.8 | ஆனால் கணித வகுப்பு சராசரி 50, ஆங்கிலம் 75. வெறும் மதிப்பெண்கள் ஏமாற்றலாம். | But the Maths class averaged 50, while English averaged 75. Raw marks alone can mislead. |
+| 3 | 0:18.1 | தேர்வு மதிப்பெண்கள் போன்ற பல அளவீடுகள் மணி வடிவ வளைவைப் பின்பற்றுகின்றன — normal distribution. | Many measurements, like exam marks, follow a bell-shaped curve called the normal distribution. |
+| 3 | 0:23.7 | சுமார் 68% மாணவர்கள் ±1 SD-க்குள், 95% ±2 SD-க்குள், 99.7% ±3 SD-க்குள். | About 68 percent of students fall within one SD of the mean, 95 percent within two, and 99.7 percent within three. |
+| 4 | 0:33.8 | Z-score: ஒரு மதிப்பு தன் குழுவின் mean-லிருந்து எத்தனை SD தூரத்தில் உள்ளது என்று சொல்கிறது. | The z-score says how many standard deviations a value sits from its own group's mean. |
+| 4 | 0:38.9 | கணிதம்: (70 − 50) ÷ 10 = +2. ஆங்கிலம்: (80 − 75) ÷ 10 = +0.5 மட்டுமே. | Maths: 70 minus 50, divided by 10, is plus 2. English: 80 minus 75, divided by 10, is only plus 0.5. |
+| 5 | 0:50.2 | ஆகவே கணிதமே ப்ரியாவின் சிறந்த முடிவு. Z-score வெவ்வேறு அளவுகளை ஒரே அளவுகோலில் வைக்கிறது. | So Maths is Priya's stronger result. Z-scores put different scales on one common scale. |
+| 5 | 0:55.6 | கவனம்: z-score-ஐ percentile ஆக மாற்ற, மதிப்பெண்கள் உண்மையில் மணி வடிவில் இருக்க வேண்டும். | Careful: turning a z-score into a percentile only works if the marks really are bell-shaped. |
+| 6 | 1:02.1 | Machine learning-ல் StandardScaler ஒவ்வொரு column-ஐயும் z-score ஆக மாற்றுகிறது — சம்பளமும் வயதும் நியாயமாக ஒப்பிட முடிகிறது. | In machine learning, StandardScaler simply turns every column into z-scores, so salary and age can be compared fairly. |

@@ -1,0 +1,17 @@
+﻿# Probability & Conditional Probability — narration script
+
+Tamil line to record + the English the video speaks. Start each line at the time shown.
+
+| Scene | Start | Tamil (record this) | English (in the video) |
+|---|---|---|---|
+| 1 | 0:00.5 | மழை பெய்தால் பஜ்ஜி தீர்ந்துவிடுமா? — எண்ணிப் பார்ப்போம் | Does rain make the bajji sell out? Let's count. |
+| 2 | 0:05.5 | முருகன் 100 நாட்களை பதிவு செய்தார். 40 நாள் மழை. 42 நாள் பஜ்ஜி தீர்ந்தது. | Murugan recorded 100 days. On 40 days it rained. On 42 days the bajji sold out. |
+| 2 | 0:12.1 | தீர்ந்து போகும் probability = 42 ÷ 100 = 0.42. ஒவ்வொரு probability-ம் = எண்ணிக்கை ÷ எத்தனையில். | So the probability of selling out is 42 out of 100, 0.42. Every probability is a count divided by out of how many. |
+| 3 | 0:21.4 | இப்போது 40 மழை நாட்களை மட்டும் பார். அதில் 24 நாள் தீர்ந்தது. மழை கொடுக்கப்பட்டால் = 24 ÷ 40 = 0.60. | Now look only at the 40 rainy days. The bajji sold out on 24 of them. So the probability of selling out, given rain, is 24 out of 40, 0.60. |
+| 3 | 0:32.7 | மழை இல்லாத நாட்களில் 18 ÷ 60 = 0.30. '/' என்றால் 'given' — denominator சிறியதாகிறது. | On dry days it is only 18 out of 60, 0.30. The vertical bar means given. It shrinks the denominator. |
+| 4 | 0:41.4 | அதே எண்ணிக்கைகளை ஒரு two-way table-ல் வைக்கலாம். ஒவ்வொரு கேள்விக்கும் வேறு denominator. | The same counts fit in a two-way table. Each question uses a different denominator. |
+| 4 | 0:46.2 | மழை given → rainy row: 0.60. தீர்ந்தது given → sold-out column: 0.57. வரிசை முக்கியம். | Sold out given rainy uses the rainy row: 0.60. Rainy given sold out uses the sold-out column: 0.57. Order matters. |
+| 5 | 0:57.4 | மூன்று விதிகள். NOT: 1 − probability = 0.58. OR: இரண்டையும் கூட்டி, overlap-ஐ ஒருமுறை கழி = 0.58. | Three rules. Not: one minus the probability, 0.58. Or: add both, then subtract the overlap so it is not counted twice, 0.58. |
+| 5 | 1:08.7 | Independence: மழை தெரிந்ததால் வாய்ப்பு மாறினால் independent இல்லை. 0.60 ≠ 0.42 — மழை முக்கியம். | Independence: if knowing it rained changes the chance, they are not independent. Here 0.60 is not 0.42, so rain matters. |
+| 6 | 1:18.5 | Machine learning-ல் conditional probability எங்கும் வரும்: spam filter, loan default, மருத்துவ சோதனை. | You will meet conditional probability everywhere in machine learning: spam filters, loan defaults, medical tests. |
+| 6 | 1:25.5 | உண்மையில், ஒவ்வொரு classification model-ம் ஒரு conditional probability-ஐயே தருகிறது. | In fact, every classification model outputs a conditional probability. |

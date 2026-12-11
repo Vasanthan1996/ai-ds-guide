@@ -1,0 +1,14 @@
+﻿# Vectors, Matrices & Shapes — narration script
+
+Tamil line to record + the English the video speaks. Start each line at the time shown.
+
+| Scene | Start | Tamil (record this) | English (in the video) |
+|---|---|---|---|
+| 1 | 0:00.5 | ஒரு order-ஐ model புரிந்துகொள்ளும் எண்களாக மாற்றுவோம் | Turn an order into numbers a model understands. |
+| 2 | 0:05.5 | ஒரு delivery order: 3 கி.மீ தூரம், 2 பொருட்கள். Model வார்த்தைகளைப் படிக்காது; ஆகவே இரண்டு எண்களாக: 3, பிறகு 2. | A delivery order is 3 kilometres away and has 2 items. A model cannot read words, so we write it as two numbers in a fixed order: 3, then 2. |
+| 2 | 0:14.9 | இந்த வரிசைப் பட்டியல் தான் vector. NumPy-ல் அதன் shape (2,). | That ordered list is a vector. In NumPy its shape is 2. |
+| 3 | 0:19.8 | ஒவ்வொரு order-ம் ஒரு புள்ளி. இரண்டு features → ஒரு வரைபடம். 100 features என்றால் 100 பரிமாணம் — யோசனை அதேதான். | Each order becomes a point in space. Two features give a flat map. A model with 100 features works in 100 dimensions, but the idea is the same. |
+| 4 | 0:31.8 | நான்கு orders-ஐ அடுக்கினால் ஒரு matrix X — Excel sheet போல: 4 rows (orders), 2 columns (features). Shape (4, 2). | Stack the four orders and you get a matrix, X, just like an Excel sheet: four rows for the orders, two columns for the features. Its shape is 4 by 2. |
+| 4 | 0:41.1 | உண்மையான நிமிடங்கள் target y — shape (4,). Weights w — shape (2,): கி.மீ-க்கு 4 நிமிடம், பொருளுக்கு 2. | The observed minutes are the target, y, with shape 4. The rule's weights, w, have shape 2: 4 minutes per kilometre and 2 per item. |
+| 5 | 0:50.8 | NumPy-ல் X.shape = (4, 2). X[2] = order #3. X[:, 0] = எல்லா தூரங்களும். | In NumPy, X dot shape gives 4 by 2. X of 2 picks order number 3, and X with colon comma 0 picks every distance. |
+| 5 | 0:59.6 | பெரும்பாலான ML பிழைகள் shape பிழைகள் — code ஓட்டும் முன் shape-ஐ சொல்லிப் பழகுங்கள். | Most machine learning bugs are shape bugs, so always say the shape before you run the code. |

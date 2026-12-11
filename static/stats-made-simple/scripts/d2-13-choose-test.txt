@@ -1,0 +1,16 @@
+﻿# Which Test Should I Use? — narration script
+
+Tamil line to record + the English the video speaks. Start each line at the time shown.
+
+| Scene | Start | Tamil (record this) | English (in the video) |
+|---|---|---|---|
+| 1 | 0:00.5 | இரண்டு கேள்விகள் கேளுங்கள் — test தானாக தெரிந்துவிடும் | Ask two questions and the test chooses itself. |
+| 2 | 0:05.5 | இரண்டு கேள்விகள்: outcome ஒரு எண்ணா, category-ஆ? எத்தனை குழுக்களை ஒப்பிடுகிறோம்? | Ask two questions. Is the outcome a number or a category? And how many groups are you comparing? |
+| 2 | 0:11.4 | ஒரு எண் vs இலக்கு: one-sample t. இரண்டு குழுக்கள்: Welch t. மூன்று+: ANOVA. ஆம்/இல்லை: chi-square. | One number against a target: one-sample t. Two groups: Welch t. Three or more: ANOVA. Yes or no outcomes: chi-square. |
+| 3 | 0:21.6 | ஒரு கடை 16 நிமிடத்தில் delivery என்று வாக்களிக்கிறது. 8 deliveries சராசரி 17.5. SE = 0.567; t = 1.5 ÷ 0.567 ≈ 2.65. | A shop promises delivery in 16 minutes. Eight deliveries averaged 17.5. The standard error is 0.567, so t is 1.5 divided by 0.567, about 2.65. |
+| 3 | 0:36.0 | p-value 0.033 — 0.05-ஐ விட குறைவு. சராசரி வாக்குறுதியை விட கணிசமாக அதிகம். | The p-value is 0.033, below 0.05. The average is significantly longer than the promise. |
+| 4 | 0:45.0 | இரண்டு கிளைகள், ஒவ்வொன்றிலும் 8 orders. B சராசரி 16.75, A சராசரி 20. B 3.25 நிமிடம் வேகமானது. | Two branches, eight orders each. Branch B averaged 16.75 minutes, A averaged 20. B is 3.25 minutes faster. |
+| 4 | 0:54.1 | Welch t-test p = 0.02 — வித்தியாசம் significant. இரண்டு குழுக்களுக்கு Welch பாதுகாப்பான தேர்வு. | Welch's t-test gives p equal to 0.02, so the difference is significant. Welch is the safe default when comparing two groups. |
+| 5 | 1:03.7 | Population SD உண்மையில் தெரிந்தால் z-test — நிலையான இயந்திரம் போல. n ≥ 30 என்பதால் z என்பது தவறான நம்பிக்கை. | A z-test is for when the population standard deviation is truly known, like a stable factory machine. Using z just because n is over 30 is a myth. |
+| 5 | 1:12.9 | ANOVA மூன்று அல்லது அதிகமான குழுக்களை ஒரே test-ல் ஒப்பிடுகிறது. ஏதோ ஒன்று வேறுபடுகிறது என்று சொல்லும் — எது என்று அல்ல. | ANOVA compares three or more group means in one test. It tells you some group differs, but not which one. |
+| 6 | 1:20.6 | Python-ல் ஒவ்வொரு test-ம் scipy.stats-ல் ஒரே வரி. கடினம் code அல்ல — சரியான test-ஐ தேர்வு செய்வது. | In Python, each test is one line from scipy dot stats. The hard part is choosing the right one, not the code. |

@@ -1,0 +1,14 @@
+﻿# Dot Product = Your Grocery Bill — narration script
+
+Tamil line to record + the English the video speaks. Start each line at the time shown.
+
+| Scene | Start | Tamil (record this) | English (in the video) |
+|---|---|---|---|
+| 1 | 0:00.5 | மளிகைக் கடை பில் போடத் தெரிந்தால் dot product தெரியும்! | If you can total a grocery bill, you know the dot product. |
+| 2 | 0:05.5 | 3 கிலோ அரிசி ₹50, 2 லிட்டர் எண்ணெய் ₹150, 1 கிலோ பருப்பு ₹120. | You buy 3 kilos of rice at 50 rupees, 2 litres of oil at 150, and 1 kilo of dal at 120. |
+| 2 | 0:13.6 | ஒவ்வொரு அளவையும் விலையால் பெருக்கி கூட்டு: ₹570. பொருந்தும் ஜோடிகளைப் பெருக்கி கூட்டுவது = dot product. | Multiply each quantity by its price, then add: 570 rupees. Multiply matching pairs, then add. That is the dot product. |
+| 3 | 0:23.2 | Delivery நேரமும் அப்படியே. Order 3: 3 கி.மீ, 2 பொருட்கள். Weights: கி.மீ-க்கு 4 நிமிடம், பொருளுக்கு 2. | Delivery time works the same way. Order 3 is 3 kilometres and 2 items. The weights are 4 minutes per kilometre and 2 minutes per item. |
+| 3 | 0:31.3 | 3×4 + 2×2 = 16. அடிப்படை நேரம் 10 சேர்த்தால் கணிப்பு 26 நிமிடம். உண்மையில் 23. | 3 times 4 plus 2 times 2 is 16. Add the base time of 10 minutes, and the prediction is 26 minutes. The actual time was 23. |
+| 4 | 0:41.2 | Python-ல் @ முழு matrix-ஐயும் weights-ஆல் ஒரே முறையில் பெருக்குகிறது. X @ w + b = நான்கு கணிப்புகளும்: 16, 20, 26, 30. | The at sign in Python multiplies the whole matrix by the weights in one go. X at w plus b gives all four predictions: 16, 20, 26 and 30 minutes. |
+| 5 | 0:54.2 | @-க்கு உள் எண்கள் பொருந்த வேண்டும்: 2 features, 2 weights — ஒவ்வொரு order-க்கும் ஒரு பதில். | For the at operation, the inner numbers must match: 2 features meet 2 weights, giving one answer per order. |
+| 5 | 1:01.2 | * entry-by-entry பெருக்குகிறது, கூட்டுவதில்லை. Neural network layer இதே dot product-ஐ கோடிக்கணக்கில் செய்கிறது. | A star multiplies entry by entry without adding. A neural network layer does exactly this dot product, millions of times. |

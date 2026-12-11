@@ -1,0 +1,14 @@
+﻿# Central Limit Theorem — narration script
+
+Tamil line to record + the English the video speaks. Start each line at the time shown.
+
+| Scene | Start | Tamil (record this) | English (in the video) |
+|---|---|---|---|
+| 1 | 0:00.5 | தனி பில்கள் ஒழுங்கற்றவை — ஆனால் சராசரிகள் மணி வடிவம்! | Single bills are messy. Their averages form a bell. |
+| 2 | 0:05.5 | இருபதாயிரம் உணவக பில்கள். பெரும்பாலானவை சிறியவை, சில மிகப் பெரியவை. வடிவம் skewed — மணி வடிவம் இல்லை. | Here are twenty thousand restaurant bills. Most are small, a few are very large. The shape is skewed, not a bell. |
+| 3 | 0:16.5 | 5 பில்களின் சராசரியை 3000 முறை எடுத்தால் — வடிவம் ஏற்கனவே மணி போல மாறுகிறது. | Now pick 5 bills, average them, and repeat 3,000 times. The averages already look more like a bell. |
+| 3 | 0:23.7 | சராசரிகளின் பரவல் ₹160 — சூத்திரம் σ/√n சொல்வதும் இதுவே. | Their spread is 160 rupees, exactly what the formula sigma over root n predicts. |
+| 4 | 0:30.7 | 50 பில்களின் சராசரிகள் — கிட்டத்தட்ட முழுமையான மணி வடிவம், மிக நெருக்கமாக. | With 50 bills per average, the shape is almost a perfect bell, and much narrower. |
+| 4 | 0:35.9 | பரவல் ₹49 மட்டுமே. பெரிய sample = நிலையான சராசரி. | The spread drops to about 49 rupees. A bigger sample gives a steadier average. |
+| 5 | 0:42.7 | இதுதான் Central Limit Theorem: பல சுயாதீன மதிப்புகளின் சராசரிகள் மணி வடிவமாகும்; அவற்றின் பரவல் σ/√n — standard error. | That is the Central Limit Theorem. Averages of many independent values become bell-shaped, and their spread is sigma over root n, the standard error. |
+| 5 | 0:51.6 | நான்கு மடங்கு data → பிழை பாதி. நாளை A/B test, confidence interval வேலை செய்வதற்கு இதுவே காரணம். | Four times more data halves the error. Tomorrow, this is the reason A B tests and confidence intervals work. |

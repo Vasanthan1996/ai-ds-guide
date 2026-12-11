@@ -1,0 +1,16 @@
+﻿# Is Poster B Really Better? — narration script
+
+Tamil line to record + the English the video speaks. Start each line at the time shown.
+
+| Scene | Start | Tamil (record this) | English (in the video) |
+|---|---|---|---|
+| 1 | 0:00.5 | 12% > 10% — உடனே B-ஐ தேர்ந்தெடுக்கலாமா? | 12% beats 10%. Should we switch to B right away? |
+| 2 | 0:05.6 | உங்கள் நிறுவனம் இரண்டு Instagram விளம்பரங்கள் ஓட்டுகிறது. Poster A-க்கு 10%, B-க்கு 12% பேர் விசாரித்தனர். | Your institute runs two Instagram ads. Poster A gets 10 percent enquiries, poster B gets 12 percent. |
+| 2 | 0:12.3 | எல்லாவற்றையும் B-க்கு மாற்றலாமா? முதலில் கேள்: எத்தனை பேரில்? | Should you switch everything to B? First ask: out of how many people? |
+| 3 | 0:17.8 | 100-ல் 10-ம், 10,000-ல் 1,000-ம் — இரண்டும் 10% தான். ஆனால் இரண்டாவது அதிக மக்களை அடிப்படையாகக் கொண்டது, அதிக நம்பகமானது. | 10 out of 100 and 1,000 out of 10,000 are both 10 percent. But the second is based on far more people, so it is far more trustworthy. |
+| 3 | 0:26.2 | மாற்றத்தையும் சரியாகச் சொல்: 12 − 10 = +2 percentage points; relative ஆக +20%. | Also say the change correctly: 12 minus 10 is plus 2 percentage points, which is a 20 percent relative increase. |
+| 4 | 0:34.6 | ஒரு கணினி simulation: அதே poster, உண்மை விகிதம் சரியாக 10%, ஒவ்வொரு வாரமும் 100 பேருக்கு. | Here is a computer simulation. The same poster, true rate exactly 10 percent, shown to 100 people each week. |
+| 4 | 0:42.1 | முடிவுகள் 4 முதல் 13 வரை தாவுகின்றன — எந்த மாற்றமும் இல்லாமல்! ஆக 12-க்கும் 10-க்கும் உள்ள வித்தியாசம் வெறும் அதிர்ஷ்டமாக இருக்கலாம். | The results jump from 4 to 13 out of 100, with no change at all. So 12 versus 10 could easily be pure luck. |
+| 5 | 0:50.5 | Standard error: ஒரு விகிதம் sample-க்கு sample எவ்வளவு ஆடுகிறது. 100 பேருடன் 10% விகிதத்திற்கு 3 points. | The standard error measures how much a rate wobbles from sample to sample. For a 10 percent rate with 100 visitors, it is 3 points. |
+| 5 | 0:58.3 | 400 பேருடன் பாதி — 1.5 points. நான்கு மடங்கு மக்கள், பாதி ஆட்டம் — CLT சொன்னது போலவே. | With 400 visitors it halves to 1.5 points. Four times the people, half the wobble, just like the Central Limit Theorem said. |
+| 6 | 1:07.1 | இன்று எந்த A/B முடிவையும் நம்புவதற்கு முன் ஆறு கேள்விகள்: எதை அளந்தோம், அதிர்ஷ்டமா, எவ்வளவு நிச்சயமின்மை, test என்ன சொல்கிறது, எந்த tool, மதிப்புள்ளதா. | Today we answer six questions before trusting any A B result: what was measured, could it be chance, how uncertain, what the test says, which tool, and is it worth it. |

@@ -1,0 +1,15 @@
+﻿# Correlation, Causation & Fair Experiments — narration script
+
+Tamil line to record + the English the video speaks. Start each line at the time shown.
+
+| Scene | Start | Tamil (record this) | English (in the video) |
+|---|---|---|---|
+| 1 | 0:00.5 | ஐஸ்கிரீம் விற்பனை நீச்சல் குளத்தை நிரப்புகிறதா? | Does ice cream fill the swimming pools? |
+| 2 | 0:05.5 | ஒரு வருடத்தில் அதிக ஐஸ்கிரீம் விற்ற மாதங்களில் நீச்சல் குள வருகையும் அதிகம். Correlation 0.94 — மிக வலுவானது. | Over a year, months with more ice-cream sales also have more swimming-pool visits. The correlation is 0.94, very strong. |
+| 2 | 0:13.9 | அப்படியென்றால் ஐஸ்கிரீம் சாப்பிடுவதால் மக்கள் நீந்தச் செல்கிறார்களா? | So does eating ice cream make people go swimming? |
+| 3 | 0:18.5 | இல்லை. வெப்பம் இரண்டையும் இயக்குகிறது. இந்த மறைந்த மூன்றாவது காரணி confounder. | No. Hot weather drives both. This hidden third factor is called a confounder. |
+| 3 | 0:23.4 | Correlation ஒன்றாக நகர்வதைக் காட்டுகிறது; ஒன்று மற்றொன்றை ஏற்படுத்துகிறது என்று அல்ல. | Correlation shows things move together. It does not show that one causes the other. |
+| 4 | 0:29.5 | காரணம்-விளைவு அறிய, யார் எந்த poster பார்ப்பது என்பதை நாணயம் தீர்மானிக்கட்டும். ஆர்வமுள்ளவர்கள், சாதாரணமானவர்கள் இருவரும் சமமாகப் பிரிக்கப்படுவர். | To learn cause and effect, let a coin decide who sees which poster. Then keen and casual users are split evenly between A and B. |
+| 4 | 0:37.6 | மீதமுள்ள ஒரே வித்தியாசம் poster தான். அதனால்தான் randomised A/B test காரணத்தைக் காட்ட முடியும். | The only systematic difference left is the poster itself. That is why a randomised A B test can show causation. |
+| 5 | 0:45.3 | மூன்று பொதுவான தவறுகள். Peeking: தினமும் பார்த்து p 0.05-க்கு கீழே வந்தவுடன் நிறுத்துவது. Metric shopping: ஏதாவது ஜெயிக்கும் வரை metrics மாற்றுவது. | Three common mistakes. Peeking: checking every day and stopping as soon as p dips below 0.05. Metric shopping: trying metrics until one wins. |
+| 5 | 0:55.7 | Sample ratio mismatch: 50:50 திட்டம் 5,600 vs 4,400 ஆக வந்தால் ஏதோ உடைந்திருக்கிறது. | And a sample ratio mismatch: a planned 50 50 split that comes out 5,600 to 4,400 means something is broken. |

@@ -104,7 +104,7 @@ const config = {
       announcementBar: {
         id: 'arivu-2026-11',
         content:
-          '🎓 <b>ARIVU · AI &amp; Data Science Training</b> — Pondicherry · Villupuram · 📞 8300094669 &nbsp;|&nbsp; New: <a href="/learn/notes-downloads">handwritten notes &amp; interview Q&amp;A</a> · <a href="/learn/quiz-bank">quiz bank</a> · <a href="/learn/animated-explainers">33 animated videos</a>',
+          '🎓 <b>ARIVU · AI &amp; Data Science Training</b> — Pondicherry · Villupuram · 📞 8300094669 &nbsp;|&nbsp; New: <a href="/learn/notes-downloads">handwritten notes &amp; interview Q&amp;A</a> · <a href="/learn/quiz-bank">quiz bank</a> · <a href="/learn/animated-explainers">33 animated videos</a> · <a href="/learn/stats-made-simple">Statistics Made Simple (22 lessons)</a>',
         backgroundColor: '#1e1b4b',
         textColor: '#e0e7ff',
         isCloseable: true,

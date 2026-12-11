@@ -1,0 +1,16 @@
+﻿# Confidence Intervals — narration script
+
+Tamil line to record + the English the video speaks. Start each line at the time shown.
+
+| Scene | Start | Tamil (record this) | English (in the video) |
+|---|---|---|---|
+| 1 | 0:00.5 | 'சராசரி 24 நிமிடம்' — எவ்வளவு உறுதியாகச் சொல்லலாம்? | Average delivery is 24 minutes. How sure are we? |
+| 2 | 0:05.5 | 64 உணவு deliveries-ஐ நேரம் பார்த்தோம். சராசரி 24 நிமிடம், SD 8. ஒரு தனி delivery பொதுவாக 24 ± 8. | We timed 64 food deliveries. The average was 24 minutes, with a standard deviation of 8. A single delivery is typically 24 plus or minus 8. |
+| 2 | 0:15.1 | ஆனால் 64-ன் சராசரி மிக நிலையானது. அதன் standard error = 8 ÷ √64 = 1 நிமிடம் மட்டுமே. | But the average of 64 deliveries is much steadier. Its standard error is 8 divided by root 64, just 1 minute. |
+| 3 | 0:23.6 | 95% confidence interval = estimate ± சுமார் 2 SE = 22 முதல் 26 நிமிடம். | A 95 percent confidence interval is the estimate plus or minus about 2 standard errors: 22 to 26 minutes. |
+| 3 | 0:31.2 | இது உண்மையான சராசரிக்கான நம்பத்தகு வரம்பு. 95% deliveries 22–26 நிமிடம் என்று அர்த்தம் இல்லை. | It is a range of plausible values for the true average. It does not mean 95 percent of deliveries take 22 to 26 minutes. |
+| 4 | 0:40.0 | 95% என்றால் என்ன? முழு ஆய்வையும் 20 முறை செய்தால் ஒவ்வொரு முறையும் வேறு interval கிடைக்கும். | What does 95 percent mean? If we repeated the whole study 20 times, each time we would get a different interval. |
+| 4 | 0:46.8 | அவற்றில் சுமார் 95% — இங்கே 20-ல் 19 — உண்மையான சராசரியைப் பிடிக்கும். முறை 95% நேரம் சரியானது. | About 95 percent of them, here 19 out of 20, would contain the true average. The method is right 95 percent of the time. |
+| 5 | 0:55.8 | நான்கு மடங்கு deliveries → interval பாதி அகலம். 95%-க்கு பதில் 99% நம்பிக்கை கேட்டால் அகலம் அதிகம். | Four times more deliveries makes the interval half as wide. Asking for 99 percent confidence instead of 95 makes it wider. |
+| 6 | 1:06.8 | A/B test-ல் B − A-க்கு ஒரு interval கட்டுகிறோம். அது பூஜ்ஜியத்தை விலக்கினால் B சிறந்ததாக இருக்கலாம். | In an A B test we build an interval for B minus A. If it excludes zero, B is probably better. |
+| 6 | 1:13.1 | ஆனால் அது மதிப்புள்ள குறைந்தபட்ச லாபத்தை விட குறைவான மதிப்புகளையும் கொண்டிருந்தால் — லாபம் போதுமானது என்று நிரூபிக்கவில்லை. | But if it also includes values below the minimum worthwhile gain, we have not proven the gain is big enough. |

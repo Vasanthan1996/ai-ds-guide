@@ -1,0 +1,15 @@
+﻿# Chi-Square Test, Step by Step — narration script
+
+Tamil line to record + the English the video speaks. Start each line at the time shown.
+
+| Scene | Start | Tamil (record this) | English (in the video) |
+|---|---|---|---|
+| 1 | 0:00.5 | எதிர்பார்த்ததும் கிடைத்ததும் எவ்வளவு வித்தியாசம்? | How far is what we got from what we expected? |
+| 2 | 0:05.5 | Message A 100 பேருக்கு, B வேறு 100 பேருக்கு. A-ல் 14, B-ல் 20 பேர் சேர்ந்தனர் — 14% vs 20%. | We sent message A to 100 people and message B to another 100. 14 joined from A and 20 from B, 14 versus 20 percent. |
+| 2 | 0:13.9 | இந்த 6 points இடைவெளி அதிர்ஷ்டத்தை விட பெரியதா? Outcome ஆம்/இல்லை என்பதால் chi-square. | Is that 6-point gap bigger than chance alone would make? The outcome is yes or no, so we use chi-square. |
+| 3 | 0:21.0 | Message எந்த மாற்றமும் செய்யவில்லை என்றால், இரு குழுக்களும் ஒட்டுமொத்த விகிதம் 34 ÷ 200 = 17%-ல் சேரும். | If the message made no difference, both groups would join at the overall rate, 34 out of 200, 17 percent. |
+| 3 | 0:28.0 | ஆகவே ஒவ்வொரு குழுவிலும் 17 பேர் சேர்வர், 83 பேர் சேரமாட்டார்கள் என்று எதிர்பார்ப்போம். | So we would expect 17 joiners and 83 non-joiners in each group. |
+| 4 | 0:34.0 | ஒவ்வொரு cell-க்கும்: (observed − expected)² ÷ expected. நான்கையும் கூட்டு. | For each cell, take observed minus expected, square it, and divide by expected. Then add the four cells. |
+| 4 | 0:40.5 | Chi-square = 1.276, df = 1, p-value = 0.26. | Chi-square is 1.276 with one degree of freedom, and the p-value is 0.26. |
+| 5 | 0:48.0 | p = 0.26 > 0.05 — நிராகரிக்க முடியாது. ஒவ்வொரு message-க்கும் 100 பேர் மட்டுமே என்றால் 6 points அதிர்ஷ்டமாக இருக்கலாம். | p of 0.26 is above 0.05, so we fail to reject. With only 100 people per message, a 6-point gap could easily be chance. |
+| 5 | 0:58.0 | ஆனால் இரண்டும் சமம் என்ற ஆதாரமும் அல்ல. தெரிந்துகொள்ள அதிக மக்கள் வேண்டும். | But that is not proof the messages are equal. We simply need more people to know. |

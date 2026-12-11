@@ -1,0 +1,15 @@
+﻿# Quartiles, Box Plot & Skewness — narration script
+
+Tamil line to record + the English the video speaks. Start each line at the time shown.
+
+| Scene | Start | Tamil (record this) | English (in the video) |
+|---|---|---|---|
+| 1 | 0:00.5 | Data-வின் வடிவம் — நடுவில் பாதி எங்கே, வால் எந்தப் பக்கம்? | Where is the middle half, and which way does the tail run? |
+| 2 | 0:05.5 | 9 பேர் பஸ் நிறுத்தத்தில் காத்திருந்தனர். நேரங்களை வரிசைப்படுத்து. Quartiles அவற்றை நான்கு சம பங்குகளாக பிரிக்கின்றன. | Nine people waited at a bus stop. Sort the times. Quartiles cut them into four equal parts. |
+| 2 | 0:11.3 | Q1 = 6, median = 9, Q3 = 12. நடுவில் உள்ள பாதி பேர் 6 முதல் 12 நிமிடம் காத்திருந்தனர். இந்த அகலம் 6 தான் IQR. | Q1 is 6, the median is 9, Q3 is 12. The middle half of people waited between 6 and 12 minutes. That width, 6, is the IQR. |
+| 3 | 0:21.9 | Box plot இந்த எண்களை வரைகிறது. Box = நடுவில் உள்ள பாதி, உள்ளே உள்ள கோடு = median, whiskers = மீதி. | A box plot draws these numbers. The box is the middle half, the line inside is the median, and the whiskers reach the rest. |
+| 3 | 0:29.6 | ஒரே பார்வையில் மையம், பரவல், நீண்ட வால் எல்லாம் தெரியும். | One glance shows the centre, the spread, and any long tail. |
+| 4 | 0:34.6 | 300 வீடுகளின் வாடகை. பெரும்பாலானவை குறைவு, சில ஆடம்பர வீடுகள் மிக அதிகம். நீண்ட வால் வலது பக்கம். | Here are the rents of 300 flats. Most are cheap, a few luxury flats are very expensive. The long tail is on the right. |
+| 4 | 0:42.2 | அந்த சில வீடுகள் mean-ஐ median-க்கு மேல் இழுக்கின்றன. இதுவே right skew (positive skew). | Those few flats pull the mean above the median. We call this right skew, or positive skew. |
+| 5 | 0:49.1 | வடிவத்தைப் பார்த்து தேர்வு செய். Symmetric: mean, SD. Skewed: median, IQR. Categories: mode, சதவீதம். | Choose your summary by the shape. Symmetric data: mean and standard deviation. Skewed data: median and IQR. Categories: mode and percentages. |
+| 5 | 0:59.3 | Left skew என்பது எதிர் — குறைந்த மதிப்புகளின் நீண்ட வால், மிக எளிதான தேர்வின் மதிப்பெண்கள் போல. | Left skew is the opposite: a long tail of low values, like marks in a very easy exam. |

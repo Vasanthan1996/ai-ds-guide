@@ -1,0 +1,16 @@
+﻿# Hypothesis Test & p-value — narration script
+
+Tamil line to record + the English the video speaks. Start each line at the time shown.
+
+| Scene | Start | Tamil (record this) | English (in the video) |
+|---|---|---|---|
+| 1 | 0:00.5 | நிரூபிக்கப்படும் வரை குற்றமற்றவர் — statistics-ம் அப்படித்தான் | Innocent until proven guilty — statistics works the same way. |
+| 2 | 0:05.5 | Hypothesis test ஒரு நீதிமன்றம் போல. முதலில் குற்றமற்றவர் என்று கருதுகிறோம் — null hypothesis H₀: வித்தியாசம் இல்லை. | A hypothesis test works like a court. We start by assuming innocence: the null hypothesis, H nought, says there is no difference. |
+| 2 | 0:13.9 | வலுவான ஆதாரம் மட்டுமே அதை நிராகரிக்க வைக்கும். பலவீனமான ஆதாரம் = 'நிரூபிக்கப்படவில்லை' — குற்றமற்றவர் என்று நிரூபித்ததல்ல. | Only strong evidence makes us reject it. Weak evidence means not proven, which is not the same as proven innocent. |
+| 3 | 0:21.8 | நண்பரின் நாணயம் 10 முறையில் 9 முறை தலை விழுகிறது. இது ஏமாற்று நாணயமா? | Your friend's coin lands heads 9 times in 10 tosses. Is it a trick coin? |
+| 3 | 0:26.7 | H₀: நாணயம் நியாயமானது. H₁: நியாயமானது இல்லை. | Null hypothesis: the coin is fair. Alternative: it is not fair. |
+| 4 | 0:32.9 | நாணயம் நியாயமானது என்று வைத்துக்கொள். 9 தலை போன்ற தீவிர முடிவுகள் 100-ல் 2 முறைதான் வரும். இதுதான் p-value = 0.0215. | Assume the coin is fair. Then results as extreme as 9 heads, in either direction, happen only about 2 times in 100. That is the p-value, 0.0215. |
+| 4 | 0:43.9 | இது நம் வரம்பு α = 0.05-ஐ விட குறைவு; ஆகவே நாணயம் நியாயமானது என்பதை நிராகரிக்கிறோம். | It is below our cut-off alpha of 0.05, so we reject the idea that the coin is fair. |
+| 5 | 0:51.4 | சரியாகச் சொல்: p-value = H₀ உண்மையாக இருந்தால் இவ்வளவு தீவிர data வரும் வாய்ப்பு. | Say it correctly. The p-value is the chance of data this extreme if the null hypothesis were true. |
+| 5 | 0:57.2 | அது H₀ உண்மையாக இருக்கும் வாய்ப்பு அல்ல, விளைவின் அளவு அல்ல, காரணத்திற்கான ஆதாரமும் அல்ல. | It is not the chance that the null is true, not the size of the effect, and not proof of cause. |
+| 6 | 1:04.2 | எல்லா test-களும் ஒரே 5 படிகள்: hypotheses, α, test statistic, p-value, முடிவு. | Every test follows the same five-step recipe. Hypotheses first, then alpha, then a test statistic, then the p-value, then the decision. |

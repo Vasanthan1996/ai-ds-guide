@@ -1,0 +1,15 @@
+﻿# Loss: How Wrong Is the Rule? — narration script
+
+Tamil line to record + the English the video speaks. Start each line at the time shown.
+
+| Scene | Start | Tamil (record this) | English (in the video) |
+|---|---|---|---|
+| 1 | 0:00.5 | நம் கணிப்பு எவ்வளவு தவறு? — ஒரே எண்ணில் சொல்வோம் | How wrong are our predictions? One number tells us. |
+| 2 | 0:05.5 | ஒவ்வொரு கணிப்பையும் உண்மை நேரத்துடன் ஒப்பிடு. பிழைகள் +1, +2, +3, +4 நிமிடம். | Compare each prediction with the actual time. The errors are plus 1, plus 2, plus 3 and plus 4 minutes. |
+| 2 | 0:12.3 | எல்லாம் நேர்மறை — நம் விதி அதிக நேரம் கணிக்கிறது. | Every error is positive, so our rule predicts too slowly. |
+| 3 | 0:18.5 | பிழைகளின் சராசரியை ஏன் எடுக்கக்கூடாது? +3, −3 — சராசரி 0, சரியானது போல் தெரியும்; ஆனால் இரண்டும் 3 நிமிடம் தவறு. | Why not just average the errors? Imagine errors of plus 3 and minus 3. Their average is zero, which looks perfect, yet both are 3 minutes wrong. |
+| 3 | 0:28.2 | Square செய்தால் சரியாகும்: 9, 9 — சராசரி 9. பெரிய தவறுகளுக்கு அதிக தண்டனையும் கிடைக்கிறது. | Squaring fixes it: 9 and 9 average to 9. Squaring also punishes big mistakes more. |
+| 4 | 0:35.0 | ஒவ்வொரு பிழையையும் square செய்: 1, 4, 9, 16. கூட்டு = 30; 4-ஆல் வகு = 7.5. இதுவே MSE. | Square each error: 1, 4, 9, 16. Add them, 30, and divide by 4 orders. The mean squared error is 7.5. |
+| 4 | 0:44.1 | இந்த ஒரே எண் தான் loss. குறைவு = சிறந்த பொருத்தம். பூஜ்ஜியம் = முழுமையான பொருத்தம். | This single number is the loss. Lower means a better fit. Zero would be perfect on these orders. |
+| 5 | 0:50.7 | Loss ஒரே data-வில் விதிகளை ஒப்பிட உதவுகிறது; training எந்தப் பக்கம் மேம்பட வேண்டும் என்றும் சொல்கிறது. | The loss lets us compare rules on the same data, and it tells training which way to improve. |
+| 5 | 0:56.1 | ஆனால் குறைந்த training loss புதிய orders-ல் வேலை செய்யும் என்று நிரூபிக்காது. அதற்கு தனி test set வேண்டும். | But a low training loss does not prove the rule works on new orders. For that we need a separate test set. |

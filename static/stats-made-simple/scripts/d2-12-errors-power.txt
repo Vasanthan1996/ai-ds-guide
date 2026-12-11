@@ -1,0 +1,14 @@
+﻿# Type I & Type II Errors, Power — narration script
+
+Tamil line to record + the English the video speaks. Start each line at the time shown.
+
+| Scene | Start | Tamil (record this) | English (in the video) |
+|---|---|---|---|
+| 1 | 0:00.5 | Umpire-ம் தவறு செய்யலாம் — இரண்டு விதமாக! | Even the umpire can be wrong, in two different ways. |
+| 2 | 0:05.5 | ஒரு கிரிக்கெட் umpire-ஐ நினைத்துப் பாருங்கள். H₀: batter out இல்லை. | Think of a cricket umpire. The null hypothesis: the batter is not out. |
+| 2 | 0:10.4 | Type I error: குற்றமற்ற batter-ஐ out கொடுப்பது — தவறான அலாரம். Type II error: உண்மையான out-ஐ விட்டுவிடுவது. | Type one error: giving an innocent batter out, a false alarm. Type two error: missing a real out. |
+| 3 | 0:18.5 | வணிகத்தில் Type I: B உண்மையில் சிறந்ததல்ல, ஆனால் launch செய்வது. α = 0.05 இந்த ஆபத்தை 5%-க்குள் வைக்கிறது. | In business, a type one error means launching poster B when it is not really better. Alpha of 0.05 caps that risk at 5 percent. |
+| 3 | 0:27.4 | Type II: உண்மையான முன்னேற்றத்தை தவறவிடுவது. Power = உண்மையான விளைவை பிடிக்கும் வாய்ப்பு. | A type two error means missing a real improvement. Power is the chance we catch a real effect. |
+| 4 | 0:34.0 | B உண்மையில் 12% அடிப்படையை விட 2 points சிறந்தது என்று வைத்துக்கொள். ஒவ்வொரு poster-க்கும் 500 பேர் என்றால் 16% நேரம் மட்டுமே கண்டுபிடிப்போம். | Suppose poster B is truly 2 points better than a 12 percent baseline. With 500 visitors per poster, we would detect it only 16 percent of the time. |
+| 4 | 0:43.2 | 84% power-க்கு சுமார் 5,000 பேர் வேண்டும். சிறிய test-கள் உண்மையான விளைவுகளை தவறவிடுகின்றன. | We need about 5,000 per poster to reach 84 percent power. Small tests miss real effects. |
+| 5 | 0:50.6 | பெரிய விளைவு, அதிக visitors, குறைந்த noise, தளர்வான α — இவை power-ஐ உயர்த்தும். Test தொடங்கும் முன்பே sample size திட்டமிடு. | Power goes up with a bigger real effect, more visitors, less noise, or a looser alpha. Always plan the sample size before the test starts. |

@@ -1,0 +1,15 @@
+﻿# Gradient Descent, Step by Step — narration script
+
+Tamil line to record + the English the video speaks. Start each line at the time shown.
+
+| Scene | Start | Tamil (record this) | English (in the video) |
+|---|---|---|---|
+| 1 | 0:00.5 | சரிவுக்கு எதிர்த் திசையில் சிறிய அடிகள் — அதுவே learning! | Small steps against the slope — that is learning. |
+| 2 | 0:05.5 | Update விதி எளிது: புதிய a = பழைய a − α × சரிவு. | The update rule is simple. New a equals old a minus alpha times the slope. |
+| 2 | 0:10.4 | Minus குறி நம்மை கீழே நடக்க வைக்கிறது. α (learning rate) அடியின் அளவு. பிறகு மீண்டும் செய். | The minus sign makes us walk downhill. Alpha, the learning rate, sets the step size. Then we repeat. |
+| 3 | 0:17.8 | படி 1: a = 4, சரிவு 15, α = 0.05. புதிய a = 4 − 0.75 = 3.25. | Step one by hand. a is 4, the slope is 15, alpha is 0.05. So the new a is 4 minus 0.75, which is 3.25. |
+| 3 | 0:28.0 | Loss ஒரே அடியில் 7.5-லிருந்து சுமார் 0.47-க்கு குறைகிறது. | The loss falls from 7.5 to about 0.47 in a single step. |
+| 4 | 0:33.9 | Update-ஐ ஏழு முறை செய். ஒவ்வொரு அடியும் a-வை 3-க்கு அருகில் கொண்டுவருகிறது; loss பூஜ்ஜியம் நோக்கி. | Repeat the update seven times. Each step moves a closer to 3, and the loss shrinks toward zero. |
+| 4 | 0:39.9 | ஏழு அடிகளுக்குப் பிறகு a = 3.0001. ஒரு கி.மீ-க்கு சுமார் 3 நிமிடம் என்று model கற்றுக்கொண்டது. | After seven steps a is 3.0001. The model has learned that delivery takes about 3 minutes per kilometre. |
+| 5 | 0:49.9 | கணி, loss அள, சரிவு கண்டுபிடி, weights update செய், மீண்டும் சுற்று. இந்த loop தான் machine learning கற்கும் முறை. | Predict, measure the loss, find the slope, update the weights, and go round again. This loop is how machine learning learns. |
+| 5 | 0:57.8 | Linear regression, neural networks, ChatGPT கூட இதே loop-ல் தான் பயிற்சி பெறுகின்றன. | Linear regression, neural networks and even ChatGPT are all trained with this same loop. |

@@ -1,0 +1,16 @@
+﻿# Same Average, Different Story — narration script
+
+Tamil line to record + the English the video speaks. Start each line at the time shown.
+
+| Scene | Start | Tamil (record this) | English (in the video) |
+|---|---|---|---|
+| 1 | 0:00.5 | இரண்டு கடைகள் — அதே சராசரி, ஆனால் முற்றிலும் வேறு கதை | Two shops. Same average. Completely different story. |
+| 2 | 0:05.5 | ஒரே தெருவில் இரண்டு டீ கடைகள். இரண்டும் சராசரியாக ஒரு நாளைக்கு 100 கப் விற்கின்றன. | Meet two tea shops in the same street. Both sell 100 cups of tea a day, on average. |
+| 2 | 0:11.1 | நாளைக்கு எத்தனை கப் தயார் செய்வது? சராசரி மட்டும் இதற்கு பதில் சொல்லாது. | So how many cups should each owner prepare for tomorrow? The average alone cannot tell us. |
+| 3 | 0:17.1 | 14 நாட்களையும் வரைந்து பார்ப்போம். முருகன் கடை எப்போதும் 100-க்கு அருகில் — 96 முதல் 104 வரை. | Now plot all fourteen days. Murugan's shop stays very close to 100 every day, between 96 and 104. |
+| 3 | 0:24.6 | லட்சுமி கடை தாறுமாறாக மாறுகிறது — 45 கப் முதல் 160 கப் வரை. | Lakshmi's shop jumps around wildly, from just 45 cups on a slow day to 160 on a busy one. |
+| 4 | 0:32.0 | முருகனுக்கு திட்டமிடுவது எளிது — சுமார் 105 கப், வீணாவது குறைவு. | For Murugan, planning is easy: about 105 cups, almost no waste. |
+| 4 | 0:37.1 | லட்சுமிக்கு எந்த ஒரு எண்ணும் பல நாட்களில் தவறு. சராசரி இந்த ஆபத்தை மறைக்கிறது; பரவல் (spread) காட்டுகிறது. | For Lakshmi, any fixed number is wrong on many days. The average hides this risk. The spread shows it. |
+| 5 | 0:44.8 | அதனால் எப்போதும் இரண்டு எண்கள்: ஒரு மையம் (average), ஒரு பரவல் (spread). | So statisticians always report two numbers: a centre, like the average, and a spread. |
+| 5 | 0:50.5 | முருகனின் standard deviation சுமார் 2 கப்; லட்சுமியின் சுமார் 36 கப். இந்த ஒரு எண் முழு திட்டத்தையும் மாற்றுகிறது. | Murugan's standard deviation is about 2 cups. Lakshmi's is about 36 cups. That one extra number changes the whole plan. |
+| 6 | 0:59.5 | இன்று statistics-ன் மூன்று வேலைகள்: நடந்ததை விவரிப்பது, ஒரு நியாயமான sample-ல் இருந்து கற்பது, வாய்ப்பை (probability) கணிப்பது. | Today we learn three jobs of statistics: describe what happened, learn from a fair sample, and reason about chance. |

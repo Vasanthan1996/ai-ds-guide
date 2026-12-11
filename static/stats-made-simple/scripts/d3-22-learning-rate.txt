@@ -1,0 +1,14 @@
+﻿# Choosing the Learning Rate — narration script
+
+Tamil line to record + the English the video speaks. Start each line at the time shown.
+
+| Scene | Start | Tamil (record this) | English (in the video) |
+|---|---|---|---|
+| 1 | 0:00.5 | சிறிய அடிகள் மெதுவாக, பெரிய அடிகள் தாண்டிவிடும் | Tiny steps are slow; giant steps overshoot. |
+| 2 | 0:05.5 | α = 0.001 என்றால் அடிகள் மிகச் சிறியவை. ஏழு அடிகளில் a 4-லிருந்து 3.90 மட்டுமே; loss இன்னும் 6.07. பாதுகாப்பானது, ஆனால் மிக மெதுவு. | With alpha of 0.001 the steps are tiny. After seven updates, a has only moved from 4 to 3.90, and the loss is still 6.07. Safe, but painfully slow. |
+| 3 | 0:18.6 | α = 0.05 என்றால் சரியான அளவு அடிகள். இரண்டு மூன்று update-களில் loss கிட்டத்தட்ட பூஜ்ஜியம். | With alpha of 0.05 the steps are well sized. The loss drops to almost zero in two or three updates. |
+| 4 | 0:30.6 | α = 0.09 என்றால் ஒவ்வொரு அடியும் பள்ளத்தின் அடியைத் தாண்டி மறுபக்கம், பிறகு திரும்ப. | With alpha of 0.09 each step jumps across the bottom of the valley to the other side, then back. |
+| 4 | 0:36.8 | இருந்தாலும் நிலைபெறுகிறது — ஒவ்வொரு தாவலும் முந்தையதை விடச் சிறியது. Minimum-ஐக் கடப்பது diverge ஆவது அல்ல. | It still settles, because every jump is smaller than the last. Crossing the minimum is not the same as diverging. |
+| 5 | 0:43.8 | α = 0.20 என்றால் முதல் தாவல் a = 1-ல் விழுகிறது; பிறகு ஒவ்வொரு தாவலும் இருமடங்கு தாண்டுகிறது. ஏழு அடிகளில் a = −125, loss 1,20,000-க்கு மேல். இதுவே divergence. | With alpha of 0.2 the first jump lands at a equals 1, and every jump after that overshoots twice as far. After seven updates a is minus 125 and the loss is over one hundred and twenty thousand. This is divergence. |
+| 6 | 0:58.4 | Loss வரலாற்றைப் பார்த்து α-வை சரிசெய். மெதுவாகக் குறைந்தால் அதிகரி. Loss வளர்ந்தால் குறை. | Read the loss history to tune alpha. Slow decline: increase it. Growing loss: decrease it. |
+| 6 | 1:04.8 | நினைவில் வை: குறைந்த training loss உண்மையான துல்லியம் அல்ல. எப்போதும் test set-ல் சரிபார். | And remember, a low training loss is not real-world accuracy. Always check on a test set. |
