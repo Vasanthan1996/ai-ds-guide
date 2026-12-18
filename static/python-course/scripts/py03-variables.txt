@@ -1,0 +1,15 @@
+﻿# Variables: Named Boxes — narration script
+
+Tamil line to record + the English the video speaks. Start each line at the time shown.
+
+| Scene | Start | Tamil (record this) | English (in the video) |
+|---|---|---|---|
+| 1 | 0:00.5 | Variables: பெயரிட்ட டப்பாக்கள் | Variables are labelled boxes that store values. |
+| 2 | 0:05.5 | சமையலறை டப்பாக்களில் label இருக்கும் — உள்ளே என்ன என்று சொல்லும். | Think of the labelled dabbas in a kitchen. The label tells you what is inside. |
+| 2 | 0:10.1 | Variable என்பது ஒரு மதிப்புக்கான பெயர். = என்றால் 'சேமி' என்று பொருள், கணித சமம் அல்ல. | A variable is a name that points to a value. The equals sign means store this value, not mathematical equality. |
+| 3 | 0:18.1 | மூன்று மதிப்புகளை மூன்று பெயர்களில் சேமிக்கிறோம்; பிறகு பெயரை எழுதினால் Python மதிப்பை எடுக்கும். | We store three values with three names. Later we just use the names, and Python looks up the values. |
+| 3 | 0:24.3 | age + 1 அந்த வரியில் கணக்கிடப்படுகிறது; age-ல் இன்னும் 21 தான் உள்ளது. | Age plus one is calculated when the line runs. The variable age itself is still 21. |
+| 4 | 0:31.0 | வலது பக்கம் முதலில் கணக்கிடப்பட்டு, முடிவு அதே டப்பாவில் சேமிக்கப்படுகிறது — balance இப்படித்தான் மாறுகிறது. | The right side is calculated first, then the result goes back into the same box. That is how a balance changes. |
+| 4 | 0:37.6 | பெயர்களில் எழுத்து, எண், underscore வரலாம்; எண்ணில் தொடங்கக்கூடாது; பெரிய/சிறிய எழுத்து வேறுபாடு உண்டு. | Names can use letters, digits and underscores, cannot start with a digit, and are case sensitive. |
+| 5 | 0:44.7 | நினைவில்: = சேமிக்கும்; வலது பக்கம் முதலில்; தெளிவான பெயர்கள் code-ஐ எளிதாக்கும். | Remember: equals stores, the right side runs first, and clear names make code readable. |
+| 5 | 0:50.0 | முயற்சி: பாக்கெட் மணியை சேமித்து, இரண்டு செலவுகளை கழித்து, மீதியை print செய்யுங்கள். | Try it: store your pocket money, subtract two expenses and print what is left. |

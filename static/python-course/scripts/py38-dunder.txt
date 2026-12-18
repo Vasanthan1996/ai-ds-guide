@@ -1,0 +1,15 @@
+﻿# Magic (Dunder) Methods — narration script
+
+Tamil line to record + the English the video speaks. Start each line at the time shown.
+
+| Scene | Start | Tamil (record this) | English (in the video) |
+|---|---|---|---|
+| 1 | 0:00.5 | Magic (dunder) methods | Special methods make your objects work with print, len, plus and more. |
+| 2 | 0:06.2 | Dunder = double underscore. __str__ print என்ன காட்டும் என்பதைக் கட்டுப்படுத்தும் — நட்பான விளக்கம். | Dunder means double underscore. Underscore underscore str controls what print shows, a friendly description. |
+| 2 | 0:13.4 | __repr__ developer பார்வை — list-க்குள்ளும் console-லும் காட்டப்படும். | Repr is the developer view, shown inside lists and in the console. |
+| 3 | 0:18.7 | len, +, in — ஒவ்வொன்றும் பின்னால் ஒரு dunder method-ஐ அழைக்கும்; அவற்றை எழுதினால் உங்கள் objects Python syntax-உடன் வேலை செய்யும். | Len, plus and in each call a dunder method behind the scenes. Define them, and your objects work with Python's syntax. |
+| 3 | 0:26.1 | இரண்டு cart-களைக் கூட்டினால் மூன்று பொருட்கள் கொண்ட புதிய cart. | Adding two carts now merges them into a new cart with three items. |
+| 4 | 0:31.2 | பயனுள்ளவை: __init__ அமைப்பு; __str__/__repr__ print; __len__, __contains__ — len, in. | Here are the most useful ones. Init for setup, str and repr for printing, len and contains for len and in. |
+| 4 | 0:38.4 | __eq__, __lt__ ஒப்பீடு/sorting; __add__ +; __getitem__ சதுர அடைப்பு. | Eq and less-than make comparisons and sorting work, add handles plus, and get-item makes square brackets work. |
+| 5 | 0:45.7 | நினைவில்: dunder methods உங்கள் class-களை print, len, +, in, ஒப்பீடுகளுடன் இணைக்கும். | Remember: dunder methods connect your classes to print, len, plus, in and comparisons. |
+| 5 | 0:51.7 | முயற்சி: Product-க்கு விலையால் __lt__ சேர்த்து sorted() வேலை செய்ய வையுங்கள். | Try it: add less-than to Product so a list of products can be sorted by price. |

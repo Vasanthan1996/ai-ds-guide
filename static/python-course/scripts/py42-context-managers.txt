@@ -1,0 +1,15 @@
+﻿# Context Managers: with — narration script
+
+Tamil line to record + the English the video speaks. Start each line at the time shown.
+
+| Scene | Start | Tamil (record this) | English (in the video) |
+|---|---|---|---|
+| 1 | 0:00.5 | Context managers: with | The with statement guarantees cleanup, even when something goes wrong. |
+| 2 | 0:05.6 | Context manager தானாக மூடும் கதவு போல: உள்ளே சென்று வேலை செய்தால், பின்னால் தானாக மூடும். | A context manager is like a self-closing door. You walk in, do your work, and it closes behind you automatically. |
+| 2 | 0:12.9 | உள்ளே error வந்தாலும் cleanup எப்போதும் நடக்கும் — அதனால்தான் file-களை எப்போதும் with மூலம் திறக்கிறோம். | Cleanup always happens, even if an error occurs inside. That is why we always open files with with. |
+| 3 | 0:19.9 | __enter__ தொடக்கத்தில், __exit__ இறுதியில். உள்ளே error வந்தாலும் shutter இறங்கியது. | Enter runs at the start and exit at the end. Even though an error happened inside, the shutter still came down. |
+| 3 | 0:26.2 | __exit__ False திருப்பினால் error தொடரும் — அமைதியாக மறைக்கப்படாது. | Returning False from exit lets the error continue, so it is not silently hidden. |
+| 4 | 0:32.5 | @contextmanager ஒரு எளிய generator-ஐ context manager ஆக்கும்; yield-க்கு முன் setup, பின் cleanup. | The contextmanager decorator turns a simple generator into a context manager. Code before yield is setup, after yield is cleanup. |
+| 4 | 0:40.0 | இப்போது எந்த code தொகுதியையும் with timed(...) மூலம் நேரம் அளக்கலாம். | Now any block of code can be timed by wrapping it in with timed. |
+| 5 | 0:45.0 | நினைவில்: with cleanup-க்கு உத்தரவாதம்; class-களில் __enter__/__exit__; விரைவாக @contextmanager. | Remember: with guarantees cleanup, classes use enter and exit, and contextmanager is the quick way. |
+| 5 | 0:51.3 | முயற்சி: ஒரு folder-க்குள் சென்று எப்போதும் திரும்பும் context manager எழுதுங்கள். | Try it: write a context manager that enters a folder and always returns. |

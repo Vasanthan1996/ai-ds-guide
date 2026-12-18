@@ -1,0 +1,15 @@
+﻿# *args and **kwargs — narration script
+
+Tamil line to record + the English the video speaks. Start each line at the time shown.
+
+| Scene | Start | Tamil (record this) | English (in the video) |
+|---|---|---|---|
+| 1 | 0:00.5 | *args மற்றும் **kwargs | Some functions need to accept any number of inputs. |
+| 2 | 0:05.5 | items-க்கு முன் உள்ள * எல்லா positional arguments-ஐயும் tuple-ஆகச் சேகரிக்கும் — எத்தனை இருந்தாலும். | The star in front of items collects all positional arguments into a tuple, however many there are. |
+| 2 | 0:11.0 | print, sum ஆகியவை எத்தனை மதிப்புகளையும் ஏற்பது இப்படித்தான். | That is how print and sum can take any number of values. |
+| 3 | 0:17.5 | இரண்டு ** கூடுதல் keyword arguments-ஐ dictionary-ஆகச் சேகரிக்கும். | Two stars collect any extra keyword arguments into a dictionary. |
+| 3 | 0:21.4 | பல விருப்ப அமைப்புகளை ஏற்கும் library function-களில் இது பொதுவானது. | This is common in libraries where a function accepts many optional settings. |
+| 4 | 0:29.5 | அழைக்கும்போது அதே * எதிர்மாறாக வேலை செய்யும்: *room tuple-ஐ இரண்டு arguments-ஆகப் பரப்பும். | The same stars work in reverse when calling. Star room spreads the tuple into two arguments. |
+| 4 | 0:35.6 | **size dictionary-ஐ keyword arguments-ஆகப் பரப்பும். | Double star size spreads a dictionary into keyword arguments. |
+| 5 | 0:41.5 | நினைவில்: *args → tuple; **kwargs → dict; அழைக்கும்போது * பரப்பும். | Remember: star args makes a tuple, double star kwargs makes a dictionary, and stars unpack when calling. |
+| 5 | 0:48.2 | முயற்சி: எத்தனை மதிப்புகளையும் ஏற்கும் average function எழுதுங்கள். | Try it: write an average function that accepts any number of values. |

@@ -1,0 +1,15 @@
+﻿# print() Tricks & Comments — narration script
+
+Tamil line to record + the English the video speaks. Start each line at the time shown.
+
+| Scene | Start | Tamil (record this) | English (in the video) |
+|---|---|---|---|
+| 1 | 0:00.5 | print() நுணுக்கங்கள் மற்றும் comments | More print tricks, and notes for humans called comments. |
+| 2 | 0:05.5 | Comma-வால் பல மதிப்புகளை பிரிக்கலாம்; இடையில் space வரும். sep மூலம் அதை dash ஆக மாற்றலாம். | Separate values with commas and print puts a space between them. The sep option changes that separator, here to a dash. |
+| 2 | 0:12.5 | print வழக்கமாக புதிய வரியில் முடியும். end கொடுத்தால் அடுத்த print அதே வரியில் தொடரும். | Normally print ends with a new line. With end equals three dots, the next print continues on the same line. |
+| 3 | 0:20.1 | # குறியிலிருந்து அந்த வரியின் மீதி comment; Python அதை கண்டுகொள்ளாது. | A hash sign starts a comment. Python ignores everything after it on that line. |
+| 3 | 0:24.7 | Code ஏன் இப்படி எழுதப்பட்டது என்று விளக்க comment பயன்படுத்துங்கள் — உங்களுக்கே ஒரு sticky note. | Use comments to explain why the code does something, like sticky notes for your future self. |
+| 4 | 0:30.9 | Vada வரி # உடன் தொடங்குவதால் அது இயங்காது; output-ல் வரவில்லை. | The Vada line starts with a hash, so it is switched off. It does not appear in the output. |
+| 4 | 0:36.4 | ஒரு வரியை delete செய்யாமல் தற்காலிகமாக நிறுத்த comment செய்வது சுலபமான வழி. | Commenting out a line is a handy way to skip it while testing, without deleting it. |
+| 5 | 0:42.9 | நினைவில்: comma, sep, end — print எப்படி தெரியும் என்பதை மாற்றும்; # comment தொடக்கம். | Remember: commas, sep and end control how print looks, and hash starts a comment. |
+| 5 | 0:48.4 | முயற்சி: sep பயன்படுத்தி இன்றைய தேதியை / உடன் print செய்து, மேலே ஒரு comment எழுதுங்கள். | Try it: print today's date with slashes using sep, and write a comment above the line. |

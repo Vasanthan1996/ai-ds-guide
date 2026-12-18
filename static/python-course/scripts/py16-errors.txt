@@ -1,0 +1,17 @@
+﻿# Reading Errors Like a Pro — narration script
+
+Tamil line to record + the English the video speaks. Start each line at the time shown.
+
+| Scene | Start | Tamil (record this) | English (in the video) |
+|---|---|---|---|
+| 1 | 0:00.5 | Errors-ஐ நிபுணர் போல் படித்தல் | Errors are not enemies. They tell you exactly what went wrong. |
+| 2 | 0:05.6 | ஒவ்வொரு programmer-ம் தினமும் errors பார்ப்பார்கள். செய்தியின் கடைசி வரி error வகையும் காரணமும் சொல்லும். | Every programmer sees errors daily. The last line of the message tells you the error type and the reason. |
+| 2 | 0:11.4 | Line number எங்கே நடந்தது என்று காட்டும். ஒன்றைச் சரிசெய்து, மீண்டும் இயக்குங்கள். | The line number shows where it happened. Fix one error, run again, repeat. |
+| 3 | 0:16.8 | String-ஐயும் int-ஐயும் + மூலம் ஒட்ட முடியாது; Python நின்று TypeError தரும். | You cannot join a string and an int with plus. Python stops and raises a TypeError. |
+| 3 | 0:22.0 | f-string அல்லது str(age) மூலம் சரிசெய்யலாம். | Fix it with an f-string, or convert with str of age. |
+| 4 | 0:28.8 | NameError — அந்தப் பெயரை Python பார்த்ததே இல்லை. பெரும்பாலும் எழுத்துப்பிழை: total-க்கு பதில் totl. | A NameError means Python has never seen that name. Usually it is a typo, here totl instead of total. |
+| 4 | 0:35.5 | புதிய Python பதிப்புகள் சரியான பெயரையும் பரிந்துரைக்கும். | Python even suggests the right name at the end of the message in newer versions. |
+| 5 | 0:41.0 | List-ல் 3 உருப்படிகள் — 0, 1, 2 நிலைகள். 3-ஐக் கேட்டால் IndexError. | The list has 3 items at positions 0, 1 and 2. Asking for position 3 raises an IndexError. |
+| 5 | 0:47.6 | அதேபோல் int("hello") — ValueError: சரியான type, தவறான மதிப்பு. | Similarly, int of the word hello raises a ValueError: right type, wrong value. |
+| 6 | 0:53.7 | நினைவில்: கடைசி வரியை முதலில் படியுங்கள்; நான்கு பொதுவான errors பெயரால் அறியுங்கள். | Remember: read the last line first, and learn the four common error types by name. |
+| 6 | 0:58.8 | முயற்சி: நான்கு errors-ஐயும் வேண்டுமென்றே உருவாக்கி, ஒவ்வொன்றாகச் சரிசெய்யுங்கள். | Try it: create each of the four errors on purpose, then fix them. |

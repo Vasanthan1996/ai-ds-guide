@@ -1,0 +1,15 @@
+﻿# break, continue & else — narration script
+
+Tamil line to record + the English the video speaks. Start each line at the time shown.
+
+| Scene | Start | Tamil (record this) | English (in the video) |
+|---|---|---|---|
+| 1 | 0:00.5 | break, continue மற்றும் else | Control loops: stop early or skip a round. |
+| 2 | 0:05.5 | 108 என்ற roll number தேடுகிறோம். கிடைத்தவுடன் break loop-ஐ விட்டு வெளியேறும்; 112, 115 சோதிக்கப்படவில்லை. | Searching for roll number 108. As soon as we find it, break exits the loop, so 112 and 115 are never checked. |
+| 2 | 0:13.6 | தேவையானது கிடைத்தவுடன் break நேரத்தை மிச்சப்படுத்தும். | Break saves time when you have found what you need. |
+| 3 | 0:17.6 | continue இந்தச் சுற்றின் மீதியைத் தவிர்த்து நேரடியாக அடுத்த சுற்றுக்குச் செல்லும். | Continue jumps straight to the next round of the loop, skipping the rest of the body for this round. |
+| 3 | 0:23.0 | இங்கே 7-வது நாள் விடுமுறை — அந்த நாளுக்கு மட்டும் class வரி தவிர்க்கப்படுகிறது. | Here day 7 is a holiday, so the class line is skipped for that day only. |
+| 4 | 0:29.6 | Loop-க்கும் else இருக்கலாம்; break இல்லாமல் loop முடிந்தால் மட்டுமே இயங்கும். | A loop can have an else part. It runs only when the loop finished without hitting break. |
+| 4 | 0:34.5 | 'கிடைக்கவில்லை' நிலையை எழுத இது மிகச் சுத்தமான வழி. | That makes the not found case very clean. |
+| 5 | 0:41.6 | நினைவில்: break வெளியேறும், continue தவிர்க்கும், break இல்லையெனில் else இயங்கும். | Remember: break leaves, continue skips, and else runs when no break happened. |
+| 5 | 0:47.1 | முயற்சி: 1–50 print செய்து, 3-ன் மடங்குகளைத் தவிர்த்து, 40-ஐத் தாண்டியதும் நிறுத்துங்கள். | Try it: print 1 to 50, skip multiples of 3, and stop after passing 40. |

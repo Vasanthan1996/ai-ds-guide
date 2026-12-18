@@ -1,0 +1,15 @@
+﻿# Looping Dicts & Nested Data — narration script
+
+Tamil line to record + the English the video speaks. Start each line at the time shown.
+
+| Scene | Start | Tamil (record this) | English (in the video) |
+|---|---|---|---|
+| 1 | 0:00.5 | Dicts loop மற்றும் nested data | Real data is often a list of dictionaries, like rows in a table. |
+| 2 | 0:05.5 | items() ஒவ்வொரு key, value-ஐயும் சேர்த்துத் தரும்; நேரடியாக இரண்டு variable-களாகப் பிரிக்கலாம். | Items gives you each key and value together, so you can unpack them straight into two variables. |
+| 2 | 0:11.3 | keys() key-களை மட்டும், values() மதிப்புகளை மட்டும் தரும். | Keys and values give just the keys or just the values. |
+| 3 | 0:17.5 | Dictionaries-ன் list ஒரு அட்டவணை போல. ஒவ்வொரு dict ஒரு வரிசை; key-கள் column பெயர்கள். | A list of dictionaries is like a table. Each dictionary is one row, and the keys are the column names. |
+| 3 | 0:23.4 | இணையதளங்கள், API-களிலிருந்து தரவு இப்படித்தான் வரும் — JSON வடிவில். | This is exactly how data from websites and APIs arrives, in a format called JSON. |
+| 4 | 0:30.3 | ஒவ்வொரு மாணவருக்கும் marks ஒரு nested dict; ஒவ்வொருவருக்கும் சராசரி கணக்கிடுகிறோம். | Each student has a nested dictionary of marks. We average the values for every student. |
+| 4 | 0:35.4 | key function உடன் max — Python-ல் அதிக மதிப்பெண் பெற்றவர். lambda-வை விரைவில் கற்போம். | Max with a key function finds the student with the highest Python mark. We will learn lambda properly soon. |
+| 5 | 0:42.5 | நினைவில்: items() ஜோடிகளைக் கடக்கும்; dicts list = அட்டவணை; nested key-களைத் தொடர்ந்து எழுதுங்கள். | Remember: items loops pairs, a list of dicts is a table, and nested data uses chained keys. |
+| 5 | 0:48.6 | முயற்சி: ஒவ்வொருவருக்கும் SQL மதிப்பெண் சேர்த்து SQL topper-ஐ print செய்யுங்கள். | Try it: add an SQL mark for each student and print the SQL topper. |

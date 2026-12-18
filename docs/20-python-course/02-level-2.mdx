@@ -1,0 +1,459 @@
+---
+title: "Level 2 · Decisions & Loops"
+sidebar_label: "🔁 Level 2 · Decisions & Loops"
+description: "Python Level 2: comparisons, if/elif/else, while and for loops, break/continue, nested loops, a guessing game and reading errors."
+---
+
+# 🔁 Level 2 · Decisions & Loops
+
+**Lessons 9–16 · about 7 minutes.** You will learn comparisons, if/elif/else, while and for loops, break/continue, nested loops, a guessing game and reading errors.
+
+:::tip[How to learn with these]
+Watch the video once. Then open **Step-by-step with voice**, pause on each step (Space, ← →) and type the code yourself. Finally open **Code from this lesson** and compare: the output shown is exactly what Python prints.
+:::
+
+### 9. Comparisons & Logic
+
+==, !=, &lt;, &gt;, and / or / not — questions with True/False answers.
+
+<video controls preload="none" poster="/python-course/posters/py09-comparisons.jpg" style={{width: "100%", borderRadius: "12px", background: "#0d1b2e"}}>
+  <source src="/python-course/videos/py09-comparisons.mp4" type="video/mp4" />
+</video>
+
+⏱️ 0:55 · <a href="/python-course/interactive/py09-comparisons.html" target="_blank" rel="noopener">▶ Step-by-step with voice</a> · <a href="/python-course/audio/py09-comparisons.mp3" download>🔊 Audio (MP3)</a> · <a href="/python-course/videos/py09-comparisons.mp4" download>⬇ MP4</a> · <a href="/python-course/scripts/py09-comparisons.txt" target="_blank" rel="noopener">📝 Tamil script</a>
+
+<details>
+<summary>💻 Code from this lesson (copy and run it)</summary>
+
+```python title="Example 1"
+marks = 72
+print(marks >= 35)      # passed?
+print(marks == 100)     # full marks?
+print(marks != 0)
+print("apple" < "banana")
+```
+
+**Output**
+
+```text
+True
+False
+True
+True
+```
+
+```python title="Example 2"
+age = 19
+has_id = False
+is_student = True
+print(age >= 18 and has_id)
+print(is_student or age > 60)
+print(not has_id)
+print(10 < age < 25)    # chained
+```
+
+**Output**
+
+```text
+False
+True
+True
+True
+```
+
+</details>
+
+### 10. if, elif, else: Making Decisions
+
+Run different code for different situations.
+
+<video controls preload="none" poster="/python-course/posters/py10-if-else.jpg" style={{width: "100%", borderRadius: "12px", background: "#0d1b2e"}}>
+  <source src="/python-course/videos/py10-if-else.mp4" type="video/mp4" />
+</video>
+
+⏱️ 0:55 · <a href="/python-course/interactive/py10-if-else.html" target="_blank" rel="noopener">▶ Step-by-step with voice</a> · <a href="/python-course/audio/py10-if-else.mp3" download>🔊 Audio (MP3)</a> · <a href="/python-course/videos/py10-if-else.mp4" download>⬇ MP4</a> · <a href="/python-course/scripts/py10-if-else.txt" target="_blank" rel="noopener">📝 Tamil script</a>
+
+<details>
+<summary>💻 Code from this lesson (copy and run it)</summary>
+
+```python title="Example 1"
+marks = 78
+if marks >= 90:
+    grade = "A+"
+elif marks >= 75:
+    grade = "A"
+elif marks >= 50:
+    grade = "B"
+else:
+    grade = "Try again"
+print(f"Marks {marks} → Grade {grade}")
+```
+
+**Output**
+
+```text
+Marks 78 → Grade A
+```
+
+```python title="Example 2"
+balance = 300
+price = 450
+if balance >= price:
+    print("Payment done")
+    balance -= price
+else:
+    print("Insufficient balance")
+print("Balance:", balance)
+```
+
+**Output**
+
+```text
+Insufficient balance
+Balance: 300
+```
+
+</details>
+
+### 11. while Loops
+
+Repeat while a condition is True — with an ATM PIN example.
+
+<video controls preload="none" poster="/python-course/posters/py11-while-loop.jpg" style={{width: "100%", borderRadius: "12px", background: "#0d1b2e"}}>
+  <source src="/python-course/videos/py11-while-loop.mp4" type="video/mp4" />
+</video>
+
+⏱️ 0:53 · <a href="/python-course/interactive/py11-while-loop.html" target="_blank" rel="noopener">▶ Step-by-step with voice</a> · <a href="/python-course/audio/py11-while-loop.mp3" download>🔊 Audio (MP3)</a> · <a href="/python-course/videos/py11-while-loop.mp4" download>⬇ MP4</a> · <a href="/python-course/scripts/py11-while-loop.txt" target="_blank" rel="noopener">📝 Tamil script</a>
+
+<details>
+<summary>💻 Code from this lesson (copy and run it)</summary>
+
+```python title="Example 1"
+count = 5
+while count > 0:
+    print("Launch in", count)
+    count -= 1
+print("🚀 Lift off!")
+```
+
+**Output**
+
+```text
+Launch in 5
+Launch in 4
+Launch in 3
+Launch in 2
+Launch in 1
+🚀 Lift off!
+```
+
+```python title="Example 2"
+correct = "4321"
+tries = 0
+pin = ""
+while pin != correct and tries < 3:
+    pin = input("Enter PIN: ")
+    tries += 1
+if pin == correct:
+    print("Welcome! ✅")
+else:
+    print("Card blocked ❌")
+```
+
+**Output**
+
+```text
+Enter PIN: 1234
+Enter PIN: 4321
+Welcome! ✅
+```
+
+</details>
+
+### 12. for Loops & range()
+
+Repeat a fixed number of times, or once per item.
+
+<video controls preload="none" poster="/python-course/posters/py12-for-range.jpg" style={{width: "100%", borderRadius: "12px", background: "#0d1b2e"}}>
+  <source src="/python-course/videos/py12-for-range.mp4" type="video/mp4" />
+</video>
+
+⏱️ 0:55 · <a href="/python-course/interactive/py12-for-range.html" target="_blank" rel="noopener">▶ Step-by-step with voice</a> · <a href="/python-course/audio/py12-for-range.mp3" download>🔊 Audio (MP3)</a> · <a href="/python-course/videos/py12-for-range.mp4" download>⬇ MP4</a> · <a href="/python-course/scripts/py12-for-range.txt" target="_blank" rel="noopener">📝 Tamil script</a>
+
+<details>
+<summary>💻 Code from this lesson (copy and run it)</summary>
+
+```python title="Example 1"
+for i in range(5):
+    print("Round", i)
+print(list(range(2, 11, 2)))
+```
+
+**Output**
+
+```text
+Round 0
+Round 1
+Round 2
+Round 3
+Round 4
+[2, 4, 6, 8, 10]
+```
+
+```python title="Example 2"
+n = 7
+for i in range(1, 11):
+    print(f"{n} x {i:2} = {n * i:3}")
+```
+
+**Output**
+
+```text
+7 x  1 =   7
+7 x  2 =  14
+7 x  3 =  21
+7 x  4 =  28
+7 x  5 =  35
+7 x  6 =  42
+7 x  7 =  49
+7 x  8 =  56
+7 x  9 =  63
+7 x 10 =  70
+```
+
+```python title="Example 3"
+fruits = ["mango", "banana", "jackfruit"]
+for fruit in fruits:
+    print(fruit.title(), "-", len(fruit), "letters")
+total = 0
+for price in [40, 25, 60]:
+    total += price
+print("Total:", total)
+```
+
+**Output**
+
+```text
+Mango - 5 letters
+Banana - 6 letters
+Jackfruit - 9 letters
+Total: 125
+```
+
+</details>
+
+### 13. break, continue & else
+
+Stop a loop early, or skip one round.
+
+<video controls preload="none" poster="/python-course/posters/py13-break-continue.jpg" style={{width: "100%", borderRadius: "12px", background: "#0d1b2e"}}>
+  <source src="/python-course/videos/py13-break-continue.mp4" type="video/mp4" />
+</video>
+
+⏱️ 0:53 · <a href="/python-course/interactive/py13-break-continue.html" target="_blank" rel="noopener">▶ Step-by-step with voice</a> · <a href="/python-course/audio/py13-break-continue.mp3" download>🔊 Audio (MP3)</a> · <a href="/python-course/videos/py13-break-continue.mp4" download>⬇ MP4</a> · <a href="/python-course/scripts/py13-break-continue.txt" target="_blank" rel="noopener">📝 Tamil script</a>
+
+<details>
+<summary>💻 Code from this lesson (copy and run it)</summary>
+
+```python title="Example 1"
+roll_numbers = [101, 104, 108, 112, 115]
+target = 108
+for r in roll_numbers:
+    print("Checking", r)
+    if r == target:
+        print("Found", r, "✅")
+        break
+```
+
+**Output**
+
+```text
+Checking 101
+Checking 104
+Checking 108
+Found 108 ✅
+```
+
+```python title="Example 2"
+for day in range(1, 8):
+    if day == 7:
+        print("Day 7: Sunday holiday 😴")
+        continue
+    print(f"Day {day}: class at 6 pm")
+```
+
+**Output**
+
+```text
+Day 1: class at 6 pm
+Day 2: class at 6 pm
+Day 3: class at 6 pm
+Day 4: class at 6 pm
+Day 5: class at 6 pm
+Day 6: class at 6 pm
+Day 7: Sunday holiday 😴
+```
+
+```python title="Example 3"
+stock = ["rice", "dal", "oil"]
+for item in stock:
+    if item == "sugar":
+        print("Sugar available")
+        break
+else:
+    print("Sugar out of stock")
+```
+
+**Output**
+
+```text
+Sugar out of stock
+```
+
+</details>
+
+### 14. Nested Loops & Patterns
+
+A loop inside a loop: rows and columns.
+
+<video controls preload="none" poster="/python-course/posters/py14-nested-loops.jpg" style={{width: "100%", borderRadius: "12px", background: "#0d1b2e"}}>
+  <source src="/python-course/videos/py14-nested-loops.mp4" type="video/mp4" />
+</video>
+
+⏱️ 0:50 · <a href="/python-course/interactive/py14-nested-loops.html" target="_blank" rel="noopener">▶ Step-by-step with voice</a> · <a href="/python-course/audio/py14-nested-loops.mp3" download>🔊 Audio (MP3)</a> · <a href="/python-course/videos/py14-nested-loops.mp4" download>⬇ MP4</a> · <a href="/python-course/scripts/py14-nested-loops.txt" target="_blank" rel="noopener">📝 Tamil script</a>
+
+<details>
+<summary>💻 Code from this lesson (copy and run it)</summary>
+
+```python title="Example 1"
+for row in "ABC":
+    seats = []
+    for num in range(1, 5):
+        seats.append(f"{row}{num}")
+    print(" ".join(seats))
+```
+
+**Output**
+
+```text
+A1 A2 A3 A4
+B1 B2 B3 B4
+C1 C2 C3 C4
+```
+
+```python title="Example 2"
+n = 5
+for i in range(1, n + 1):
+    print(" " * (n - i) + "* " * i)
+```
+
+**Output**
+
+```text
+    * 
+   * * 
+  * * * 
+ * * * * 
+* * * * * 
+```
+
+</details>
+
+### 15. Mini Project: Number Guessing Game
+
+Combine input, while, if and random into a real game.
+
+<video controls preload="none" poster="/python-course/posters/py15-guess-game.jpg" style={{width: "100%", borderRadius: "12px", background: "#0d1b2e"}}>
+  <source src="/python-course/videos/py15-guess-game.mp4" type="video/mp4" />
+</video>
+
+⏱️ 0:42 · <a href="/python-course/interactive/py15-guess-game.html" target="_blank" rel="noopener">▶ Step-by-step with voice</a> · <a href="/python-course/audio/py15-guess-game.mp3" download>🔊 Audio (MP3)</a> · <a href="/python-course/videos/py15-guess-game.mp4" download>⬇ MP4</a> · <a href="/python-course/scripts/py15-guess-game.txt" target="_blank" rel="noopener">📝 Tamil script</a>
+
+<details>
+<summary>💻 Code from this lesson (copy and run it)</summary>
+
+```python title="Example 1"
+import random
+secret = random.randint(1, 20)
+tries = 0
+guess = 0
+while guess != secret:
+    guess = int(input("Guess (1-20): "))
+    tries += 1
+    if guess < secret:
+        print("  Higher ⬆️")
+    elif guess > secret:
+        print("  Lower ⬇️")
+print(f"🎉 Correct! {secret} in {tries} tries")
+```
+
+**Output**
+
+```text
+Guess (1-20): 10
+  Higher ⬆️
+Guess (1-20): 15
+  Lower ⬇️
+Guess (1-20): 12
+  Lower ⬇️
+Guess (1-20): 11
+🎉 Correct! 11 in 4 tries
+```
+
+</details>
+
+### 16. Reading Errors Like a Pro
+
+SyntaxError, NameError, TypeError, ValueError, IndexError.
+
+<video controls preload="none" poster="/python-course/posters/py16-errors.jpg" style={{width: "100%", borderRadius: "12px", background: "#0d1b2e"}}>
+  <source src="/python-course/videos/py16-errors.mp4" type="video/mp4" />
+</video>
+
+⏱️ 1:03 · <a href="/python-course/interactive/py16-errors.html" target="_blank" rel="noopener">▶ Step-by-step with voice</a> · <a href="/python-course/audio/py16-errors.mp3" download>🔊 Audio (MP3)</a> · <a href="/python-course/videos/py16-errors.mp4" download>⬇ MP4</a> · <a href="/python-course/scripts/py16-errors.txt" target="_blank" rel="noopener">📝 Tamil script</a>
+
+<details>
+<summary>💻 Code from this lesson (copy and run it)</summary>
+
+```python title="Example 1"
+age = 21
+print("Age: " + age)
+```
+
+**Output**
+
+```text
+Traceback (most recent call last):
+  ...
+TypeError: can only concatenate str (not "int") to str
+```
+
+```python title="Example 2"
+total = 450
+print(totl)
+```
+
+**Output**
+
+```text
+Traceback (most recent call last):
+  ...
+NameError: name 'totl' is not defined. Did you mean: 'total'?
+```
+
+```python title="Example 3"
+days = ["Mon", "Tue", "Wed"]
+print(days[2])
+print(days[3])
+```
+
+**Output**
+
+```text
+Wed
+Traceback (most recent call last):
+  ...
+IndexError: list index out of range
+```
+
+</details>

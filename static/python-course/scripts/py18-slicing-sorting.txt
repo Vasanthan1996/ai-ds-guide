@@ -1,0 +1,13 @@
+﻿# Slicing & Sorting Lists — narration script
+
+Tamil line to record + the English the video speaks. Start each line at the time shown.
+
+| Scene | Start | Tamil (record this) | English (in the video) |
+|---|---|---|---|
+| 1 | 0:00.5 | Slicing மற்றும் sorting | Take parts of a list with slices, and put it in order with sort. |
+| 2 | 0:05.5 | Slice: start:stop — range போல stop நிலை சேர்க்கப்படாது. | A slice uses start colon stop. Like range, the stop position is not included. |
+| 2 | 0:10.8 | start அல்லது stop விட்டால் தொடக்கம்/முடிவு வரை. step -1 list-ஐத் தலைகீழாக்கும். | Leave out start or stop to go from the beginning or to the end. A step of minus one reverses the list. |
+| 3 | 0:17.8 | sorted() புதிய வரிசைப்படுத்திய list தரும்; பழையது மாறாது. .sort() list-ஐயே மாற்றும். | Sorted returns a new sorted list and keeps the original. Sort, the method, changes the list itself. |
+| 3 | 0:23.8 | min, max, sum, len — விரைவான புள்ளிவிவரங்கள். சராசரி = sum / len. | Min, max, sum and len give quick statistics. Average is sum divided by length. |
+| 4 | 0:30.6 | நினைவில்: slice பகுதி எடுக்கும்; sorted புதிய list; sort அதையே மாற்றும். | Remember: slices take parts, sorted makes a new list, sort changes in place. |
+| 4 | 0:36.1 | முயற்சி: 10 வெப்பநிலைகளில் அதிக வெப்பமான 3 மற்றும் சராசரியை print செய்யுங்கள். | Try it: from ten temperatures, print the three hottest and the average. |

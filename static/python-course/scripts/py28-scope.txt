@@ -1,0 +1,15 @@
+﻿# Scope: Local vs Global — narration script
+
+Tamil line to record + the English the video speaks. Start each line at the time shown.
+
+| Scene | Start | Tamil (record this) | English (in the video) |
+|---|---|---|---|
+| 1 | 0:00.5 | Scope: Local vs Global | Where does a variable live, inside or outside a function? |
+| 2 | 0:05.5 | ஒரு வீட்டை நினையுங்கள். Global — எல்லோருக்கும் தெரியும் hall. Local — ஒரு அறை, அதாவது function. | Think of a house. Global variables live in the hall, visible from everywhere. Local variables live inside one room, a function. |
+| 2 | 0:13.6 | Function global-ஐப் படிக்கலாம்; ஆனால் வெளியே உள்ள code function-ன் local-ஐப் பார்க்க முடியாது. | A function can read global variables, but code outside cannot see the function's local variables. |
+| 3 | 0:20.7 | bill-க்குள் global கடைப் பெயரைப் படிக்கலாம்; total bill-க்கு மட்டும் local. | Inside bill, we can read the global shop name. Total is local to bill. |
+| 3 | 0:25.3 | Function-க்கு வெளியே total இல்லை — NameError. | Outside the function, total does not exist, so we get a NameError. |
+| 4 | 0:32.7 | global keyword மூலம் global-ஐ மாற்றலாம்; ஆனால் code-ஐப் புரிந்துகொள்வது கடினமாகும். | You can change a global with the global keyword, but it makes code hard to follow. |
+| 4 | 0:37.4 | சுத்தமான பழக்கம்: மதிப்புகளை parameter-ஆக உள்ளே அனுப்பி, புதிய மதிப்பை return செய்யுங்கள். | The cleaner habit: pass values in as parameters, and return the new value. |
+| 5 | 0:44.7 | நினைவில்: local உள்ளே; global எங்கும்; parameter + return சுத்தமானது. | Remember: locals stay inside, globals are visible everywhere, and pass in plus return out is cleaner. |
+| 5 | 0:51.1 | முயற்சி: global பயன்படுத்தும் function-ஐ, மதிப்பை எடுத்து-திருப்பும்படி மாற்றி எழுதுங்கள். | Try it: rewrite a function that uses global so it takes and returns the value. |

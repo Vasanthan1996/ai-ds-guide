@@ -1,0 +1,15 @@
+﻿# Comparisons & Logic — narration script
+
+Tamil line to record + the English the video speaks. Start each line at the time shown.
+
+| Scene | Start | Tamil (record this) | English (in the video) |
+|---|---|---|---|
+| 1 | 0:00.5 | ஒப்பீடுகள் மற்றும் logic | Programs make decisions by asking yes-or-no questions. |
+| 2 | 0:05.5 | ஒவ்வொரு ஒப்பீடும் True அல்லது False பதில் தரும். >= 35 — தேர்ச்சியா என்று சோதிக்கும். | Every comparison answers a yes or no question with True or False. Greater than or equal to 35 checks a pass. |
+| 2 | 0:12.1 | கவனம்: ஒற்றை = சேமிக்கும், இரட்டை == ஒப்பிடும். String-கள் அகராதி வரிசையில் ஒப்பிடப்படும். | Careful: a single equals stores a value, a double equals compares. Strings compare in dictionary order. |
+| 3 | 0:19.6 | நிஜ முடிவுகள் பல கேள்விகளை இணைக்கும். and — இரண்டும் True ஆனால் மட்டுமே True. | Real decisions often combine questions. And is True only when both sides are True. |
+| 3 | 0:24.9 | or — குறைந்தது ஒன்று True போதும்; not — True-ஐ False ஆக மாற்றும். | Or is True when at least one side is True, and not flips True into False. |
+| 4 | 0:30.7 | 19 ≥ 18 ஆனாலும் ID இல்லை — அதனால் and → False. | Nineteen is at least 18, but there is no ID, so the and gives False. |
+| 4 | 0:35.7 | Python-ல் 10 < age < 25 என்று கணிதம் போலவே தொடர்ச்சியாக எழுதலாம். | Python also lets you chain comparisons, like 10 less than age less than 25, just like in maths. |
+| 5 | 0:43.5 | நினைவில்: == ஒப்பிடும்; and/or/not கேள்விகளை இணைக்கும்; ஒப்பீடுகளை சங்கிலியாக எழுதலாம். | Remember: double equals compares, and, or and not combine questions, and comparisons can chain. |
+| 5 | 0:50.2 | முயற்சி: %, and, or, not பயன்படுத்தி லீப் ஆண்டு சோதனை எழுதுங்கள். | Try it: write the leap year test using percent, and, or and not. |

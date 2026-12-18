@@ -1,0 +1,15 @@
+﻿# Recursion — narration script
+
+Tamil line to record + the English the video speaks. Start each line at the time shown.
+
+| Scene | Start | Tamil (record this) | English (in the video) |
+|---|---|---|---|
+| 1 | 0:00.5 | Recursion | A function that solves a problem by calling itself on a smaller piece. |
+| 2 | 0:05.6 | Recursion — உள்ளே உள்ளே பொம்மைகள் போல. ஒன்றைத் திறந்தால் சிறியது, மிகச் சிறியது வரை. | Recursion is like nested dolls. You open one and find a smaller one, until you reach the tiniest doll. |
+| 2 | 0:11.5 | ஒவ்வொரு recursive function-க்கும் நிறுத்த base case, சிறிய பிரச்சனையில் வேலை செய்யும் படி தேவை. | Every recursive function needs a base case to stop, and a step that works on a smaller problem. |
+| 3 | 0:17.9 | factorial(5) = 5 × factorial(4) … 1 வரை; 1 நேரடியாக 1 திருப்பும். | Factorial of 5 is 5 times factorial of 4, and so on down to 1, which simply returns 1. |
+| 3 | 0:24.2 | பின்னர் பதில்கள் பெருக்கி மேலே வரும்: 5-க்கு 120, 10-க்கு 36 லட்சத்துக்கு மேல். | The answers then multiply back up: 120 for 5, and over three million for 10. |
+| 4 | 0:31.5 | Folder-க்குள் folder — இயல்பாக recursive. File தன் அளவைத் திருப்பும்; folder உள்ளடக்கத்தைக் கூட்டும். | Folders inside folders are naturally recursive. A file returns its size; a folder adds up its contents. |
+| 4 | 0:38.2 | Base case இல்லையென்றால் recursion நிற்காது; Python RecursionError தரும். | Without a base case, recursion never stops and Python raises a RecursionError. |
+| 5 | 0:43.9 | நினைவில்: எப்போதும் base case; எப்போதும் சிறிய பிரச்சனை; nested data-க்கு recursion சிறந்தது. | Remember: always a base case, always a smaller problem, and recursion suits nested data. |
+| 5 | 0:49.9 | முயற்சி: ஒரு எண்ணின் இலக்கங்களைக் கூட்டும் recursive function எழுதுங்கள். | Try it: write a recursive function that adds up the digits of a number. |

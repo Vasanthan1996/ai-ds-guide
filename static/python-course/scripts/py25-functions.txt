@@ -1,0 +1,15 @@
+﻿# Functions: Reusable Recipes — narration script
+
+Tamil line to record + the English the video speaks. Start each line at the time shown.
+
+| Scene | Start | Tamil (record this) | English (in the video) |
+|---|---|---|---|
+| 1 | 0:00.5 | Functions: மீண்டும் பயன்படுத்தும் recipe | A function is a named recipe you can use again and again. |
+| 2 | 0:05.5 | Function ஒரு டீ recipe போல: உள்ளீடுகள் கொடுத்தால், படிகளைச் செய்து, முடிவைத் தரும். | A function is like a tea recipe. You give it inputs, it follows the steps, and it gives back a result. |
+| 2 | 0:11.6 | def மூலம் ஒருமுறை எழுதி, எத்தனை முறையும் அழைக்கலாம். குறைவான copy-paste = குறைவான bugs. | You write it once with def, and call it as many times as you like. Less copy-paste means fewer bugs. |
+| 3 | 0:18.8 | def இரண்டு parameters கொண்ட function-ஐ உருவாக்குகிறது; return பதிலை அழைத்தவரிடம் திருப்பித் தரும். | Def creates the function with two parameters, price and rate. Return sends the answer back to the caller. |
+| 3 | 0:24.8 | மதிப்பைத் திருப்புவதால் print செய்யலாம் அல்லது பெரிய கணக்குகளில் பயன்படுத்தலாம். | Because it returns a value, we can print it or use it inside bigger calculations. |
+| 4 | 0:31.0 | shout print மட்டுமே செய்கிறது — எதையும் திருப்பவில்லை; அதனால் a = None. make_loud திருப்புவதால் b = HELLO. | Shout only prints and returns nothing, so a becomes None. Make loud returns the value, so b holds HELLO. |
+| 4 | 0:38.2 | நடைமுறை விதி: function-களில் return; print வெளியே. | Rule of thumb: return values from functions, and print outside them. |
+| 5 | 0:43.8 | நினைவில்: def வரையறுக்கும்; return மதிப்பைத் தரும்; return இல்லையென்றால் None. | Remember: def defines, return gives back a value, and no return means None. |
+| 5 | 0:49.2 | முயற்சி: BMI-ஐ ஒரு தசமத்தில் திருப்பும் function எழுதுங்கள். | Try it: write a BMI function that returns the value rounded to one decimal. |

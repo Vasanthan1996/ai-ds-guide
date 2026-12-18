@@ -1,0 +1,15 @@
+﻿# Testing Your Code — narration script
+
+Tamil line to record + the English the video speaks. Start each line at the time shown.
+
+| Scene | Start | Tamil (record this) | English (in the video) |
+|---|---|---|---|
+| 1 | 0:00.5 | உங்கள் code-ஐ சோதித்தல் | Tests prove your code works, today and after every change. |
+| 2 | 0:05.5 | ஒவ்வொரு முறை code மாற்றும்போதும் வேறொன்று உடையலாம்; tests சில வினாடிகளில் தானாகவே சோதிக்கும். | Every time you change code, something else might break. Tests check it automatically, in seconds. |
+| 2 | 0:11.7 | சாதாரண உள்ளீடுகளுடன் எல்லை நிலைகளையும் சோதியுங்கள் — பூஜ்ஜியம், காலி list, எதிர்மறை எண்கள். | Test normal inputs and also the edge cases, like zero, empty lists or negative numbers. |
+| 3 | 0:18.3 | assert ஒன்று True என்று சோதிக்கும்; False என்றால் AssertionError உடன் நிற்கும். | Assert checks that something is True. If it is False, the program stops with an AssertionError. |
+| 3 | 0:24.1 | 75, 35, 34 என்ற எல்லைகளைச் சோதிக்கிறோம் — bugs ஓரங்களில் ஒளிந்திருக்க விரும்பும். | Notice we test the boundaries, 75, 35 and 34, because bugs love to hide at the edges. |
+| 4 | 0:31.8 | unittest tests-ஐ ஒரு class-ல் தொகுக்கும்; test என்று தொடங்கும் ஒவ்வொரு method-ம் ஒரு சோதனை — error எதிர்பார்க்கும் ஒன்றும் உட்பட. | Unittest groups tests in a class. Each method starting with test is one test case, including one that expects an error. |
+| 4 | 0:39.2 | எத்தனை tests ஓடின என்று சொல்லி, எல்லாம் வெற்றியெனில் OK என்கிறது. pytest இன்னும் எளிய மாற்று. | The runner reports how many tests ran and says OK when all pass. Pytest is a popular, even simpler alternative. |
+| 5 | 0:47.7 | நினைவில்: விரைவுச் சோதனைக்கு assert; முழுமைக்கு unittest; எப்போதும் எல்லைகளைச் சோதியுங்கள். | Remember: assert for quick checks, unittest for real suites, and always test the edges. |
+| 5 | 0:53.6 | முயற்சி: பூஜ்ஜிய உயரம் உட்பட உங்கள் bmi() function-க்கு 3 tests எழுதுங்கள். | Try it: write three tests for your BMI function, including zero height. |

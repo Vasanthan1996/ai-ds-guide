@@ -1,0 +1,15 @@
+﻿# Nested Loops & Patterns — narration script
+
+Tamil line to record + the English the video speaks. Start each line at the time shown.
+
+| Scene | Start | Tamil (record this) | English (in the video) |
+|---|---|---|---|
+| 1 | 0:00.5 | Nested loops மற்றும் patterns | A loop inside another loop handles rows and columns. |
+| 2 | 0:05.5 | Theatre இருக்கைகளை நினையுங்கள். ஒவ்வொரு வரிசைக்கும் அந்த வரிசையின் எல்லா இருக்கைகளையும் கடக்கிறோம். | Think of theatre seats. For each row, you walk through every seat in that row. |
+| 2 | 0:09.9 | வெளி loop-ன் ஒவ்வொரு அடிக்கும் உள் loop முழுவதுமாக ஓடும். | The inner loop runs completely for every single step of the outer loop. |
+| 3 | 0:15.5 | வெளி loop வரிசை எழுத்தைத் தேர்கிறது; உள் loop அந்த வரிசைக்கு 1–4 இருக்கைகளை உருவாக்குகிறது. | The outer loop picks a row letter. The inner loop builds seats 1 to 4 for that row. |
+| 3 | 0:20.3 | 3 வரிசைகள் × 4 இருக்கைகள் = 12; வரிசை வரிசையாக print ஆகிறது. | Three rows times four seats gives twelve seats, printed row by row. |
+| 4 | 0:27.5 | Pattern கேள்விகள் interview-களில் பிரபலம். ஒவ்வொரு வரியும் சில spaces, பிறகு சில stars. | Pattern questions are popular in interviews. Each row prints some spaces, then some stars. |
+| 4 | 0:33.2 | i-வது வரி: n - i spaces, i stars — அழகான பிரமிடு. | Row i gets n minus i spaces and i stars, which builds a neat pyramid. |
+| 5 | 0:39.5 | நினைவில்: ஒவ்வொரு முறையும் உள் loop முழுவதும் ஓடும்; வேலை = வெளி × உள். | Remember: the inner loop runs fully each time, and work grows as outer times inner. |
+| 5 | 0:45.1 | முயற்சி: ஒவ்வொரு கட்டமும் row × column காட்டும் 5 × 5 grid print செய்யுங்கள். | Try it: print a five by five grid where each cell is row times column. |

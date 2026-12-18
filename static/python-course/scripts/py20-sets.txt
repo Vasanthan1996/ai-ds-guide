@@ -1,0 +1,15 @@
+﻿# Sets: Unique Items — narration script
+
+Tamil line to record + the English the video speaks. Start each line at the time shown.
+
+| Scene | Start | Tamil (record this) | English (in the video) |
+|---|---|---|---|
+| 1 | 0:00.5 | Sets: தனித்துவமான உருப்படிகள் | A set keeps only unique values. Perfect for removing duplicates. |
+| 2 | 0:05.9 | List-ஐ set ஆக மாற்றினால் நகல்கள் உடனே நீங்கும். 6 வருகைகள், ஆனால் 3 பேர் மட்டுமே. | Converting a list to a set removes duplicates instantly. Six visits, but only three different people. |
+| 2 | 0:12.2 | Set வரிசையை வைக்காது; print வரிசை மாறலாம். set-ல் in சோதனை மிக வேகம். | Sets do not keep order, so the printed order may differ. Checking in on a set is very fast. |
+| 3 | 0:18.5 | Set-கள் பள்ளி Venn வரைபடம் போல. Union — இரண்டில் ஏதேனும் ஒன்றில் உள்ள அனைத்தும். | Sets behave like the Venn diagrams from school. Union is everything in either set. |
+| 3 | 0:23.5 | Intersection — இரண்டிலும் உள்ளது; difference — முதலில் உள்ளது, இரண்டாவதில் இல்லாதது. | Intersection is what is in both, and difference is what is in the first but not the second. |
+| 4 | 0:29.2 | ரவி, கவின் இரண்டு batch-லும் உள்ளனர்; குறைந்தது ஒன்றில் 5 பேர். | Ravi and Kavin attend both batches. Five different students attend at least one. |
+| 4 | 0:34.2 | நிலையான அகர வரிசைக்கு sorted() பயன்படுத்துகிறோம். | We wrap results in sorted to print them in a stable alphabetical order. |
+| 5 | 0:41.2 | நினைவில்: set தனித்துவம்; in வேகம்; /, &, - குழுக்களை ஒப்பிடும். | Remember: sets keep unique items, membership is fast, and union, intersection and difference compare groups. |
+| 5 | 0:48.0 | முயற்சி: இரண்டு வாக்கியங்களில் பொதுவான வார்த்தைகளை set மூலம் கண்டுபிடியுங்கள். | Try it: find the common words in two sentences using sets. |

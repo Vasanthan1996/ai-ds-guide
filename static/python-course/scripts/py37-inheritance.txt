@@ -1,0 +1,17 @@
+﻿# Inheritance — narration script
+
+Tamil line to record + the English the video speaks. Start each line at the time shown.
+
+| Scene | Start | Tamil (record this) | English (in the video) |
+|---|---|---|---|
+| 1 | 0:00.5 | Inheritance | Reuse a class and add only what is different. |
+| 2 | 0:05.5 | Inheritance — பெற்றோரிடமிருந்து குழந்தைகள் பண்புகளைப் பெறுவது போல. Car ஒரு Vehicle; அதனால் எல்லாம் கிடைக்கும். | Inheritance is like children getting traits from parents. A car is a vehicle, so it gets everything a vehicle has. |
+| 2 | 0:12.0 | Child class வேறுபடுவதை மட்டும் சேர்க்கும் அல்லது மாற்றும். | The child class only adds or changes what is different. |
+| 3 | 0:16.5 | Bike அடைப்புக்குள் Vehicle எழுதுவதால் inherit செய்கிறது; super().__init__ பெற்றோரின் அமைப்பை 2 சக்கரங்களுடன் இயக்கும். | Bike inherits from Vehicle by putting Vehicle in brackets. Super dot init runs the parent's setup with 2 wheels. |
+| 3 | 0:23.1 | Bike describe-ஐ எழுதவே இல்லை; ஆனாலும் Vehicle-லிருந்து பெற்றதால் பயன்படுத்துகிறது. | Bike never defines describe, yet it can use it, because it inherited it from Vehicle. |
+| 4 | 0:29.7 | Car புதிய attribute seats சேர்க்கிறது; describe-ஐ override செய்து தன் சொந்தப் பதிப்பை எழுதுகிறது. | Car adds a new attribute, seats. It also overrides describe, writing its own version. |
+| 4 | 0:35.8 | உள்ளே super().describe() பெற்றோரின் text-ஐப் பயன்படுத்தி இருக்கைகளை மட்டும் சேர்க்கிறது. | Inside, super dot describe reuses the parent's text and simply adds the seats. |
+| 5 | 0:42.3 | Loop எந்த வகை என்று கவலைப்படாமல் ஒவ்வொன்றிலும் pay அழைக்கிறது; ஒவ்வொன்றும் தன் வழியில் பதில் — polymorphism. | The loop calls pay on each object without caring which type it is. Each class answers in its own way. That is polymorphism. |
+| 5 | 0:49.9 | isinstance — UPI object ஒரு Payment-ம் கூட என்று உறுதிசெய்கிறது. | Isinstance confirms that a UPI object is also a Payment. |
+| 6 | 0:55.0 | நினைவில்: child inherit செய்யும்; super பெற்றோரை அழைக்கும்; override → polymorphism. | Remember: children inherit, super calls the parent, and overriding gives polymorphism. |
+| 6 | 1:00.8 | முயற்சி: speak() கொண்ட Animal, அதை override செய்யும் Dog, Cat உருவாக்குங்கள். | Try it: create an Animal class and Dog and Cat classes that speak differently. |

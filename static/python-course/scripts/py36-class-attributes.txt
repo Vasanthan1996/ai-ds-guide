@@ -1,0 +1,15 @@
+﻿# Class vs Instance Attributes — narration script
+
+Tamil line to record + the English the video speaks. Start each line at the time shown.
+
+| Scene | Start | Tamil (record this) | English (in the video) |
+|---|---|---|---|
+| 1 | 0:00.5 | Class மற்றும் instance attributes | Some data belongs to every object; some is shared by all. |
+| 2 | 0:05.5 | school, count — class attributes, எல்லா மாணவர்களும் பகிர்வது. name — instance attribute, ஒவ்வொருவருக்கும் வேறு. | School and count are class attributes, shared by every student. Name is an instance attribute, different for each. |
+| 2 | 0:12.0 | ஒவ்வொரு மாணவர் உருவாகும்போதும் பகிரப்பட்ட count ஒன்று கூடும். | Every time a student is created, the shared count goes up by one. |
+| 3 | 0:17.5 | classmethod class-ஐயே பெறும்; வேறு வழியில் object உருவாக்கலாம் — இங்கே Fahrenheit-லிருந்து. | A class method gets the class itself, so it can build objects in another way, here from Fahrenheit. |
+| 3 | 0:23.8 | staticmethod ஒழுங்குக்காக class-க்குள் வைக்கப்பட்ட ஒரு உதவி function. | A static method is just a helper function that lives inside the class for organisation. |
+| 4 | 0:29.9 | ஒவ்வொரு object-க்கும் வேறுபடும் தரவுக்கு instance attributes — பெயர், balance போல. | Use instance attributes for data that differs per object, like a name or a balance. |
+| 4 | 0:34.8 | எல்லோருக்கும் பொதுவான தரவுக்கு class attributes — பள்ளிப் பெயர், வட்டி விகிதம் போல. | Use class attributes for data shared by all, like the school name or an interest rate. |
+| 5 | 0:41.1 | நினைவில்: ஒவ்வொரு object-க்கும் instance; பொதுவானதற்கு class; classmethod, staticmethod. | Remember: instance for per-object data, class for shared data, plus class methods and static methods. |
+| 5 | 0:48.4 | முயற்சி: BankAccount-ல் பொதுவான interest_rate சேர்த்து வட்டி சேர்க்கும் method எழுதுங்கள். | Try it: add a shared interest rate to the bank account and a method to apply it. |

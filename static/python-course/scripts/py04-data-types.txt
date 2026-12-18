@@ -1,0 +1,15 @@
+﻿# Data Types: int, float, str, bool — narration script
+
+Tamil line to record + the English the video speaks. Start each line at the time shown.
+
+| Scene | Start | Tamil (record this) | English (in the video) |
+|---|---|---|---|
+| 1 | 0:00.5 | Data types: int, float, str, bool | Every value has a type. Let's meet the four basic ones. |
+| 2 | 0:05.5 | Python-ல் மதிப்புகளுக்கு வகைகள் உண்டு. முழு எண் int, தசம எண் float. | Python has different kinds of values, called types. Whole numbers are int, decimals are float. |
+| 2 | 0:11.2 | Quotes-க்குள் உள்ள text str. True, False ஆகியவை bool — ஆம்/இல்லை கேள்விகளுக்கு. | Text in quotes is a str, short for string. True and False are bool, used for yes or no questions. |
+| 3 | 0:18.9 | type() ஒரு variable-ல் எந்த வகை மதிப்பு உள்ளது என்று சொல்லும். | The type function tells you exactly what kind of value is inside a variable. |
+| 3 | 0:23.5 | 87 → int, 36.6 → float, Arun → str, True → bool. | Notice: 87 is int, 36.6 is float, Arun is str, and True is bool. |
+| 4 | 0:31.4 | எண்களில் 10 + 5 = 15. String-களில் + ஒட்டுகிறது — "105" கிடைக்கிறது. | Ten plus five with numbers gives 15. With strings, plus joins them, so we get 1 0 5. |
+| 4 | 0:37.9 | அதனால் type முக்கியம். int() text "10"-ஐ எண் 10 ஆக மாற்றுகிறது. | That is why the type matters. The int function converts the text 10 into the number 10. |
+| 5 | 0:44.3 | நினைவில்: நான்கு அடிப்படை types; type() சொல்லும்; + எண்ணுக்கும் text-க்கும் வேறு. | Remember: four basic types, type tells you which, and plus behaves differently for numbers and text. |
+| 5 | 0:50.6 | முயற்சி: ஒவ்வொரு வகைக்கும் ஒரு variable உருவாக்கி type() print செய்யுங்கள். | Try it: make one variable of each type and print the type of each one. |

@@ -1,0 +1,15 @@
+﻿# Tuples: Fixed Data — narration script
+
+Tamil line to record + the English the video speaks. Start each line at the time shown.
+
+| Scene | Start | Tamil (record this) | English (in the video) |
+|---|---|---|---|
+| 1 | 0:00.5 | Tuples: மாறாத தரவு | A tuple is like a list that can never change. |
+| 2 | 0:05.5 | சில தரவுகள் மாறக்கூடாது — ஒரு நகரின் GPS, பிறந்த தேதி போல. | Some data should never change, like the GPS coordinates of a city or a date of birth. |
+| 2 | 0:10.5 | Tuple வட்ட அடைப்புக்குறி பயன்படுத்தும்; உருவாக்கியபின் மாற்ற முடியாது. | A tuple uses round brackets and is immutable. Once created, it cannot be modified. |
+| 3 | 0:17.0 | Unpacking ஒரே வரியில் tuple-ன் ஒவ்வொரு மதிப்பையும் தனி variable-ல் வைக்கும். | Unpacking puts each value of a tuple into its own variable in one line. |
+| 3 | 0:21.8 | Python-ன் பிரபலமான ஒரு வரி swap: a, b = b, a. | It gives Python's famous one-line swap: a comma b equals b comma a. |
+| 4 | 0:29.0 | List போலவே index மூலம் படிக்கலாம்; ஆனால் மதிப்பு கொடுத்தால் TypeError. | Reading by index works just like a list. But assigning to an index raises a TypeError. |
+| 4 | 0:34.3 | அதுதான் நோக்கம் — tuple நிலையான தரவைத் தவறுதலான மாற்றங்களிலிருந்து காக்கும். | That protection is the point: tuples keep fixed data safe from accidental changes. |
+| 5 | 0:41.0 | நினைவில்: tuple நிலையானது; unpacking தனி variable-களாகப் பிரிக்கும்; ஒரு வரி swap. | Remember: tuples are fixed, unpacking splits them into variables, and the one-line swap. |
+| 5 | 0:47.2 | முயற்சி: 3 நகர tuples-ஐ list-ல் வைத்து unpacking மூலம் print செய்யுங்கள். | Try it: store three city tuples in a list and print each one using unpacking. |

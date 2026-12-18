@@ -1,0 +1,15 @@
+﻿# Encapsulation & @property — narration script
+
+Tamil line to record + the English the video speaks. Start each line at the time shown.
+
+| Scene | Start | Tamil (record this) | English (in the video) |
+|---|---|---|---|
+| 1 | 0:00.5 | Encapsulation மற்றும் @property | Protect an object's data so it always stays valid. |
+| 2 | 0:05.5 | ATM-ல் பொத்தான்களை அழுத்துவோம்; பணப் பெட்டியைத் திறப்பதில்லை. Encapsulation உள்ளே மறைத்து பாதுகாப்பான செயல்களை மட்டும் காட்டும். | At an ATM you press buttons, you never open the cash box. Encapsulation hides the inside and exposes safe actions. |
+| 2 | 0:13.0 | முன்னால் underscore — 'உள்ளக' என்ற மரபு; property எளிய syntax-உடன் சோதனைகளைச் சேர்க்கும். | A leading underscore means internal by convention, and a property lets you add checks while keeping simple syntax. |
+| 3 | 0:20.7 | property salary-ஐ சாதாரண attribute போலக் காட்டும்; ஆனால் ஒவ்வொரு மதிப்பும் setter சோதனை வழியாகச் செல்லும். | The property makes salary look like a normal attribute, but every assignment goes through the setter's check. |
+| 3 | 0:26.3 | எதிர்மறை சம்பளம் கொடுத்தால் ValueError — object ஒருபோதும் தவறான தரவை வைத்திருக்காது. | Setting a negative salary raises a ValueError, so the object can never hold bad data. |
+| 4 | 0:32.8 | setter இல்லாத property படிக்க மட்டும்; படிக்கும் ஒவ்வொரு முறையும் புதிதாகக் கணக்கிடப்படும். | A property without a setter is read only and is calculated fresh every time you read it. |
+| 4 | 0:37.6 | அகலத்தை மாற்றினால் பரப்பளவு தானாகவே புதுப்பிக்கப்படும் — பழைய தரவு இல்லை. | Change the width, and the area is automatically up to date, with no stale data. |
+| 5 | 0:44.8 | நினைவில்: underscore மூலம் மறையுங்கள்; property setter மூலம் சரிபாருங்கள்; மதிப்புகளை உடனுக்குடன் கணக்கிடுங்கள். | Remember: hide internals with an underscore, validate with property setters, and compute values on the fly. |
+| 5 | 0:51.2 | முயற்சி: 0–100 மட்டும் ஏற்கும் marks property-ஐ Student-ல் சேர்க்கவும். | Try it: add a marks property to Student that accepts only zero to one hundred. |

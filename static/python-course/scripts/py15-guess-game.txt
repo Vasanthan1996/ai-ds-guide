@@ -1,0 +1,13 @@
+﻿# Mini Project: Number Guessing Game — narration script
+
+Tamil line to record + the English the video speaks. Start each line at the time shown.
+
+| Scene | Start | Tamil (record this) | English (in the video) |
+|---|---|---|---|
+| 1 | 0:00.5 | Mini project: எண் ஊகிக்கும் விளையாட்டு | Let's combine everything so far into a real game. |
+| 2 | 0:05.5 | நல்ல programmer-கள் முதலில் சாதாரண வார்த்தைகளில் திட்டமிடுவார்கள். கணினி ஒரு ரகசிய எண்ணைத் தேர்கிறது. | Good programmers plan in plain words first. The computer picks a secret number, and the player keeps guessing. |
+| 2 | 0:11.9 | ஒவ்வொரு ஊகத்துக்கும் 'அதிகம்' அல்லது 'குறைவு' சொல்கிறோம்; இறுதியில் எத்தனை முயற்சி என்று காட்டுகிறோம். | After each guess we say higher or lower, and at the end we show the number of tries. |
+| 3 | 0:17.6 | random.randint ரகசிய எண்ணைத் தேர்கிறது; ஊகம் பொருந்தும் வரை while தொடர்கிறது. | Random dot randint picks the secret number. The while loop keeps going until the guess matches. |
+| 3 | 0:23.3 | ஒவ்வொரு முறையும் நடுவை ஊகித்தால் — 10, பிறகு 15 — விரைவாகக் கண்டுபிடிக்கலாம்; இதுவே binary search. | Guessing the middle each time, 10, then 15, finds the answer fast. That idea is called binary search. |
+| 4 | 0:31.3 | நினைவில்: முதலில் திட்டம்; random ஆச்சரியத்துக்கு; loops + முடிவுகள் இணைப்பு. | Remember: plan first, use random for surprises, and combine loops with decisions. |
+| 4 | 0:37.4 | முயற்சி: 5 முயற்சி வரம்பு சேர்த்து, முடிந்தால் 'Game over' print செய்யுங்கள். | Try it: add a limit of five tries and print game over when they run out. |

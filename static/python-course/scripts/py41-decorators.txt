@@ -1,0 +1,15 @@
+﻿# Decorators — narration script
+
+Tamil line to record + the English the video speaks. Start each line at the time shown.
+
+| Scene | Start | Tamil (record this) | English (in the video) |
+|---|---|---|---|
+| 1 | 0:00.5 | Decorators | A decorator wraps a function to add extra behaviour, without changing its code. |
+| 2 | 0:06.6 | Decorator ஒரு பரிசுப் பொதி போல: உள்ளே உள்ள பரிசு மாறாது; மேலே ஏதாவது கூடுதல். | A decorator is like gift wrapping. The gift inside stays the same, but the wrapper adds something extra. |
+| 2 | 0:12.8 | Function-க்கு மேல் @decorator எழுதினால் பொதிந்துவிடும்; web frameworks இதை எங்கும் பயன்படுத்தும். | Writing at-decorator above a function wraps it. Web frameworks and data tools use this everywhere. |
+| 3 | 0:19.6 | log_call ஒரு function-ஐ எடுத்து, முன்னும் பின்னும் print செய்யும் wrapper function-ஐத் திருப்புகிறது. | Log call takes a function and returns a new wrapper function that prints before and after calling the original. |
+| 3 | 0:25.3 | @ வரி என்பது add = log_call(add) என்று எழுதுவதற்குச் சமம். | The at sign line is the same as writing add equals log call of add. |
+| 4 | 0:31.6 | timer எந்த function-க்கும் எவ்வளவு நேரம் ஆகிறது என்று அளக்கும்; @timer என்று ஒரு வரி சேர்த்தால் போதும். | Timer measures how long any function takes. Add one line, at timer, to any function you want to measure. |
+| 4 | 0:37.4 | functools.wraps அசல் function-ன் பெயர், உதவி text-ஐ wrapper-ல் பாதுகாக்கும். | Functools dot wraps keeps the original function's name and help text on the wrapper. |
+| 5 | 0:43.6 | நினைவில்: decorators function-களைப் பொதியும்; @ பயன்படுத்தும்; பெயர்களைக் காக்க wraps. | Remember: decorators wrap functions, the at sign applies them, and use wraps to keep names. |
+| 5 | 0:49.5 | முயற்சி: பிழை வந்தால் மீண்டும் இயக்கும் @retry decorator எழுதுங்கள். | Try it: write a retry decorator that runs a function again if it fails. |

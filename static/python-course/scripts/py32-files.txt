@@ -1,0 +1,15 @@
+﻿# Reading & Writing Files — narration script
+
+Tamil line to record + the English the video speaks. Start each line at the time shown.
+
+| Scene | Start | Tamil (record this) | English (in the video) |
+|---|---|---|---|
+| 1 | 0:00.5 | Files படித்தல் மற்றும் எழுதுதல் | Programs forget everything when they stop. Files remember. |
+| 2 | 0:05.5 | Program நின்றதும் variables மறையும். File disk-ல் இருக்கும் ஒரு நோட்டுப் புத்தகம் போல. | Variables disappear when your program stops. A file is like a notebook that stays on the disk. |
+| 2 | 0:11.1 | read, write, append mode-ல் திறந்து, with பயன்படுத்துங்கள் — தானாகவே மூடும். | Open a file in read, write or append mode, and use the with statement so it closes automatically. |
+| 3 | 0:18.3 | "w" file-ஐ உருவாக்கும் (இருந்தால் அழிக்கும்); "a" கடைசியில் சேர்க்கும்; \n புதிய வரி. | Mode w creates the file, or wipes it if it exists. Mode a adds to the end. Backslash n starts a new line. |
+| 3 | 0:25.6 | Mode இல்லாமல் திறந்தால் read; read() முழு file-ஐயும் ஒரே string-ஆகத் தரும். | Opening without a mode means read. Read returns the whole file as one string. |
+| 4 | 0:31.5 | File-ஐ loop செய்தால் ஒவ்வொரு வரியாகக் கிடைக்கும் — பெரிய file-களுக்கும் வேலை செய்யும். | Looping over a file gives one line at a time, which works even for huge files. |
+| 4 | 0:36.2 | strip புதிய வரியை நீக்கும்; split பொருள், தொகையைப் பிரிக்கும்; running total வைக்கிறோம். | Strip removes the newline, split separates item and amount, and we keep a running total. |
+| 5 | 0:43.5 | நினைவில்: with பயன்படுத்துங்கள்; modes அறியுங்கள்; பெரிய file-களை வரி வரியாக. | Remember: use with, know your modes, and loop line by line for big files. |
+| 5 | 0:48.5 | முயற்சி: 3 பணிகளை todo.txt-ல் சேமித்து மீண்டும் print செய்யுங்கள். | Try it: save three tasks to a to-do file and print it back. |

@@ -1,0 +1,15 @@
+﻿# input() and Type Conversion — narration script
+
+Tamil line to record + the English the video speaks. Start each line at the time shown.
+
+| Scene | Start | Tamil (record this) | English (in the video) |
+|---|---|---|---|
+| 1 | 0:00.5 | input() மற்றும் type மாற்றம் | Let's make programs that talk to the user. |
+| 2 | 0:05.5 | input() ஒரு கேள்வியைக் காட்டி பயனர் type செய்யும் வரை காத்திருக்கும். இங்கே Meena, Madurai என்று type செய்தனர். | The input function shows a question and waits for the user to type. Here the user typed Meena and Madurai. |
+| 2 | 0:11.8 | பயனர் type செய்வது எப்போதும் string ஆகவே வரும். | Whatever the user types comes back as a string. |
+| 3 | 0:17.5 | 10, 20 type செய்தும் Sum = 1020! input string தருவதால் + ஒட்டிவிட்டது. | The user typed 10 and 20, but the sum shows 1020! Because input gives strings, plus joined them. |
+| 3 | 0:24.4 | ஆரம்பநிலையில் மிகப் பொதுவான bug இது. தீர்வு: text-ஐ எண்ணாக மாற்றுவது. | This is the most common beginner bug. The fix is to convert the text into numbers. |
+| 4 | 0:30.0 | முழு எண்ணுக்கு int(), தசமத்துக்கு float() — இப்போது 10 + 20 = 30. | Wrap input inside int for whole numbers, or float for decimals. Now 10 plus 20 gives 30. |
+| 4 | 0:36.1 | எண் இல்லாத text-ஐ ("ten") மாற்றினால் ValueError வரும்; அதை பின்னர் கையாள்வோம். | Converting text that is not a number, like the word ten, causes a ValueError. We will handle that later. |
+| 5 | 0:43.6 | நினைவில்: input text தரும் — கணக்குக்கு முன் int/float ஆக மாற்றுங்கள். | Remember: input gives text, so convert it with int or float before doing maths. |
+| 5 | 0:49.1 | முயற்சி: அறையின் நீளம், அகலம் கேட்டு பரப்பளவை print செய்யுங்கள். | Try it: ask for the length and width of a room and print its area. |

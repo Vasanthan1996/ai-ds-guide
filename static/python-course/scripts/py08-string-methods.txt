@@ -1,0 +1,15 @@
+﻿# String Methods — narration script
+
+Tamil line to record + the English the video speaks. Start each line at the time shown.
+
+| Scene | Start | Tamil (record this) | English (in the video) |
+|---|---|---|---|
+| 1 | 0:00.5 | String methods | Strings come with built-in tools. Let's clean messy text. |
+| 2 | 0:05.5 | Method என்பது ஒரு மதிப்புக்குச் சொந்தமான function; dot (.) மூலம் அழைக்கிறோம். strip() இரு முனை spaces-ஐ நீக்கும். | A method is a function that belongs to a value. You call it with a dot. Strip removes spaces at both ends. |
+| 2 | 0:11.7 | title() ஒவ்வொரு வார்த்தையையும் capital-ல் தொடங்கும்; upper(), lower() முழு string-ஐ மாற்றும். | Title makes each word start with a capital. Upper and lower change the whole string. |
+| 3 | 0:17.8 | split(",") ஒவ்வொரு comma-விலும் வெட்டி list தரும். join() அதற்கு எதிர் — துண்டுகளை ஒட்டும். | Split cuts a string into a list of pieces at every comma. Join does the opposite and glues pieces with any separator. |
+| 3 | 0:24.4 | replace() text-ஐ மாற்றும்; in உள்ளே இருக்கிறதா என்று சோதிக்கும். | Replace swaps text, and the in keyword checks if something is inside the string. |
+| 4 | 0:30.3 | String-கள் மாற்ற முடியாதவை (immutable). Method புதிய string தரும்; பழையது அப்படியே இருக்கும். | Strings are immutable. A method gives you a new string and leaves the original unchanged. |
+| 4 | 0:35.7 | முடிவு வேண்டுமென்றால் அதை மீண்டும் variable-ல் சேமியுங்கள். | So if you want to keep the result, store it back into a variable. |
+| 5 | 0:40.5 | நினைவில்: methods text-ஐ சுத்தம் செய்யும்; எப்போதும் புதிய string தரும். | Remember: methods clean and reshape text, and they always return a new string. |
+| 5 | 0:46.1 | முயற்சி: குழப்பமான மாநிலப் பெயர் பட்டியலை சுத்தமான list ஆக மாற்றுங்கள். | Try it: turn a messy comma list of states into a clean list with title case. |

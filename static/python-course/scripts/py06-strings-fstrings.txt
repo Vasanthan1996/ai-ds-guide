@@ -1,0 +1,15 @@
+﻿# Strings & f-strings — narration script
+
+Tamil line to record + the English the video speaks. Start each line at the time shown.
+
+| Scene | Start | Tamil (record this) | English (in the video) |
+|---|---|---|---|
+| 1 | 0:00.5 | Strings மற்றும் f-strings | Text in Python is called a string. f-strings make it easy to fill in values. |
+| 2 | 0:05.8 | + string-களை ஒட்டும்; பெயர்கள் ஒட்டிக்கொள்ளாமல் இருக்க நடுவில் space சேர்க்கிறோம். | Plus joins strings together. We add a space in the middle so the names do not stick together. |
+| 2 | 0:10.9 | len() எழுத்துக்களை எண்ணும் — space உட்பட. | The len function counts characters, including the space. |
+| 3 | 0:17.8 | f-string என்பது காலியிடம் உள்ள படிவம் போல. quotes-க்கு முன் f, variable-களை { } க்குள் வையுங்கள். | An f-string is like a printed form with blanks. Put the letter f before the quotes and variables inside curly braces. |
+| 3 | 0:24.6 | { } உள்ளேயே format செய்யலாம்: :.2f என்றால் எப்போதும் இரண்டு தசம இடங்கள். | You can also format inside the braces. Colon point 2 f means always show two decimal places. |
+| 4 | 0:32.1 | { } உள்ளே கணக்கும் செய்யலாம் — price * qty போல. | Inside the braces you can even do maths, like price times quantity. |
+| 4 | 0:36.2 | :<10 இடது பக்கம், :>10 வலது பக்கம் align செய்யும் — அழகான bill-க்கு. | Colon less-than 10 pads to the left and greater-than 10 aligns to the right, which is great for neat bills. |
+| 5 | 0:44.1 | நினைவில்: + ஒட்டும், len() எண்ணும், f-string மதிப்புகளை நிரப்பி format செய்யும். | Remember: plus joins, len counts, and f-strings fill in and format values. |
+| 5 | 0:49.4 | முயற்சி: f-string பயன்படுத்தி உங்கள் பிடித்த snack-க்கு இரண்டு வரி bill print செய்யுங்கள். | Try it: print a two-line bill for your favourite snack using f-strings. |

@@ -1,0 +1,15 @@
+﻿# Async Python with asyncio — narration script
+
+Tamil line to record + the English the video speaks. Start each line at the time shown.
+
+| Scene | Start | Tamil (record this) | English (in the video) |
+|---|---|---|---|
+| 1 | 0:00.5 | asyncio மூலம் Async Python | When tasks spend time waiting, async lets them wait together. |
+| 2 | 0:05.7 | மூன்று உணவுகளுடன் ஒரு சமையல்காரர். ஒன்றன்பின் ஒன்றாகச் சமைத்தால் 6 நிமிடம். | Imagine one chef with three dishes. Cooking them one after another takes six minutes. |
+| 2 | 0:10.8 | மூன்றையும் தொடங்கி ஒன்றாகக் காத்திருந்தால் சுமார் 3 நிமிடம். Web requests போல காத்திருக்கும் பணிகளுக்கு async அதையே செய்யும். | Starting all three and waiting together takes about three. Async does the same for tasks that mostly wait, like web requests. |
+| 3 | 0:19.1 | async def ஒரு coroutine உருவாக்கும்; await காத்திருக்கும்போது நிறுத்தி, மற்ற பணிகளை இயங்க விடும். | Async def makes a coroutine. Await pauses it while it waits, so other tasks can run meanwhile. |
+| 3 | 0:25.3 | gather மூன்றையும் ஒன்றாக இயக்கும்; 0.6 அல்ல, நீண்டதைப் போல சுமார் 0.3 வினாடியில் முடியும். | Gather runs all three together. They finish in about 0.3 seconds, the longest one, not 0.6. |
+| 4 | 0:33.7 | Network, file, database-க்காகக் காத்திருக்கும் பணிகளுக்கு async உதவும். | Async helps when tasks spend their time waiting for networks, files or databases. |
+| 4 | 0:38.7 | கனமான கணக்குகளுக்கு multiprocessing — வேலை பல CPU cores-ல் பகிரப்படும். | For heavy calculations, use multiple processes instead, so the work spreads across CPU cores. |
+| 5 | 0:45.9 | வாழ்த்துகள் — 45 பாடங்களையும் முடித்துவிட்டீர்கள்! காத்திருக்கும் பணிகளுக்கு async; gather ஒன்றாக இயக்கும். | Congratulations, you have finished all 45 lessons! Async is for waiting work, gather runs tasks together. |
+| 5 | 0:52.7 | முயற்சி: asyncio மூலம் 5 பதிவிறக்கங்களை உருவகப்படுத்தி மொத்த நேரத்தை print செய்யுங்கள். தினமும் code செய்யுங்கள்! | Try it: simulate five downloads with asyncio and print the total time. Keep coding every day! |

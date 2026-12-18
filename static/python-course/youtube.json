@@ -1,0 +1,632 @@
+[
+ {
+  "num": 1,
+  "file": "https://ai-ds-guide.vercel.app/python-course/videos/py01-why-python.mp4",
+  "title": "Why Python? Your First Program | Python Lesson 1 of 45 (Level 1)",
+  "description": "What a program is, why Python, and print('Hello').\n\nPython என்றால் என்ன? உங்கள் முதல் program\n\nPython from scratch to advanced, lesson 1 of 45 · Level 1: Getting Started.\nEnglish voice-over · Tamil + English subtitles on screen · real code with real output.\n\nCode, step-by-step version with voice and MP3: https://ai-ds-guide.vercel.app/learn/python-course/level-1\nFull playlist: https://www.youtube.com/playlist?list=PLbfjwiIPsFks\n\n0:00 Recipe\n0:21 print\n0:33 Order\n0:45 Recap",
+  "tags": [
+   "python",
+   "python tutorial",
+   "python in tamil",
+   "python for beginners",
+   "learn python",
+   "AI Coach Vasanthan"
+  ]
+ },
+ {
+  "num": 2,
+  "file": "https://ai-ds-guide.vercel.app/python-course/videos/py02-comments-print.mp4",
+  "title": "print() Tricks & Comments | Python Lesson 2 of 45 (Level 1)",
+  "description": "Multiple values, sep and end, and # comments.\n\nprint() நுணுக்கங்கள் மற்றும் comments\n\nPython from scratch to advanced, lesson 2 of 45 · Level 1: Getting Started.\nEnglish voice-over · Tamil + English subtitles on screen · real code with real output.\n\nCode, step-by-step version with voice and MP3: https://ai-ds-guide.vercel.app/learn/python-course/level-1\nFull playlist: https://www.youtube.com/playlist?list=PLbfjwiIPsFks\n\n0:00 Many values\n0:19 Comments\n0:30 Comments in code\n0:42 Recap",
+  "tags": [
+   "python",
+   "python tutorial",
+   "python in tamil",
+   "python for beginners",
+   "learn python",
+   "AI Coach Vasanthan"
+  ]
+ },
+ {
+  "num": 3,
+  "file": "https://ai-ds-guide.vercel.app/python-course/videos/py03-variables.mp4",
+  "title": "Variables: Named Boxes | Python Lesson 3 of 45 (Level 1)",
+  "description": "Store values with names, update them, and naming rules.\n\nVariables: பெயரிட்ட டப்பாக்கள்\n\nPython from scratch to advanced, lesson 3 of 45 · Level 1: Getting Started.\nEnglish voice-over · Tamil + English subtitles on screen · real code with real output.\n\nCode, step-by-step version with voice and MP3: https://ai-ds-guide.vercel.app/learn/python-course/level-1\nFull playlist: https://www.youtube.com/playlist?list=PLbfjwiIPsFks\n\n0:00 Dabba\n0:17 Store & use\n0:30 Update\n0:44 Recap",
+  "tags": [
+   "python",
+   "python tutorial",
+   "python in tamil",
+   "python for beginners",
+   "learn python",
+   "AI Coach Vasanthan"
+  ]
+ },
+ {
+  "num": 4,
+  "file": "https://ai-ds-guide.vercel.app/python-course/videos/py04-data-types.mp4",
+  "title": "Data Types: int, float, str, bool | Python Lesson 4 of 45 (Level 1)",
+  "description": "Every value has a type, and type() tells you which.\n\nData types: int, float, str, bool\n\nPython from scratch to advanced, lesson 4 of 45 · Level 1: Getting Started.\nEnglish voice-over · Tamil + English subtitles on screen · real code with real output.\n\nCode, step-by-step version with voice and MP3: https://ai-ds-guide.vercel.app/learn/python-course/level-1\nFull playlist: https://www.youtube.com/playlist?list=PLbfjwiIPsFks\n\n0:00 Kinds\n0:18 type()\n0:30 Why it matters\n0:43 Recap",
+  "tags": [
+   "python",
+   "python tutorial",
+   "python in tamil",
+   "python for beginners",
+   "learn python",
+   "AI Coach Vasanthan"
+  ]
+ },
+ {
+  "num": 5,
+  "file": "https://ai-ds-guide.vercel.app/python-course/videos/py05-arithmetic.mp4",
+  "title": "Numbers & Arithmetic | Python Lesson 5 of 45 (Level 1)",
+  "description": "+ - * /, floor division, remainder, power, and rounding.\n\nஎண்கள் மற்றும் கணக்குகள்\n\nPython from scratch to advanced, lesson 5 of 45 · Level 1: Getting Started.\nEnglish voice-over · Tamil + English subtitles on screen · real code with real output.\n\nCode, step-by-step version with voice and MP3: https://ai-ds-guide.vercel.app/learn/python-course/level-1\nFull playlist: https://www.youtube.com/playlist?list=PLbfjwiIPsFks\n\n0:00 Operators\n0:20 Bill split\n0:32 // and %\n0:44 Recap",
+  "tags": [
+   "python",
+   "python tutorial",
+   "python in tamil",
+   "python for beginners",
+   "learn python",
+   "AI Coach Vasanthan"
+  ]
+ },
+ {
+  "num": 6,
+  "file": "https://ai-ds-guide.vercel.app/python-course/videos/py06-strings-fstrings.mp4",
+  "title": "Strings & f-strings | Python Lesson 6 of 45 (Level 1)",
+  "description": "Joining text, f-strings and neat formatting.\n\nStrings மற்றும் f-strings\n\nPython from scratch to advanced, lesson 6 of 45 · Level 1: Getting Started.\nEnglish voice-over · Tamil + English subtitles on screen · real code with real output.\n\nCode, step-by-step version with voice and MP3: https://ai-ds-guide.vercel.app/learn/python-course/level-1\nFull playlist: https://www.youtube.com/playlist?list=PLbfjwiIPsFks\n\n0:00 Join\n0:17 f-string\n0:31 f-strings\n0:43 Recap",
+  "tags": [
+   "python",
+   "python tutorial",
+   "python in tamil",
+   "python for beginners",
+   "learn python",
+   "AI Coach Vasanthan"
+  ]
+ },
+ {
+  "num": 7,
+  "file": "https://ai-ds-guide.vercel.app/python-course/videos/py07-input.mp4",
+  "title": "input() and Type Conversion | Python Lesson 7 of 45 (Level 1)",
+  "description": "Reading what the user types, and converting it with int() and float().\n\ninput() மற்றும் type மாற்றம்\n\nPython from scratch to advanced, lesson 7 of 45 · Level 1: Getting Started.\nEnglish voice-over · Tamil + English subtitles on screen · real code with real output.\n\nCode, step-by-step version with voice and MP3: https://ai-ds-guide.vercel.app/learn/python-course/level-1\nFull playlist: https://www.youtube.com/playlist?list=PLbfjwiIPsFks\n\n0:00 input()\n0:17 The trap\n0:29 Convert\n0:43 Recap",
+  "tags": [
+   "python",
+   "python tutorial",
+   "python in tamil",
+   "python for beginners",
+   "learn python",
+   "AI Coach Vasanthan"
+  ]
+ },
+ {
+  "num": 8,
+  "file": "https://ai-ds-guide.vercel.app/python-course/videos/py08-string-methods.mp4",
+  "title": "String Methods | Python Lesson 8 of 45 (Level 1)",
+  "description": "upper, lower, strip, replace, split, join and in.\n\nString methods\n\nPython from scratch to advanced, lesson 8 of 45 · Level 1: Getting Started.\nEnglish voice-over · Tamil + English subtitles on screen · real code with real output.\n\nCode, step-by-step version with voice and MP3: https://ai-ds-guide.vercel.app/learn/python-course/level-1\nFull playlist: https://www.youtube.com/playlist?list=PLbfjwiIPsFks\n\n0:00 Clean\n0:17 Split & join\n0:29 Immutable\n0:40 Recap",
+  "tags": [
+   "python",
+   "python tutorial",
+   "python in tamil",
+   "python for beginners",
+   "learn python",
+   "AI Coach Vasanthan"
+  ]
+ },
+ {
+  "num": 9,
+  "file": "https://ai-ds-guide.vercel.app/python-course/videos/py09-comparisons.mp4",
+  "title": "Comparisons & Logic | Python Lesson 9 of 45 (Level 2)",
+  "description": "==, !=, ＜, ＞, and / or / not — questions with True/False answers.\n\nஒப்பீடுகள் மற்றும் logic\n\nPython from scratch to advanced, lesson 9 of 45 · Level 2: Decisions & Loops.\nEnglish voice-over · Tamil + English subtitles on screen · real code with real output.\n\nCode, step-by-step version with voice and MP3: https://ai-ds-guide.vercel.app/learn/python-course/level-2\nFull playlist: https://www.youtube.com/playlist?list=PLbfjwiIPsFks\n\n0:00 Compare\n0:19 and / or / not\n0:30 Logic\n0:42 Recap",
+  "tags": [
+   "python",
+   "python loops",
+   "python if else",
+   "python in tamil",
+   "python for beginners",
+   "AI Coach Vasanthan"
+  ]
+ },
+ {
+  "num": 10,
+  "file": "https://ai-ds-guide.vercel.app/python-course/videos/py10-if-else.mp4",
+  "title": "if, elif, else: Making Decisions | Python Lesson 10 of 45 (Level 2)",
+  "description": "Run different code for different situations.\n\nif, elif, else: முடிவெடுத்தல்\n\nPython from scratch to advanced, lesson 10 of 45 · Level 2: Decisions & Loops.\nEnglish voice-over · Tamil + English subtitles on screen · real code with real output.\n\nCode, step-by-step version with voice and MP3: https://ai-ds-guide.vercel.app/learn/python-course/level-2\nFull playlist: https://www.youtube.com/playlist?list=PLbfjwiIPsFks\n\n0:00 Signal\n0:18 Grades\n0:31 Indentation\n0:45 Recap",
+  "tags": [
+   "python",
+   "python loops",
+   "python if else",
+   "python in tamil",
+   "python for beginners",
+   "AI Coach Vasanthan"
+  ]
+ },
+ {
+  "num": 11,
+  "file": "https://ai-ds-guide.vercel.app/python-course/videos/py11-while-loop.mp4",
+  "title": "while Loops | Python Lesson 11 of 45 (Level 2)",
+  "description": "Repeat while a condition is True — with an ATM PIN example.\n\nwhile loops\n\nPython from scratch to advanced, lesson 11 of 45 · Level 2: Decisions & Loops.\nEnglish voice-over · Tamil + English subtitles on screen · real code with real output.\n\nCode, step-by-step version with voice and MP3: https://ai-ds-guide.vercel.app/learn/python-course/level-2\nFull playlist: https://www.youtube.com/playlist?list=PLbfjwiIPsFks\n\n0:00 Countdown\n0:17 ATM PIN\n0:30 Infinite\n0:42 Recap",
+  "tags": [
+   "python",
+   "python loops",
+   "python if else",
+   "python in tamil",
+   "python for beginners",
+   "AI Coach Vasanthan"
+  ]
+ },
+ {
+  "num": 12,
+  "file": "https://ai-ds-guide.vercel.app/python-course/videos/py12-for-range.mp4",
+  "title": "for Loops & range() | Python Lesson 12 of 45 (Level 2)",
+  "description": "Repeat a fixed number of times, or once per item.\n\nfor loops மற்றும் range()\n\nPython from scratch to advanced, lesson 12 of 45 · Level 2: Decisions & Loops.\nEnglish voice-over · Tamil + English subtitles on screen · real code with real output.\n\nCode, step-by-step version with voice and MP3: https://ai-ds-guide.vercel.app/learn/python-course/level-2\nFull playlist: https://www.youtube.com/playlist?list=PLbfjwiIPsFks\n\n0:00 range\n0:19 Table\n0:31 Items\n0:44 Recap",
+  "tags": [
+   "python",
+   "python loops",
+   "python if else",
+   "python in tamil",
+   "python for beginners",
+   "AI Coach Vasanthan"
+  ]
+ },
+ {
+  "num": 13,
+  "file": "https://ai-ds-guide.vercel.app/python-course/videos/py13-break-continue.mp4",
+  "title": "break, continue & else | Python Lesson 13 of 45 (Level 2)",
+  "description": "Stop a loop early, or skip one round.\n\nbreak, continue மற்றும் else\n\nPython from scratch to advanced, lesson 13 of 45 · Level 2: Decisions & Loops.\nEnglish voice-over · Tamil + English subtitles on screen · real code with real output.\n\nCode, step-by-step version with voice and MP3: https://ai-ds-guide.vercel.app/learn/python-course/level-2\nFull playlist: https://www.youtube.com/playlist?list=PLbfjwiIPsFks\n\n0:00 break\n0:17 continue\n0:29 for-else\n0:41 Recap",
+  "tags": [
+   "python",
+   "python loops",
+   "python if else",
+   "python in tamil",
+   "python for beginners",
+   "AI Coach Vasanthan"
+  ]
+ },
+ {
+  "num": 14,
+  "file": "https://ai-ds-guide.vercel.app/python-course/videos/py14-nested-loops.mp4",
+  "title": "Nested Loops & Patterns | Python Lesson 14 of 45 (Level 2)",
+  "description": "A loop inside a loop: rows and columns.\n\nNested loops மற்றும் patterns\n\nPython from scratch to advanced, lesson 14 of 45 · Level 2: Decisions & Loops.\nEnglish voice-over · Tamil + English subtitles on screen · real code with real output.\n\nCode, step-by-step version with voice and MP3: https://ai-ds-guide.vercel.app/learn/python-course/level-2\nFull playlist: https://www.youtube.com/playlist?list=PLbfjwiIPsFks\n\n0:00 Theatre\n0:15 Seats\n0:27 Pattern\n0:39 Recap",
+  "tags": [
+   "python",
+   "python loops",
+   "python if else",
+   "python in tamil",
+   "python for beginners",
+   "AI Coach Vasanthan"
+  ]
+ },
+ {
+  "num": 15,
+  "file": "https://ai-ds-guide.vercel.app/python-course/videos/py15-guess-game.mp4",
+  "title": "Mini Project: Number Guessing Game | Python Lesson 15 of 45 (Level 2)",
+  "description": "Combine input, while, if and random into a real game.\n\nMini project: எண் ஊகிக்கும் விளையாட்டு\n\nPython from scratch to advanced, lesson 15 of 45 · Level 2: Decisions & Loops.\nEnglish voice-over · Tamil + English subtitles on screen · real code with real output.\n\nCode, step-by-step version with voice and MP3: https://ai-ds-guide.vercel.app/learn/python-course/level-2\nFull playlist: https://www.youtube.com/playlist?list=PLbfjwiIPsFks\n\n0:00 Plan\n0:17 Game\n0:30 Recap",
+  "tags": [
+   "python",
+   "python loops",
+   "python if else",
+   "python in tamil",
+   "python for beginners",
+   "AI Coach Vasanthan"
+  ]
+ },
+ {
+  "num": 16,
+  "file": "https://ai-ds-guide.vercel.app/python-course/videos/py16-errors.mp4",
+  "title": "Reading Errors Like a Pro | Python Lesson 16 of 45 (Level 2)",
+  "description": "SyntaxError, NameError, TypeError, ValueError, IndexError.\n\nErrors-ஐ நிபுணர் போல் படித்தல்\n\nPython from scratch to advanced, lesson 16 of 45 · Level 2: Decisions & Loops.\nEnglish voice-over · Tamil + English subtitles on screen · real code with real output.\n\nCode, step-by-step version with voice and MP3: https://ai-ds-guide.vercel.app/learn/python-course/level-2\nFull playlist: https://www.youtube.com/playlist?list=PLbfjwiIPsFks\n\n0:00 Messages\n0:16 TypeError\n0:28 NameError\n0:40 IndexError\n0:53 Recap",
+  "tags": [
+   "python",
+   "python loops",
+   "python if else",
+   "python in tamil",
+   "python for beginners",
+   "AI Coach Vasanthan"
+  ]
+ },
+ {
+  "num": 17,
+  "file": "https://ai-ds-guide.vercel.app/python-course/videos/py17-lists.mp4",
+  "title": "Lists: Your Shopping List | Python Lesson 17 of 45 (Level 3)",
+  "description": "Create lists, index them, add and remove items.\n\nLists: உங்கள் shopping list\n\nPython from scratch to advanced, lesson 17 of 45 · Level 3: Data Structures.\nEnglish voice-over · Tamil + English subtitles on screen · real code with real output.\n\nCode, step-by-step version with voice and MP3: https://ai-ds-guide.vercel.app/learn/python-course/level-3\nFull playlist: https://www.youtube.com/playlist?list=PLbfjwiIPsFks\n\n0:00 List\n0:15 Index\n0:27 Add & remove\n0:39 Recap",
+  "tags": [
+   "python",
+   "python list",
+   "python dictionary",
+   "python in tamil",
+   "data structures",
+   "AI Coach Vasanthan"
+  ]
+ },
+ {
+  "num": 18,
+  "file": "https://ai-ds-guide.vercel.app/python-course/videos/py18-slicing-sorting.mp4",
+  "title": "Slicing & Sorting Lists | Python Lesson 18 of 45 (Level 3)",
+  "description": "list[start:stop:step], sort, sorted, min, max, sum.\n\nSlicing மற்றும் sorting\n\nPython from scratch to advanced, lesson 18 of 45 · Level 3: Data Structures.\nEnglish voice-over · Tamil + English subtitles on screen · real code with real output.\n\nCode, step-by-step version with voice and MP3: https://ai-ds-guide.vercel.app/learn/python-course/level-3\nFull playlist: https://www.youtube.com/playlist?list=PLbfjwiIPsFks\n\n0:00 Slice\n0:17 Sort\n0:30 Recap",
+  "tags": [
+   "python",
+   "python list",
+   "python dictionary",
+   "python in tamil",
+   "data structures",
+   "AI Coach Vasanthan"
+  ]
+ },
+ {
+  "num": 19,
+  "file": "https://ai-ds-guide.vercel.app/python-course/videos/py19-tuples.mp4",
+  "title": "Tuples: Fixed Data | Python Lesson 19 of 45 (Level 3)",
+  "description": "Immutable sequences, packing and unpacking.\n\nTuples: மாறாத தரவு\n\nPython from scratch to advanced, lesson 19 of 45 · Level 3: Data Structures.\nEnglish voice-over · Tamil + English subtitles on screen · real code with real output.\n\nCode, step-by-step version with voice and MP3: https://ai-ds-guide.vercel.app/learn/python-course/level-3\nFull playlist: https://www.youtube.com/playlist?list=PLbfjwiIPsFks\n\n0:00 Fixed\n0:16 Unpack\n0:28 Immutable\n0:40 Recap",
+  "tags": [
+   "python",
+   "python list",
+   "python dictionary",
+   "python in tamil",
+   "data structures",
+   "AI Coach Vasanthan"
+  ]
+ },
+ {
+  "num": 20,
+  "file": "https://ai-ds-guide.vercel.app/python-course/videos/py20-sets.mp4",
+  "title": "Sets: Unique Items | Python Lesson 20 of 45 (Level 3)",
+  "description": "Remove duplicates, fast membership, union and intersection.\n\nSets: தனித்துவமான உருப்படிகள்\n\nPython from scratch to advanced, lesson 20 of 45 · Level 3: Data Structures.\nEnglish voice-over · Tamil + English subtitles on screen · real code with real output.\n\nCode, step-by-step version with voice and MP3: https://ai-ds-guide.vercel.app/learn/python-course/level-3\nFull playlist: https://www.youtube.com/playlist?list=PLbfjwiIPsFks\n\n0:00 Unique\n0:18 Venn\n0:28 Compare\n0:40 Recap",
+  "tags": [
+   "python",
+   "python list",
+   "python dictionary",
+   "python in tamil",
+   "data structures",
+   "AI Coach Vasanthan"
+  ]
+ },
+ {
+  "num": 21,
+  "file": "https://ai-ds-guide.vercel.app/python-course/videos/py21-dictionaries.mp4",
+  "title": "Dictionaries: Key → Value | Python Lesson 21 of 45 (Level 3)",
+  "description": "Store data by name, update it, and read safely with get().\n\nDictionaries: Key → Value\n\nPython from scratch to advanced, lesson 21 of 45 · Level 3: Data Structures.\nEnglish voice-over · Tamil + English subtitles on screen · real code with real output.\n\nCode, step-by-step version with voice and MP3: https://ai-ds-guide.vercel.app/learn/python-course/level-3\nFull playlist: https://www.youtube.com/playlist?list=PLbfjwiIPsFks\n\n0:00 Phone book\n0:16 Use\n0:28 Count\n0:41 Recap",
+  "tags": [
+   "python",
+   "python list",
+   "python dictionary",
+   "python in tamil",
+   "data structures",
+   "AI Coach Vasanthan"
+  ]
+ },
+ {
+  "num": 22,
+  "file": "https://ai-ds-guide.vercel.app/python-course/videos/py22-nested-data.mp4",
+  "title": "Looping Dicts & Nested Data | Python Lesson 22 of 45 (Level 3)",
+  "description": "items(), lists of dictionaries and real-world records.\n\nDicts loop மற்றும் nested data\n\nPython from scratch to advanced, lesson 22 of 45 · Level 3: Data Structures.\nEnglish voice-over · Tamil + English subtitles on screen · real code with real output.\n\nCode, step-by-step version with voice and MP3: https://ai-ds-guide.vercel.app/learn/python-course/level-3\nFull playlist: https://www.youtube.com/playlist?list=PLbfjwiIPsFks\n\n0:00 items()\n0:17 Records\n0:29 Report\n0:41 Recap",
+  "tags": [
+   "python",
+   "python list",
+   "python dictionary",
+   "python in tamil",
+   "data structures",
+   "AI Coach Vasanthan"
+  ]
+ },
+ {
+  "num": 23,
+  "file": "https://ai-ds-guide.vercel.app/python-course/videos/py23-comprehensions.mp4",
+  "title": "List & Dict Comprehensions | Python Lesson 23 of 45 (Level 3)",
+  "description": "Build lists and dicts in one readable line.\n\nList மற்றும் dict comprehensions\n\nPython from scratch to advanced, lesson 23 of 45 · Level 3: Data Structures.\nEnglish voice-over · Tamil + English subtitles on screen · real code with real output.\n\nCode, step-by-step version with voice and MP3: https://ai-ds-guide.vercel.app/learn/python-course/level-3\nFull playlist: https://www.youtube.com/playlist?list=PLbfjwiIPsFks\n\n0:00 Shortcut\n0:16 Filter\n0:28 Dict\n0:41 Recap",
+  "tags": [
+   "python",
+   "python list",
+   "python dictionary",
+   "python in tamil",
+   "data structures",
+   "AI Coach Vasanthan"
+  ]
+ },
+ {
+  "num": 24,
+  "file": "https://ai-ds-guide.vercel.app/python-course/videos/py24-choose-structure.mp4",
+  "title": "Choosing the Right Data Structure | Python Lesson 24 of 45 (Level 3)",
+  "description": "list vs tuple vs set vs dict — a quick decision guide.\n\nசரியான data structure தேர்வு\n\nPython from scratch to advanced, lesson 24 of 45 · Level 3: Data Structures.\nEnglish voice-over · Tamil + English subtitles on screen · real code with real output.\n\nCode, step-by-step version with voice and MP3: https://ai-ds-guide.vercel.app/learn/python-course/level-3\nFull playlist: https://www.youtube.com/playlist?list=PLbfjwiIPsFks\n\n0:00 Guide\n0:19 Speed\n0:31 Together\n0:44 Recap",
+  "tags": [
+   "python",
+   "python list",
+   "python dictionary",
+   "python in tamil",
+   "data structures",
+   "AI Coach Vasanthan"
+  ]
+ },
+ {
+  "num": 25,
+  "file": "https://ai-ds-guide.vercel.app/python-course/videos/py25-functions.mp4",
+  "title": "Functions: Reusable Recipes | Python Lesson 25 of 45 (Level 4)",
+  "description": "def, parameters, return — write once, use many times.\n\nFunctions: மீண்டும் பயன்படுத்தும் recipe\n\nPython from scratch to advanced, lesson 25 of 45 · Level 4: Functions & Modules.\nEnglish voice-over · Tamil + English subtitles on screen · real code with real output.\n\nCode, step-by-step version with voice and MP3: https://ai-ds-guide.vercel.app/learn/python-course/level-4\nFull playlist: https://www.youtube.com/playlist?list=PLbfjwiIPsFks\n\n0:00 Recipe\n0:18 def\n0:30 print vs return\n0:43 Recap",
+  "tags": [
+   "python",
+   "python functions",
+   "python modules",
+   "python in tamil",
+   "learn python",
+   "AI Coach Vasanthan"
+  ]
+ },
+ {
+  "num": 26,
+  "file": "https://ai-ds-guide.vercel.app/python-course/videos/py26-parameters.mp4",
+  "title": "Default & Keyword Arguments | Python Lesson 26 of 45 (Level 4)",
+  "description": "Optional parameters, named arguments and docstrings.\n\nDefault மற்றும் keyword arguments\n\nPython from scratch to advanced, lesson 26 of 45 · Level 4: Functions & Modules.\nEnglish voice-over · Tamil + English subtitles on screen · real code with real output.\n\nCode, step-by-step version with voice and MP3: https://ai-ds-guide.vercel.app/learn/python-course/level-4\nFull playlist: https://www.youtube.com/playlist?list=PLbfjwiIPsFks\n\n0:00 Default\n0:17 Keyword\n0:29 Trap\n0:41 Recap",
+  "tags": [
+   "python",
+   "python functions",
+   "python modules",
+   "python in tamil",
+   "learn python",
+   "AI Coach Vasanthan"
+  ]
+ },
+ {
+  "num": 27,
+  "file": "https://ai-ds-guide.vercel.app/python-course/videos/py27-args-kwargs.mp4",
+  "title": "*args and **kwargs | Python Lesson 27 of 45 (Level 4)",
+  "description": "Functions that accept any number of arguments.\n\n*args மற்றும் **kwargs\n\nPython from scratch to advanced, lesson 27 of 45 · Level 4: Functions & Modules.\nEnglish voice-over · Tamil + English subtitles on screen · real code with real output.\n\nCode, step-by-step version with voice and MP3: https://ai-ds-guide.vercel.app/learn/python-course/level-4\nFull playlist: https://www.youtube.com/playlist?list=PLbfjwiIPsFks\n\n0:00 *args\n0:17 **kwargs\n0:29 Unpack\n0:41 Recap",
+  "tags": [
+   "python",
+   "python functions",
+   "python modules",
+   "python in tamil",
+   "learn python",
+   "AI Coach Vasanthan"
+  ]
+ },
+ {
+  "num": 28,
+  "file": "https://ai-ds-guide.vercel.app/python-course/videos/py28-scope.mp4",
+  "title": "Scope: Local vs Global | Python Lesson 28 of 45 (Level 4)",
+  "description": "Where a variable lives, and why globals are risky.\n\nScope: Local vs Global\n\nPython from scratch to advanced, lesson 28 of 45 · Level 4: Functions & Modules.\nEnglish voice-over · Tamil + English subtitles on screen · real code with real output.\n\nCode, step-by-step version with voice and MP3: https://ai-ds-guide.vercel.app/learn/python-course/level-4\nFull playlist: https://www.youtube.com/playlist?list=PLbfjwiIPsFks\n\n0:00 House\n0:20 Local\n0:32 Better\n0:44 Recap",
+  "tags": [
+   "python",
+   "python functions",
+   "python modules",
+   "python in tamil",
+   "learn python",
+   "AI Coach Vasanthan"
+  ]
+ },
+ {
+  "num": 29,
+  "file": "https://ai-ds-guide.vercel.app/python-course/videos/py29-lambda-map-filter.mp4",
+  "title": "lambda, map, filter & sorted(key) | Python Lesson 29 of 45 (Level 4)",
+  "description": "Tiny one-line functions and how to sort anything.\n\nlambda, map, filter, sorted(key)\n\nPython from scratch to advanced, lesson 29 of 45 · Level 4: Functions & Modules.\nEnglish voice-over · Tamil + English subtitles on screen · real code with real output.\n\nCode, step-by-step version with voice and MP3: https://ai-ds-guide.vercel.app/learn/python-course/level-4\nFull playlist: https://www.youtube.com/playlist?list=PLbfjwiIPsFks\n\n0:00 lambda\n0:17 sorted key\n0:31 map & filter\n0:43 Recap",
+  "tags": [
+   "python",
+   "python functions",
+   "python modules",
+   "python in tamil",
+   "learn python",
+   "AI Coach Vasanthan"
+  ]
+ },
+ {
+  "num": 30,
+  "file": "https://ai-ds-guide.vercel.app/python-course/videos/py30-recursion.mp4",
+  "title": "Recursion | Python Lesson 30 of 45 (Level 4)",
+  "description": "A function that calls itself, with a base case.\n\nRecursion\n\nPython from scratch to advanced, lesson 30 of 45 · Level 4: Functions & Modules.\nEnglish voice-over · Tamil + English subtitles on screen · real code with real output.\n\nCode, step-by-step version with voice and MP3: https://ai-ds-guide.vercel.app/learn/python-course/level-4\nFull playlist: https://www.youtube.com/playlist?list=PLbfjwiIPsFks\n\n0:00 Dolls\n0:17 Factorial\n0:30 Folders\n0:43 Recap",
+  "tags": [
+   "python",
+   "python functions",
+   "python modules",
+   "python in tamil",
+   "learn python",
+   "AI Coach Vasanthan"
+  ]
+ },
+ {
+  "num": 31,
+  "file": "https://ai-ds-guide.vercel.app/python-course/videos/py31-modules.mp4",
+  "title": "Modules, Imports & pip | Python Lesson 31 of 45 (Level 4)",
+  "description": "math, random, datetime — and installing packages with pip.\n\nModules, imports மற்றும் pip\n\nPython from scratch to advanced, lesson 31 of 45 · Level 4: Functions & Modules.\nEnglish voice-over · Tamil + English subtitles on screen · real code with real output.\n\nCode, step-by-step version with voice and MP3: https://ai-ds-guide.vercel.app/learn/python-course/level-4\nFull playlist: https://www.youtube.com/playlist?list=PLbfjwiIPsFks\n\n0:00 import\n0:18 Your module\n0:30 pip\n0:45 Recap",
+  "tags": [
+   "python",
+   "python functions",
+   "python modules",
+   "python in tamil",
+   "learn python",
+   "AI Coach Vasanthan"
+  ]
+ },
+ {
+  "num": 32,
+  "file": "https://ai-ds-guide.vercel.app/python-course/videos/py32-files.mp4",
+  "title": "Reading & Writing Files | Python Lesson 32 of 45 (Level 5)",
+  "description": "open(), with, read, write and append modes.\n\nFiles படித்தல் மற்றும் எழுதுதல்\n\nPython from scratch to advanced, lesson 32 of 45 · Level 5: Files, Errors & OOP.\nEnglish voice-over · Tamil + English subtitles on screen · real code with real output.\n\nCode, step-by-step version with voice and MP3: https://ai-ds-guide.vercel.app/learn/python-course/level-5\nFull playlist: https://www.youtube.com/playlist?list=PLbfjwiIPsFks\n\n0:00 Notebook\n0:17 Write & read\n0:31 Line by line\n0:43 Recap",
+  "tags": [
+   "python",
+   "python oop",
+   "python classes",
+   "python file handling",
+   "python in tamil",
+   "AI Coach Vasanthan"
+  ]
+ },
+ {
+  "num": 33,
+  "file": "https://ai-ds-guide.vercel.app/python-course/videos/py33-exceptions.mp4",
+  "title": "Handling Errors: try / except | Python Lesson 33 of 45 (Level 5)",
+  "description": "Catch errors gracefully instead of crashing.\n\nErrors கையாளுதல்: try / except\n\nPython from scratch to advanced, lesson 33 of 45 · Level 5: Files, Errors & OOP.\nEnglish voice-over · Tamil + English subtitles on screen · real code with real output.\n\nCode, step-by-step version with voice and MP3: https://ai-ds-guide.vercel.app/learn/python-course/level-5\nFull playlist: https://www.youtube.com/playlist?list=PLbfjwiIPsFks\n\n0:00 Safety net\n0:16 Catch\n0:29 Retry\n0:41 raise\n0:53 Recap",
+  "tags": [
+   "python",
+   "python oop",
+   "python classes",
+   "python file handling",
+   "python in tamil",
+   "AI Coach Vasanthan"
+  ]
+ },
+ {
+  "num": 34,
+  "file": "https://ai-ds-guide.vercel.app/python-course/videos/py34-csv-json.mp4",
+  "title": "Working with CSV & JSON | Python Lesson 34 of 45 (Level 5)",
+  "description": "The two most common data formats.\n\nCSV மற்றும் JSON\n\nPython from scratch to advanced, lesson 34 of 45 · Level 5: Files, Errors & OOP.\nEnglish voice-over · Tamil + English subtitles on screen · real code with real output.\n\nCode, step-by-step version with voice and MP3: https://ai-ds-guide.vercel.app/learn/python-course/level-5\nFull playlist: https://www.youtube.com/playlist?list=PLbfjwiIPsFks\n\n0:00 CSV\n0:19 JSON\n0:33 Where\n0:47 Recap",
+  "tags": [
+   "python",
+   "python oop",
+   "python classes",
+   "python file handling",
+   "python in tamil",
+   "AI Coach Vasanthan"
+  ]
+ },
+ {
+  "num": 35,
+  "file": "https://ai-ds-guide.vercel.app/python-course/videos/py35-classes.mp4",
+  "title": "Classes & Objects | Python Lesson 35 of 45 (Level 5)",
+  "description": "Blueprints and the things built from them.\n\nClasses மற்றும் Objects\n\nPython from scratch to advanced, lesson 35 of 45 · Level 5: Files, Errors & OOP.\nEnglish voice-over · Tamil + English subtitles on screen · real code with real output.\n\nCode, step-by-step version with voice and MP3: https://ai-ds-guide.vercel.app/learn/python-course/level-5\nFull playlist: https://www.youtube.com/playlist?list=PLbfjwiIPsFks\n\n0:00 Blueprint\n0:17 Class\n0:33 Methods\n0:46 Recap",
+  "tags": [
+   "python",
+   "python oop",
+   "python classes",
+   "python file handling",
+   "python in tamil",
+   "AI Coach Vasanthan"
+  ]
+ },
+ {
+  "num": 36,
+  "file": "https://ai-ds-guide.vercel.app/python-course/videos/py36-class-attributes.mp4",
+  "title": "Class vs Instance Attributes | Python Lesson 36 of 45 (Level 5)",
+  "description": "Shared data, per-object data, and class methods.\n\nClass மற்றும் instance attributes\n\nPython from scratch to advanced, lesson 36 of 45 · Level 5: Files, Errors & OOP.\nEnglish voice-over · Tamil + English subtitles on screen · real code with real output.\n\nCode, step-by-step version with voice and MP3: https://ai-ds-guide.vercel.app/learn/python-course/level-5\nFull playlist: https://www.youtube.com/playlist?list=PLbfjwiIPsFks\n\n0:00 Shared\n0:17 classmethod\n0:29 Compare\n0:40 Recap",
+  "tags": [
+   "python",
+   "python oop",
+   "python classes",
+   "python file handling",
+   "python in tamil",
+   "AI Coach Vasanthan"
+  ]
+ },
+ {
+  "num": 37,
+  "file": "https://ai-ds-guide.vercel.app/python-course/videos/py37-inheritance.mp4",
+  "title": "Inheritance | Python Lesson 37 of 45 (Level 5)",
+  "description": "Build new classes on top of existing ones.\n\nInheritance\n\nPython from scratch to advanced, lesson 37 of 45 · Level 5: Files, Errors & OOP.\nEnglish voice-over · Tamil + English subtitles on screen · real code with real output.\n\nCode, step-by-step version with voice and MP3: https://ai-ds-guide.vercel.app/learn/python-course/level-5\nFull playlist: https://www.youtube.com/playlist?list=PLbfjwiIPsFks\n\n0:00 Family\n0:16 Inherit\n0:29 Override\n0:41 Polymorphism\n0:54 Recap",
+  "tags": [
+   "python",
+   "python oop",
+   "python classes",
+   "python file handling",
+   "python in tamil",
+   "AI Coach Vasanthan"
+  ]
+ },
+ {
+  "num": 38,
+  "file": "https://ai-ds-guide.vercel.app/python-course/videos/py38-dunder.mp4",
+  "title": "Magic (Dunder) Methods | Python Lesson 38 of 45 (Level 5)",
+  "description": "__str__, __len__, __eq__, __add__ — make objects feel built-in.\n\nMagic (dunder) methods\n\nPython from scratch to advanced, lesson 38 of 45 · Level 5: Files, Errors & OOP.\nEnglish voice-over · Tamil + English subtitles on screen · real code with real output.\n\nCode, step-by-step version with voice and MP3: https://ai-ds-guide.vercel.app/learn/python-course/level-5\nFull playlist: https://www.youtube.com/playlist?list=PLbfjwiIPsFks\n\n0:00 __str__\n0:18 Operators\n0:30 Map\n0:45 Recap",
+  "tags": [
+   "python",
+   "python oop",
+   "python classes",
+   "python file handling",
+   "python in tamil",
+   "AI Coach Vasanthan"
+  ]
+ },
+ {
+  "num": 39,
+  "file": "https://ai-ds-guide.vercel.app/python-course/videos/py39-encapsulation.mp4",
+  "title": "Encapsulation & @property | Python Lesson 39 of 45 (Level 5)",
+  "description": "Protect data and validate it with properties.\n\nEncapsulation மற்றும் @property\n\nPython from scratch to advanced, lesson 39 of 45 · Level 5: Files, Errors & OOP.\nEnglish voice-over · Tamil + English subtitles on screen · real code with real output.\n\nCode, step-by-step version with voice and MP3: https://ai-ds-guide.vercel.app/learn/python-course/level-5\nFull playlist: https://www.youtube.com/playlist?list=PLbfjwiIPsFks\n\n0:00 ATM\n0:20 property\n0:32 Computed\n0:44 Recap",
+  "tags": [
+   "python",
+   "python oop",
+   "python classes",
+   "python file handling",
+   "python in tamil",
+   "AI Coach Vasanthan"
+  ]
+ },
+ {
+  "num": 40,
+  "file": "https://ai-ds-guide.vercel.app/python-course/videos/py40-generators.mp4",
+  "title": "Iterators & Generators | Python Lesson 40 of 45 (Level 6)",
+  "description": "yield, lazy evaluation, and saving memory.\n\nIterators மற்றும் generators\n\nPython from scratch to advanced, lesson 40 of 45 · Level 6: Advanced Python.\nEnglish voice-over · Tamil + English subtitles on screen · real code with real output.\n\nCode, step-by-step version with voice and MP3: https://ai-ds-guide.vercel.app/learn/python-course/level-6\nFull playlist: https://www.youtube.com/playlist?list=PLbfjwiIPsFks\n\n0:00 Tap\n0:18 yield\n0:30 Memory\n0:43 Recap",
+  "tags": [
+   "python",
+   "advanced python",
+   "python decorators",
+   "python generators",
+   "asyncio",
+   "AI Coach Vasanthan"
+  ]
+ },
+ {
+  "num": 41,
+  "file": "https://ai-ds-guide.vercel.app/python-course/videos/py41-decorators.mp4",
+  "title": "Decorators | Python Lesson 41 of 45 (Level 6)",
+  "description": "Wrap functions to add behaviour: timing, logging, access checks.\n\nDecorators\n\nPython from scratch to advanced, lesson 41 of 45 · Level 6: Advanced Python.\nEnglish voice-over · Tamil + English subtitles on screen · real code with real output.\n\nCode, step-by-step version with voice and MP3: https://ai-ds-guide.vercel.app/learn/python-course/level-6\nFull playlist: https://www.youtube.com/playlist?list=PLbfjwiIPsFks\n\n0:00 Gift wrap\n0:19 Write one\n0:31 Timer\n0:43 Recap",
+  "tags": [
+   "python",
+   "advanced python",
+   "python decorators",
+   "python generators",
+   "asyncio",
+   "AI Coach Vasanthan"
+  ]
+ },
+ {
+  "num": 42,
+  "file": "https://ai-ds-guide.vercel.app/python-course/videos/py42-context-managers.mp4",
+  "title": "Context Managers: with | Python Lesson 42 of 45 (Level 6)",
+  "description": "Automatic setup and cleanup — files, locks, timers.\n\nContext managers: with\n\nPython from scratch to advanced, lesson 42 of 45 · Level 6: Advanced Python.\nEnglish voice-over · Tamil + English subtitles on screen · real code with real output.\n\nCode, step-by-step version with voice and MP3: https://ai-ds-guide.vercel.app/learn/python-course/level-6\nFull playlist: https://www.youtube.com/playlist?list=PLbfjwiIPsFks\n\n0:00 Door\n0:19 Class\n0:31 contextlib\n0:44 Recap",
+  "tags": [
+   "python",
+   "advanced python",
+   "python decorators",
+   "python generators",
+   "asyncio",
+   "AI Coach Vasanthan"
+  ]
+ },
+ {
+  "num": 43,
+  "file": "https://ai-ds-guide.vercel.app/python-course/videos/py43-type-hints-dataclasses.mp4",
+  "title": "Type Hints & Dataclasses | Python Lesson 43 of 45 (Level 6)",
+  "description": "Clearer code with annotations, less boilerplate with @dataclass.\n\nType hints மற்றும் dataclasses\n\nPython from scratch to advanced, lesson 43 of 45 · Level 6: Advanced Python.\nEnglish voice-over · Tamil + English subtitles on screen · real code with real output.\n\nCode, step-by-step version with voice and MP3: https://ai-ds-guide.vercel.app/learn/python-course/level-6\nFull playlist: https://www.youtube.com/playlist?list=PLbfjwiIPsFks\n\n0:00 Hints\n0:17 dataclass\n0:29 When\n0:41 Recap",
+  "tags": [
+   "python",
+   "advanced python",
+   "python decorators",
+   "python generators",
+   "asyncio",
+   "AI Coach Vasanthan"
+  ]
+ },
+ {
+  "num": 44,
+  "file": "https://ai-ds-guide.vercel.app/python-course/videos/py44-testing.mp4",
+  "title": "Testing Your Code | Python Lesson 44 of 45 (Level 6)",
+  "description": "assert, unittest and the habit of testing.\n\nஉங்கள் code-ஐ சோதித்தல்\n\nPython from scratch to advanced, lesson 44 of 45 · Level 6: Advanced Python.\nEnglish voice-over · Tamil + English subtitles on screen · real code with real output.\n\nCode, step-by-step version with voice and MP3: https://ai-ds-guide.vercel.app/learn/python-course/level-6\nFull playlist: https://www.youtube.com/playlist?list=PLbfjwiIPsFks\n\n0:00 Why\n0:17 assert\n0:31 unittest\n0:47 Recap",
+  "tags": [
+   "python",
+   "advanced python",
+   "python decorators",
+   "python generators",
+   "asyncio",
+   "AI Coach Vasanthan"
+  ]
+ },
+ {
+  "num": 45,
+  "file": "https://ai-ds-guide.vercel.app/python-course/videos/py45-asyncio.mp4",
+  "title": "Async Python with asyncio | Python Lesson 45 of 45 (Level 6)",
+  "description": "Do many waiting tasks at once: async, await, gather.\n\nasyncio மூலம் Async Python\n\nPython from scratch to advanced, lesson 45 of 45 · Level 6: Advanced Python.\nEnglish voice-over · Tamil + English subtitles on screen · real code with real output.\n\nCode, step-by-step version with voice and MP3: https://ai-ds-guide.vercel.app/learn/python-course/level-6\nFull playlist: https://www.youtube.com/playlist?list=PLbfjwiIPsFks\n\n0:00 Chef\n0:18 gather\n0:33 When\n0:45 Recap",
+  "tags": [
+   "python",
+   "advanced python",
+   "python decorators",
+   "python generators",
+   "asyncio",
+   "AI Coach Vasanthan"
+  ]
+ }
+]

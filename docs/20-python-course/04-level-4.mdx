@@ -1,0 +1,388 @@
+---
+title: "Level 4 · Functions & Modules"
+sidebar_label: "🧩 Level 4 · Functions & Modules"
+description: "Python Level 4: functions, default and keyword arguments, *args/**kwargs, scope, lambda/map/filter, recursion and modules."
+---
+
+# 🧩 Level 4 · Functions & Modules
+
+**Lessons 25–31 · about 6 minutes.** You will learn functions, default and keyword arguments, *args/**kwargs, scope, lambda/map/filter, recursion and modules.
+
+:::tip[How to learn with these]
+Watch the video once. Then open **Step-by-step with voice**, pause on each step (Space, ← →) and type the code yourself. Finally open **Code from this lesson** and compare: the output shown is exactly what Python prints.
+:::
+
+### 25. Functions: Reusable Recipes
+
+def, parameters, return — write once, use many times.
+
+<video controls preload="none" poster="/python-course/posters/py25-functions.jpg" style={{width: "100%", borderRadius: "12px", background: "#0d1b2e"}}>
+  <source src="/python-course/videos/py25-functions.mp4" type="video/mp4" />
+</video>
+
+⏱️ 0:54 · <a href="/python-course/interactive/py25-functions.html" target="_blank" rel="noopener">▶ Step-by-step with voice</a> · <a href="/python-course/audio/py25-functions.mp3" download>🔊 Audio (MP3)</a> · <a href="/python-course/videos/py25-functions.mp4" download>⬇ MP4</a> · <a href="/python-course/scripts/py25-functions.txt" target="_blank" rel="noopener">📝 Tamil script</a>
+
+<details>
+<summary>💻 Code from this lesson (copy and run it)</summary>
+
+```python title="Example 1"
+def gst_price(price, rate):
+    tax = price * rate / 100
+    return price + tax
+print(gst_price(100, 18))
+print(gst_price(2500, 5))
+total = gst_price(40, 12) + gst_price(60, 12)
+print(round(total, 2))
+```
+
+**Output**
+
+```text
+118.0
+2625.0
+112.0
+```
+
+```python title="Example 2"
+def shout(word):
+    print(word.upper())
+def make_loud(word):
+    return word.upper()
+a = shout("hello")
+b = make_loud("hello")
+print(a, "|", b)
+```
+
+**Output**
+
+```text
+HELLO
+None | HELLO
+```
+
+</details>
+
+### 26. Default & Keyword Arguments
+
+Optional parameters, named arguments and docstrings.
+
+<video controls preload="none" poster="/python-course/posters/py26-parameters.jpg" style={{width: "100%", borderRadius: "12px", background: "#0d1b2e"}}>
+  <source src="/python-course/videos/py26-parameters.mp4" type="video/mp4" />
+</video>
+
+⏱️ 0:54 · <a href="/python-course/interactive/py26-parameters.html" target="_blank" rel="noopener">▶ Step-by-step with voice</a> · <a href="/python-course/audio/py26-parameters.mp3" download>🔊 Audio (MP3)</a> · <a href="/python-course/videos/py26-parameters.mp4" download>⬇ MP4</a> · <a href="/python-course/scripts/py26-parameters.txt" target="_blank" rel="noopener">📝 Tamil script</a>
+
+<details>
+<summary>💻 Code from this lesson (copy and run it)</summary>
+
+```python title="Example 1"
+def greet(name, lang="en"):
+    if lang == "ta":
+        return f"Vanakkam, {name}!"
+    return f"Hello, {name}!"
+print(greet("Karthik"))
+print(greet("Karthik", "ta"))
+```
+
+**Output**
+
+```text
+Hello, Karthik!
+Vanakkam, Karthik!
+```
+
+```python title="Example 2"
+def emi(principal, rate=9.5, years=5):
+    """Monthly EMI for a loan (annual rate in %)."""
+    r = rate / 12 / 100
+    n = years * 12
+    return round(principal * r * (1 + r) ** n / ((1 + r) ** n - 1))
+print(emi(500000))
+print(emi(500000, years=3))
+print(emi(principal=800000, rate=8.4, years=7))
+```
+
+**Output**
+
+```text
+10501
+16016
+12629
+```
+
+</details>
+
+### 27. *args and **kwargs
+
+Functions that accept any number of arguments.
+
+<video controls preload="none" poster="/python-course/posters/py27-args-kwargs.jpg" style={{width: "100%", borderRadius: "12px", background: "#0d1b2e"}}>
+  <source src="/python-course/videos/py27-args-kwargs.mp4" type="video/mp4" />
+</video>
+
+⏱️ 0:52 · <a href="/python-course/interactive/py27-args-kwargs.html" target="_blank" rel="noopener">▶ Step-by-step with voice</a> · <a href="/python-course/audio/py27-args-kwargs.mp3" download>🔊 Audio (MP3)</a> · <a href="/python-course/videos/py27-args-kwargs.mp4" download>⬇ MP4</a> · <a href="/python-course/scripts/py27-args-kwargs.txt" target="_blank" rel="noopener">📝 Tamil script</a>
+
+<details>
+<summary>💻 Code from this lesson (copy and run it)</summary>
+
+```python title="Example 1"
+def total_bill(*items):
+    print("Got:", items)
+    return sum(items)
+print(total_bill(40, 25))
+print(total_bill(120, 30, 15, 60))
+```
+
+**Output**
+
+```text
+Got: (40, 25)
+65
+Got: (120, 30, 15, 60)
+225
+```
+
+```python title="Example 2"
+def profile(name, **details):
+    print(f"👤 {name}")
+    for key, value in details.items():
+        print(f"   {key}: {value}")
+profile("Sanjay", city="Vellore", skill="Python", exp=3)
+```
+
+**Output**
+
+```text
+👤 Sanjay
+   city: Vellore
+   skill: Python
+   exp: 3
+```
+
+```python title="Example 3"
+def area(length, width):
+    return length * width
+room = (12, 10)
+print(area(*room))
+size = {"length": 8, "width": 6}
+print(area(**size))
+print(*["a", "b", "c"], sep="-")
+```
+
+**Output**
+
+```text
+120
+48
+a-b-c
+```
+
+</details>
+
+### 28. Scope: Local vs Global
+
+Where a variable lives, and why globals are risky.
+
+<video controls preload="none" poster="/python-course/posters/py28-scope.jpg" style={{width: "100%", borderRadius: "12px", background: "#0d1b2e"}}>
+  <source src="/python-course/videos/py28-scope.mp4" type="video/mp4" />
+</video>
+
+⏱️ 0:56 · <a href="/python-course/interactive/py28-scope.html" target="_blank" rel="noopener">▶ Step-by-step with voice</a> · <a href="/python-course/audio/py28-scope.mp3" download>🔊 Audio (MP3)</a> · <a href="/python-course/videos/py28-scope.mp4" download>⬇ MP4</a> · <a href="/python-course/scripts/py28-scope.txt" target="_blank" rel="noopener">📝 Tamil script</a>
+
+<details>
+<summary>💻 Code from this lesson (copy and run it)</summary>
+
+```python title="Example 1"
+shop = "Murugan Stores"          # global
+def bill():
+    total = 250                  # local
+    print(shop, "→", total)
+bill()
+print(shop)
+print(total)
+```
+
+**Output**
+
+```text
+Murugan Stores → 250
+Murugan Stores
+Traceback (most recent call last):
+  ...
+NameError: name 'total' is not defined
+```
+
+```python title="Example 2"
+count = 0
+def add_visitor(current):
+    return current + 1
+count = add_visitor(count)
+count = add_visitor(count)
+print("Visitors:", count)
+```
+
+**Output**
+
+```text
+Visitors: 2
+```
+
+</details>
+
+### 29. lambda, map, filter & sorted(key)
+
+Tiny one-line functions and how to sort anything.
+
+<video controls preload="none" poster="/python-course/posters/py29-lambda-map-filter.jpg" style={{width: "100%", borderRadius: "12px", background: "#0d1b2e"}}>
+  <source src="/python-course/videos/py29-lambda-map-filter.mp4" type="video/mp4" />
+</video>
+
+⏱️ 0:55 · <a href="/python-course/interactive/py29-lambda-map-filter.html" target="_blank" rel="noopener">▶ Step-by-step with voice</a> · <a href="/python-course/audio/py29-lambda-map-filter.mp3" download>🔊 Audio (MP3)</a> · <a href="/python-course/videos/py29-lambda-map-filter.mp4" download>⬇ MP4</a> · <a href="/python-course/scripts/py29-lambda-map-filter.txt" target="_blank" rel="noopener">📝 Tamil script</a>
+
+<details>
+<summary>💻 Code from this lesson (copy and run it)</summary>
+
+```python title="Example 1"
+double = lambda x: x * 2
+print(double(21))
+def double_def(x):
+    return x * 2
+print(double_def(21))
+```
+
+**Output**
+
+```text
+42
+42
+```
+
+```python title="Example 2"
+products = [("soap", 45), ("rice", 62), ("oil", 180), ("salt", 20)]
+print(sorted(products))
+print(sorted(products, key=lambda p: p[1]))
+print(sorted(products, key=lambda p: p[1], reverse=True)[0])
+words = ["kiwi", "Banana", "apple"]
+print(sorted(words, key=str.lower))
+```
+
+**Output**
+
+```text
+[('oil', 180), ('rice', 62), ('salt', 20), ('soap', 45)]
+[('salt', 20), ('soap', 45), ('rice', 62), ('oil', 180)]
+('oil', 180)
+['apple', 'Banana', 'kiwi']
+```
+
+```python title="Example 3"
+prices = [100, 250, 80, 400]
+discounted = list(map(lambda p: p * 0.9, prices))
+big = list(filter(lambda p: p > 150, prices))
+print(discounted)
+print(big)
+print([p * 0.9 for p in prices if p > 150])   # same idea
+```
+
+**Output**
+
+```text
+[90.0, 225.0, 72.0, 360.0]
+[250, 400]
+[225.0, 360.0]
+```
+
+</details>
+
+### 30. Recursion
+
+A function that calls itself, with a base case.
+
+<video controls preload="none" poster="/python-course/posters/py30-recursion.jpg" style={{width: "100%", borderRadius: "12px", background: "#0d1b2e"}}>
+  <source src="/python-course/videos/py30-recursion.mp4" type="video/mp4" />
+</video>
+
+⏱️ 0:54 · <a href="/python-course/interactive/py30-recursion.html" target="_blank" rel="noopener">▶ Step-by-step with voice</a> · <a href="/python-course/audio/py30-recursion.mp3" download>🔊 Audio (MP3)</a> · <a href="/python-course/videos/py30-recursion.mp4" download>⬇ MP4</a> · <a href="/python-course/scripts/py30-recursion.txt" target="_blank" rel="noopener">📝 Tamil script</a>
+
+<details>
+<summary>💻 Code from this lesson (copy and run it)</summary>
+
+```python title="Example 1"
+def factorial(n):
+    if n <= 1:                    # base case
+        return 1
+    return n * factorial(n - 1)   # smaller problem
+print(factorial(5))
+print(factorial(10))
+```
+
+**Output**
+
+```text
+120
+3628800
+```
+
+```python title="Example 2"
+folder = {"photos": {"2025": {"trip.jpg": 2, "fam.jpg": 3},
+                     "2026": {"pongal.jpg": 4}},
+          "notes.txt": 1}
+def total_mb(item):
+    if isinstance(item, int):          # a file
+        return item
+    return sum(total_mb(v) for v in item.values())
+print("Total size:", total_mb(folder), "MB")
+```
+
+**Output**
+
+```text
+Total size: 10 MB
+```
+
+</details>
+
+### 31. Modules, Imports & pip
+
+math, random, datetime — and installing packages with pip.
+
+<video controls preload="none" poster="/python-course/posters/py31-modules.jpg" style={{width: "100%", borderRadius: "12px", background: "#0d1b2e"}}>
+  <source src="/python-course/videos/py31-modules.mp4" type="video/mp4" />
+</video>
+
+⏱️ 0:57 · <a href="/python-course/interactive/py31-modules.html" target="_blank" rel="noopener">▶ Step-by-step with voice</a> · <a href="/python-course/audio/py31-modules.mp3" download>🔊 Audio (MP3)</a> · <a href="/python-course/videos/py31-modules.mp4" download>⬇ MP4</a> · <a href="/python-course/scripts/py31-modules.txt" target="_blank" rel="noopener">📝 Tamil script</a>
+
+<details>
+<summary>💻 Code from this lesson (copy and run it)</summary>
+
+```python title="Example 1"
+import math
+from datetime import date
+import random as rd
+print(math.sqrt(144), math.pi)
+print(date(2026, 12, 18).strftime("%A, %d %B %Y"))
+rd.seed(1)
+print(rd.choice(["idli", "dosa", "pongal"]))
+```
+
+**Output**
+
+```text
+12.0 3.141592653589793
+Friday, 18 December 2026
+idli
+```
+
+```python title="Example 2"
+from shop_utils import gst, format_rupees
+price = gst(1200)
+print(format_rupees(price))
+```
+
+**Output**
+
+```text
+₹1,416.00
+```
+
+</details>

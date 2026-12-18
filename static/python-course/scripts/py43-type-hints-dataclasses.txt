@@ -1,0 +1,15 @@
+﻿# Type Hints & Dataclasses — narration script
+
+Tamil line to record + the English the video speaks. Start each line at the time shown.
+
+| Scene | Start | Tamil (record this) | English (in the video) |
+|---|---|---|---|
+| 1 | 0:00.5 | Type hints மற்றும் dataclasses | Labels that make code clearer, and classes with almost no boilerplate. |
+| 2 | 0:05.8 | Type hints function எந்த types எதிர்பார்க்கிறது, திருப்புகிறது என்று சொல்லும்; Python இயக்கத்தில் கட்டாயப்படுத்தாது. | Type hints say what types a function expects and returns. Python does not enforce them at run time. |
+| 2 | 0:11.6 | Editors, mypy போன்ற கருவிகள் இயக்குவதற்கு முன்பே தவறுகளைக் கண்டுபிடிக்க இவற்றைப் பயன்படுத்தும். | Editors and tools like mypy use them to catch mistakes before you run the code. |
+| 3 | 0:17.8 | @dataclass புலப் பட்டியலிலிருந்தே __init__, __repr__, சமத்துவம் எல்லாவற்றையும் உங்களுக்காக எழுதும். | The dataclass decorator writes init, repr and equality for you, just from the field list. |
+| 3 | 0:23.5 | ஒரே தரவு கொண்ட இரண்டு orders சமம்; print எல்லாப் புலங்களையும் தெளிவாகக் காட்டும். | Two orders with the same data are equal, and printing shows every field clearly. |
+| 4 | 0:29.8 | Class பெரும்பாலும் தரவாக இருந்தால் dataclass — பதிவு அல்லது அமைப்புகள் போல; frozen=True படிக்க மட்டும். | Use a dataclass when the class is mostly data, like a record or settings. Frozen equals True makes it read only. |
+| 4 | 0:36.9 | தரவைவிட நடத்தையும் விதிகளும் முக்கியமென்றால் சாதாரண class. | Use a plain class when behaviour and rules matter more than the data. |
+| 5 | 0:42.0 | நினைவில்: hints types-ஐ ஆவணப்படுத்தும்; dataclass boilerplate-ஐ நீக்கும்; list default-க்கு field. | Remember: hints document types, dataclasses remove boilerplate, and use field for list defaults. |
+| 5 | 0:48.5 | முயற்சி: உங்கள் Student class-ஐ type hints உடன் dataclass ஆக மாற்றுங்கள். | Try it: rewrite your Student class as a dataclass with type hints. |

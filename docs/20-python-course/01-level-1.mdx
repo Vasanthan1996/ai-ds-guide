@@ -1,0 +1,417 @@
+---
+title: "Level 1 · Getting Started"
+sidebar_label: "🌱 Level 1 · Getting Started"
+description: "Python Level 1: print, variables, data types, arithmetic, strings, input and string methods."
+---
+
+# 🌱 Level 1 · Getting Started
+
+**Lessons 1–8 · about 7 minutes.** You will learn print, variables, data types, arithmetic, strings, input and string methods.
+
+:::tip[How to learn with these]
+Watch the video once. Then open **Step-by-step with voice**, pause on each step (Space, ← →) and type the code yourself. Finally open **Code from this lesson** and compare: the output shown is exactly what Python prints.
+:::
+
+### 1. Why Python? Your First Program
+
+What a program is, why Python, and print('Hello').
+
+<video controls preload="none" poster="/python-course/posters/py01-why-python.jpg" style={{width: "100%", borderRadius: "12px", background: "#0d1b2e"}}>
+  <source src="/python-course/videos/py01-why-python.mp4" type="video/mp4" />
+</video>
+
+⏱️ 0:57 · <a href="/python-course/interactive/py01-why-python.html" target="_blank" rel="noopener">▶ Step-by-step with voice</a> · <a href="/python-course/audio/py01-why-python.mp3" download>🔊 Audio (MP3)</a> · <a href="/python-course/videos/py01-why-python.mp4" download>⬇ MP4</a> · <a href="/python-course/scripts/py01-why-python.txt" target="_blank" rel="noopener">📝 Tamil script</a>
+
+<details>
+<summary>💻 Code from this lesson (copy and run it)</summary>
+
+```python title="Example 1"
+print("Hello, Python!")
+print("Vanakkam, Chennai!")
+print(2026)
+```
+
+**Output**
+
+```text
+Hello, Python!
+Vanakkam, Chennai!
+2026
+```
+
+```python title="Example 2"
+print("Step 1: boil water")
+print("Step 2: add tea powder")
+print("Step 3: add milk and sugar")
+print("Tea is ready ☕")
+```
+
+**Output**
+
+```text
+Step 1: boil water
+Step 2: add tea powder
+Step 3: add milk and sugar
+Tea is ready ☕
+```
+
+</details>
+
+### 2. print() Tricks & Comments
+
+Multiple values, sep and end, and # comments.
+
+<video controls preload="none" poster="/python-course/posters/py02-comments-print.jpg" style={{width: "100%", borderRadius: "12px", background: "#0d1b2e"}}>
+  <source src="/python-course/videos/py02-comments-print.mp4" type="video/mp4" />
+</video>
+
+⏱️ 0:54 · <a href="/python-course/interactive/py02-comments-print.html" target="_blank" rel="noopener">▶ Step-by-step with voice</a> · <a href="/python-course/audio/py02-comments-print.mp3" download>🔊 Audio (MP3)</a> · <a href="/python-course/videos/py02-comments-print.mp4" download>⬇ MP4</a> · <a href="/python-course/scripts/py02-comments-print.txt" target="_blank" rel="noopener">📝 Tamil script</a>
+
+<details>
+<summary>💻 Code from this lesson (copy and run it)</summary>
+
+```python title="Example 1"
+print("Price:", 50, "rupees")
+print("2026", "12", "18", sep="-")
+print("Loading", end="...")
+print("done!")
+```
+
+**Output**
+
+```text
+Price: 50 rupees
+2026-12-18
+Loading...done!
+```
+
+```python title="Example 2"
+# Shop bill printer
+print("Idli x 4")      # 4 plates
+print("Dosa x 2")
+# print("Vada x 3")    # out of stock today
+print("Thank you!")
+```
+
+**Output**
+
+```text
+Idli x 4
+Dosa x 2
+Thank you!
+```
+
+</details>
+
+### 3. Variables: Named Boxes
+
+Store values with names, update them, and naming rules.
+
+<video controls preload="none" poster="/python-course/posters/py03-variables.jpg" style={{width: "100%", borderRadius: "12px", background: "#0d1b2e"}}>
+  <source src="/python-course/videos/py03-variables.mp4" type="video/mp4" />
+</video>
+
+⏱️ 0:55 · <a href="/python-course/interactive/py03-variables.html" target="_blank" rel="noopener">▶ Step-by-step with voice</a> · <a href="/python-course/audio/py03-variables.mp3" download>🔊 Audio (MP3)</a> · <a href="/python-course/videos/py03-variables.mp4" download>⬇ MP4</a> · <a href="/python-course/scripts/py03-variables.txt" target="_blank" rel="noopener">📝 Tamil script</a>
+
+<details>
+<summary>💻 Code from this lesson (copy and run it)</summary>
+
+```python title="Example 1"
+name = "Priya"
+city = "Puducherry"
+age = 21
+print(name, "lives in", city)
+print("Next year she will be", age + 1)
+```
+
+**Output**
+
+```text
+Priya lives in Puducherry
+Next year she will be 22
+```
+
+```python title="Example 2"
+balance = 500
+print("Start:", balance)
+balance = balance + 200     # salary credit
+balance = balance - 150     # tea and snacks
+print("Now:", balance)
+```
+
+**Output**
+
+```text
+Start: 500
+Now: 550
+```
+
+</details>
+
+### 4. Data Types: int, float, str, bool
+
+Every value has a type, and type() tells you which.
+
+<video controls preload="none" poster="/python-course/posters/py04-data-types.jpg" style={{width: "100%", borderRadius: "12px", background: "#0d1b2e"}}>
+  <source src="/python-course/videos/py04-data-types.mp4" type="video/mp4" />
+</video>
+
+⏱️ 0:55 · <a href="/python-course/interactive/py04-data-types.html" target="_blank" rel="noopener">▶ Step-by-step with voice</a> · <a href="/python-course/audio/py04-data-types.mp3" download>🔊 Audio (MP3)</a> · <a href="/python-course/videos/py04-data-types.mp4" download>⬇ MP4</a> · <a href="/python-course/scripts/py04-data-types.txt" target="_blank" rel="noopener">📝 Tamil script</a>
+
+<details>
+<summary>💻 Code from this lesson (copy and run it)</summary>
+
+```python title="Example 1"
+marks = 87
+temperature = 36.6
+student = "Arun"
+passed = True
+print(type(marks), type(temperature))
+print(type(student), type(passed))
+```
+
+**Output**
+
+```text
+<class 'int'> <class 'float'>
+<class 'str'> <class 'bool'>
+```
+
+```python title="Example 2"
+print(10 + 5)
+print("10" + "5")
+print("Ha" * 3)
+print(int("10") + 5)
+```
+
+**Output**
+
+```text
+15
+105
+HaHaHa
+15
+```
+
+</details>
+
+### 5. Numbers & Arithmetic
+
++ - * /, floor division, remainder, power, and rounding.
+
+<video controls preload="none" poster="/python-course/posters/py05-arithmetic.jpg" style={{width: "100%", borderRadius: "12px", background: "#0d1b2e"}}>
+  <source src="/python-course/videos/py05-arithmetic.mp4" type="video/mp4" />
+</video>
+
+⏱️ 0:56 · <a href="/python-course/interactive/py05-arithmetic.html" target="_blank" rel="noopener">▶ Step-by-step with voice</a> · <a href="/python-course/audio/py05-arithmetic.mp3" download>🔊 Audio (MP3)</a> · <a href="/python-course/videos/py05-arithmetic.mp4" download>⬇ MP4</a> · <a href="/python-course/scripts/py05-arithmetic.txt" target="_blank" rel="noopener">📝 Tamil script</a>
+
+<details>
+<summary>💻 Code from this lesson (copy and run it)</summary>
+
+```python title="Example 1"
+print(7 + 2, 7 - 2, 7 * 2)
+print(7 / 2)      # true division
+print(7 // 2)     # floor division
+print(7 % 2)      # remainder
+print(7 ** 2)     # power
+```
+
+**Output**
+
+```text
+9 5 14
+3.5
+3
+1
+49
+```
+
+```python title="Example 2"
+bill = 1850
+friends = 4
+tip = bill * 10 / 100
+each = (bill + tip) / friends
+print("Tip:", tip)
+print("Each pays:", round(each, 2))
+```
+
+**Output**
+
+```text
+Tip: 185.0
+Each pays: 508.75
+```
+
+```python title="Example 3"
+minutes = 135
+hours = minutes // 60
+left = minutes % 60
+print(hours, "hours", left, "minutes")
+print("Is 2026 even?", 2026 % 2 == 0)
+```
+
+**Output**
+
+```text
+2 hours 15 minutes
+Is 2026 even? True
+```
+
+</details>
+
+### 6. Strings & f-strings
+
+Joining text, f-strings and neat formatting.
+
+<video controls preload="none" poster="/python-course/posters/py06-strings-fstrings.jpg" style={{width: "100%", borderRadius: "12px", background: "#0d1b2e"}}>
+  <source src="/python-course/videos/py06-strings-fstrings.mp4" type="video/mp4" />
+</video>
+
+⏱️ 0:54 · <a href="/python-course/interactive/py06-strings-fstrings.html" target="_blank" rel="noopener">▶ Step-by-step with voice</a> · <a href="/python-course/audio/py06-strings-fstrings.mp3" download>🔊 Audio (MP3)</a> · <a href="/python-course/videos/py06-strings-fstrings.mp4" download>⬇ MP4</a> · <a href="/python-course/scripts/py06-strings-fstrings.txt" target="_blank" rel="noopener">📝 Tamil script</a>
+
+<details>
+<summary>💻 Code from this lesson (copy and run it)</summary>
+
+```python title="Example 1"
+first = "Kavin"
+last = "Raj"
+full = first + " " + last
+print(full)
+print(len(full), "characters")
+```
+
+**Output**
+
+```text
+Kavin Raj
+9 characters
+```
+
+```python title="Example 2"
+item = "Filter coffee"
+price = 25
+qty = 3
+print(f"{qty} x {item} = ₹{price * qty}")
+print(f"GST 5%: ₹{price * qty * 0.05:.2f}")
+print(f"{'Total':<10}|{'₹78.75':>10}")
+```
+
+**Output**
+
+```text
+3 x Filter coffee = ₹75
+GST 5%: ₹3.75
+Total     |    ₹78.75
+```
+
+</details>
+
+### 7. input() and Type Conversion
+
+Reading what the user types, and converting it with int() and float().
+
+<video controls preload="none" poster="/python-course/posters/py07-input.jpg" style={{width: "100%", borderRadius: "12px", background: "#0d1b2e"}}>
+  <source src="/python-course/videos/py07-input.mp4" type="video/mp4" />
+</video>
+
+⏱️ 0:53 · <a href="/python-course/interactive/py07-input.html" target="_blank" rel="noopener">▶ Step-by-step with voice</a> · <a href="/python-course/audio/py07-input.mp3" download>🔊 Audio (MP3)</a> · <a href="/python-course/videos/py07-input.mp4" download>⬇ MP4</a> · <a href="/python-course/scripts/py07-input.txt" target="_blank" rel="noopener">📝 Tamil script</a>
+
+<details>
+<summary>💻 Code from this lesson (copy and run it)</summary>
+
+```python title="Example 1"
+name = input("Your name: ")
+city = input("Your city: ")
+print(f"Welcome {name} from {city}!")
+```
+
+**Output**
+
+```text
+Your name: Meena
+Your city: Madurai
+Welcome Meena from Madurai!
+```
+
+```python title="Example 2"
+a = input("First number: ")
+b = input("Second number: ")
+print("Sum:", a + b)
+```
+
+**Output**
+
+```text
+First number: 10
+Second number: 20
+Sum: 1020
+```
+
+```python title="Example 3"
+a = int(input("First number: "))
+b = int(input("Second number: "))
+print("Sum:", a + b)
+kg = float(input("Rice in kg: "))
+print("Cost:", kg * 62)
+```
+
+**Output**
+
+```text
+First number: 10
+Second number: 20
+Sum: 30
+Rice in kg: 2.5
+Cost: 155.0
+```
+
+</details>
+
+### 8. String Methods
+
+upper, lower, strip, replace, split, join and in.
+
+<video controls preload="none" poster="/python-course/posters/py08-string-methods.jpg" style={{width: "100%", borderRadius: "12px", background: "#0d1b2e"}}>
+  <source src="/python-course/videos/py08-string-methods.mp4" type="video/mp4" />
+</video>
+
+⏱️ 0:51 · <a href="/python-course/interactive/py08-string-methods.html" target="_blank" rel="noopener">▶ Step-by-step with voice</a> · <a href="/python-course/audio/py08-string-methods.mp3" download>🔊 Audio (MP3)</a> · <a href="/python-course/videos/py08-string-methods.mp4" download>⬇ MP4</a> · <a href="/python-course/scripts/py08-string-methods.txt" target="_blank" rel="noopener">📝 Tamil script</a>
+
+<details>
+<summary>💻 Code from this lesson (copy and run it)</summary>
+
+```python title="Example 1"
+raw = "   priya SHARMA  "
+clean = raw.strip().title()
+print(f"[{raw}]")
+print(f"[{clean}]")
+print(clean.upper(), clean.lower())
+```
+
+**Output**
+
+```text
+[   priya SHARMA  ]
+[Priya Sharma]
+PRIYA SHARMA priya sharma
+```
+
+```python title="Example 2"
+order = "idli,dosa,vada,pongal"
+items = order.split(",")
+print(items)
+print(" | ".join(items))
+print(order.replace("vada", "poori"))
+print("dosa" in order)
+```
+
+**Output**
+
+```text
+['idli', 'dosa', 'vada', 'pongal']
+idli | dosa | vada | pongal
+idli,dosa,poori,pongal
+True
+```
+
+</details>

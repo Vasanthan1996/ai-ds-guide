@@ -1,0 +1,15 @@
+﻿# List & Dict Comprehensions — narration script
+
+Tamil line to record + the English the video speaks. Start each line at the time shown.
+
+| Scene | Start | Tamil (record this) | English (in the video) |
+|---|---|---|---|
+| 1 | 0:00.5 | List மற்றும் dict comprehensions | Comprehensions build a new list in one short line. |
+| 2 | 0:05.5 | Loop மூலம் புதிய list உருவாக்க நான்கு வரிகள். Comprehension ஒரே வரியில் அதையே செய்யும். | Building a new list with a loop takes four lines. A list comprehension does the same in one readable line. |
+| 2 | 0:11.9 | இப்படிப் படியுங்கள்: range-ல் உள்ள ஒவ்வொரு n-க்கும், n × n. | Read it as: n times n, for each n in the range. |
+| 3 | 0:16.6 | முதலில் expression வைத்து ஒவ்வொன்றையும் மாற்றலாம் — 18% GST சேர்ப்பது போல. | Put an expression first to transform each item, like adding 18 percent GST. |
+| 3 | 0:21.5 | கடைசியில் if சேர்த்தால் சிலவற்றை மட்டும் வைக்கலாம் — 100-க்குக் குறைவான விலைகள் போல. | Add an if at the end to keep only some items, like prices below 100. |
+| 4 | 0:28.6 | { key: value for … } dict comprehension; ஒவ்வொரு பழமும் அதன் நீளத்துடன். | Curly braces with key colon value make a dictionary comprehension. Here each fruit maps to its length. |
+| 4 | 0:34.6 | Dict-ஐயும் filter செய்யலாம் — தேர்ச்சி பெற்றவர்கள் மட்டும். colon இல்லாத { } set உருவாக்கும். | We can filter a dictionary too, keeping only students who passed. Curly braces without a colon make a set. |
+| 5 | 0:42.1 | நினைவில்: comprehension ஒரே வரியில் மாற்றும், வடிகட்டும் — list, dict, set எல்லாவற்றுக்கும். | Remember: comprehensions transform and filter in one line, for lists, dicts and sets. |
+| 5 | 0:47.8 | முயற்சி: 1–30-ல் 3 அல்லது 5-ஆல் வகுபடுபவற்றின் வர்க்கங்களை list செய்யுங்கள். | Try it: from one to thirty, square the numbers divisible by 3 or 5. |

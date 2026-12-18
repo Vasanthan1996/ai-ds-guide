@@ -1,0 +1,15 @@
+﻿# Lists: Your Shopping List — narration script
+
+Tamil line to record + the English the video speaks. Start each line at the time shown.
+
+| Scene | Start | Tamil (record this) | English (in the video) |
+|---|---|---|---|
+| 1 | 0:00.5 | Lists: உங்கள் shopping list | A list keeps many values in order, like a shopping list. |
+| 2 | 0:05.5 | List பல மதிப்புகளை ஒரே variable-ல் வரிசையாகச் சேமிக்கும்; சதுர அடைப்புக்குறிகளில் எழுதுவோம். | A list stores many values in one variable, in order. You write it with square brackets. |
+| 2 | 0:11.1 | ஒவ்வொரு உருப்படிக்கும் index எனும் நிலை உண்டு; எண்ணிக்கை பூஜ்ஜியத்தில் தொடங்கும். | Each item has a position called an index, and counting starts at zero. |
+| 3 | 0:16.4 | Index 0 முதல் உருப்படி; -1 கடைசி உருப்படியைப் பெற எளிய வழி. | Index zero is the first item, and minus one is a handy way to get the last item. |
+| 3 | 0:21.4 | Index-க்கு மதிப்பு கொடுத்து உருப்படியை மாற்றலாம் — list மாற்றக்கூடியது. | You can change an item by assigning to its index. Lists are mutable. |
+| 4 | 0:28.4 | append கடைசியில் சேர்க்கும்; insert ஒரு நிலையில் சேர்க்கும்; remove மதிப்பால் நீக்கும்; pop கடைசியை நீக்கித் தரும். | Append adds to the end, insert adds at a position, remove deletes by value, and pop removes and returns the last item. |
+| 4 | 0:35.8 | in — உருப்படி list-ல் உள்ளதா என்று சோதிக்கும். | The in keyword checks if an item is in the list. |
+| 5 | 0:40.4 | நினைவில்: list வரிசையை வைக்கும்; index 0-லிருந்து; append, insert, remove, pop மாற்றும். | Remember: lists keep order, index from zero, and change with append, insert, remove and pop. |
+| 5 | 0:47.5 | முயற்சி: 5 நகரங்கள் list செய்து, ஒன்றைச் சேர்த்து, ஒன்றை நீக்கி print செய்யுங்கள். | Try it: make a list of five cities, add one, remove one, and print the result. |

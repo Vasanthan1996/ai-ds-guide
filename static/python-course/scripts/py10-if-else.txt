@@ -1,0 +1,15 @@
+﻿# if, elif, else: Making Decisions — narration script
+
+Tamil line to record + the English the video speaks. Start each line at the time shown.
+
+| Scene | Start | Tamil (record this) | English (in the video) |
+|---|---|---|---|
+| 1 | 0:00.5 | if, elif, else: முடிவெடுத்தல் | Let's teach the program to choose, like a traffic signal. |
+| 2 | 0:05.5 | Traffic signal ஒரு if/elif/else முடிவு. சிவப்பு — நில், மஞ்சள் — தயாராகு, இல்லையென்றால் — போ. | A traffic signal is an if, else if, else decision. Red means stop, yellow means get ready, otherwise go. |
+| 2 | 0:12.7 | Python மேலிருந்து கீழாக சோதித்து, முதல் True கிளையை மட்டுமே இயக்கும். | Python checks the conditions from top to bottom and runs only the first branch that is True. |
+| 3 | 0:18.7 | 78 ≥ 90 இல்லை; அடுத்தது. 78 ≥ 75 — grade A; மீதி கிளைகள் தவிர்க்கப்படும். | 78 is not at least 90, so Python moves on. It is at least 75, so the grade is A, and the rest is skipped. |
+| 3 | 0:26.4 | Colon (:), indentation கவனியுங்கள் — உள்ளே தள்ளிய வரிகள் அந்தக் கிளைக்குச் சொந்தம். | Notice the colon and the indentation. The indented lines belong to that branch. |
+| 4 | 0:32.4 | எந்த வரிகள் if-க்குள் என்பதை Python 4 spaces indentation மூலம் அறியும். கடைசி print வெளியே — எப்போதும் இயங்கும். | Python uses 4 spaces of indentation to know which lines are inside the if. The last print is outside, so it always runs. |
+| 4 | 0:40.4 | -= என்பது balance = balance - price-க்கான சுருக்கம். | Minus equals is a shortcut for balance equals balance minus price. |
+| 5 | 0:45.7 | நினைவில்: முதல் True கிளை மட்டும்; colon + indentation தொகுதியைக் குறிக்கும். | Remember: only the first True branch runs, and the colon plus indentation define the block. |
+| 5 | 0:51.1 | முயற்சி: வெப்பநிலை கேட்டு cold, pleasant, hot என்று print செய்யுங்கள். | Try it: ask for a temperature and print cold, pleasant or hot. |

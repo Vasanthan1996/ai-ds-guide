@@ -1,0 +1,15 @@
+﻿# Modules, Imports & pip — narration script
+
+Tamil line to record + the English the video speaks. Start each line at the time shown.
+
+| Scene | Start | Tamil (record this) | English (in the video) |
+|---|---|---|---|
+| 1 | 0:00.5 | Modules, imports மற்றும் pip | Python comes with batteries included. Let's import them. |
+| 2 | 0:05.5 | import ஒரு module-ஐ ஏற்றும்; from datetime import date ஒரு பெயரை மட்டும்; as சுருக்கப் பெயர் தரும். | Import loads a module. From date-time import date brings in just one name, and as gives a short nickname. |
+| 2 | 0:11.8 | math கணிதக் கருவிகள், datetime தேதிகள், random சீரற்ற தேர்வுகள்; seed அவற்றை மீண்டும் அதேபோல் தரும். | Math has maths tools, date-time handles dates, and random makes random choices. Seed makes them repeatable. |
+| 3 | 0:19.4 | எந்த Python file-ம் ஒரு module. இங்கே shop_utils.py இரண்டு function-களை வரையறுக்கிறது; பெயரால் import செய்கிறோம். | Any Python file is a module. Here shop utils dot p y defines two functions, and we import them by name. |
+| 3 | 0:26.2 | Code-ஐ file-களாகப் பிரிப்பது பெரிய project-களை ஒழுங்காக வைக்கும். | Splitting code into files keeps big projects organised. |
+| 4 | 0:31.4 | Built-in-களைத் தாண்டி, pip PyPI-லிருந்து packages-ஐ install செய்யும் — data-க்கு pandas, web-க்கு requests. | Beyond the built-ins, pip installs packages from the Python Package Index, like pandas for data or requests for the web. |
+| 4 | 0:38.9 | ஒவ்வொரு project-க்கும் தனி virtual environment வைத்தால் package பதிப்புகள் மோதாது. | Use a separate virtual environment for each project, so their package versions do not clash. |
+| 5 | 0:45.5 | நினைவில்: modules import; உங்கள் சொந்த modules; venv-க்குள் pip install. | Remember: import modules, make your own modules, and install packages with pip inside a virtual environment. |
+| 5 | 0:52.3 | முயற்சி: datetime மூலம் அடுத்த பிறந்தநாளுக்கு எத்தனை நாட்கள் என்று print செய்யுங்கள். | Try it: use datetime to print how many days are left until your birthday. |

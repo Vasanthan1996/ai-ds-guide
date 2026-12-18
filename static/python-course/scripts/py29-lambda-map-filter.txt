@@ -1,0 +1,15 @@
+﻿# lambda, map, filter & sorted(key) — narration script
+
+Tamil line to record + the English the video speaks. Start each line at the time shown.
+
+| Scene | Start | Tamil (record this) | English (in the video) |
+|---|---|---|---|
+| 1 | 0:00.5 | lambda, map, filter, sorted(key) | Small one-line functions, and sorting by any rule. |
+| 2 | 0:05.5 | lambda ஒரு வரியில் பெயரில்லாத சிறிய function. lambda x: x * 2 — def பதிப்பைப் போலவே. | Lambda makes a tiny unnamed function in one line. Lambda x colon x times 2 does the same as the def version. |
+| 2 | 0:12.6 | சிறிய, ஒருமுறைப் பயன்பாட்டுக்கு — குறிப்பாக sorting key-க்கு — lambda பயன்படுத்துங்கள். | Use lambda for short throwaway functions, especially as a key for sorting. |
+| 3 | 0:18.0 | இயல்பாக tuples முதல் உருப்படியால் — பெயரால் — வரிசைப்படும். key=lambda p: p[1] விலையால் வரிசைப்படுத்தும். | By default tuples sort by the first item, the name. Key equals lambda p colon p one sorts by price. |
+| 3 | 0:24.7 | reverse அதிக விலையை முதலில் தரும்; key=str.lower பெரிய எழுத்தைக் கணக்கில் கொள்ளாது. | Reverse gives the most expensive first. Key str dot lower sorts words ignoring capital letters. |
+| 4 | 0:32.3 | map ஒவ்வொரு உருப்படிக்கும் function-ஐப் பயன்படுத்தும்; filter True தருபவற்றை மட்டும் வைக்கும். | Map applies a function to every item. Filter keeps the items where the function returns True. |
+| 4 | 0:37.8 | List comprehension பெரும்பாலும் அதே வேலையை, எளிதாகப் படிக்கும்படி செய்யும். | A list comprehension often does the same job and is usually easier to read. |
+| 5 | 0:44.3 | நினைவில்: சிறிய function-க்கு lambda; தனிப்பட்ட வரிசைக்கு sorted(key); மாற்ற map, தேர்வு filter. | Remember: lambda for tiny functions, sorted with key for custom order, map and filter for transforms. |
+| 5 | 0:50.6 | முயற்சி: (பெயர், வயது) list-ஐ வயதால், சம வயதில் பெயரால் வரிசைப்படுத்துங்கள். | Try it: sort people by age, and by name when ages are equal. |

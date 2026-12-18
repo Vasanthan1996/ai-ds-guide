@@ -1,0 +1,15 @@
+﻿# Choosing the Right Data Structure — narration script
+
+Tamil line to record + the English the video speaks. Start each line at the time shown.
+
+| Scene | Start | Tamil (record this) | English (in the video) |
+|---|---|---|---|
+| 1 | 0:00.5 | சரியான data structure தேர்வு | Four containers. Which one should you use? |
+| 2 | 0:05.5 | தேவைக்கு ஏற்ப container தேர்வு: மாறும் வரிசைத் தரவு — list; நிலையான பதிவு — tuple. | Pick the container by what you need. Ordered data that changes goes in a list. A fixed record goes in a tuple. |
+| 2 | 0:12.2 | தனித்துவம் அல்லது வேகமான in — set; பெயரால் தேட — dict. | Need unique items or fast membership checks? Use a set. Need to look things up by name? Use a dictionary. |
+| 3 | 0:19.8 | List-ல் 20 லட்சம் ID-களை ஒவ்வொன்றாகத் தேடும்; set நேரடியாகப் பதிலுக்குச் செல்லும். | Searching two million IDs in a list checks them one by one. A set jumps straight to the answer. |
+| 3 | 0:25.4 | நேரங்கள் கணினிக்குக் கணினி மாறும்; ஆனால் in-க்கு set எப்போதும் பல மடங்கு வேகம். | Exact timings change from machine to machine, but the set is always dramatically faster for in. |
+| 4 | 0:32.2 | நிஜ programs இவற்றைக் கலக்கும்: tuples list மூலத் தரவு; sets dict ஒவ்வொருவருக்கும் நாட்களைத் தொகுக்கும். | Real programs mix them. A list of tuples holds the raw records, and a dictionary of sets groups the days per student. |
+| 4 | 0:39.4 | புதிய பெயரை முதலில் பார்க்கும்போது setdefault ஒரு காலி set உருவாக்கும். | Setdefault creates an empty set for a new name the first time we see it. |
+| 5 | 0:44.5 | நினைவில்: தேவைக்கு ஏற்ப — list, tuple, set, dict; சுதந்திரமாகக் கலக்கலாம். | Remember: choose by need: list, tuple, set or dictionary, and mix them freely. |
+| 5 | 0:50.7 | முயற்சி: வகுப்பு கால அட்டவணைக்கு ஒவ்வொரு பகுதிக்கும் சரியான structure தேர்வு செய்யுங்கள். | Try it: design a class timetable and choose a structure for each part. |

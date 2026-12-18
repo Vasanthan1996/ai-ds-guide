@@ -1,0 +1,15 @@
+﻿# Dictionaries: Key → Value — narration script
+
+Tamil line to record + the English the video speaks. Start each line at the time shown.
+
+| Scene | Start | Tamil (record this) | English (in the video) |
+|---|---|---|---|
+| 1 | 0:00.5 | Dictionaries: Key → Value | A dictionary stores values by name, like a phone book. |
+| 2 | 0:05.5 | தொலைபேசி புத்தகத்தில் பெயர் மூலம் எண்ணைக் கண்டுபிடிப்போம். Dictionary-ம் அப்படியே — key, value ஜோடிகள். | A phone book lets you find a number by name. A dictionary works the same way, with key and value pairs. |
+| 2 | 0:11.9 | Index-ஆல் அல்ல, key-ஆல் தேடுவோம். Key-கள் தனித்துவமாக இருக்க வேண்டும். | You look things up by key, not by position. Keys must be unique. |
+| 3 | 0:17.1 | [key] மதிப்பைப் படிக்கும்; key-க்கு மதிப்பு கொடுத்தால் புதுப்பிக்கும் அல்லது புதிதாகச் சேர்க்கும். | Square brackets with a key read a value. Assigning to a key updates it, or adds it if it is new. |
+| 3 | 0:22.9 | get() பாதுகாப்பான வழி — key இல்லையென்றால் crash ஆகாமல் default தரும். | Get is the safe way to read: if the key is missing, it returns a default instead of crashing. |
+| 4 | 0:29.4 | இந்த எண்ணும் முறை எங்கும் பயன்படும். ஒவ்வொன்றுக்கும் பழைய எண்ணிக்கை அல்லது 0 எடுத்து 1 சேர். | This counting pattern is used everywhere. For each item, get the old count or zero, and add one. |
+| 4 | 0:35.9 | max(count, key=count.get) — அதிக மதிப்புள்ள key: tea. | Max with key equals count dot get finds the key with the biggest value: tea. |
+| 5 | 0:41.8 | நினைவில்: key → value; மதிப்பு கொடுத்தால் சேர்க்கும்/மாற்றும்; get பாதுகாப்பாகப் படிக்கும். | Remember: dictionaries map keys to values, assignment adds or updates, and get reads safely. |
+| 5 | 0:48.2 | முயற்சி: உங்கள் பெயரில் ஒவ்வொரு எழுத்தும் எத்தனை முறை என்று எண்ணுங்கள். | Try it: count how many times each letter appears in your name. |

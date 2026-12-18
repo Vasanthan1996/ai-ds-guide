@@ -1,0 +1,417 @@
+---
+title: "Level 3 · Data Structures"
+sidebar_label: "🧺 Level 3 · Data Structures"
+description: "Python Level 3: lists, slicing and sorting, tuples, sets, dictionaries, nested data, comprehensions and choosing the right structure."
+---
+
+# 🧺 Level 3 · Data Structures
+
+**Lessons 17–24 · about 7 minutes.** You will learn lists, slicing and sorting, tuples, sets, dictionaries, nested data, comprehensions and choosing the right structure.
+
+:::tip[How to learn with these]
+Watch the video once. Then open **Step-by-step with voice**, pause on each step (Space, ← →) and type the code yourself. Finally open **Code from this lesson** and compare: the output shown is exactly what Python prints.
+:::
+
+### 17. Lists: Your Shopping List
+
+Create lists, index them, add and remove items.
+
+<video controls preload="none" poster="/python-course/posters/py17-lists.jpg" style={{width: "100%", borderRadius: "12px", background: "#0d1b2e"}}>
+  <source src="/python-course/videos/py17-lists.mp4" type="video/mp4" />
+</video>
+
+⏱️ 0:52 · <a href="/python-course/interactive/py17-lists.html" target="_blank" rel="noopener">▶ Step-by-step with voice</a> · <a href="/python-course/audio/py17-lists.mp3" download>🔊 Audio (MP3)</a> · <a href="/python-course/videos/py17-lists.mp4" download>⬇ MP4</a> · <a href="/python-course/scripts/py17-lists.txt" target="_blank" rel="noopener">📝 Tamil script</a>
+
+<details>
+<summary>💻 Code from this lesson (copy and run it)</summary>
+
+```python title="Example 1"
+cart = ["milk", "bread", "eggs", "curd"]
+print(cart[0])       # first
+print(cart[-1])      # last
+print(len(cart), "items")
+cart[1] = "brown bread"
+print(cart)
+```
+
+**Output**
+
+```text
+milk
+curd
+4 items
+['milk', 'brown bread', 'eggs', 'curd']
+```
+
+```python title="Example 2"
+cart = ["milk", "bread"]
+cart.append("tomato")          # add at end
+cart.insert(0, "rice")         # add at position 0
+cart.remove("bread")           # remove by value
+last = cart.pop()              # remove last, return it
+print(cart, "| popped:", last)
+print("milk" in cart)
+```
+
+**Output**
+
+```text
+['rice', 'milk'] | popped: tomato
+True
+```
+
+</details>
+
+### 18. Slicing & Sorting Lists
+
+list[start:stop:step], sort, sorted, min, max, sum.
+
+<video controls preload="none" poster="/python-course/posters/py18-slicing-sorting.jpg" style={{width: "100%", borderRadius: "12px", background: "#0d1b2e"}}>
+  <source src="/python-course/videos/py18-slicing-sorting.mp4" type="video/mp4" />
+</video>
+
+⏱️ 0:41 · <a href="/python-course/interactive/py18-slicing-sorting.html" target="_blank" rel="noopener">▶ Step-by-step with voice</a> · <a href="/python-course/audio/py18-slicing-sorting.mp3" download>🔊 Audio (MP3)</a> · <a href="/python-course/videos/py18-slicing-sorting.mp4" download>⬇ MP4</a> · <a href="/python-course/scripts/py18-slicing-sorting.txt" target="_blank" rel="noopener">📝 Tamil script</a>
+
+<details>
+<summary>💻 Code from this lesson (copy and run it)</summary>
+
+```python title="Example 1"
+marks = [45, 78, 92, 66, 88, 59, 71]
+print(marks[0:3])     # first three
+print(marks[-2:])     # last two
+print(marks[::2])     # every second
+print(marks[::-1])    # reversed
+```
+
+**Output**
+
+```text
+[45, 78, 92]
+[59, 71]
+[45, 92, 88, 71]
+[71, 59, 88, 66, 92, 78, 45]
+```
+
+```python title="Example 2"
+marks = [45, 78, 92, 66, 88, 59, 71]
+print(sorted(marks))                 # new sorted list
+print(sorted(marks, reverse=True)[:3])  # top 3
+print(min(marks), max(marks), sum(marks))
+print("Average:", round(sum(marks) / len(marks), 1))
+marks.sort()                          # sorts in place
+print(marks)
+```
+
+**Output**
+
+```text
+[45, 59, 66, 71, 78, 88, 92]
+[92, 88, 78]
+45 92 499
+Average: 71.3
+[45, 59, 66, 71, 78, 88, 92]
+```
+
+</details>
+
+### 19. Tuples: Fixed Data
+
+Immutable sequences, packing and unpacking.
+
+<video controls preload="none" poster="/python-course/posters/py19-tuples.jpg" style={{width: "100%", borderRadius: "12px", background: "#0d1b2e"}}>
+  <source src="/python-course/videos/py19-tuples.mp4" type="video/mp4" />
+</video>
+
+⏱️ 0:52 · <a href="/python-course/interactive/py19-tuples.html" target="_blank" rel="noopener">▶ Step-by-step with voice</a> · <a href="/python-course/audio/py19-tuples.mp3" download>🔊 Audio (MP3)</a> · <a href="/python-course/videos/py19-tuples.mp4" download>⬇ MP4</a> · <a href="/python-course/scripts/py19-tuples.txt" target="_blank" rel="noopener">📝 Tamil script</a>
+
+<details>
+<summary>💻 Code from this lesson (copy and run it)</summary>
+
+```python title="Example 1"
+pondy = (11.93, 79.83)
+lat, lon = pondy                  # unpacking
+print(f"Lat {lat}, Lon {lon}")
+name, age, city = ("Anu", 23, "Trichy")
+print(name, "is", age)
+a, b = 5, 9
+a, b = b, a                       # swap!
+print(a, b)
+```
+
+**Output**
+
+```text
+Lat 11.93, Lon 79.83
+Anu is 23
+9 5
+```
+
+```python title="Example 2"
+dob = (2001, 5, 14)
+print(dob[0])
+dob[0] = 2002
+```
+
+**Output**
+
+```text
+2001
+Traceback (most recent call last):
+  ...
+TypeError: 'tuple' object does not support item assignment
+```
+
+</details>
+
+### 20. Sets: Unique Items
+
+Remove duplicates, fast membership, union and intersection.
+
+<video controls preload="none" poster="/python-course/posters/py20-sets.jpg" style={{width: "100%", borderRadius: "12px", background: "#0d1b2e"}}>
+  <source src="/python-course/videos/py20-sets.mp4" type="video/mp4" />
+</video>
+
+⏱️ 0:52 · <a href="/python-course/interactive/py20-sets.html" target="_blank" rel="noopener">▶ Step-by-step with voice</a> · <a href="/python-course/audio/py20-sets.mp3" download>🔊 Audio (MP3)</a> · <a href="/python-course/videos/py20-sets.mp4" download>⬇ MP4</a> · <a href="/python-course/scripts/py20-sets.txt" target="_blank" rel="noopener">📝 Tamil script</a>
+
+<details>
+<summary>💻 Code from this lesson (copy and run it)</summary>
+
+```python title="Example 1"
+visitors = ["anu", "ravi", "anu", "meena", "ravi", "anu"]
+unique = set(visitors)
+print(unique)
+print(len(visitors), "visits,", len(unique), "people")
+print("meena" in unique)
+```
+
+**Output**
+
+```text
+{'ravi', 'anu', 'meena'}
+6 visits, 3 people
+True
+```
+
+```python title="Example 2"
+python_batch = {"anu", "ravi", "meena", "kavin"}
+sql_batch = {"ravi", "kavin", "divya"}
+print("Both:", sorted(python_batch & sql_batch))
+print("Any:", sorted(python_batch | sql_batch))
+print("Only Python:", sorted(python_batch - sql_batch))
+```
+
+**Output**
+
+```text
+Both: ['kavin', 'ravi']
+Any: ['anu', 'divya', 'kavin', 'meena', 'ravi']
+Only Python: ['anu', 'meena']
+```
+
+</details>
+
+### 21. Dictionaries: Key → Value
+
+Store data by name, update it, and read safely with get().
+
+<video controls preload="none" poster="/python-course/posters/py21-dictionaries.jpg" style={{width: "100%", borderRadius: "12px", background: "#0d1b2e"}}>
+  <source src="/python-course/videos/py21-dictionaries.mp4" type="video/mp4" />
+</video>
+
+⏱️ 0:52 · <a href="/python-course/interactive/py21-dictionaries.html" target="_blank" rel="noopener">▶ Step-by-step with voice</a> · <a href="/python-course/audio/py21-dictionaries.mp3" download>🔊 Audio (MP3)</a> · <a href="/python-course/videos/py21-dictionaries.mp4" download>⬇ MP4</a> · <a href="/python-course/scripts/py21-dictionaries.txt" target="_blank" rel="noopener">📝 Tamil script</a>
+
+<details>
+<summary>💻 Code from this lesson (copy and run it)</summary>
+
+```python title="Example 1"
+student = {"name": "Divya", "age": 20, "city": "Salem"}
+print(student["name"])
+student["age"] = 21                 # update
+student["course"] = "Python"        # add new key
+print(student)
+print(student.get("phone", "not given"))
+```
+
+**Output**
+
+```text
+Divya
+{'name': 'Divya', 'age': 21, 'city': 'Salem', 'course': 'Python'}
+not given
+```
+
+```python title="Example 2"
+orders = ["tea", "coffee", "tea", "tea", "juice", "coffee"]
+count = {}
+for item in orders:
+    count[item] = count.get(item, 0) + 1
+print(count)
+print("Most ordered:", max(count, key=count.get))
+```
+
+**Output**
+
+```text
+{'tea': 3, 'coffee': 2, 'juice': 1}
+Most ordered: tea
+```
+
+</details>
+
+### 22. Looping Dicts & Nested Data
+
+items(), lists of dictionaries and real-world records.
+
+<video controls preload="none" poster="/python-course/posters/py22-nested-data.jpg" style={{width: "100%", borderRadius: "12px", background: "#0d1b2e"}}>
+  <source src="/python-course/videos/py22-nested-data.mp4" type="video/mp4" />
+</video>
+
+⏱️ 0:54 · <a href="/python-course/interactive/py22-nested-data.html" target="_blank" rel="noopener">▶ Step-by-step with voice</a> · <a href="/python-course/audio/py22-nested-data.mp3" download>🔊 Audio (MP3)</a> · <a href="/python-course/videos/py22-nested-data.mp4" download>⬇ MP4</a> · <a href="/python-course/scripts/py22-nested-data.txt" target="_blank" rel="noopener">📝 Tamil script</a>
+
+<details>
+<summary>💻 Code from this lesson (copy and run it)</summary>
+
+```python title="Example 1"
+prices = {"idli": 10, "dosa": 40, "vada": 15}
+for item, price in prices.items():
+    print(f"{item:<6} ₹{price}")
+print(list(prices.keys()))
+print(sum(prices.values()))
+```
+
+**Output**
+
+```text
+idli   ₹10
+dosa   ₹40
+vada   ₹15
+['idli', 'dosa', 'vada']
+65
+```
+
+```python title="Example 2"
+students = [
+    {"name": "Anu", "marks": {"maths": 88, "python": 95}},
+    {"name": "Ravi", "marks": {"maths": 72, "python": 81}},
+    {"name": "Meena", "marks": {"maths": 91, "python": 78}},
+]
+for s in students:
+    avg = sum(s["marks"].values()) / len(s["marks"])
+    print(f"{s['name']:<6} avg {avg:.1f}")
+top = max(students, key=lambda s: s["marks"]["python"])
+print("Python topper:", top["name"])
+```
+
+**Output**
+
+```text
+Anu    avg 91.5
+Ravi   avg 76.5
+Meena  avg 84.5
+Python topper: Anu
+```
+
+</details>
+
+### 23. List & Dict Comprehensions
+
+Build lists and dicts in one readable line.
+
+<video controls preload="none" poster="/python-course/posters/py23-comprehensions.jpg" style={{width: "100%", borderRadius: "12px", background: "#0d1b2e"}}>
+  <source src="/python-course/videos/py23-comprehensions.mp4" type="video/mp4" />
+</video>
+
+⏱️ 0:53 · <a href="/python-course/interactive/py23-comprehensions.html" target="_blank" rel="noopener">▶ Step-by-step with voice</a> · <a href="/python-course/audio/py23-comprehensions.mp3" download>🔊 Audio (MP3)</a> · <a href="/python-course/videos/py23-comprehensions.mp4" download>⬇ MP4</a> · <a href="/python-course/scripts/py23-comprehensions.txt" target="_blank" rel="noopener">📝 Tamil script</a>
+
+<details>
+<summary>💻 Code from this lesson (copy and run it)</summary>
+
+```python title="Example 1"
+prices = [120, 45, 300, 80, 999, 15]
+with_gst = [round(p * 1.18) for p in prices]
+cheap = [p for p in prices if p < 100]
+names = ["anu", "RAVI", " meena "]
+clean = [n.strip().title() for n in names]
+print(with_gst)
+print(cheap)
+print(clean)
+```
+
+**Output**
+
+```text
+[142, 53, 354, 94, 1179, 18]
+[45, 80, 15]
+['Anu', 'Ravi', 'Meena']
+```
+
+```python title="Example 2"
+fruits = ["mango", "kiwi", "banana"]
+lengths = {f: len(f) for f in fruits}
+print(lengths)
+marks = {"anu": 88, "ravi": 34, "meena": 91}
+passed = {k: v for k, v in marks.items() if v >= 35}
+print(passed)
+print({len(f) for f in fruits})
+```
+
+**Output**
+
+```text
+{'mango': 5, 'kiwi': 4, 'banana': 6}
+{'anu': 88, 'meena': 91}
+{4, 5, 6}
+```
+
+</details>
+
+### 24. Choosing the Right Data Structure
+
+list vs tuple vs set vs dict — a quick decision guide.
+
+<video controls preload="none" poster="/python-course/posters/py24-choose-structure.jpg" style={{width: "100%", borderRadius: "12px", background: "#0d1b2e"}}>
+  <source src="/python-course/videos/py24-choose-structure.mp4" type="video/mp4" />
+</video>
+
+⏱️ 0:55 · <a href="/python-course/interactive/py24-choose-structure.html" target="_blank" rel="noopener">▶ Step-by-step with voice</a> · <a href="/python-course/audio/py24-choose-structure.mp3" download>🔊 Audio (MP3)</a> · <a href="/python-course/videos/py24-choose-structure.mp4" download>⬇ MP4</a> · <a href="/python-course/scripts/py24-choose-structure.txt" target="_blank" rel="noopener">📝 Tamil script</a>
+
+<details>
+<summary>💻 Code from this lesson (copy and run it)</summary>
+
+```python title="Example 1"
+import time
+ids = list(range(2_000_000))
+id_set = set(ids)
+t = time.perf_counter(); 1_999_999 in ids; a = time.perf_counter() - t
+t = time.perf_counter(); 1_999_999 in id_set; b = time.perf_counter() - t
+print(f"list: {a*1000:.2f} ms")
+print(f"set : {b*1000:.4f} ms")
+print("set is faster:", b < a)
+```
+
+**Output**
+
+```text
+list: 14.88 ms
+set : 0.0022 ms
+set is faster: True
+```
+
+```python title="Example 2"
+attendance = [("anu", "Mon"), ("ravi", "Mon"), ("anu", "Tue"), ("meena", "Tue")]
+days = {}
+for name, day in attendance:          # tuples in a list
+    days.setdefault(name, set()).add(day)
+for name, d in sorted(days.items()):  # dict of sets
+    print(name, "→", sorted(d))
+```
+
+**Output**
+
+```text
+anu → ['Mon', 'Tue']
+meena → ['Tue']
+ravi → ['Mon']
+```
+
+</details>

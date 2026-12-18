@@ -1,0 +1,495 @@
+---
+title: "Level 5 · Files, Errors & OOP"
+sidebar_label: "🏗️ Level 5 · Files, Errors & OOP"
+description: "Python Level 5: files, try/except, CSV and JSON, classes and objects, class attributes, inheritance, dunder methods and properties."
+---
+
+# 🏗️ Level 5 · Files, Errors & OOP
+
+**Lessons 32–39 · about 8 minutes.** You will learn files, try/except, CSV and JSON, classes and objects, class attributes, inheritance, dunder methods and properties.
+
+:::tip[How to learn with these]
+Watch the video once. Then open **Step-by-step with voice**, pause on each step (Space, ← →) and type the code yourself. Finally open **Code from this lesson** and compare: the output shown is exactly what Python prints.
+:::
+
+### 32. Reading & Writing Files
+
+open(), with, read, write and append modes.
+
+<video controls preload="none" poster="/python-course/posters/py32-files.jpg" style={{width: "100%", borderRadius: "12px", background: "#0d1b2e"}}>
+  <source src="/python-course/videos/py32-files.mp4" type="video/mp4" />
+</video>
+
+⏱️ 0:53 · <a href="/python-course/interactive/py32-files.html" target="_blank" rel="noopener">▶ Step-by-step with voice</a> · <a href="/python-course/audio/py32-files.mp3" download>🔊 Audio (MP3)</a> · <a href="/python-course/videos/py32-files.mp4" download>⬇ MP4</a> · <a href="/python-course/scripts/py32-files.txt" target="_blank" rel="noopener">📝 Tamil script</a>
+
+<details>
+<summary>💻 Code from this lesson (copy and run it)</summary>
+
+```python title="Example 1"
+with open("diary.txt", "w") as f:
+    f.write("Mon: learned loops\n")
+    f.write("Tue: learned lists\n")
+with open("diary.txt", "a") as f:
+    f.write("Wed: learned files\n")
+with open("diary.txt") as f:
+    print(f.read())
+```
+
+**Output**
+
+```text
+Mon: learned loops
+Tue: learned lists
+Wed: learned files
+```
+
+```python title="Example 2"
+with open("expenses.txt") as f:
+    total = 0
+    for line in f:
+        item, amount = line.strip().split(",")
+        total += int(amount)
+        print(f"{item:<10}{amount:>6}")
+print(f"{'TOTAL':<10}{total:>6}")
+```
+
+**Output**
+
+```text
+rent        8000
+petrol      1500
+groceries   3200
+internet     600
+TOTAL      13300
+```
+
+</details>
+
+### 33. Handling Errors: try / except
+
+Catch errors gracefully instead of crashing.
+
+<video controls preload="none" poster="/python-course/posters/py33-exceptions.jpg" style={{width: "100%", borderRadius: "12px", background: "#0d1b2e"}}>
+  <source src="/python-course/videos/py33-exceptions.mp4" type="video/mp4" />
+</video>
+
+⏱️ 1:05 · <a href="/python-course/interactive/py33-exceptions.html" target="_blank" rel="noopener">▶ Step-by-step with voice</a> · <a href="/python-course/audio/py33-exceptions.mp3" download>🔊 Audio (MP3)</a> · <a href="/python-course/videos/py33-exceptions.mp4" download>⬇ MP4</a> · <a href="/python-course/scripts/py33-exceptions.txt" target="_blank" rel="noopener">📝 Tamil script</a>
+
+<details>
+<summary>💻 Code from this lesson (copy and run it)</summary>
+
+```python title="Example 1"
+def safe_divide(a, b):
+    try:
+        result = a / b
+    except ZeroDivisionError:
+        return "Cannot divide by zero"
+    except TypeError:
+        return "Numbers only, please"
+    else:
+        return round(result, 2)
+print(safe_divide(10, 4))
+print(safe_divide(10, 0))
+print(safe_divide(10, "two"))
+```
+
+**Output**
+
+```text
+2.5
+Cannot divide by zero
+Numbers only, please
+```
+
+```python title="Example 2"
+while True:
+    try:
+        age = int(input("Age: "))
+        break
+    except ValueError:
+        print("  Please type a number")
+print("Age saved:", age)
+```
+
+**Output**
+
+```text
+Age: twenty
+  Please type a number
+Age: 20
+Age saved: 20
+```
+
+```python title="Example 3"
+def withdraw(balance, amount):
+    if amount > balance:
+        raise ValueError(f"Insufficient funds: {balance} < {amount}")
+    return balance - amount
+try:
+    withdraw(500, 900)
+except ValueError as e:
+    print("Error:", e)
+```
+
+**Output**
+
+```text
+Error: Insufficient funds: 500 < 900
+```
+
+</details>
+
+### 34. Working with CSV & JSON
+
+The two most common data formats.
+
+<video controls preload="none" poster="/python-course/posters/py34-csv-json.jpg" style={{width: "100%", borderRadius: "12px", background: "#0d1b2e"}}>
+  <source src="/python-course/videos/py34-csv-json.mp4" type="video/mp4" />
+</video>
+
+⏱️ 0:59 · <a href="/python-course/interactive/py34-csv-json.html" target="_blank" rel="noopener">▶ Step-by-step with voice</a> · <a href="/python-course/audio/py34-csv-json.mp3" download>🔊 Audio (MP3)</a> · <a href="/python-course/videos/py34-csv-json.mp4" download>⬇ MP4</a> · <a href="/python-course/scripts/py34-csv-json.txt" target="_blank" rel="noopener">📝 Tamil script</a>
+
+<details>
+<summary>💻 Code from this lesson (copy and run it)</summary>
+
+```python title="Example 1"
+import csv
+with open("sales.csv") as f:
+    rows = list(csv.DictReader(f))
+print(rows[0])
+total = sum(int(r["qty"]) * int(r["price"]) for r in rows)
+print("Revenue: ₹", total)
+```
+
+**Output**
+
+```text
+{'item': 'notebook', 'qty': '10', 'price': '45'}
+Revenue: ₹ 2650
+```
+
+```python title="Example 2"
+import json
+student = {"name": "Nila", "skills": ["Python", "SQL"], "placed": True}
+text = json.dumps(student)
+print(text)
+back = json.loads(text)
+print(back["skills"][0])
+with open("student.json", "w") as f:
+    json.dump(student, f, indent=2)
+```
+
+**Output**
+
+```text
+{"name": "Nila", "skills": ["Python", "SQL"], "placed": true}
+Python
+```
+
+</details>
+
+### 35. Classes & Objects
+
+Blueprints and the things built from them.
+
+<video controls preload="none" poster="/python-course/posters/py35-classes.jpg" style={{width: "100%", borderRadius: "12px", background: "#0d1b2e"}}>
+  <source src="/python-course/videos/py35-classes.mp4" type="video/mp4" />
+</video>
+
+⏱️ 0:58 · <a href="/python-course/interactive/py35-classes.html" target="_blank" rel="noopener">▶ Step-by-step with voice</a> · <a href="/python-course/audio/py35-classes.mp3" download>🔊 Audio (MP3)</a> · <a href="/python-course/videos/py35-classes.mp4" download>⬇ MP4</a> · <a href="/python-course/scripts/py35-classes.txt" target="_blank" rel="noopener">📝 Tamil script</a>
+
+<details>
+<summary>💻 Code from this lesson (copy and run it)</summary>
+
+```python title="Example 1"
+class BankAccount:
+    def __init__(self, owner, balance=0):
+        self.owner = owner
+        self.balance = balance
+    def deposit(self, amount):
+        self.balance += amount
+        return self.balance
+acc1 = BankAccount("Lakshmi", 1000)
+acc2 = BankAccount("Arjun")
+acc1.deposit(500)
+print(acc1.owner, acc1.balance)
+print(acc2.owner, acc2.balance)
+```
+
+**Output**
+
+```text
+Lakshmi 1500
+Arjun 0
+```
+
+```python title="Example 2"
+class BankAccount:
+    def __init__(self, owner, balance=0):
+        self.owner, self.balance = owner, balance
+    def withdraw(self, amount):
+        if amount > self.balance:
+            return f"{self.owner}: insufficient balance"
+        self.balance -= amount
+        return f"{self.owner}: ₹{amount} withdrawn, left ₹{self.balance}"
+acc = BankAccount("Lakshmi", 1500)
+print(acc.withdraw(400))
+print(acc.withdraw(5000))
+```
+
+**Output**
+
+```text
+Lakshmi: ₹400 withdrawn, left ₹1100
+Lakshmi: insufficient balance
+```
+
+</details>
+
+### 36. Class vs Instance Attributes
+
+Shared data, per-object data, and class methods.
+
+<video controls preload="none" poster="/python-course/posters/py36-class-attributes.jpg" style={{width: "100%", borderRadius: "12px", background: "#0d1b2e"}}>
+  <source src="/python-course/videos/py36-class-attributes.mp4" type="video/mp4" />
+</video>
+
+⏱️ 0:53 · <a href="/python-course/interactive/py36-class-attributes.html" target="_blank" rel="noopener">▶ Step-by-step with voice</a> · <a href="/python-course/audio/py36-class-attributes.mp3" download>🔊 Audio (MP3)</a> · <a href="/python-course/videos/py36-class-attributes.mp4" download>⬇ MP4</a> · <a href="/python-course/scripts/py36-class-attributes.txt" target="_blank" rel="noopener">📝 Tamil script</a>
+
+<details>
+<summary>💻 Code from this lesson (copy and run it)</summary>
+
+```python title="Example 1"
+class Student:
+    school = "Python Academy"         # shared by all
+    count = 0
+    def __init__(self, name):
+        self.name = name               # per student
+        Student.count += 1
+a = Student("Hari")
+b = Student("Nila")
+print(a.name, "|", b.name)
+print(a.school, "|", Student.count, "students")
+```
+
+**Output**
+
+```text
+Hari | Nila
+Python Academy | 2 students
+```
+
+```python title="Example 2"
+class Temperature:
+    def __init__(self, celsius):
+        self.celsius = celsius
+    @classmethod
+    def from_fahrenheit(cls, f):
+        return cls(round((f - 32) * 5 / 9, 1))
+    @staticmethod
+    def is_fever(c):
+        return c >= 38
+t = Temperature.from_fahrenheit(101.3)
+print(t.celsius, Temperature.is_fever(t.celsius))
+```
+
+**Output**
+
+```text
+38.5 True
+```
+
+</details>
+
+### 37. Inheritance
+
+Build new classes on top of existing ones.
+
+<video controls preload="none" poster="/python-course/posters/py37-inheritance.jpg" style={{width: "100%", borderRadius: "12px", background: "#0d1b2e"}}>
+  <source src="/python-course/videos/py37-inheritance.mp4" type="video/mp4" />
+</video>
+
+⏱️ 1:06 · <a href="/python-course/interactive/py37-inheritance.html" target="_blank" rel="noopener">▶ Step-by-step with voice</a> · <a href="/python-course/audio/py37-inheritance.mp3" download>🔊 Audio (MP3)</a> · <a href="/python-course/videos/py37-inheritance.mp4" download>⬇ MP4</a> · <a href="/python-course/scripts/py37-inheritance.txt" target="_blank" rel="noopener">📝 Tamil script</a>
+
+<details>
+<summary>💻 Code from this lesson (copy and run it)</summary>
+
+```python title="Example 1"
+class Vehicle:
+    def __init__(self, brand, wheels):
+        self.brand, self.wheels = brand, wheels
+    def describe(self):
+        return f"{self.brand} with {self.wheels} wheels"
+class Bike(Vehicle):
+    def __init__(self, brand):
+        super().__init__(brand, 2)
+b = Bike("Royal Enfield")
+print(b.describe())
+print(b.wheels, isinstance(b, Vehicle))
+```
+
+**Output**
+
+```text
+Royal Enfield with 2 wheels
+2 True
+```
+
+```python title="Example 2"
+from vehicles import Vehicle
+class Car(Vehicle):
+    def __init__(self, brand, seats):
+        super().__init__(brand, 4)
+        self.seats = seats
+    def describe(self):
+        return super().describe() + f", {self.seats} seats"
+print(Car("Maruti Swift", 5).describe())
+```
+
+**Output**
+
+```text
+Maruti Swift with 4 wheels, 5 seats
+```
+
+```python title="Example 3"
+class Payment:
+    def pay(self, amount): return f"Paid ₹{amount}"
+class UPI(Payment):
+    def pay(self, amount): return f"UPI ₹{amount} via QR ✅"
+class Card(Payment):
+    def pay(self, amount): return f"Card ₹{amount}, OTP sent 🔐"
+for method in [UPI(), Card(), Payment()]:
+    print(method.pay(250))
+print(isinstance(UPI(), Payment))
+```
+
+**Output**
+
+```text
+UPI ₹250 via QR ✅
+Card ₹250, OTP sent 🔐
+Paid ₹250
+True
+```
+
+</details>
+
+### 38. Magic (Dunder) Methods
+
+__str__, __len__, __eq__, __add__ — make objects feel built-in.
+
+<video controls preload="none" poster="/python-course/posters/py38-dunder.jpg" style={{width: "100%", borderRadius: "12px", background: "#0d1b2e"}}>
+  <source src="/python-course/videos/py38-dunder.mp4" type="video/mp4" />
+</video>
+
+⏱️ 0:57 · <a href="/python-course/interactive/py38-dunder.html" target="_blank" rel="noopener">▶ Step-by-step with voice</a> · <a href="/python-course/audio/py38-dunder.mp3" download>🔊 Audio (MP3)</a> · <a href="/python-course/videos/py38-dunder.mp4" download>⬇ MP4</a> · <a href="/python-course/scripts/py38-dunder.txt" target="_blank" rel="noopener">📝 Tamil script</a>
+
+<details>
+<summary>💻 Code from this lesson (copy and run it)</summary>
+
+```python title="Example 1"
+class Product:
+    def __init__(self, name, price):
+        self.name, self.price = name, price
+    def __str__(self):
+        return f"{self.name} (₹{self.price})"
+    def __repr__(self):
+        return f"Product({self.name!r}, {self.price})"
+p = Product("Notebook", 45)
+print(p)
+print([p])
+```
+
+**Output**
+
+```text
+Notebook (₹45)
+[Product('Notebook', 45)]
+```
+
+```python title="Example 2"
+class Cart:
+    def __init__(self, items=None):
+        self.items = items or []
+    def __len__(self):
+        return len(self.items)
+    def __add__(self, other):
+        return Cart(self.items + other.items)
+    def __contains__(self, item):
+        return item in self.items
+a = Cart(["rice", "dal"])
+b = Cart(["oil"])
+both = a + b
+print(len(both), both.items, "oil" in both)
+```
+
+**Output**
+
+```text
+3 ['rice', 'dal', 'oil'] True
+```
+
+</details>
+
+### 39. Encapsulation & @property
+
+Protect data and validate it with properties.
+
+<video controls preload="none" poster="/python-course/posters/py39-encapsulation.jpg" style={{width: "100%", borderRadius: "12px", background: "#0d1b2e"}}>
+  <source src="/python-course/videos/py39-encapsulation.mp4" type="video/mp4" />
+</video>
+
+⏱️ 0:56 · <a href="/python-course/interactive/py39-encapsulation.html" target="_blank" rel="noopener">▶ Step-by-step with voice</a> · <a href="/python-course/audio/py39-encapsulation.mp3" download>🔊 Audio (MP3)</a> · <a href="/python-course/videos/py39-encapsulation.mp4" download>⬇ MP4</a> · <a href="/python-course/scripts/py39-encapsulation.txt" target="_blank" rel="noopener">📝 Tamil script</a>
+
+<details>
+<summary>💻 Code from this lesson (copy and run it)</summary>
+
+```python title="Example 1"
+class Employee:
+    def __init__(self, salary):
+        self.salary = salary
+    @property
+    def salary(self):
+        return self._salary
+    @salary.setter
+    def salary(self, value):
+        if value < 0:
+            raise ValueError("negative salary")
+        self._salary = value
+e = Employee(35000)
+e.salary = 42000
+print(e.salary)
+e.salary = -5
+```
+
+**Output**
+
+```text
+42000
+Traceback (most recent call last):
+  ...
+ValueError: negative salary
+```
+
+```python title="Example 2"
+class Rectangle:
+    def __init__(self, w, h):
+        self.w, self.h = w, h
+    @property
+    def area(self):
+        return self.w * self.h
+r = Rectangle(12, 10)
+print(r.area)
+r.w = 15
+print(r.area)        # always up to date
+```
+
+**Output**
+
+```text
+120
+150
+```
+
+</details>

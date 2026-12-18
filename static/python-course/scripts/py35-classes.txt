@@ -1,0 +1,15 @@
+﻿# Classes & Objects — narration script
+
+Tamil line to record + the English the video speaks. Start each line at the time shown.
+
+| Scene | Start | Tamil (record this) | English (in the video) |
+|---|---|---|---|
+| 1 | 0:00.5 | Classes மற்றும் Objects | A class is a blueprint. Objects are the real things built from it. |
+| 2 | 0:05.5 | Class ஒரு வீட்டு வரைபடம் போல. ஒரே வரைபடத்திலிருந்து பல வீடுகள் — அவை objects. | A class is like a house blueprint. From one blueprint you can build many houses, the objects. |
+| 2 | 0:11.2 | ஒவ்வொரு object-க்கும் சொந்தத் தரவு (attributes) மற்றும் செயல்கள் (methods) உண்டு. | Each object has its own data, called attributes, and can do actions, called methods. |
+| 3 | 0:18.4 | __init__ object உருவாகும்போது இயங்கும்; owner, balance-ஐ self-ல் — அதாவது இந்த object-ல் — சேமிக்கும். | Underscore underscore init runs when an object is created. It stores the owner and balance on self, meaning this object. |
+| 3 | 0:25.8 | deposit ஒரு method. ஒவ்வொரு account-க்கும் சொந்த balance: லக்ஷ்மி 1500, அர்ஜுன் இன்னும் 0. | Deposit is a method. Each account keeps its own balance: Lakshmi has 1500 and Arjun still has 0. |
+| 4 | 0:34.0 | Methods-ல் விதிகள் இருக்கலாம்; பணம் எடுப்பதற்கு முன் withdraw balance-ஐச் சோதிக்கும். | Methods can contain rules. Withdraw checks the balance before taking money out. |
+| 4 | 0:38.8 | தரவும் அதைக் காக்கும் விதிகளும் class-க்குள் ஒன்றாக இருக்கும் — இதுவே OOP-ன் மையக் கருத்து. | Data and the rules that protect it live together inside the class. That is the core idea of object oriented programming. |
+| 5 | 0:47.1 | நினைவில்: class வரைபடம்; __init__ ஒவ்வொரு object-ஐயும் அமைக்கும்; methods self பயன்படுத்தும். | Remember: classes are blueprints, init sets up each object, and methods use self. |
+| 5 | 0:53.0 | முயற்சி: சராசரி மதிப்பெண் தரும் method கொண்ட Student class எழுதுங்கள். | Try it: write a Student class with a method that returns the average mark. |

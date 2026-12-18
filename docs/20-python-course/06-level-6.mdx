@@ -1,0 +1,335 @@
+---
+title: "Level 6 · Advanced Python"
+sidebar_label: "🚀 Level 6 · Advanced Python"
+description: "Python Level 6: generators, decorators, context managers, type hints and dataclasses, testing and asyncio."
+---
+
+# 🚀 Level 6 · Advanced Python
+
+**Lessons 40–45 · about 6 minutes.** You will learn generators, decorators, context managers, type hints and dataclasses, testing and asyncio.
+
+:::tip[How to learn with these]
+Watch the video once. Then open **Step-by-step with voice**, pause on each step (Space, ← →) and type the code yourself. Finally open **Code from this lesson** and compare: the output shown is exactly what Python prints.
+:::
+
+### 40. Iterators & Generators
+
+yield, lazy evaluation, and saving memory.
+
+<video controls preload="none" poster="/python-course/posters/py40-generators.jpg" style={{width: "100%", borderRadius: "12px", background: "#0d1b2e"}}>
+  <source src="/python-course/videos/py40-generators.mp4" type="video/mp4" />
+</video>
+
+⏱️ 0:54 · <a href="/python-course/interactive/py40-generators.html" target="_blank" rel="noopener">▶ Step-by-step with voice</a> · <a href="/python-course/audio/py40-generators.mp3" download>🔊 Audio (MP3)</a> · <a href="/python-course/videos/py40-generators.mp4" download>⬇ MP4</a> · <a href="/python-course/scripts/py40-generators.txt" target="_blank" rel="noopener">📝 Tamil script</a>
+
+<details>
+<summary>💻 Code from this lesson (copy and run it)</summary>
+
+```python title="Example 1"
+def token_numbers(start, count):
+    for n in range(start, start + count):
+        print(f"  (making token {n})")
+        yield f"T-{n}"
+gen = token_numbers(101, 3)
+print(next(gen))
+print(next(gen))
+for t in gen:
+    print(t)
+```
+
+**Output**
+
+```text
+  (making token 101)
+T-101
+  (making token 102)
+T-102
+  (making token 103)
+T-103
+```
+
+```python title="Example 2"
+import sys
+big_list = [n * n for n in range(1_000_000)]
+big_gen = (n * n for n in range(1_000_000))
+print("list:", sys.getsizeof(big_list) // 1024, "KB")
+print("gen :", sys.getsizeof(big_gen), "bytes")
+print(sum(big_gen))
+```
+
+**Output**
+
+```text
+list: 8250 KB
+gen : 200 bytes
+333332833333500000
+```
+
+</details>
+
+### 41. Decorators
+
+Wrap functions to add behaviour: timing, logging, access checks.
+
+<video controls preload="none" poster="/python-course/posters/py41-decorators.jpg" style={{width: "100%", borderRadius: "12px", background: "#0d1b2e"}}>
+  <source src="/python-course/videos/py41-decorators.mp4" type="video/mp4" />
+</video>
+
+⏱️ 0:54 · <a href="/python-course/interactive/py41-decorators.html" target="_blank" rel="noopener">▶ Step-by-step with voice</a> · <a href="/python-course/audio/py41-decorators.mp3" download>🔊 Audio (MP3)</a> · <a href="/python-course/videos/py41-decorators.mp4" download>⬇ MP4</a> · <a href="/python-course/scripts/py41-decorators.txt" target="_blank" rel="noopener">📝 Tamil script</a>
+
+<details>
+<summary>💻 Code from this lesson (copy and run it)</summary>
+
+```python title="Example 1"
+def log_call(func):
+    def wrapper(*args, **kwargs):
+        print(f"→ calling {func.__name__}{args}")
+        result = func(*args, **kwargs)
+        print(f"← {func.__name__} returned {result}")
+        return result
+    return wrapper
+@log_call
+def add(a, b):
+    return a + b
+add(3, 4)
+```
+
+**Output**
+
+```text
+→ calling add(3, 4)
+← add returned 7
+```
+
+```python title="Example 2"
+import time, functools
+def timer(func):
+    @functools.wraps(func)
+    def wrapper(*args, **kwargs):
+        start = time.perf_counter()
+        result = func(*args, **kwargs)
+        elapsed = time.perf_counter() - start
+        print(f"{func.__name__}: {elapsed:.2f}s")
+        return result
+    return wrapper
+@timer
+def slow_report(n):
+    time.sleep(0.2)
+    return n * 2
+print(slow_report(21))
+```
+
+**Output**
+
+```text
+slow_report: 0.20s
+42
+```
+
+</details>
+
+### 42. Context Managers: with
+
+Automatic setup and cleanup — files, locks, timers.
+
+<video controls preload="none" poster="/python-course/posters/py42-context-managers.jpg" style={{width: "100%", borderRadius: "12px", background: "#0d1b2e"}}>
+  <source src="/python-course/videos/py42-context-managers.mp4" type="video/mp4" />
+</video>
+
+⏱️ 0:56 · <a href="/python-course/interactive/py42-context-managers.html" target="_blank" rel="noopener">▶ Step-by-step with voice</a> · <a href="/python-course/audio/py42-context-managers.mp3" download>🔊 Audio (MP3)</a> · <a href="/python-course/videos/py42-context-managers.mp4" download>⬇ MP4</a> · <a href="/python-course/scripts/py42-context-managers.txt" target="_blank" rel="noopener">📝 Tamil script</a>
+
+<details>
+<summary>💻 Code from this lesson (copy and run it)</summary>
+
+```python title="Example 1"
+class Shop:
+    def __enter__(self):
+        print("🔓 Shutter up")
+        return self
+    def __exit__(self, exc_type, exc, tb):
+        print("🔒 Shutter down")
+        return False
+with Shop():
+    print("Selling tea...")
+    raise ValueError("milk ran out")
+```
+
+**Output**
+
+```text
+🔓 Shutter up
+Selling tea...
+🔒 Shutter down
+Traceback (most recent call last):
+  ...
+ValueError: milk ran out
+```
+
+```python title="Example 2"
+from contextlib import contextmanager
+import time
+@contextmanager
+def timed(label):
+    start = time.perf_counter()
+    yield
+    print(f"{label}: {time.perf_counter() - start:.1f}s")
+with timed("report"):
+    time.sleep(0.3)
+    print("building report...")
+```
+
+**Output**
+
+```text
+building report...
+report: 0.3s
+```
+
+</details>
+
+### 43. Type Hints & Dataclasses
+
+Clearer code with annotations, less boilerplate with @dataclass.
+
+<video controls preload="none" poster="/python-course/posters/py43-type-hints-dataclasses.jpg" style={{width: "100%", borderRadius: "12px", background: "#0d1b2e"}}>
+  <source src="/python-course/videos/py43-type-hints-dataclasses.mp4" type="video/mp4" />
+</video>
+
+⏱️ 0:52 · <a href="/python-course/interactive/py43-type-hints-dataclasses.html" target="_blank" rel="noopener">▶ Step-by-step with voice</a> · <a href="/python-course/audio/py43-type-hints-dataclasses.mp3" download>🔊 Audio (MP3)</a> · <a href="/python-course/videos/py43-type-hints-dataclasses.mp4" download>⬇ MP4</a> · <a href="/python-course/scripts/py43-type-hints-dataclasses.txt" target="_blank" rel="noopener">📝 Tamil script</a>
+
+<details>
+<summary>💻 Code from this lesson (copy and run it)</summary>
+
+```python title="Example 1"
+def final_price(price: float, discount: float = 0.0) -> float:
+    return round(price * (1 - discount / 100), 2)
+names: list[str] = ["Anu", "Ravi"]
+stock: dict[str, int] = {"pen": 40}
+print(final_price(499.0, 10))
+print(final_price.__annotations__)
+```
+
+**Output**
+
+```text
+449.1
+{'price': <class 'float'>, 'discount': <class 'float'>, 'return': <class 'float'>}
+```
+
+```python title="Example 2"
+from dataclasses import dataclass, field
+@dataclass
+class Order:
+    item: str
+    qty: int
+    price: float
+    tags: list[str] = field(default_factory=list)
+    def total(self) -> float:
+        return self.qty * self.price
+o1 = Order("Masala dosa", 2, 60.0)
+o2 = Order("Masala dosa", 2, 60.0)
+print(o1)
+print(o1 == o2, o1.total())
+```
+
+**Output**
+
+```text
+Order(item='Masala dosa', qty=2, price=60.0, tags=[])
+True 120.0
+```
+
+</details>
+
+### 44. Testing Your Code
+
+assert, unittest and the habit of testing.
+
+<video controls preload="none" poster="/python-course/posters/py44-testing.jpg" style={{width: "100%", borderRadius: "12px", background: "#0d1b2e"}}>
+  <source src="/python-course/videos/py44-testing.mp4" type="video/mp4" />
+</video>
+
+⏱️ 0:59 · <a href="/python-course/interactive/py44-testing.html" target="_blank" rel="noopener">▶ Step-by-step with voice</a> · <a href="/python-course/audio/py44-testing.mp3" download>🔊 Audio (MP3)</a> · <a href="/python-course/videos/py44-testing.mp4" download>⬇ MP4</a> · <a href="/python-course/scripts/py44-testing.txt" target="_blank" rel="noopener">📝 Tamil script</a>
+
+<details>
+<summary>💻 Code from this lesson (copy and run it)</summary>
+
+```python title="Example 1"
+def grade(marks):
+    if marks >= 90: return "A+"
+    if marks >= 75: return "A"
+    if marks >= 35: return "Pass"
+    return "Fail"
+assert grade(95) == "A+"
+assert grade(75) == "A"
+assert grade(35) == "Pass"
+assert grade(34) == "Fail"
+print("All checks passed ✅")
+```
+
+**Output**
+
+```text
+All checks passed ✅
+```
+
+```python title="Example 2"
+import io, unittest
+def discount(price, pct):
+    if not 0 <= pct <= 100: raise ValueError("bad pct")
+    return price * (100 - pct) / 100
+class TestDiscount(unittest.TestCase):
+    def test_normal(self):
+        self.assertEqual(discount(200, 10), 180)
+    def test_bad_pct(self):
+        self.assertRaises(ValueError, discount, 100, 150)
+suite = unittest.defaultTestLoader.loadTestsFromTestCase(TestDiscount)
+r = unittest.TextTestRunner(stream=io.StringIO()).run(suite)
+print("Ran", r.testsRun, "tests | failures:", len(r.failures), "| OK:", r.wasSuccessful())
+```
+
+**Output**
+
+```text
+Ran 2 tests | failures: 0 | OK: True
+```
+
+</details>
+
+### 45. Async Python with asyncio
+
+Do many waiting tasks at once: async, await, gather.
+
+<video controls preload="none" poster="/python-course/posters/py45-asyncio.jpg" style={{width: "100%", borderRadius: "12px", background: "#0d1b2e"}}>
+  <source src="/python-course/videos/py45-asyncio.mp4" type="video/mp4" />
+</video>
+
+⏱️ 0:59 · <a href="/python-course/interactive/py45-asyncio.html" target="_blank" rel="noopener">▶ Step-by-step with voice</a> · <a href="/python-course/audio/py45-asyncio.mp3" download>🔊 Audio (MP3)</a> · <a href="/python-course/videos/py45-asyncio.mp4" download>⬇ MP4</a> · <a href="/python-course/scripts/py45-asyncio.txt" target="_blank" rel="noopener">📝 Tamil script</a>
+
+<details>
+<summary>💻 Code from this lesson (copy and run it)</summary>
+
+```python title="Example 1"
+import asyncio, time
+async def cook(dish, secs):
+    await asyncio.sleep(secs)
+    print(f"done  {dish}")
+    return dish
+async def main():
+    t = time.perf_counter()
+    tasks = [cook("rice", 0.3), cook("dal", 0.2), cook("tea", 0.1)]
+    dishes = await asyncio.gather(*tasks)
+    print(dishes, f"in {time.perf_counter() - t:.1f}s")
+asyncio.run(main())
+```
+
+**Output**
+
+```text
+done  tea
+done  dal
+done  rice
+['rice', 'dal', 'tea'] in 0.3s
+```
+
+</details>

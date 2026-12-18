@@ -1,0 +1,15 @@
+﻿# while Loops — narration script
+
+Tamil line to record + the English the video speaks. Start each line at the time shown.
+
+| Scene | Start | Tamil (record this) | English (in the video) |
+|---|---|---|---|
+| 1 | 0:00.5 | while loops | A while loop repeats as long as a condition stays True. |
+| 2 | 0:05.5 | count > 0 என்று சோதிக்கிறது; True ஆக இருக்கும் வரை உடல் இயங்கி count ஒன்று குறையும். | The loop checks count greater than zero. While it is True, the body runs and count goes down by one. |
+| 2 | 0:11.5 | count பூஜ்ஜியமானதும் நிபந்தனை False — loop-க்குப் பின் தொடர்கிறது. | When count reaches zero, the condition becomes False and Python continues after the loop. |
+| 3 | 0:17.8 | PIN தவறாக இருக்கும் வரையும் 3 முயற்சிகளுக்குக் குறைவாகவும் கேட்டுக்கொண்டே இருக்கும். இங்கே இரண்டாவது முயற்சியில் சரி. | The loop keeps asking while the PIN is wrong and fewer than 3 tries are used. Here the user got it right on the second try. |
+| 3 | 0:24.8 | எத்தனை முறை என்று முன்பே தெரியாதபோது while loop சிறந்தது. | A while loop is perfect when you do not know in advance how many times you will repeat. |
+| 4 | 0:30.5 | Loop-க்குள் எதுவும் நிபந்தனையை மாற்றவில்லை என்றால் அது முடிவில்லாமல் ஓடும் — infinite loop. | If nothing inside the loop changes the condition, it runs forever. That is an infinite loop. |
+| 4 | 0:36.1 | Loop-க்குள் எப்போதும் ஒரு variable-ஐ மாற்றுங்கள். சிக்கினால் Ctrl + C நிறுத்தும். | Always update a variable inside the loop. If you get stuck, Control C stops the program. |
+| 5 | 0:42.7 | நினைவில்: True ஆக இருக்கும் வரை while; உள்ளே ஏதாவது மாற்றுங்கள்; எண்ணிக்கை தெரியாதபோது பயன்படுத்துங்கள். | Remember: while repeats while True, change something inside, and use it when the count is unknown. |
+| 5 | 0:49.1 | முயற்சி: பயனர் 0 type செய்யும் வரை எண்களைக் கூட்டிக்கொண்டே இருங்கள். | Try it: keep adding numbers the user types until they type zero. |

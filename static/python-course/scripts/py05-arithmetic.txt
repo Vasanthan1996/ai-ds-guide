@@ -1,0 +1,15 @@
+﻿# Numbers & Arithmetic — narration script
+
+Tamil line to record + the English the video speaks. Start each line at the time shown.
+
+| Scene | Start | Tamil (record this) | English (in the video) |
+|---|---|---|---|
+| 1 | 0:00.5 | எண்கள் மற்றும் கணக்குகள் | Python is a powerful calculator. Let's split a restaurant bill. |
+| 2 | 0:05.6 | +, -, * எதிர்பார்த்தபடி. ஒற்றை / எப்போதும் தசமம் தரும் — 7/2 = 3.5. | Plus, minus and star work as you expect. A single slash always gives a decimal, so 7 divided by 2 is 3.5. |
+| 2 | 0:13.8 | // தசமத்தை விடும், % மீதி தரும், ** என்றால் அடுக்கு. | Double slash drops the decimal part, percent gives the remainder, and double star means power. |
+| 3 | 0:20.9 | அடைப்புக்குள் உள்ளது முதலில் — பள்ளிக் கணக்கு போலவே. பிறகு மொத்தத்தை 4 நண்பர்களால் வகுக்கிறோம். | Brackets are worked out first, just like in school maths. Then we divide the total by four friends. |
+| 3 | 0:26.5 | round(…, 2) இரண்டு தசம இடங்களை வைக்கும் — பணக் கணக்குக்கு சரியானது. | Round with 2 keeps two decimal places, which is perfect for money. |
+| 4 | 0:32.9 | 135 நிமிடம் = 2 மணி (//) மற்றும் மீதி 15 நிமிடம் (%). | 135 minutes is 2 full hours, using double slash, and 15 minutes left over, using percent. |
+| 4 | 0:39.8 | % 2 == 0 — இரட்டை எண்ணா என்று சோதிக்கும் பழைய வழி. | Percent 2 equals zero is the classic test for even numbers. |
+| 5 | 0:44.9 | நினைவில்: /, //, %, ** — அடைப்பு முதலில். | Remember: slash, double slash, percent and double star, and brackets go first. |
+| 5 | 0:50.9 | முயற்சி: // மற்றும் % பயன்படுத்தி 500 வினாடிகளை நிமிடம், வினாடியாக மாற்றுங்கள். | Try it: convert 500 seconds into minutes and seconds using double slash and percent. |

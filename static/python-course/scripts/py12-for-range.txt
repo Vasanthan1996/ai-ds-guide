@@ -1,0 +1,15 @@
+﻿# for Loops & range() — narration script
+
+Tamil line to record + the English the video speaks. Start each line at the time shown.
+
+| Scene | Start | Tamil (record this) | English (in the video) |
+|---|---|---|---|
+| 1 | 0:00.5 | for loops மற்றும் range() | A for loop goes through items one by one. |
+| 2 | 0:05.5 | range(5) → 0,1,2,3,4. பூஜ்ஜியத்தில் தொடங்கி 5-க்கு முன் நிற்கும். | Range of 5 gives 0, 1, 2, 3, 4. It starts at zero and stops before 5. |
+| 2 | 0:12.3 | range(start, stop, step): 2 முதல் 11 வரை 2 அடி — 2 முதல் 10 வரை இரட்டை எண்கள். | Range with start, stop and step, here 2 to 11 in steps of 2, gives the even numbers 2 to 10. |
+| 3 | 0:20.0 | பள்ளி வாய்ப்பாடு நினைவிருக்கா? மூன்று வரி code-ல் பத்து வரிகளையும் for loop print செய்கிறது. | Remember school multiplication tables? A for loop prints all ten lines with just three lines of code. |
+| 3 | 0:26.1 | f-string அகலங்கள் columns-ஐ நேர்த்தியாக வைக்கின்றன. | The f-string widths keep the columns neatly lined up. |
+| 4 | 0:32.0 | for loop எந்த list-ஐயும் ஒவ்வொன்றாகக் கடக்கும்; fruit ஒவ்வொரு மதிப்பையும் மாறி மாறி பெறும். | A for loop can walk through any list, one item at a time. The variable fruit takes each value in turn. |
+| 4 | 0:38.3 | பூஜ்ஜியத்தில் தொடங்கி ஒவ்வொன்றையும் கூட்டும் 'running total' முறை எங்கும் பயன்படும். | The running total pattern, starting at zero and adding each item, is used everywhere. |
+| 5 | 0:44.7 | நினைவில்: range முடிவுக்கு முன் நிற்கும்; for ஒவ்வொன்றையும் கடக்கும்; running total முறை. | Remember: range stops before the end, for visits every item, and the running total pattern. |
+| 5 | 0:50.8 | முயற்சி: 1 முதல் 10 வரை வர்க்கங்களையும் அவற்றின் மொத்தத்தையும் print செய்யுங்கள். | Try it: print the squares of 1 to 10 and then their total. |

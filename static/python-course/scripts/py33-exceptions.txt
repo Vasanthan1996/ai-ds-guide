@@ -1,0 +1,17 @@
+﻿# Handling Errors: try / except — narration script
+
+Tamil line to record + the English the video speaks. Start each line at the time shown.
+
+| Scene | Start | Tamil (record this) | English (in the video) |
+|---|---|---|---|
+| 1 | 0:00.5 | Errors கையாளுதல்: try / except | Don't let one bad input crash your whole program. |
+| 2 | 0:05.5 | try / except ஒரு பாதுகாப்பு வலை. ஆபத்தான code try-ல், பிரச்சனையை except-ல் கையாளுங்கள். | Try and except is a safety net. Put risky code in try, and handle the problem in except. |
+| 2 | 0:10.7 | எதுவும் தவறில்லையென்றால் else; finally எப்போதும் இயங்கும் — cleanup-க்கு நல்லது. | Else runs only when nothing went wrong, and finally always runs, which is good for cleanup. |
+| 3 | 0:17.4 | ஒவ்வொரு except ஒரு வகை error-ஐப் பிடிக்கும்; பூஜ்ஜியத்தால் வகுத்தல், string-ஆல் வகுத்தல் — வெவ்வேறு கையாளுதல். | Each except catches one kind of error. Dividing by zero and dividing by a string are handled differently. |
+| 3 | 0:23.8 | எல்லாவற்றையும் அல்ல, குறிப்பிட்ட errors-ஐப் பிடியுங்கள் — உண்மையான bugs மறைக்கப்படாது. | Catch specific errors, not everything, so real bugs are not hidden. |
+| 4 | 0:29.6 | int() தோல்வியடைந்தால் ValueError except-க்குத் தாவும்; குறிப்பு காட்டி loop மீண்டும் கேட்கும். | If int fails, a ValueError jumps to except, we print a hint, and the loop asks again. |
+| 4 | 0:35.6 | இங்கே பயனர் முதலில் "twenty" என்று, பிறகு 20 என்று type செய்தார் — வேலை செய்கிறது. | Here the user typed the word twenty first, and then 20, which works. |
+| 5 | 0:41.6 | raise மூலம் உங்கள் function-கள் தெளிவான செய்தியுடன் பிரச்சனையை அறிவிக்கலாம். | Raise lets your own functions signal a problem with a clear message. |
+| 5 | 0:45.3 | except ValueError as e — error object-ஐப் பிடித்து அதன் செய்தியை print செய்யலாம். | Except ValueError as e captures the error object, so we can print its message. |
+| 6 | 0:53.6 | நினைவில்: குறிப்பிட்ட errors-ஐப் பிடியுங்கள்; else, finally; நீங்களே தெளிவான errors raise செய்யுங்கள். | Remember: catch specific errors, use else and finally wisely, and raise clear errors yourself. |
+| 6 | 0:59.8 | முயற்சி: file-லிருந்து எண்ணைப் படித்து FileNotFoundError, ValueError கையாளுங்கள். | Try it: read a number from a file and handle a missing file and bad content. |

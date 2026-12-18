@@ -1,0 +1,15 @@
+﻿# Why Python? Your First Program — narration script
+
+Tamil line to record + the English the video speaks. Start each line at the time shown.
+
+| Scene | Start | Tamil (record this) | English (in the video) |
+|---|---|---|---|
+| 1 | 0:00.5 | Python என்றால் என்ன? உங்கள் முதல் program | What is Python? Let's write your first program. |
+| 2 | 0:05.5 | Program என்பது ஒரு சமையல் குறிப்பு போல. சரியான வரிசையில், தெளிவான படிகள். | A program is like a recipe. Clear steps, in the right order, that someone follows exactly. |
+| 2 | 0:11.2 | Python அந்த படிகளை எழுதும் மொழி. ஆங்கிலம் போல படிக்க எளிது; data science, AI எல்லாவற்றிலும் பயன்படுகிறது. | Python is a language for writing those steps. It reads almost like English, so it is the most popular first language, and it powers data science and AI. |
+| 3 | 0:21.6 | print() அடைப்புக்குள் உள்ளதை திரையில் காட்டும். Text-ஐ quotes-க்குள் எழுத வேண்டும். | The print function shows whatever you put inside the brackets. Text goes inside quotes. |
+| 3 | 0:26.9 | Python மேலிருந்து கீழாக ஒவ்வொரு வரியையும் இயக்கும்; அதனால் output அதே வரிசையில் வருகிறது. | Python runs the lines from top to bottom, so we see three lines of output in the same order. |
+| 4 | 0:33.6 | வரிசை முக்கியம். இரண்டு வரிகளை மாற்றினால், படிகளும் அதே மாதிரி மாறும் — சமையல் குறிப்பு போல. | Order matters. If you swap two lines, the steps happen in the new order, exactly like a recipe. |
+| 4 | 0:39.7 | இலவச online Python editor-ல் அல்லது python.org-ல் இருந்து install செய்து நீங்களே முயற்சி செய்யுங்கள். | Try it yourself in any free online Python editor, or install Python from python.org. |
+| 5 | 0:46.1 | நினைவில் வை: program = படிகள்; print() output காட்டும்; text quotes-க்குள். | Remember: a program is a list of steps, print shows output, and text goes inside quotes. |
+| 5 | 0:52.3 | முயற்சி: உங்கள் பெயர், ஊர், பிடித்த உணவு — மூன்று வரிகளில் print செய்யுங்கள். | Try it: print your name, your city and your favourite food on three separate lines. |

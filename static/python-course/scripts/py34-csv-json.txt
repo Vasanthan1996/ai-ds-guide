@@ -1,0 +1,15 @@
+﻿# Working with CSV & JSON — narration script
+
+Tamil line to record + the English the video speaks. Start each line at the time shown.
+
+| Scene | Start | Tamil (record this) | English (in the video) |
+|---|---|---|---|
+| 1 | 0:00.5 | CSV மற்றும் JSON | Most real data comes as CSV tables or JSON documents. |
+| 2 | 0:05.8 | CSV — Excel export செய்யும் எளிய text அட்டவணை. DictReader header-ஐப் பயன்படுத்தி ஒவ்வொரு வரியையும் dict ஆக்கும். | CSV is a plain text table, the format Excel exports. DictReader turns every row into a dictionary using the header. |
+| 2 | 0:13.0 | மதிப்புகள் string-ஆக வருவதால் பெருக்குவதற்கு முன் int ஆக மாற்றுகிறோம். | Values arrive as strings, so we convert quantity and price to int before multiplying. |
+| 3 | 0:19.7 | JSON கிட்டத்தட்ட Python dict, list போலவே. dumps dict-ஐ JSON text ஆக்கும். | JSON looks almost exactly like Python dictionaries and lists. Dumps turns a dictionary into JSON text. |
+| 3 | 0:26.3 | loads text-ஐ மீண்டும் Python ஆக்கும்; dump நேரடியாக file-ல் எழுதும். True → true ஆவதைக் கவனியுங்கள். | Loads turns text back into Python objects, and dump writes straight to a file. Notice True becomes lowercase true. |
+| 4 | 0:34.4 | CSV — Excel export, datasets; JSON — web API, config files. | You will meet CSV in Excel exports and datasets, and JSON in web APIs and config files. |
+| 4 | 0:41.1 | Data science-ல் pandas இரண்டையும் ஒரே வரியில் படிக்கும் — அதுவே உங்கள் அடுத்த படி. | In data science, the pandas library reads both in one line. That is your natural next step. |
+| 5 | 0:47.9 | நினைவில்: CSV-க்கு DictReader; JSON-க்கு dumps/loads; string-ஐ எண்ணாக மாற்றுங்கள். | Remember: DictReader for CSV rows, dumps and loads for JSON, and convert strings to numbers. |
+| 5 | 0:54.8 | முயற்சி: sales.csv படித்து ஒவ்வொரு பொருளின் வருவாயை JSON-ஆக சேமியுங்கள். | Try it: read the sales CSV and save revenue per item as JSON. |
