@@ -25,3 +25,8 @@ yarn-error.log*
 # example app runtime files
 feedback.db
 __pycache__/
+
+/scripts/studio/node_modules/
+/static/studio/runtime/
+/static/studio/materials/
+/src/studio/generated/

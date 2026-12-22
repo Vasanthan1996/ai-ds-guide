@@ -1,13 +1,46 @@
-# 🚀 AI & Data Science Mastery — Zero → Agentic AI
+# Arivu · AI and Data Science in Tamil and English
 
-Colorful, interactive study notes that take a learner from **first line of Python** to **deploying multi-agent AI systems**.
-Built with [Docusaurus](https://docusaurus.io) (React) — animated diagrams, interactive playgrounds, quizzes,
-progress tracking, full-text search, dark mode, and a downloadable PDF for every part.
+[Start with a first bill](https://ai-ds-guide.vercel.app/lessons/first-steps) · [Course library](https://ai-ds-guide.vercel.app/courses) · [Tamil classes](https://ai-ds-guide.vercel.app/videos) · [Teaching and release plan](TEACHING.md)
 
-> Every code block marked with **▶ OUTPUT** was actually executed when the notes were built — the outputs,
-> tables and charts are real, not typed by hand.
+Arivu connects a 125-chapter textbook with four career paths, 40 runnable bilingual labs, 15 visual demonstrations, three UCI portfolio projects, and a personal study dashboard. Choose a path or open a lesson without signing in. Course times include estimated practice and reading. The existing textbook is mainly English.
 
----
+## Setup and deployment
+
+Use Node 24 with npm and run from the repository root.
+
+```bash
+npm ci
+npm start
+```
+
+Start and build prepare the separate locked runtime under `scripts/studio`. This downloads npm dependencies and caches Pyodide packages from jsDelivr with checksums from the Pyodide lockfile. On a cache miss after retries, the browser can request the pinned CDN version. Keep build-time network access available. The editor, Python runtime and DuckDB are lazy-loaded. Advanced ML examples can use tens of megabytes. The SQL labs use DuckDB with the provided sales table. The textbook also covers SQL Server. Use the matching engine for dialect-specific syntax.
+
+```bash
+npm run build
+node tests/studio.mjs
+npm run serve -- --host 127.0.0.1 --port 3000 --no-open
+```
+
+Deploy the root project as a Docusaurus static site. On Vercel use the main branch, Node 24, install command `npm ci`, build command `npm run build`, and output directory `build`. Serve at the domain root with extensionless HTML routes, WebAssembly MIME support and byte-range video responses. For forks, update the canonical site and repository in `docusaurus.config.js`, `Shell.jsx`, and the Colab prefix in `study.mjs`. No server key is required.
+
+## Testing and content updates
+
+In another terminal with the local production server running, use a Python environment with the following packages.
+
+```bash
+python -m pip install numpy pandas scikit-learn matplotlib openpyxl playwright
+python -m playwright install chromium
+python tests/lessons.py
+python tests/browser.py
+```
+
+The browser test accepts `STUDIO_URL` and `CHROMIUM_PATH`. It uses a new temporary browser profile. The curriculum test checks route output, lesson coverage, required prerequisites, all chapter completion controls, media assets, timestamp order and notebook inputs.
+
+- Edit `src/studio/courses.mjs`, `lessons.mjs` and `ta.mjs` together. Run `node scripts/studio/notebooks.mjs` to refresh the 25 Python course notebooks. The SQL exercises export .sql files directly.
+- Edit `scripts/studio/projects.py` and run `python scripts/studio/projects.py` for the three project notebooks. Each downloads its credited public archive from UCI. Run all cells in a clean session to reproduce the reported checks.
+- The Docusaurus route plugin lives in `scripts/routes.cjs`. Rebuild after adding slugs. The studio UI lives in `src/studio`. Build-generated media manifests, captions, fonts and runtime assets are ignored by Git.
+- The Tamil video directory uses attributed YouTube chapter links in `talks.mjs`. It is separate from 100 local English-narrated explainers. The local recording picker uses a browser object URL and does not upload a file. The Watch tab also offers an animated walkthrough with device speech when a Tamil voice is installed.
+- Progress and notes stay in this browser. Clearing site data removes them. Save text notes, notebooks or PDFs for offline reading. Challenges compare printed results. Certificates are personal records. Study questions use lesson lookup, with optional English AI hints only when the browser reports an on-device model already available. Verify generated hints against the lesson.
 
 ## 📚 Curriculum (15 parts · 125 modules)
 
@@ -32,37 +65,6 @@ progress tracking, full-text search, dark mode, and a downloadable PDF for every
 
 The live list is generated from `src/data/curriculum.js`; a module appears as "ready" automatically when its
 `.mdx` file exists in `docs/`.
-
----
-
-## ☁️ Deploy free on Vercel (5 minutes)
-
-1. **Create a GitHub repository** (e.g. `ai-ds-mastery`) and push this folder:
-   ```bash
-   cd ai-ds-mastery
-   git init -b main
-   git add .
-   git commit -m "AI & Data Science Mastery — Parts 0-1"
-   git remote add origin https://github.com/<your-user>/ai-ds-mastery.git
-   git push -u origin main
-   ```
-2. Go to **vercel.com → Add New… → Project → Import** your repository.
-3. Vercel detects **Docusaurus** automatically (Build command `npm run build`, Output directory `build`). Click **Deploy**.
-4. Open `docusaurus.config.js` and set `SITE_URL` (your Vercel URL) and `GITHUB_URL` (your repo) — commit and push;
-   Vercel redeploys automatically on every push.
-
-Node.js **20 or newer** is required (Vercel's default is fine).
-
----
-
-## 💻 Run locally
-
-```bash
-npm install
-npm start            # dev server with hot reload → http://localhost:3000
-npm run build        # production build into ./build
-npm run serve        # serve the production build
-```
 
 ---
 

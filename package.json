@@ -13,7 +13,10 @@
     "write-translations": "docusaurus write-translations",
     "write-heading-ids": "docusaurus write-heading-ids",
     "notes:run": "python3 scripts/run_code.py",
-    "pdf": "node scripts/make-pdfs.mjs"
+    "pdf": "node scripts/make-pdfs.mjs",
+    "prepare:studio": "npm ci --prefix scripts/studio --no-audit --no-fund && node scripts/studio/prepare.mjs",
+    "prestart": "npm run prepare:studio",
+    "prebuild": "npm run prepare:studio"
   },
   "dependencies": {
     "@docusaurus/core": "3.10.2",
@@ -53,5 +56,5 @@
   "engines": {
     "node": ">=20.0"
   },
-  "description": "AI & Data Science Mastery \u2014 colorful, interactive study notes from Python to Agentic AI"
+  "description": "AI & Data Science Mastery — colorful, interactive study notes from Python to Agentic AI"
 }

@@ -6,17 +6,17 @@ import {themes as prismThemes} from 'prism-react-renderer';
 import remarkMath from 'remark-math';
 import rehypeKatex from 'rehype-katex';
 
-// ✏️ Change these two lines once your GitHub repo / Vercel URL are known.
-const SITE_URL = 'https://ai-ds-mastery.vercel.app';
-const GITHUB_URL = 'https://github.com/';
+const SITE_URL = 'https://ai-ds-guide.vercel.app';
+const GITHUB_URL = 'https://github.com/Vasanthan1996/ai-ds-guide';
 const AUTHOR = 'V. Vasanthan';
 
 /** @type {import('@docusaurus/types').Config} */
 const config = {
-  title: 'AI & Data Science Mastery',
+  title: 'Arivu · AI & Data Science',
   tagline:
     'From zero to Agentic AI — Python · SQL Server · ML · Deep Learning · NLP · GenAI · RAG · Agents · MLOps',
-  favicon: 'img/favicon.svg',
+  favicon: 'img/arivu.svg',
+  plugins:['./scripts/routes.cjs'],
 
   future: {
     v4: true,
@@ -101,31 +101,16 @@ const config = {
       colorMode: {defaultMode: 'light', respectPrefersColorScheme: true},
       docs: {sidebar: {hideable: true, autoCollapseCategories: true}},
       tableOfContents: {minHeadingLevel: 2, maxHeadingLevel: 3},
-      announcementBar: {
-        id: 'arivu-2026-11',
-        content:
-          '🎓 <b>ARIVU · AI &amp; Data Science Training</b> — Pondicherry · Villupuram · 📞 8300094669 &nbsp;|&nbsp; New: <a href="/learn/notes-downloads">handwritten notes &amp; interview Q&amp;A</a> · <a href="/learn/quiz-bank">quiz bank</a> · <a href="/learn/animated-explainers">33 animated videos</a> · <a href="/learn/stats-made-simple">Statistics Made Simple (22 lessons)</a> · <a href="/learn/python-course">Python course (45 lessons)</a>',
-        backgroundColor: '#1e1b4b',
-        textColor: '#e0e7ff',
-        isCloseable: true,
-      },
       navbar: {
-        title: 'AI·DS Mastery',
-        logo: {alt: 'AI & Data Science Mastery', src: 'img/logo.svg'},
-        hideOnScroll: false,
+        title: 'Arivu',
+        logo: {alt: '', src: 'img/arivu.svg'},
         items: [
-          {
-            type: 'docSidebar',
-            sidebarId: 'learnSidebar',
-            position: 'left',
-            label: '📚 Learn',
-          },
-          {to: '/curriculum', label: '🗺️ Curriculum', position: 'left'},
-          {to: '/learn/animated-explainers', label: '🎬 Videos', position: 'left'},
-          {to: '/learn/notes-downloads', label: '✍️ Notes & Q&A', position: 'left'},
-          {to: '/learn/quiz-bank', label: '🧩 Quiz', position: 'left'},
-          {to: '/downloads', label: '📥 PDFs', position: 'left'},
-          {href: GITHUB_URL, label: 'GitHub', position: 'right'},
+          {type: 'docSidebar', sidebarId: 'learnSidebar', position: 'left', label: 'Chapters'},
+          {to: '/courses', label: 'Courses', position: 'left'},
+          {to: '/practice', label: 'Practice', position: 'left'},
+          {to: '/videos', label: 'Videos', position: 'left'},
+          {to: '/downloads', label: 'Downloads', position: 'left'},
+          {to: '/my-learning', label: 'My learning', position: 'right'},
         ],
       },
       footer: {
@@ -152,7 +137,7 @@ const config = {
             items: [{label: 'GitHub', href: GITHUB_URL}],
           },
         ],
-        copyright: `© ${new Date().getFullYear()} ARIVU · AI & Data Science Training · ${AUTHOR} · Pondicherry · Villupuram · 8300094669`,
+        copyright: `© ${new Date().getFullYear()} ARIVU · AI & Data Science Training · ${AUTHOR}`,
       },
       prism: {
         theme: prismThemes.oneDark,
