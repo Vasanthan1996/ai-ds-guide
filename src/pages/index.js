@@ -50,6 +50,9 @@ function Home() {
               </Link>
             </div>
             <div className="av-note">
+              <Link to="/courses/python">{t('Python to data science', 'பைத்தான் முதல் தரவு அறிவியல் வரை')} →</Link>
+            </div>
+            <div className="av-note">
               <Icon name="check" size={16} />
               {t('No coding experience needed', 'முன் அனுபவம் தேவையில்லை')}
             </div>

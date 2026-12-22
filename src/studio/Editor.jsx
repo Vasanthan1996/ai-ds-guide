@@ -26,7 +26,7 @@ function runPython(code, stdin, signal, status) {
     w.onmessage = ({ data }) => {
       if (data.status) status(data.status, data.ready)
       else if (data.error) reject(Error(data.error))
-      else resolve(data.result.trim())
+      else resolve({ text: data.result.trim(), figures: data.figures || [] })
     }
     w.postMessage({ code, stdin })
   })
@@ -41,6 +41,7 @@ export function download(name, text, mime = 'text/plain') {
 export function Editor({ lab: l, onPass, cue, onRun, watch }) {
   const { t } = useStudy()
   const [revealed, reveal] = useState(false)
+  const [figures, plot] = useState([])
   const [code, setCode] = useState(l.source),
     [stdin, input] = useState('3')
   const [output, setOutput] = useState(null),
@@ -57,6 +58,7 @@ export function Editor({ lab: l, onPass, cue, onRun, watch }) {
     setCode(value)
     setError('')
     setOutput(null)
+    plot([])
     show(-1)
   }
   function replace(value) {
@@ -92,6 +94,7 @@ export function Editor({ lab: l, onPass, cue, onRun, watch }) {
     const { signal } = controller
     setStatus(l.sql ? 'Starting DuckDB…' : 'Starting Python…')
     setOutput(null)
+    plot([])
     setError('')
     // WebAssembly initialisation and package downloads are separate from user execution.
     let timer
@@ -117,8 +120,13 @@ export function Editor({ lab: l, onPass, cue, onRun, watch }) {
         l.sql
           ? (await import(/* webpackIgnore: true */ '/studio/runtime/sql.js')).query(code, signal, report)
           : runPython(code, stdin, signal, report)
-      const result = await Promise.race([stop, execute()])
+      const response = await Promise.race([stop, execute()])
+      const result = l.sql ? response : response.text
+      const images = l.sql ? [] : response.figures
+      if (l.plot && !images.length)
+        throw Error('Create the chart before finishing the exercise. Leave the figure open for display.')
       if (latest.current === code) {
+        plot(images)
         setOutput(result)
         if (result === l.target && code !== l.source) onPass()
       }
@@ -173,6 +181,7 @@ export function Editor({ lab: l, onPass, cue, onRun, watch }) {
               onChange={(e) => {
                 input(e.target.value)
                 setOutput(null)
+                plot([])
               }}
             />
           </label>
@@ -214,8 +223,23 @@ export function Editor({ lab: l, onPass, cue, onRun, watch }) {
               {t('Predict first · Reveal output', 'முதலில் யோசியுங்கள் · விடை')}
             </button>
           ) : (
-            <pre>{error || (output === null ? l.expected : output || 'No text printed')}</pre>
+            <pre>
+              {error ||
+                (output === null
+                  ? l.expected
+                  : output || (figures.length ? 'Chart generated' : 'No text printed'))}
+            </pre>
           )}
+          {figures.map((uri, i) => (
+            <figure className="av-figure" key={i}>
+              <img src={'data:image/png;base64,' + uri} alt={l.title + ' · Python plot ' + (i + 1)} />
+              <figcaption>
+                <a download={l.slug + '-' + (i + 1) + '.png'} href={'data:image/png;base64,' + uri}>
+                  Save chart ↓
+                </a>
+              </figcaption>
+            </figure>
+          ))}
           {error ? (
             <p>{help(error)}</p>
           ) : (

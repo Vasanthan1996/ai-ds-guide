@@ -1,3 +1,4 @@
+import { PythonPath } from './PythonPath'
 import Interviews from './Interview'
 import timings from '../../scripts/studio/times.json'
 import talks from './talks.mjs'
@@ -7,7 +8,7 @@ import React, { useState } from 'react'
 import { useLocation } from '@docusaurus/router'
 import Shell, { Icon, Link, Progress, RoleCards, useStudy, write, today, pad } from './Shell'
 import { courses, roles, byId, coursePath, labPath } from './courses.mjs'
-import { lessons, forCourse } from './lessons.mjs'
+import { lessons, forCourse, matchesCourse, pythonLabs } from './lessons.mjs'
 import { chapters, chaptersOf, pathsOf } from './study.mjs'
 import { media, videoBy, VideoLibrary } from './Media'
 import Visuals from './Visuals'
@@ -19,7 +20,7 @@ function List({ items }) {
     <div className="av-list">
       {items.map(([path, title, label], i) => (
         <Link key={path} to={path}>
-          <span>{done[path] ? '✓' : pad(i + 1)}</span>
+          <span>{done[path.split('?')[0]] ? '✓' : pad(i + 1)}</span>
           {title}
           <small>{label}</small>
           <Icon name="arrow" />
@@ -91,6 +92,7 @@ function Certificate({ course, paths }) {
 function Course({ c }) {
   const { t, done } = useStudy(),
     paths = pathsOf(c),
+    practice = c.id === '02' ? pythonLabs.map(labPath) : paths,
     clips = c.videos.map(videoBy).filter(Boolean)
   return (
     <>
@@ -113,16 +115,29 @@ function Course({ c }) {
           : '· No prerequisites'}
       </div>
       <div className="av-row av-material">
-        <Link className="av-btn" to={paths.find((p) => !done[p]) || paths[0]}>
-          {paths.every((p) => done[p]) ? 'Review' : paths.some((p) => done[p]) ? 'Continue' : 'Begin'}{' '}
+        <Link
+          className="av-btn"
+          to={(practice.find((p) => !done[p]) || practice[0]) + (c.id === '02' ? '?watch=1' : '')}
+        >
+          {practice.every((p) => done[p])
+            ? t('Review', 'மீண்டும் பார்க்க')
+            : practice.some((p) => done[p])
+              ? t('Continue', 'தொடர்க')
+              : t('Begin', 'தொடங்குக')}{' '}
           <Icon name="arrow" />
         </Link>
-        <Progress paths={paths} />
+        <Progress paths={practice} />
       </div>
-      <h2>{t('Guided practice', 'வழிகாட்டிய பயிற்சி')}</h2>
-      <List items={forCourse(c).map(labItem)} />
-      <h3>{t('Watch & code', 'பார்த்து நிரல் எழுதுங்கள்')} · தமிழ் / EN</h3>
-      <Classes group={c.id} />
+      {['02', '08'].includes(c.id) ? (
+        <PythonPath toolsOnly={c.id === '08'} />
+      ) : (
+        <>
+          <h2>{t('Guided practice', 'வழிகாட்டிய பயிற்சி')}</h2>
+          <List items={forCourse(c).map(labItem)} />
+          <h3>{t('Watch & code', 'பார்த்து நிரல் எழுதுங்கள்')} · தமிழ் / EN</h3>
+          <Classes group={c.id} />
+        </>
+      )}
       {c.id === '06' && (
         <div className="av-row">
           <a href="/downloads/notes/10-Excel-notes.pdf" download>
@@ -160,6 +175,18 @@ function Course({ c }) {
         <Link to="/projects">Projects</Link>
         <Link to="/interviews">Interview practice</Link>
       </div>
+      {c.id === '02' && (
+        <>
+          <h3>{t('Python foundations certificate', 'பைத்தான் அடிப்படைச் சான்றிதழ்')}</h3>
+          <p>
+            {t(
+              'Complete units 1–4 and the Python readings. Units 5–8 count towards the data tools certificate.',
+              'முதல் நான்கு அலகுகளையும் பைத்தான் வாசிப்புப் பகுதிகளையும் முடிக்கவும். அலகுகள் 5–8 தரவுக் கருவிகள் சான்றிதழுக்குக் கணக்கிடப்படும்.',
+            )}
+          </p>
+          <Progress paths={paths} />
+        </>
+      )}
       <Certificate course={c} paths={paths} />
     </>
   )
@@ -172,8 +199,11 @@ function Explore({ practice = false }) {
     words = q.split(/\s+/)
   const hits = [
     ...lessons
-      .filter((l) => !group || group === l.course)
-      .map((l) => [labItem(l), [l.question, l.explain, l.tamil, l.task, byId(l.course).title].join(' ')]),
+      .filter((l) => matchesCourse(l, group))
+      .map((l) => [
+        labItem(l),
+        [l.question, l.explain, l.tamil, l.task, l.group, l.source, byId(l.course).title].join(' '),
+      ]),
     ...(practice
       ? []
       : [
@@ -328,7 +358,7 @@ function Classes({ group }) {
   return (
     <List
       items={lessons
-        .filter((l) => !group || l.course === group)
+        .filter((l) => matchesCourse(l, group))
         .map((l) => [
           labPath(l) + '?watch=1',
           l.title,

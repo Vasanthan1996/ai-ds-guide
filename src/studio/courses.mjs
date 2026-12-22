@@ -60,7 +60,7 @@ const data = [
     34,
     '01',
     '1.1-5',
-    'Write programs with functions, collections, classes, error handling and tests.',
+    'From your first line to reusable Python programs, then NumPy, pandas, Matplotlib and Seaborn.',
     'py01 py02 py03 py04 py05 py06 py07 py08',
   ],
   [
@@ -137,7 +137,7 @@ const data = [
     24,
     '02 04a',
     '1.6-8',
-    'Load a CSV, compute array summaries and draw labelled charts.',
+    'Read and clean sales data, compute array summaries and build a visual report in Python.',
     'py34 st17',
   ],
   [

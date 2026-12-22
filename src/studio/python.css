@@ -1,0 +1,183 @@
+.av-path {
+  margin-block: 32px;
+}
+.av .av-path > p {
+  margin: 14px 0 20px;
+  max-width: 80ch;
+}
+.av-units {
+  display: flex;
+  gap: 9px;
+  margin-block: 14px;
+  flex-wrap: wrap;
+}
+.av .av-units a {
+  padding: 8px 14px;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  background: var(--paper);
+  font-size: 14px;
+}
+.av .av-units a:hover,
+.av .av-units a:focus-visible {
+  background: var(--wash);
+}
+.av-unit {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  margin: 12px 0 24px;
+  scroll-margin-top: 18px;
+}
+.av-unit header {
+  background: linear-gradient(112deg, var(--tint), var(--wash));
+  padding: 22px 26px;
+  color: var(--muted);
+  font-size: 15px;
+}
+.av-unit header small:first-child {
+  color: var(--brand);
+  font-weight: 700;
+}
+.av .av-unit header h3 {
+  margin: 5px 0 6px;
+  font-size: 24px;
+}
+.av-unit-item {
+  padding: 12px 24px;
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  border-top: 1px solid var(--line);
+}
+.av-unit-item > span {
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  color: var(--mint);
+  font-weight: 700;
+}
+.av-unit-item > a:first-of-type {
+  display: grid;
+  justify-content: start;
+  gap: 2px;
+  color: var(--ink);
+  font-size: 16px;
+}
+.av-unit-item > a:first-of-type:hover {
+  color: var(--brand);
+}
+.av .av-unit-item > a small {
+  font-size: 13px;
+  font-weight: 450;
+}
+.av-unit-item > a:last-child {
+  background: var(--tint);
+  border-radius: 10px;
+  padding: 9px 14px;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.av-unit-item > a:last-child:hover {
+  background: var(--wash);
+}
+.av-lesson .av-unit-side {
+  padding: 0;
+  margin: 10px 0;
+  border: 0;
+  border-radius: 0;
+  border-bottom: 1px solid var(--line);
+}
+.av-unit-side > summary {
+  font-size: 14px;
+  padding: 10px 0;
+}
+.av-unit-side[open] > summary {
+  color: var(--brand);
+}
+.av-unit-side .av-list {
+  margin: 0 0 12px;
+}
+.av-unitnav {
+  margin-bottom: 20px;
+  gap: 8px;
+  font-size: 14px;
+}
+.av .av-unitnav label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  color: var(--muted);
+}
+.av .av-unitnav select {
+  font-size: 14px;
+  max-width: min(330px, 55vw);
+  min-height: 36px;
+  padding: 7px;
+}
+.av-continuation {
+  margin: 0 0 20px;
+  gap: 12px;
+}
+.av-continuation small {
+  max-width: 48ch;
+}
+.av .av-figure {
+  margin: 16px 0 0;
+}
+.av .av-figure img {
+  display: block;
+  border-radius: 10px;
+  background: #fff;
+  width: 100%;
+}
+.av .av-figure a,
+.av .av-figure a:hover {
+  color: #bfb7ff;
+  padding: 8px 0;
+}
+@media (max-width: 620px) {
+  .av-unit-item {
+    padding: 14px 10px;
+    grid-template-columns: 20px minmax(0, 1fr) auto;
+    gap: 6px;
+  }
+  .av-unit-item > a:first-of-type {
+    font-size: 14px;
+  }
+  .av-unit-item > a:last-child {
+    font-size: 12px;
+    padding: 10px 7px;
+    gap: 4px;
+  }
+  .av-unit-item > a:last-child svg {
+    display: none;
+  }
+  .av-unit header {
+    padding: 16px;
+  }
+  .av-unit header .av-row {
+    gap: 7px;
+  }
+  .av .av-unit header h3 {
+    font-size: 20px;
+  }
+  .av .av-units a {
+    font-size: 13px;
+    padding: 7px 11px;
+  }
+  .av .av-unitnav label {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .av .av-unitnav select {
+    max-width: 69vw;
+  }
+}
+@media print {
+  .av-unitnav,
+  .av-continuation {
+    display: none;
+  }
+}

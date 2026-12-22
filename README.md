@@ -2,9 +2,15 @@
 
 [Start with a first bill](https://ai-ds-guide.vercel.app/lessons/first-steps) · [Course library](https://ai-ds-guide.vercel.app/courses) · [Tamil classes](https://ai-ds-guide.vercel.app/videos) · [Teaching and release plan](TEACHING.md)
 
-Arivu connects a 125-chapter textbook with four career paths, 41 runnable bilingual labs, 15 visual demonstrations, three UCI portfolio projects, and a personal study dashboard. Choose a path or open a lesson without signing in. Course times include estimated practice and reading. The existing textbook is mainly English.
+Arivu connects a 125-chapter textbook with four career paths, 71 runnable bilingual labs, 15 visual demonstrations, three UCI portfolio projects, and a personal study dashboard. Choose a path or open a lesson without signing in. Course times include estimated practice and reading. The existing textbook is mainly English.
 
 [Watch and code in Tamil or English](https://ai-ds-guide.vercel.app/lessons/print?watch=1) · [Interview practice](https://ai-ds-guide.vercel.app/interviews) · [Media production and privacy](STUDIO.md)
+
+## Python and data analysis
+
+[Follow the Python course](https://ai-ds-guide.vercel.app/courses/python) through 39 practical lessons. The first 20 build up from printing a greeting to collections, loops, functions, exceptions, classes and tests. The remaining 19 use NumPy, pandas, Matplotlib and Seaborn to investigate a tea shop’s sales. The final project asks learners to identify which product earned more and check how a new order changes the answer.
+
+Use the unit links or the lesson selector to jump between tools. Download the combined notebook or open it in Colab. The dashboard tracks Python foundations and data tools separately. Each data lesson shares its completion state across both views.
 
 ## Setup and deployment
 
@@ -15,7 +21,7 @@ npm ci
 npm start
 ```
 
-Start and build prepare the separate locked runtime under `scripts/studio`. This downloads npm dependencies and caches Pyodide packages from jsDelivr with checksums from the Pyodide lockfile. On a cache miss after retries, the browser can request the pinned CDN version. Keep build-time network access available. The editor, Python runtime and DuckDB are lazy-loaded. Advanced ML examples can use tens of megabytes. The SQL labs use DuckDB with the provided sales table. The textbook also covers SQL Server. Use the matching engine for dialect-specific syntax.
+Start and build prepare the separate locked runtime under `scripts/studio`. This downloads npm dependencies and caches Pyodide packages from jsDelivr with checksums from the Pyodide lockfile and a checksum-pinned Seaborn wheel from PyPI. On a cache miss after retries, the browser can request the pinned CDN version. Keep build-time network access available. The editor, Python runtime and DuckDB are lazy-loaded. Advanced ML examples can use tens of megabytes. The SQL labs use DuckDB with the provided sales table. The textbook also covers SQL Server. Use the matching engine for dialect-specific syntax.
 
 ```bash
 npm run build
@@ -30,10 +36,11 @@ Deploy the root project as a Docusaurus static site. On Vercel use the main bran
 In another terminal with the local production server running, use a Python environment with the following packages.
 
 ```bash
-python -m pip install numpy pandas scikit-learn matplotlib openpyxl playwright reportlab python-docx
+python -m pip install numpy pandas scikit-learn matplotlib seaborn openpyxl playwright reportlab python-docx
 python -m playwright install chromium
 python tests/lessons.py
 python tests/browser.py
+python tests/py-path.py
 python tests/interview.py
 # Requires FFmpeg and ffprobe
 python tests/films.py
@@ -44,7 +51,7 @@ The browser test accepts `STUDIO_URL` and `CHROMIUM_PATH`. It uses a new tempora
 - Edit `src/studio/courses.mjs`, `lessons.mjs` and `ta.mjs` together. Run `node scripts/studio/notebooks.mjs` to refresh the 25 Python course notebooks. The SQL exercises export .sql files directly.
 - Edit `scripts/studio/projects.py` and run `python scripts/studio/projects.py` for the three project notebooks. Each downloads its credited public archive from UCI. Run all cells in a clean session to reproduce the reported checks.
 - The Docusaurus route plugin lives in `scripts/routes.cjs`. Rebuild after adding slugs. The studio UI lives in `src/studio`. Build-generated media manifests, captions, fonts and runtime assets are ignored by Git.
-- The Tamil video directory uses attributed YouTube chapter links in `talks.mjs`. It is separate from 100 local English-narrated explainers. The local recording picker uses a browser object URL and does not upload a file. Watch opens an original animated class with Tamil and English narration, captions, a chapter transcript and an editable code lab. Each of the 41 labs includes a handwriting-style revision sheet and freehand drawing pad.
+- The Tamil video directory uses attributed YouTube chapter links in `talks.mjs`. It is separate from 100 local English-narrated explainers. The local recording picker uses a browser object URL and does not upload a file. Watch opens an original animated class with Tamil and English narration, captions, a chapter transcript and an editable code lab. Each of the 71 labs includes a handwriting-style revision sheet and freehand drawing pad.
 - Progress and notes stay in this browser. Clearing site data removes them. Save text notes, notebooks or PDFs for offline reading. Challenges compare printed results. Certificates are personal records. Study questions use lesson lookup, with optional English AI hints only when the browser reports an on-device model already available. Verify generated hints against the lesson.
 
 ## 📚 Curriculum (15 parts · 125 modules)

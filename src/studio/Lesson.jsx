@@ -1,12 +1,13 @@
+import { PythonSidebar } from './PythonPath'
 import Paper from './Paper'
 import Tutor from './Tutor'
 import { Classroom, TamilDirectory } from './Classroom'
 import { linesFor } from './ta.mjs'
 import React, { useState, useEffect, useRef } from 'react'
-import { useLocation } from '@docusaurus/router'
+import { useLocation, useHistory } from '@docusaurus/router'
 import Shell, { Link, useStudy, pad, write, read, Icon, Progress } from './Shell'
 import { courses, coursePath, labPath } from './courses.mjs'
-import { lessons, forCourse } from './lessons.mjs'
+import { lessons, forCourse, pythonLabs, unitName } from './lessons.mjs'
 import { chaptersOf, colab, notebooks } from './study.mjs'
 import { Editor, download } from './Editor'
 import { Cup } from './Tea'
@@ -17,8 +18,9 @@ function LessonBody({ l, c }) {
   const [tab, setTab] = useState('Learn'),
     [pick, answer] = useState(null),
     [quiz, open] = useState(false)
+  const python = pythonLabs.includes(l)
   const path = labPath(l),
-    labs = forCourse(c),
+    labs = python ? pythonLabs : forCourse(c),
     i = labs.indexOf(l)
   const saved = s.saved?.[path],
     passed = s.passed?.[path],
@@ -30,6 +32,7 @@ function LessonBody({ l, c }) {
   const quizRef = useRef(),
     player = useRef()
   const [cue, onCue] = useState(null)
+  const history = useHistory()
   const { search } = useLocation()
   useEffect(() => {
     if (new URLSearchParams(search).get('watch') === '1') setTab('Watch')
@@ -115,16 +118,22 @@ function LessonBody({ l, c }) {
       </div>
       <div className="av-wrap av-lesson">
         <aside>
-          <small>{c.id === '02' ? 'UNIT 1' : c.id.toUpperCase() + ' · LABS'}</small>
-          <h3>{c.id === '02' ? 'Getting started' : c.title}</h3>
-          <Progress paths={labs.map(labPath)} />
-          <div className="av-list">
-            {labs.map((a, j) => (
-              <Link className={a === l ? 'active' : ''} key={a.slug} to={labPath(a)}>
-                <span>{done[labPath(a)] ? '✓' : pad(j + 1)}</span> {a.title}
-              </Link>
-            ))}
-          </div>
+          {python ? (
+            <PythonSidebar current={l} watch={tab === 'Watch'} />
+          ) : (
+            <>
+              <small>{c.id.toUpperCase() + ' · LABS'}</small>
+              <h3>{c.title}</h3>
+              <Progress paths={labs.map(labPath)} />
+              <div className="av-list">
+                {labs.map((a, j) => (
+                  <Link className={a === l ? 'active' : ''} key={a.slug} to={labPath(a)}>
+                    <span>{done[labPath(a)] ? '✓' : pad(j + 1)}</span> {a.title}
+                  </Link>
+                ))}
+              </div>
+            </>
+          )}
           <Link to={coursePath(c)}>
             <Icon name="book" />
             Full syllabus
@@ -142,7 +151,34 @@ function LessonBody({ l, c }) {
           )}
         </aside>
         <article>
+          {python && (
+            <div className="av-row between av-unitnav">
+              <Link to="/courses/python">← {t('Python path', 'பைத்தான் பாடங்கள்')}</Link>
+              <label>
+                {t('Jump to', 'தேர்வு')}{' '}
+                <select
+                  value={l.slug}
+                  onChange={(e) =>
+                    history.push('/lessons/' + e.target.value + (tab === 'Watch' ? '?watch=1' : ''))
+                  }
+                >
+                  {Array.from(new Set(pythonLabs.map(unitName))).map((name) => (
+                    <optgroup key={name} label={name}>
+                      {pythonLabs
+                        .filter((x) => unitName(x) === name)
+                        .map((x) => (
+                          <option key={x.slug} value={x.slug}>
+                            {x.title}
+                          </option>
+                        ))}
+                    </optgroup>
+                  ))}
+                </select>
+              </label>
+            </div>
+          )}
           <small className="av-overline">
+            {python && <>{unitName(l)}　·　</>}
             LESSON {pad(i + 1)} OF {pad(labs.length)}　·　{l.mins} MIN
           </small>
           <h1 lang="en">{l.title}</h1>
@@ -265,6 +301,25 @@ function LessonBody({ l, c }) {
                 onPass={() => save('solved', true)}
               />
             </div>
+            {python && (
+              <div className="av-row between av-continuation">
+                {l.plot ? (
+                  <small>
+                    {t(
+                      'Charts appear under Output. The first run downloads the plotting tools.',
+                      'முதல் முறை வரைபடக் கருவிகள் பதிவிறங்கும். படம் விடைக்குக் கீழே தெரியும்.',
+                    )}
+                  </small>
+                ) : (
+                  <span />
+                )}
+                {next && (
+                  <Link to={labPath(next) + (tab === 'Watch' ? '?watch=1' : '')}>
+                    {t('Up next', 'அடுத்து')} · {next.title} →
+                  </Link>
+                )}
+              </div>
+            )}
             <Tutor lab={l} />
             <details>
               <summary>{t('Line by line', 'வரி வாரியாக')}</summary>
@@ -371,11 +426,20 @@ function LessonBody({ l, c }) {
             </div>
           )}
           <div className="av-row between av-bottom">
-            <Link to={i ? labPath(labs[i - 1]) : coursePath(c)}>← {i ? 'Previous' : 'Course'}</Link>
+            <Link to={i ? labPath(labs[i - 1]) + (tab === 'Watch' ? '?watch=1' : '') : coursePath(c)}>
+              ← {i ? 'Previous' : 'Course'}
+            </Link>
             {done[path] ? (
               <>
                 <button onClick={() => toggle(path)}>Undo completion</button>
-                <Link className="av-btn" to={next ? labPath(next) : chapter?.path || coursePath(c)}>
+                <Link
+                  className="av-btn"
+                  to={
+                    next
+                      ? labPath(next) + (tab === 'Watch' ? '?watch=1' : '')
+                      : chapter?.path || coursePath(c)
+                  }
+                >
                   {next ? 'Next lesson' : chapter ? 'Read chapter' : 'Course overview'} →
                 </Link>
               </>

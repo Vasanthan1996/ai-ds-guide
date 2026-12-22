@@ -82,4 +82,4 @@ export const narration = {
   impact:
     'பழைய முறையில் பிழை பத்து.|அதே சோதனையில் புதிய முறையின் பிழை எட்டு.|இரண்டு குறைந்திருக்கிறது. பழைய பத்துடன் ஒப்பிட்டால் இருபது சதவீதக் குறைவு. இதையே நேர்காணலில் விளக்குங்கள்.',
 }
-export const linesFor = (l) => narration[l.slug].split('|')
+export const linesFor = (l) => l.spoken ?? narration[l.slug].split('|')

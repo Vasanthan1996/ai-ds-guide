@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react'
 import { Link, useStudy, write } from './Shell'
 import { byId, roles, courses, labPath, coursePath } from './courses.mjs'
-import { lessons } from './lessons.mjs'
+import { lessons, matchesCourse } from './lessons.mjs'
 import { Answer, Camera } from './Coaching'
 import { download } from './Editor'
 import { questions, matchSkills, projectOf, signals, feedback } from './questions.mjs'
@@ -275,7 +275,7 @@ function Mock() {
 }
 function Quiz({ group }) {
   const { s } = useStudy()
-  const pool = lessons.filter((l) => !group || l.course === group)
+  const pool = lessons.filter((l) => matchesCourse(l, group))
   const [round, begin] = useState([]),
     [attempts, mark] = useState([]),
     [choice, choose] = useState(null)
@@ -392,7 +392,7 @@ function Bank({ group }) {
       ta: l.tamil,
       link: labPath(l),
     })),
-  ].filter((q) => !group || q.course === group)
+  ].filter((q) => matchesCourse(q, group))
   return (
     <>
       <p>

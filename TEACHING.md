@@ -33,7 +33,7 @@ The four career paths in [courses.mjs](src/studio/courses.mjs) share a textbook,
 
 ## Current video coverage
 
-Each of the 41 labs has its own short, synthetic-voice animation in Tamil and English. Learners can run the example alongside the film. Open [the production guide](STUDIO.md) for authoring, screen checks and known limits. The plan below expands these short practicals into longer, instructor-led classes.
+Each of the 71 labs has its own short, synthetic-voice animation in Tamil and English. Learners can run the example alongside the film. Open [the production guide](STUDIO.md) for authoring, screen checks and known limits. The plan below expands these short practicals into longer, instructor-led classes.
 
 ## Recording sequence for the next phase
 

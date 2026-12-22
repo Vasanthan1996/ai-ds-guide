@@ -32,6 +32,21 @@ function include(name) {
   dependencies.add(name)
   libraries[name].depends.forEach(include)
 }
+// The pure Python Seaborn wheel uses the same pinned NumPy, pandas and Matplotlib as the runtime.
+const seabornUrl =
+  'https://files.pythonhosted.org/packages/83/11/00d3c3dfc25ad54e731d91449895a79e4bf2384dc3ac01809010ba88f6d5/seaborn-0.13.2-py3-none-any.whl'
+libraries.seaborn = {
+  name: 'seaborn',
+  version: '0.13.2',
+  imports: ['seaborn'],
+  depends: ['numpy', 'pandas', 'matplotlib'],
+  file_name: seabornUrl.split('/').at(-1),
+  install_dir: 'site',
+  package_type: 'package',
+  unvendored_tests: false,
+  sha256: '636f8336facf092165e27924f223d3c62ca560b1f2bb5dff7ab7fad265361987',
+}
+include('seaborn')
 include('pandas')
 include('scikit-learn')
 // Only advanced labs request these packages. Verify against the installed Pyodide lock.
@@ -40,10 +55,11 @@ const hash = (bytes) => createHash('sha256').update(bytes).digest('hex')
 await Promise.all(
   [...dependencies].map(async (name) => {
     const { file_name: file, sha256 } = libraries[name]
+    const url = name === 'seaborn' ? seabornUrl : cdn + file
     if (existsSync(runtime + file) && hash(readFileSync(runtime + file)) === sha256) return
     for (let attempt = 0; attempt < 3; attempt++)
       try {
-        const resp = await fetch(cdn + file, { signal: AbortSignal.timeout(40000) })
+        const resp = await fetch(url, { signal: AbortSignal.timeout(40000) })
         if (!resp.ok) throw Error(String(resp.status))
         const bytes = Buffer.from(await resp.arrayBuffer())
         if (hash(bytes) !== sha256) throw Error('Digest mismatch for ' + file)
@@ -51,8 +67,8 @@ await Promise.all(
         return
       } catch (error) {
         if (attempt === 2) {
-          console.warn('Will load ' + file + ' from jsDelivr on demand.', error.message)
-          libraries[name].file_name = cdn + file
+          console.warn('Will load ' + file + ' from the package host on demand.', error.message)
+          libraries[name].file_name = url
         }
       }
   }),

@@ -1,3 +1,7 @@
+import core from './python/core.mjs'
+import numpy from './python/numpy.mjs'
+import pandas from './python/pandas.mjs'
+import charts from './python/charts.mjs'
 // Challenge replacements also generate worked solutions. Every output is regression tested.
 export const lessons = []
 function lab(
@@ -276,6 +280,7 @@ print(clean)`,
   'Internal spaces in a multiword label remain.',
   'py08',
 )
+lessons.push(...core)
 lab(
   '03',
   'git-history',
@@ -464,6 +469,7 @@ WHERE cups >= 20`,
   'A row represents a day. Quantity needs SUM.',
   'ai15',
 )
+lessons.push(...numpy)
 lab(
   '08',
   'pandas',
@@ -488,6 +494,7 @@ print(df.loc[row, "day"])`,
   'This table has three rows and two columns.',
   'py34',
 )
+lessons.push(...pandas, ...charts)
 lab(
   '09',
   'conversion',
@@ -1020,3 +1027,8 @@ print(100 * (baseline-model)/baseline)`,
   'Name the dataset, time window, baseline and evaluation metric.',
 )
 export const forCourse = (c) => lessons.filter((l) => l.course === c.id)
+
+export const pythonLabs = lessons.filter((l) => l.course === '02' || l.course === '08')
+export const unitName = (l) => l.group || (l.slug === 'pandas' ? 'pandas' : 'Getting started')
+export const matchesCourse = (l, group) =>
+  !group || l.course === group || (group === '02' && l.course === '08')

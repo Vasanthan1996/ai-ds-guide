@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { existsSync, readFileSync } from 'node:fs'
 import { courses, roles, labPath, coursePath, byId } from '../src/studio/courses.mjs'
 import { chapters, pathsOf } from '../src/studio/study.mjs'
-import { lessons, forCourse } from '../src/studio/lessons.mjs'
+import { lessons, forCourse, pythonLabs, unitName } from '../src/studio/lessons.mjs'
 import { linesFor } from '../src/studio/ta.mjs'
 import talks from '../src/studio/talks.mjs'
 
@@ -118,3 +118,25 @@ for (const lang of ['ta', 'en']) {
     exists('/studio/class/interview-' + id + '-' + lang + '.mp3')
   }
 }
+
+assert.deepEqual(
+  [...new Set(pythonLabs.map(unitName))],
+  [
+    'Getting started',
+    'Collections',
+    'Decisions & loops',
+    'Functions & programs',
+    'NumPy',
+    'pandas',
+    'Matplotlib',
+    'Seaborn',
+  ],
+)
+const fullBook = json('build/studio/notebooks/python.ipynb')
+for (const l of pythonLabs)
+  assert(
+    fullBook.cells.some((cell) => cell.source.join('') === l.source),
+    l.slug,
+  )
+const packages = json('build/studio/runtime/pyodide-lock.json').packages
+for (const name of ['matplotlib', 'seaborn']) assert(packages[name].file_name && packages[name].sha256)

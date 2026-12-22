@@ -467,7 +467,9 @@ const results = {
 
 export function scenes(l) {
   if (l.slug === 'print') return first
-  const [scene, visual, values, task] = boards[l.slug]
+  const [scene, visual, values, task] = l.film
+    ? [l.group, l.film.visual, l.boards.join('|'), l.film.taskTa]
+    : boards[l.slug]
   const states = values.split('|')
   const steps = linesFor(l)
   if (l.steps.length !== states.length || steps.length !== states.length) throw Error(l.slug)
@@ -481,7 +483,12 @@ export function scenes(l) {
       'கடைசி வரியைப் பார்த்து என்ன விடை வரும் என்று யோசித்துப் பாருங்கள். இப்போது நீங்களே இயக்கி விடையை ஒப்பிடுங்கள்.',
       l.source.split('\n').at(-1),
     ],
-    ['output', 'Check the result', ...results[l.slug], l.expected],
+    [
+      'output',
+      'Check the result',
+      ...(l.film ? [l.film.resultEn, l.film.resultTa] : results[l.slug]),
+      l.expected,
+    ],
     [
       'try',
       'Your turn',

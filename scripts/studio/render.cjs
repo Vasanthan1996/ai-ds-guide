@@ -1,5 +1,5 @@
 // Run from the project root after prepare:studio and voice.py. See STUDIO.md.
-const { createCanvas, GlobalFonts } = require('@napi-rs/canvas')
+const { createCanvas, GlobalFonts, loadImage } = require('@napi-rs/canvas')
 const fs = require('node:fs'),
   { join } = require('node:path'),
   { spawnSync } = require('node:child_process')
@@ -11,6 +11,7 @@ const name = slug + '-' + lang,
   work = fs.mkdtempSync(join(require('node:os').tmpdir(), 'arivu-' + name + '-')),
   voice = join(root, 'speaking', name),
   dest = 'static/studio/class/' + name
+let chart
 const cues = JSON.parse(fs.readFileSync(voice + '.json'))
 fs.mkdirSync('static/studio/class', { recursive: true })
 const w = 960,
@@ -213,6 +214,12 @@ function draw(i, k) {
         mid(ta ? 'படிப்படியாகப் பார்ப்போம்' : 'Let’s work it out', 410, 31, 750, mint, 'Notes')
       }
     }
+  } else if (chart && type === 'output') {
+    box(48, 155, 864, 318, 18, paper)
+    g.drawImage(chart, 60, 162, 480, 304)
+    text(ta ? 'விடை' : 'OUTPUT', 580, 256, 28, 285, violet)
+    text(value, 580, 326, 55, 270, mint)
+    under(580, 380, 200, progress)
   } else if (type === 'output') {
     box(40, 163, 880, 287, 22, ink)
     text(ta ? 'திரையில்' : 'OUTPUT', 79, 206, 22, 350, '#bfb8ff')
@@ -258,68 +265,78 @@ function draw(i, k) {
     b = (880 - (story.scenes.length - 1) * gap) / story.scenes.length
   story.scenes.forEach((_, j) => box(40 + j * (b + gap), 507, b, 8, 4, j <= i ? violet : '#d6d1ea'))
 }
-const files = []
-for (let i = 0; i < story.scenes.length; i++) {
-  const seconds = cues[i + 1] - cues[i]
-  const interval = Math.min(seconds * 0.075, 0.17)
-  for (let k = 0; k < 8; k++) {
-    draw(i, k)
-    const file = i + '-' + k + '.jpg'
-    fs.writeFileSync(join(work, file), canvas.toBuffer('image/jpeg', 97))
-    files.push(
-      "file '" +
-        file +
-        "'\\n".replace('\\n', '\n') +
-        'duration ' +
-        (k === 7 ? seconds - 7 * interval : interval),
-    )
+async function render() {
+  if (story.plot) {
+    chart = await loadImage(fs.readFileSync(join(root, slug + '.png')))
+    if (!chart.width) throw Error('Render the plot reference first')
   }
+  const files = []
+  for (let i = 0; i < story.scenes.length; i++) {
+    const seconds = cues[i + 1] - cues[i]
+    const interval = Math.min(seconds * 0.075, 0.17)
+    for (let k = 0; k < 8; k++) {
+      draw(i, k)
+      const file = i + '-' + k + '.jpg'
+      fs.writeFileSync(join(work, file), canvas.toBuffer('image/jpeg', 97))
+      files.push(
+        "file '" +
+          file +
+          "'\\n".replace('\\n', '\n') +
+          'duration ' +
+          (k === 7 ? seconds - 7 * interval : interval),
+      )
+    }
+  }
+  files.push("file '" + (story.scenes.length - 1) + "-7.jpg'")
+  fs.writeFileSync(join(work, 'frames.txt'), files.join('\n') + '\n')
+  const args = [
+    '-loglevel',
+    'error',
+    '-y',
+    '-filter_threads',
+    '1',
+    '-threads',
+    '1',
+    '-f',
+    'concat',
+    '-safe',
+    '0',
+    '-i',
+    join(work, 'frames.txt'),
+    '-i',
+    voice + '.wav',
+    '-fps_mode',
+    'vfr',
+    '-c:v',
+    'libx264',
+    '-threads',
+    '2',
+    '-preset',
+    'veryfast',
+    '-bf',
+    '0',
+    '-crf',
+    '26',
+    '-pix_fmt',
+    'yuv420p',
+    '-c:a',
+    'aac',
+    '-b:a',
+    '40k',
+    '-ac',
+    '1',
+    '-ar',
+    '22050',
+    '-movflags',
+    '+faststart',
+    dest + '.mp4',
+  ]
+  const result = spawnSync('ffmpeg', args, { stdio: 'inherit' })
+  if (result.status !== 0) process.exit(1)
+  console.log(name, fs.statSync(dest + '.mp4').size, cues.at(-1))
+  fs.rmSync(work, { recursive: true, force: true })
 }
-files.push("file '" + (story.scenes.length - 1) + "-7.jpg'")
-fs.writeFileSync(join(work, 'frames.txt'), files.join('\n') + '\n')
-const args = [
-  '-loglevel',
-  'error',
-  '-y',
-  '-filter_threads',
-  '1',
-  '-threads',
-  '1',
-  '-f',
-  'concat',
-  '-safe',
-  '0',
-  '-i',
-  join(work, 'frames.txt'),
-  '-i',
-  voice + '.wav',
-  '-fps_mode',
-  'vfr',
-  '-c:v',
-  'libx264',
-  '-threads',
-  '2',
-  '-preset',
-  'veryfast',
-  '-bf',
-  '0',
-  '-crf',
-  '26',
-  '-pix_fmt',
-  'yuv420p',
-  '-c:a',
-  'aac',
-  '-b:a',
-  '40k',
-  '-ac',
-  '1',
-  '-ar',
-  '22050',
-  '-movflags',
-  '+faststart',
-  dest + '.mp4',
-]
-const result = spawnSync('ffmpeg', args, { stdio: 'inherit' })
-if (result.status !== 0) process.exit(1)
-console.log(name, fs.statSync(dest + '.mp4').size, cues.at(-1))
-fs.rmSync(work, { recursive: true, force: true })
+render().catch((err) => {
+  console.error(err)
+  process.exitCode = 1
+})

@@ -4,13 +4,15 @@
 
 Open [the first Python class](https://ai-ds-guide.vercel.app/lessons/print?watch=1). Pick Tamil or English and play. The tea stall needs a greeting. Watch the function, brackets and quotes appear. Predict what the customer will see, run the code and personalise it for Meena. Compare the result with the next scene. Students can also read the transcript, select a chapter and save the video. The editable code remains independent of the video.
 
-The 41 practicals have 82 short original animated films. These focus on one worked example per lab. Excel and Power BI use a downloadable workbook, formula and measure instructions and Python checks. Agent release is a simulation. The films do not replace full-length classroom recordings, product walkthroughs or the whole textbook. Authored text is paired with synthetic speech. A fluent instructor should review pronunciation, especially mixed Tamil and technical terminology. See [the teaching plan](TEACHING.md) for longer classes.
+The 71 practicals have 142 short original animated films. These focus on one worked example per lab. Excel and Power BI use a downloadable workbook, formula and measure instructions and Python checks. Agent release is a simulation. The films do not replace full-length classroom recordings, product walkthroughs or the whole textbook. Authored text is paired with synthetic speech. A fluent instructor should review pronunciation, especially mixed Tamil and technical terminology. See [the teaching plan](TEACHING.md) for longer classes.
+
+The [Matplotlib example](https://ai-ds-guide.vercel.app/lessons/matplotlib-line?watch=1) starts with four days of cup counts. Change Wednesday from 20 to 60 and run the program again. Tuesday’s peak of 50 should move to Wednesday. A fresh Python worker loads plotting packages when imported, uses the non-interactive Agg backend and returns up to four open figures as downloadable PNGs. The chart challenge checks that a figure exists and the printed answer matches. Ask learners to explain what changed in the image, since the checker cannot assess their interpretation.
 
 The Notes tab pairs ruled, handwriting-style revision pages with a drawing pad and typed notes. Save a PNG of your drawing or print the lesson to PDF. Drawing data is stored per lesson in this browser.
 
 ## Interview room
 
-[Interview practice](https://ai-ds-guide.vercel.app/interviews) offers four roles, five questions per round, a 67-entry answer bank and a 41-question quiz pool. The rule-based coach recognises skill names and lets you edit the detected project. It follows up on ownership, measurement or attribution, then selects three technical cases from the detected skills and role. It cannot judge answer correctness from keywords. Compare your reasoning with the sample, and use the report for personal practice only.
+[Interview practice](https://ai-ds-guide.vercel.app/interviews) offers four roles, five questions per round, a 97-entry answer bank and a 71-question quiz pool. The rule-based coach recognises skill names and lets you edit the detected project. It follows up on ownership, measurement or attribution, then selects three technical cases from the detected skills and role. It cannot judge answer correctness from keywords. Compare your reasoning with the sample, and use the report for personal practice only.
 
 - Text PDFs up to 12 pages, DOCX and TXT up to 6 MB are parsed on the device. Scans require pasted text. The general opening audio deliberately excludes résumé excerpts.
 - Voice input is optional. Browser speech recognition may send audio to its provider. Typed answers work without recognition. The site does not persist the résumé or interview answers. Reviews are only exported on request. Confidence and the last quiz result stay in the browser.
@@ -34,10 +36,12 @@ export MEDIA="$HOME/arivu-media"
 python3 -m venv "$MEDIA/venv"
 source "$MEDIA/venv/bin/activate"
 python -m pip install piper-tts==1.9.2 onnxruntime==1.32.0
+python -m pip install matplotlib seaborn pandas numpy
 npm install --prefix "$MEDIA" @napi-rs/canvas@1.2.1
 export NODE_PATH="$MEDIA/node_modules"
 npm run prepare:studio
 node scripts/studio/record.mjs > "$MEDIA/story.json"
+python scripts/studio/plot-frames.py "$MEDIA"
 for language in ta en
 do
   python scripts/studio/voice.py "$MEDIA" "$language"

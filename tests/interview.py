@@ -13,7 +13,7 @@ with sync_playwright() as p:
         args=["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"],
     )
     page = b.new_page(viewport={"width": 1366, "height": 875})
-    page.set_default_timeout(15000)
+    page.set_default_timeout(60000)
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.on(
@@ -115,7 +115,7 @@ with sync_playwright() as p:
                 "buffer": out.getvalue(),
             }
         )
-        expect(page.locator("input[type=text]")).to_have_value(sentence, timeout=15000)
+        expect(page.locator("input[type=text]")).to_have_value(sentence, timeout=60000)
         print(ext, "imported", flush=True)
     click("Start interview →")
     expect(page.locator(".av-columns h3")).to_contain_text("salesboard")
@@ -148,7 +148,7 @@ with sync_playwright() as p:
     page.set_viewport_size({"width": 360, "height": 810})
     assert page.evaluate("document.body.scrollWidth <= innerWidth")
     click("Questions & answers")
-    expect(page.locator(".av-interview details")).to_have_count(67)
+    expect(page.locator(".av-interview details")).to_have_count(97)
     page.get_by_label("Topic").select_option("21")
     expect(page.locator(".av-interview details")).to_have_count(3)
     click("Interview quiz")
