@@ -1,3 +1,4 @@
+import Paper from './Paper'
 import Tutor from './Tutor'
 import { Classroom, TamilDirectory } from './Classroom'
 import { linesFor } from './ta.mjs'
@@ -26,10 +27,20 @@ function LessonBody({ l, c }) {
   const clip = videoBy(l.video),
     next = labs[i + 1],
     chapter = chaptersOf(c)[0]
-  const quizRef = useRef()
+  const quizRef = useRef(),
+    player = useRef()
+  const [cue, onCue] = useState(null)
+  const { search } = useLocation()
   useEffect(() => {
-    write({ last: path })
-  }, [path])
+    if (new URLSearchParams(search).get('watch') === '1') setTab('Watch')
+  }, [search])
+  function watch() {
+    setTab('Watch')
+    window.scrollTo(0, 0)
+  }
+  useEffect(() => {
+    write({ last: path + (tab === 'Watch' ? '?watch=1' : '') })
+  }, [path, tab])
   useEffect(() => {
     if (quiz) quizRef.current?.scrollIntoView({ block: 'center' })
   }, [quiz])
@@ -152,7 +163,16 @@ function LessonBody({ l, c }) {
             <div className="av-split">
               <div>
                 {tab === 'Watch' ? (
-                  <Classroom lab={l} />
+                  <>
+                    <Classroom lab={l} player={player} onCue={onCue} />
+                    {c.id === '06' && (
+                      <p>
+                        <a href="/downloads/data/retail_sales.xlsx" download>
+                          Practice workbook ↓
+                        </a>
+                      </p>
+                    )}
+                  </>
                 ) : (
                   <>
                     <h2 lang="en">{l.question}</h2>
@@ -237,7 +257,13 @@ function LessonBody({ l, c }) {
                   </>
                 )}
               </div>
-              <Editor lab={l} onPass={() => save('solved', true)} />
+              <Editor
+                lab={l}
+                cue={tab === 'Watch' ? cue : null}
+                onRun={() => player.current?.pause()}
+                watch={tab === 'Watch' ? null : watch}
+                onPass={() => save('solved', true)}
+              />
             </div>
             <Tutor lab={l} />
             <details>
@@ -257,8 +283,11 @@ function LessonBody({ l, c }) {
           </div>
           {tab === 'Watch' && (
             <>
-              <TamilDirectory lesson={l} />
-              {clip && <Movie clip={clip} />}
+              <details>
+                <summary>More resources · Other recordings and creators</summary>
+                <TamilDirectory lesson={l} />
+                {clip && <Movie clip={clip} />}
+              </details>
             </>
           )}
           {tab === 'Listen' && (
@@ -276,23 +305,7 @@ function LessonBody({ l, c }) {
           )}
           {tab === 'Notes' && (
             <div className="av-notes">
-              <h3>{l.question}</h3>
-              <p lang="ta">{l.tamil}</p>
-              <p lang="en">{l.explain}</p>
-              <pre>{l.source}</pre>
-              <h3>Expected output</h3>
-              <pre>{l.expected}</pre>
-              <ol>
-                {l.steps.map((step, i) => (
-                  <li key={i}>
-                    {step}
-                    <div lang="ta">{linesFor(l)[i]}</div>
-                  </li>
-                ))}
-              </ol>
-              <h3>Practice</h3>
-              <p>{l.task}</p>
-              <p>{l.trap}</p>
+              <Paper lab={l} />
               {marks.map((m) => (
                 <p key={m}>
                   <mark>{m}</mark>{' '}
@@ -310,7 +323,8 @@ function LessonBody({ l, c }) {
                 </p>
               ))}
               <label>
-                My notes · saved on this browser
+                <span className="av-no-print">My notes · saved on this browser</span>
+                <div className="av-print-only">{note}</div>
                 <textarea rows="5" value={note} onChange={(e) => save('notes', e.target.value)} />
               </label>
             </div>

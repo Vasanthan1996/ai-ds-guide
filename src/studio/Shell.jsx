@@ -6,6 +6,7 @@ import { useLocation } from '@docusaurus/router'
 import { useProgress } from '../hooks/useCourse'
 import './studio.css'
 import './pages.css'
+import './learning.css'
 export { Link }
 const shapes = {
   arrow: 'M4 12h16m-7-7 7 7-7 7',
@@ -93,6 +94,7 @@ function Header() {
             ['projects', 'Projects', 'திட்டங்கள்'],
             ['practice', 'Practice', 'பயிற்சி'],
             ['videos', 'Videos', 'காணொளிகள்'],
+            ['interviews', 'Interviews', 'நேர்காணல்'],
             ['my-learning', 'My learning', 'என் பயணம்'],
           ].map(([path, en, ta]) => (
             <Link

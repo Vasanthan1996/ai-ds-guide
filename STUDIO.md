@@ -1,0 +1,56 @@
+# Publishing original lessons
+
+## Learning flow
+
+Open [the first Python class](https://ai-ds-guide.vercel.app/lessons/print?watch=1). Pick Tamil or English and play. The tea stall needs a greeting. Watch the function, brackets and quotes appear. Predict what the customer will see, run the code and personalise it for Meena. Compare the result with the next scene. Students can also read the transcript, select a chapter and save the video. The editable code remains independent of the video.
+
+The 41 practicals have 82 short original animated films. These focus on one worked example per lab. Excel and Power BI use a downloadable workbook, formula and measure instructions and Python checks. Agent release is a simulation. The films do not replace full-length classroom recordings, product walkthroughs or the whole textbook. Authored text is paired with synthetic speech. A fluent instructor should review pronunciation, especially mixed Tamil and technical terminology. See [the teaching plan](TEACHING.md) for longer classes.
+
+The Notes tab pairs ruled, handwriting-style revision pages with a drawing pad and typed notes. Save a PNG of your drawing or print the lesson to PDF. Drawing data is stored per lesson in this browser.
+
+## Interview room
+
+[Interview practice](https://ai-ds-guide.vercel.app/interviews) offers four roles, five questions per round, a 67-entry answer bank and a 41-question quiz pool. The rule-based coach recognises skill names and lets you edit the detected project. It follows up on ownership, measurement or attribution, then selects three technical cases from the detected skills and role. It cannot judge answer correctness from keywords. Compare your reasoning with the sample, and use the report for personal practice only.
+
+- Text PDFs up to 12 pages, DOCX and TXT up to 6 MB are parsed on the device. Scans require pasted text. The general opening audio deliberately excludes résumé excerpts.
+- Voice input is optional. Browser speech recognition may send audio to its provider. Typed answers work without recognition. The site does not persist the résumé or interview answers. Reviews are only exported on request. Confidence and the last quiz result stay in the browser.
+- The optional camera preview estimates brightness and frame changes locally. It does not identify people, judge appearance or infer character. Closing the interview or hiding the tab releases the camera. Use HTTPS or localhost for the camera and microphone.
+- The site has no server-side interview service. File an issue with a synthetic example if something breaks. Keep real résumés and recordings out of the repository.
+
+## Media toolchain
+
+A normal build uses the committed MP4 and MP3 files and generates WebVTT captions from the scripts and cue times. The production server needs no TTS model.
+
+For authors making new recordings, use Node 24, Python 3.12, FFmpeg with libx264, AAC and libmp3lame, and the DejaVu Sans, DejaVu Sans Mono and Noto Sans Tamil fonts. Prepare the website as described in the README. Install the media dependencies in a separate working directory. Download the model and adjacent JSON configuration for each voice into that directory. Use the filenames `ta.onnx`, `ta.onnx.json`, `en.onnx` and `en.onnx.json`.
+
+- Tamil uses [ValluvarNeural medium from Jeyaram-K](https://huggingface.co/Jeyaram-K/piper-tamil-voices/tree/main/ta_IN-ValluvarNeural-medium).
+- English uses [Lessac medium from the Piper voices collection](https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_US/lessac/medium).
+
+Review the model cards and licences before changing voices. The repository distributes finished media and scripts. Keep voice weights and local caches outside the repository.
+
+```bash
+# Run from the repository root. Point this at the folder with the four model files.
+export MEDIA="$HOME/arivu-media"
+python3 -m venv "$MEDIA/venv"
+source "$MEDIA/venv/bin/activate"
+python -m pip install piper-tts==1.9.2 onnxruntime==1.32.0
+npm install --prefix "$MEDIA" @napi-rs/canvas@1.2.1
+export NODE_PATH="$MEDIA/node_modules"
+npm run prepare:studio
+node scripts/studio/record.mjs > "$MEDIA/story.json"
+for language in ta en
+do
+  python scripts/studio/voice.py "$MEDIA" "$language"
+  python scripts/studio/prompts.py "$MEDIA" "$language"
+  for slug in $(node -p "require(process.env.MEDIA+'/story.json').map(x=>x.slug).join(' ')")
+  do
+    node scripts/studio/render.cjs "$MEDIA" "$slug" "$language"
+  done
+done
+node scripts/studio/record.mjs "$MEDIA"
+npm run build
+node tests/studio.mjs
+python tests/films.py
+```
+
+Clear the working directory's `speaking` cache after changing voice models or synthesis parameters. Commit updated cue times and rendered media together. Inspect the first and final frames, seek through both languages, check every line against the lab, and listen for mispronunciation. Caption snippets are timed proportionally within spoken scenes. The media tests check stream decoding and timing. They cannot evaluate teaching quality.

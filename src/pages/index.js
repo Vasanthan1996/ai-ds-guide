@@ -57,6 +57,24 @@ function Home() {
           <Tea />
         </div>
       </section>
+      <div className="av-wrap av-starts">
+        <Link to="/lessons/print?watch=1">
+          <Icon name="watch" size={25} />
+          <span>
+            <b>{t('Watch your first Python lesson', 'முதல் பைத்தான் வகுப்பு')}</b>
+            {t('Follow the code in Tamil or English', 'தமிழிலும் ஆங்கிலத்திலும் நிரல் விளக்கம்')}
+          </span>
+          <Icon name="arrow" />
+        </Link>
+        <Link to="/interviews">
+          <Icon name="listen" size={25} />
+          <span>
+            <b>{t('Practise a job interview', 'நேர்காணல் பயிற்சி')}</b>
+            {t('Answer questions about your résumé', 'உங்கள் திட்டங்களைப் பற்றி பதிலளியுங்கள்')}
+          </span>
+          <Icon name="arrow" />
+        </Link>
+      </div>
       <section className="av-wrap av-section">
         <div className="av-row between">
           <h2>{t('Choose a career path', 'உங்கள் பாதையைத் தேர்ந்தெடுங்கள்')}</h2>

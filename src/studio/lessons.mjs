@@ -904,6 +904,31 @@ print(p95)`,
   'ai21',
 )
 lab(
+  '21',
+  'agent-rollout',
+  'Deploy an agent safely',
+  'Can a fast agent still fail its rollout?',
+  'An ordering assistant is live for a small trial group. Log each attempted tool call and its approval status. A single call executed without permission must stop expansion. This is a release decision simulation. Restore the previous version, investigate and repeat the test before increasing traffic.',
+  'ஒரு சிறிய குழுவுக்கு மட்டும் புதிய உதவியாளரைத் திறக்கிறோம். வேகமாக வேலை செய்கிறது. ஆனால் அனுமதி இல்லாமல் ஒரு முறை ஆர்டர் செய்தால் என்ன செய்வது? பழைய பதிப்புக்குத் திரும்ப வேண்டும்.',
+  `executed = [True, True, False]
+approved = [True, False, False]
+violations = sum(ran and not ok for ran, ok in zip(executed, approved, strict=True))
+print("rollback" if violations else "continue trial")`,
+  'Three requests arrived. The first two executed.|Only the first request had approval.|Pair each execution with its approval. Count executed actions without permission.|Roll back on any violation, otherwise continue the limited trial.',
+  'rollback',
+  'Block the second call before it runs.',
+  'True, True',
+  'True, False',
+  'continue trial',
+  'A clean batch is only one check. Keep permission enforcement inside the tool service and verify latency and quality before wider rollout.',
+  'What should block promotion even if latency is low?',
+  'An unapproved tool action|A short prompt|A repeated read',
+  0,
+  'A fast response can still contain an unauthorised action. Gate releases on safety as well as response time.',
+  'ai21',
+  18,
+)
+lab(
   '22a',
   'drift',
   'Watch a feature drift',

@@ -31,6 +31,10 @@ The four career paths in [courses.mjs](src/studio/courses.mjs) share a textbook,
 | 23 · Portfolio | Deliver a tested analysis, model or service and document limitations |
 | 24 · Interviews | Explain a decision, trade-off, result and limitation |
 
+## Current video coverage
+
+Each of the 41 labs has its own short, synthetic-voice animation in Tamil and English. Learners can run the example alongside the film. Open [the production guide](STUDIO.md) for authoring, screen checks and known limits. The plan below expands these short practicals into longer, instructor-led classes.
+
 ## Recording sequence for the next phase
 
 Start with a Tamil question. Show the raw data before explaining syntax. Ask the learner to predict one value, type one cell, read its actual output, then deliberately change one input. Keep the cursor still when reading results. Use a fresh notebook and avoid personal data, student names and private meeting controls. Each recording should have a Tamil-speaking instructor, Tamil captions, an English transcript, the exercise file used on screen and chapter times checked against the final cut. The code walkthroughs already provide scripts for individual lines in [ta.mjs](src/studio/ta.mjs).

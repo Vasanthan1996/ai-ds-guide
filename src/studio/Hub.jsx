@@ -1,6 +1,8 @@
+import Interviews from './Interview'
+import timings from '../../scripts/studio/times.json'
 import talks from './talks.mjs'
 import Tutor from './Tutor'
-import { TamilDirectory } from './Classroom'
+import { clock, TamilDirectory } from './Classroom'
 import React, { useState } from 'react'
 import { useLocation } from '@docusaurus/router'
 import Shell, { Icon, Link, Progress, RoleCards, useStudy, write, today, pad } from './Shell'
@@ -119,6 +121,8 @@ function Course({ c }) {
       </div>
       <h2>{t('Guided practice', 'வழிகாட்டிய பயிற்சி')}</h2>
       <List items={forCourse(c).map(labItem)} />
+      <h3>{t('Watch & code', 'பார்த்து நிரல் எழுதுங்கள்')} · தமிழ் / EN</h3>
+      <Classes group={c.id} />
       {c.id === '06' && (
         <div className="av-row">
           <a href="/downloads/notes/10-Excel-notes.pdf" download>
@@ -233,7 +237,7 @@ function Dashboard() {
     date.setDate(date.getDate() - 1)
   }
   const stages = (role?.steps.map(byId) || courses).filter(
-    (c) => role || pathsOf(c).some((p) => done[p]) || pathsOf(c).includes(s.last),
+    (c) => role || pathsOf(c).some((p) => done[p]) || pathsOf(c).includes(s.last?.split('?')[0]),
   )
   const route = [...new Set(stages.flatMap(pathsOf))]
   const saved = lessons.filter((l) => s.saved?.[labPath(l)])
@@ -309,48 +313,6 @@ function Dashboard() {
     </>
   )
 }
-function Interviews() {
-  const { s } = useStudy(),
-    [group, set] = useState('')
-  const queue = lessons.filter((l) => !group || l.course === group)
-  return (
-    <>
-      <div className="av-row">
-        <select aria-label="Topic" value={group} onChange={(e) => set(e.target.value)}>
-          <option value="">All topics</option>
-          {courses.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.title}
-            </option>
-          ))}
-        </select>
-        <Link to="/courses/career">Career guide</Link>
-        <Link to="/learn/quiz-bank">Quiz bank</Link>
-      </div>
-      <p>
-        Explain your answer aloud before checking it. {queue.filter((l) => s.ready?.[l.slug]).length} /{' '}
-        {queue.length} confident.
-      </p>
-      {queue.map((l) => (
-        <details key={l.slug}>
-          <summary>
-            {l.quiz} {s.ready?.[l.slug] ? '✓' : ''}
-          </summary>
-          <p>
-            <b>{l.choices[l.answer]}</b> · {l.reason}
-          </p>
-          <p lang="ta">{l.tamil}</p>
-          <div className="av-row">
-            <Link to={labPath(l)}>Practise</Link>
-            <button onClick={() => write({ ready: { ...s.ready, [l.slug]: !s.ready?.[l.slug] } })}>
-              {s.ready?.[l.slug] ? 'Review again' : 'Mark confident'}
-            </button>
-          </div>
-        </details>
-      ))}
-    </>
-  )
-}
 const titles = {
   courses: ['Course library', 'பாடங்கள்'],
   practice: ['Coding practice', 'நிரலாக்கப் பயிற்சி'],
@@ -362,19 +324,52 @@ const titles = {
   visuals: ['Visual labs', 'காட்சிப் பயிற்சி'],
   projects: ['Portfolio projects', 'செயல்திட்டங்கள்'],
 }
+function Classes({ group }) {
+  return (
+    <List
+      items={lessons
+        .filter((l) => !group || l.course === group)
+        .map((l) => [
+          labPath(l) + '?watch=1',
+          l.title,
+          '▶ ' + clock(timings[l.slug].ta.at(-1)) + ' TA · ' + clock(timings[l.slug].en.at(-1)) + ' EN',
+        ])}
+    />
+  )
+}
 function Library({ v }) {
-  const [tamil, select] = useState(!v)
+  const [section, select] = useState(v ? 1 : 0),
+    [group, set] = useState('')
   return (
     <>
       <div className="av-tabs">
-        <button aria-pressed={tamil} onClick={() => select(true)}>
-          Tamil classes
-        </button>
-        <button aria-pressed={!tamil} onClick={() => select(false)}>
-          Arivu explainers
-        </button>
+        {['Watch & code', 'Arivu explainers', 'Guest tutorials'].map((label, i) => (
+          <button key={label} aria-pressed={section === i} onClick={() => select(i)}>
+            {label}
+          </button>
+        ))}
       </div>
-      {tamil ? <TamilDirectory /> : <VideoLibrary key={v?.slug} selected={v} />}
+      {section === 0 ? (
+        <>
+          <p>
+            Original animated lessons · தமிழிலும் ஆங்கிலத்திலும். Pause at each step and try the code in the
+            same window.
+          </p>
+          <select aria-label="Filter classes" value={group} onChange={(e) => set(e.target.value)}>
+            <option value="">All courses</option>
+            {courses.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.title}
+              </option>
+            ))}
+          </select>
+          <Classes group={group} />
+        </>
+      ) : section === 1 ? (
+        <VideoLibrary key={v?.slug} selected={v} />
+      ) : (
+        <TamilDirectory />
+      )}
     </>
   )
 }

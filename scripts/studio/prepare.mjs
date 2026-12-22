@@ -136,3 +136,54 @@ for (const course of ['python-course', 'stats-made-simple', '']) {
 }
 write(output + 'media.json', media)
 console.log('Indexed', media.length, 'lessons')
+
+import { lessons as labs } from '../../src/studio/lessons.mjs'
+import { scenes } from './film-script.mjs'
+copy('pdfjs-dist/legacy/build', ['pdf.mjs', 'pdf.worker.mjs'])
+await build({
+  absWorkingDir: process.cwd(),
+  entryPoints: ['resume.js'],
+  external: ['/studio/runtime/*'],
+  bundle: true,
+  minify: true,
+  format: 'esm',
+  outfile: runtime + 'resume.mjs',
+})
+const timeline = JSON.parse(readFileSync('times.json'))
+const timestamp = (seconds) => new Date(Math.round(seconds * 1000)).toISOString().slice(11, 23)
+for (const lab of labs) {
+  const script = scenes(lab)
+  for (const sound of ['ta', 'en']) {
+    const times = timeline[lab.slug][sound]
+    if (times.length !== script.length + 1) throw Error('Missing cue for ' + lab.slug)
+    for (const [lang, slot] of [
+      ['ta', 3],
+      ['en', 2],
+    ]) {
+      let track = 'WEBVTT\n\n'
+      script.forEach((item, i) => {
+        const sentence = item[slot].trim()
+        const chunks = []
+        for (const word of sentence.split(/\s+/)) {
+          if (!chunks.length || chunks.at(-1).length + word.length > 68) chunks.push(word)
+          else chunks[chunks.length - 1] += ' ' + word
+        }
+        const at = (length) => timestamp(times[i] + (length / sentence.length) * (times[i + 1] - times[i]))
+        let length = 0
+        for (const [j, chunk] of chunks.entries()) {
+          const next =
+            j === chunks.length - 1 ? sentence.length : Math.min(sentence.length, length + chunk.length + 1)
+          track +=
+            at(length) +
+            ' --> ' +
+            at(next) +
+            '\n' +
+            chunk.replaceAll('&', '&amp;').replaceAll('<', '&lt;') +
+            '\n\n'
+          length = next
+        }
+      })
+      writeFileSync(runtime + lab.slug + '-' + sound + '-' + lang + '.vtt', track)
+    }
+  }
+}

@@ -38,8 +38,9 @@ export function download(name, text, mime = 'text/plain') {
   a.click()
   setTimeout(() => URL.revokeObjectURL(a.href), 2000)
 }
-export function Editor({ lab: l, onPass }) {
+export function Editor({ lab: l, onPass, cue, onRun, watch }) {
   const { t } = useStudy()
+  const [revealed, reveal] = useState(false)
   const [code, setCode] = useState(l.source),
     [stdin, input] = useState('3')
   const [output, setOutput] = useState(null),
@@ -85,6 +86,7 @@ export function Editor({ lab: l, onPass }) {
     }
   }, [])
   async function run() {
+    onRun?.()
     const controller = new AbortController()
     abort.current = controller
     const { signal } = controller
@@ -147,6 +149,12 @@ export function Editor({ lab: l, onPass }) {
             <Icon name={wide ? 'close' : 'expand'} />
           </button>
         </div>
+        {cue != null && (
+          <div className="av-line-cue">
+            <small>In the video · Line {cue + 1}</small>
+            <code>{l.source.split('\n')[cue]}</code>
+          </div>
+        )}
         <div ref={parent} />
         {!loaded && (
           <textarea
@@ -183,6 +191,12 @@ export function Editor({ lab: l, onPass }) {
             <Icon name="arrow" size={17} />
           </button>
         </div>
+        {watch && (
+          <button className="av-replay" onClick={watch}>
+            <Icon name="watch" />
+            {t('Watch how it works', 'காணொளியில் கற்க')} · தமிழ் / EN
+          </button>
+        )}
         {step >= 0 && (
           <div className="av-step" role="status">
             <small>
@@ -195,7 +209,13 @@ export function Editor({ lab: l, onPass }) {
         )}
         <div className="av-output" aria-live="polite">
           <small>{status || (!error && output === null ? 'Expected output' : 'Output')}</small>
-          <pre>{error || (output === null ? l.expected : output || 'No text printed')}</pre>
+          {!error && output === null && !watch && !revealed ? (
+            <button onClick={() => reveal(true)}>
+              {t('Predict first · Reveal output', 'முதலில் யோசியுங்கள் · விடை')}
+            </button>
+          ) : (
+            <pre>{error || (output === null ? l.expected : output || 'No text printed')}</pre>
+          )}
           {error ? (
             <p>{help(error)}</p>
           ) : (

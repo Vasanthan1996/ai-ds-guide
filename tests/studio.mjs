@@ -83,3 +83,38 @@ console.log({
   videos: media.length,
   tamilChapters: talks.length,
 })
+
+import { scenes } from '../scripts/studio/film-script.mjs'
+import { questions, matchSkills, projectOf } from '../src/studio/questions.mjs'
+const times = json('scripts/studio/times.json')
+for (const l of lessons) {
+  const script = scenes(l)
+  assert.deepEqual(
+    script.filter((scene) => scene[0] === 'line').map((scene) => scene[5]),
+    l.steps.map((_, i) => i),
+  )
+  for (const lang of ['ta', 'en']) {
+    const path = '/studio/class/' + l.slug + '-' + lang
+    exists(path + '.mp4')
+    const cue = times[l.slug][lang]
+    assert(cue.length === script.length + 1 && cue[0] === 0 && cue.every((n, i) => !i || cue[i - 1] < n))
+    for (const track of ['ta', 'en'])
+      exists('/studio/runtime/' + l.slug + '-' + lang + '-' + track + '.vtt')
+  }
+}
+assert.deepEqual(
+  questions.map((q) => q.course),
+  courses.map((c) => c.id),
+)
+assert.deepEqual(matchSkills('Built SQL reports in Power BI and Python'), ['07', '06', '02'])
+assert.equal(projectOf('Contact 9876543210\nI built an order dashboard.'), 'I built an order dashboard.')
+console.log('Verified bilingual scripts, tracks and interview coverage.')
+import { prompts } from '../scripts/studio/prompts.mjs'
+for (const lang of ['ta', 'en']) {
+  const track = json('scripts/studio/prompts-' + lang + '.json')
+  for (const q of prompts) {
+    const [id, a, b] = track[q.course]
+    assert(a >= 0 && b > a)
+    exists('/studio/class/interview-' + id + '-' + lang + '.mp3')
+  }
+}
