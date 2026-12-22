@@ -1,3 +1,4 @@
+import { BikeTable } from './field/BikeTable'
 import { PythonSidebar } from './PythonPath'
 import Paper from './Paper'
 import Tutor from './Tutor'
@@ -98,6 +99,7 @@ function LessonBody({ l, c }) {
     ...l.choices,
     l.choices[l.answer],
     l.reason,
+    ...(l.discussion || []),
     note,
   ].join('\n\n')
   return (
@@ -127,7 +129,11 @@ function LessonBody({ l, c }) {
               <Progress paths={labs.map(labPath)} />
               <div className="av-list">
                 {labs.map((a, j) => (
-                  <Link className={a === l ? 'active' : ''} key={a.slug} to={labPath(a)}>
+                  <Link
+                    className={a === l ? 'active' : ''}
+                    key={a.slug}
+                    to={labPath(a) + (tab === 'Watch' ? '?watch=1' : '')}
+                  >
                     <span>{done[labPath(a)] ? '✓' : pad(j + 1)}</span> {a.title}
                   </Link>
                 ))}
@@ -245,7 +251,7 @@ function LessonBody({ l, c }) {
                         </tbody>
                       </table>
                     )}
-                    {l.sql && (
+                    {l.sql && !l.field && (
                       <table>
                         <thead>
                           <tr>
@@ -276,7 +282,7 @@ function LessonBody({ l, c }) {
                       Highlight selection
                     </button>{' '}
                     <small role="status">{message || (marks.length ? marks.length + ' saved' : '')}</small>
-                    {(l.sql || l.slug === 'files') && (
+                    {((l.sql && !l.field) || l.slug === 'files') && (
                       <p>
                         <a href="/studio/sales.csv" download>
                           Sales CSV ↓
@@ -301,6 +307,39 @@ function LessonBody({ l, c }) {
                 onPass={() => save('solved', true)}
               />
             </div>
+            {l.sql && l.field && <BikeTable />}
+            {l.sql && (
+              <div className="av-row between av-continuation">
+                <Link to={'/workshops/sql?lesson=' + l.slug}>
+                  <Icon name="watch" />
+                  {t('Continuous SQL class', 'தொடர் SQL வகுப்பு')}
+                </Link>
+                {next && (
+                  <Link to={labPath(next) + (tab === 'Watch' ? '?watch=1' : '')}>
+                    {t('Up next', 'அடுத்து')} · {next.title} →
+                  </Link>
+                )}
+              </div>
+            )}
+            {l.discussion && (
+              <details>
+                <summary>
+                  {t('Interview question', 'நேர்முகக் கேள்வி')} · {l.discussion[0]}
+                </summary>
+                <p>{l.discussion[1]}</p>
+                <p lang="ta">{l.discussion[2]}</p>
+              </details>
+            )}
+            {l.field && (
+              <Link
+                to={
+                  '/projects/' +
+                  (l.sql ? 'analyst' : l.course === '11' ? 'scientist' : l.course === '22a' ? 'ml' : 'ai')
+                }
+              >
+                {t('Apply this in a team assignment', 'திட்டத்தில் பயிற்சி செய்யுங்கள்')} →
+              </Link>
+            )}
             {python && (
               <div className="av-row between av-continuation">
                 {l.plot ? (
@@ -385,7 +424,7 @@ function LessonBody({ l, c }) {
             </div>
           )}
           <div className="av-row av-material">
-            {!l.sql && (
+            {
               <>
                 <a href={notebooks + c.slug + '.ipynb'} download>
                   Notebook ↓
@@ -394,7 +433,7 @@ function LessonBody({ l, c }) {
                   Open in Colab ↗
                 </a>
               </>
-            )}
+            }
             <button onClick={() => download(l.slug + '.txt', offline)}>Offline notes ↓</button>
             <button onClick={() => window.print()}>Print / PDF</button>
             {(solved || passed) && (

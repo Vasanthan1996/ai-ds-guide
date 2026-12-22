@@ -79,7 +79,8 @@ writeFileSync(runtime + 'pyodide-lock.json', JSON.stringify(lock))
 copyFileSync('python.js', runtime + 'python.js')
 await build({
   absWorkingDir: process.cwd(),
-  entryPoints: ['editor.js', 'sql.js'],
+  entryPoints: ['editor.js', 'sql.js', 'archive.js'],
+  loader: { '.csv': 'text' },
   format: 'esm',
   bundle: true,
   minify: true,

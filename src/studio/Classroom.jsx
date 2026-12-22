@@ -133,14 +133,22 @@ const labels = {
   output: 'விடை',
   try: 'பயிற்சி',
 }
-export function Classroom({ lab: l, player, onCue }) {
+export function Classroom({ lab: l, player, onCue, onFinish, autoPlay, onLanguage, startAt = 0, onTime }) {
   const { t } = useStudy()
-  const [lang, change] = useState('ta'),
+  const [lang, change] = useState(() => {
+      try {
+        return typeof window !== 'undefined' && localStorage.getItem('arivu-class-language') === 'en'
+          ? 'en'
+          : 'ta'
+      } catch {
+        return 'ta'
+      }
+    }),
     [index, step] = useState(0),
     [playing, play] = useState(false),
     [error, fail] = useState(''),
     [speed, rate] = useState(1)
-  const start = useRef(null)
+  const start = useRef(autoPlay || startAt ? { seconds: startAt, resume: !!autoPlay } : null)
   const script = scenes(l),
     times = timings[l.slug][lang],
     current = script[index]
@@ -172,6 +180,7 @@ export function Classroom({ lab: l, player, onCue }) {
     play(false)
     fail('')
     change(next)
+    onLanguage?.(next)
     try {
       localStorage.setItem('arivu-class-language', next)
     } catch {}
@@ -198,6 +207,7 @@ export function Classroom({ lab: l, player, onCue }) {
           controls
           playsInline
           preload="metadata"
+          onEnded={onFinish}
           onPlay={() => {
             play(true)
             fail('')
@@ -207,14 +217,20 @@ export function Classroom({ lab: l, player, onCue }) {
           onLoadedMetadata={(e) => {
             e.currentTarget.playbackRate = speed
             if (start.current) {
-              const { n, resume } = start.current
+              const { n, seconds, resume } = start.current
               start.current = null
-              jump(n)
+              if (seconds != null)
+                e.currentTarget.currentTime = Math.min(
+                  seconds,
+                  Math.max(0, e.currentTarget.duration - 0.25),
+                )
+              else jump(n)
               if (resume) begin()
             }
           }}
           onTimeUpdate={(e) => {
             if (!start.current) {
+              onTime?.(e.currentTarget.currentTime)
               const at = e.currentTarget.currentTime
               step(
                 Math.max(

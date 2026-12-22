@@ -7,7 +7,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import joblib
@@ -34,7 +34,7 @@ def train(data: Path, out: Path, model: str = "logreg", **params) -> dict:
     out.mkdir(parents=True, exist_ok=True)
     joblib.dump(pipe, out / "model.joblib")
     meta = {"model_version": __version__, "model_type": model, "params": params, "metrics": metrics,
-            "trained_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            "trained_at": datetime.now(UTC).isoformat(timespec="seconds"),
             "data_file": Path(data).name, "data_sha256": file_sha256(data), "n_train": len(X_tr), "n_test": len(X_te),
             "features": {"numeric": NUMERIC, "categorical": CATEGORICAL},
             "categories": {c: sorted(df[c].dropna().unique().tolist()) for c in CATEGORICAL}}

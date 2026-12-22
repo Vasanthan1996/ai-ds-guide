@@ -148,7 +148,7 @@ with sync_playwright() as p:
     page.set_viewport_size({"width": 360, "height": 810})
     assert page.evaluate("document.body.scrollWidth <= innerWidth")
     click("Questions & answers")
-    expect(page.locator(".av-interview details")).to_have_count(97)
+    expect(page.locator(".av-interview details")).to_have_count(111)
     page.get_by_label("Topic").select_option("21")
     expect(page.locator(".av-interview details")).to_have_count(3)
     click("Interview quiz")

@@ -31,9 +31,22 @@ The four career paths in [courses.mjs](src/studio/courses.mjs) share a textbook,
 | 23 · Portfolio | Deliver a tested analysis, model or service and document limitations |
 | 24 · Interviews | Explain a decision, trade-off, result and limitation |
 
+## Independent assessment
+
+Begin with a guided example. Close the solution, change a business rule and solve the exercise on fresh inputs. A learner who used the reference should repeat the task with a different date range or policy. Keep the first attempt, the correction and a short explanation of what failed.
+
+| Role | Evidence required | Follow-up for a reviewer |
+| --- | --- | --- |
+| Analyst | A reconciled table, daily denominators, signed change and filtered dashboard | Add a duplicate and remove a date. Which checks changed? |
+| Scientist | A comparison on identical dates, an operating-cost calculation and a later holdout | Why did the winner change between January 8–14 and January 8–31? |
+| ML engineer | Rejected malformed inputs, explicit fallbacks and a dated rollback decision | Replay a missed label and a service failure. Which version served each request? |
+| AI engineer | A retrieval test, cited or withheld answers and a release gate | Replace a policy, add conflicting evidence and verify the assistant requests review. |
+
+Review the exported report with the learner. Ask them to reproduce one result on a fresh machine, explain one failure, respond to a changed constraint and walk through the recovery procedure without reading the solution. The automated checks cover the supplied cases. A portfolio review should separately assess the new problem, communication, reproducibility and failure handling.
+
 ## Current video coverage
 
-Each of the 71 labs has its own short, synthetic-voice animation in Tamil and English. Learners can run the example alongside the film. Open [the production guide](STUDIO.md) for authoring, screen checks and known limits. The plan below expands these short practicals into longer, instructor-led classes.
+Each of the 85 labs has its own short, synthetic-voice animation in Tamil and English. Learners can run the example alongside the film. Open [the production guide](STUDIO.md) for authoring, screen checks and known limits. The plan below expands these short practicals into longer, instructor-led classes.
 
 ## Recording sequence for the next phase
 

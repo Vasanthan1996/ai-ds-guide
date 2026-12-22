@@ -1,3 +1,7 @@
+import query from './field/query.mjs'
+import relations from './field/relations.mjs'
+import windows from './field/windows.mjs'
+import release from './field/release.mjs'
 import core from './python/core.mjs'
 import numpy from './python/numpy.mjs'
 import pandas from './python/pandas.mjs'
@@ -469,6 +473,7 @@ WHERE cups >= 20`,
   'A row represents a day. Quantity needs SUM.',
   'ai15',
 )
+lessons.push(...query, ...relations, ...windows)
 lessons.push(...numpy)
 lab(
   '08',
@@ -674,6 +679,7 @@ print(sum("vada" in s for s in tea) / len(tea))`,
   2,
   'Confidence is conditional on the item on the left.',
 )
+lessons.push(...release.filter((l) => l.course === '11'))
 lab(
   '12',
   'gradient',
@@ -838,6 +844,7 @@ print(max(menu,key=score))`,
   'A retriever can miss a source. Inspect retrieval separately from generation.',
   'ai19',
 )
+lessons.push(...release.filter((l) => l.course === '18'))
 lab(
   '19',
   'approval',
@@ -959,6 +966,7 @@ print(mean(recent)-mean(reference))`,
   'Model quality depends on outcomes as well as inputs.',
   'ai21',
 )
+lessons.push(...release.filter((l) => l.course === '22a'))
 lab(
   '22b',
   'grounding',
@@ -981,6 +989,7 @@ print(sum(supported)/len(supported))`,
   'A link alone cannot establish support.',
   'ai19',
 )
+lessons.push(...release.filter((l) => l.course === '22b'))
 lab(
   '23',
   'baseline',

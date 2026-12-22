@@ -10,6 +10,16 @@ self.onmessage = async ({ data: { code, stdin } }) => {
     if (packages.length) {
       self.postMessage({ status: 'Loading ' + packages.join(', ') + '…' })
       await py.loadPackage(packages)
+      // Importing pandas or SciPy in WebAssembly can take longer than the
+      // learner's entire execution budget on a slow device. Warm only the
+      // requested libraries during setup without defining any learner names.
+      const imports = packages.flatMap((name) =>
+        name === 'scikit-learn'
+          ? ['sklearn', 'sklearn.preprocessing', 'sklearn.linear_model', 'sklearn.metrics']
+          : [name],
+      )
+      self.postMessage({ status: 'Preparing ' + packages.join(', ') + '…' })
+      for (const name of imports) py.runPython("__import__('" + name + "'); None")
     }
     const chart = packages.includes('matplotlib') || packages.includes('seaborn')
     if (chart) {

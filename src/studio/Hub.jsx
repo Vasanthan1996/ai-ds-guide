@@ -1,3 +1,4 @@
+import { ProjectLinks } from './field/Workshop'
 import { PythonPath } from './PythonPath'
 import Interviews from './Interview'
 import timings from '../../scripts/studio/times.json'
@@ -128,6 +129,19 @@ function Course({ c }) {
         </Link>
         <Progress paths={practice} />
       </div>
+      {c.id === '07' && (
+        <div className="av-row av-material">
+          <Link to="/workshops/sql" className="av-btn">
+            <Icon name="play" />
+            {t('Continuous SQL class', 'தொடர் SQL வகுப்பு')} ·{' '}
+            {clock(forCourse(c).reduce((s, l) => s + timings[l.slug].ta.at(-1), 0))} தமிழ்
+          </Link>
+          <a href="/studio/notebooks/sql.ipynb" download>
+            {t('SQL notebook', 'SQL பயிற்சி ஏடு')} ↓
+          </a>
+          <Link to="/projects/analyst">{t('Analyst assignment', 'தரவுப் பகுப்பாய்வுப் பயிற்சி')} →</Link>
+        </div>
+      )}
       {['02', '08'].includes(c.id) ? (
         <PythonPath toolsOnly={c.id === '08'} />
       ) : (
@@ -300,6 +314,7 @@ function Dashboard() {
           Your progress, saved lessons and notes live in this browser. Clearing site data will erase them.
         </small>
       </div>
+      <ProjectLinks role={role?.id} compact />
       {route.length > 0 && (
         <>
           <h2>{role?.title || 'My courses'}</h2>
@@ -393,6 +408,13 @@ function Library({ v }) {
               </option>
             ))}
           </select>
+          {(!group || group === '07') && (
+            <div className="av-row av-material">
+              <Link to="/workshops/sql">
+                <Icon name="watch" /> Continuous SQL class · 12 chapters
+              </Link>
+            </div>
+          )}
           <Classes group={group} />
         </>
       ) : section === 1 ? (
@@ -422,6 +444,7 @@ function Body({ page, c, role, search }) {
           </button>
           <Link to="/my-learning">My learning →</Link>
         </div>
+        <ProjectLinks role={role.id} compact />
         <Catalog items={role.steps.map(byId)} />
       </>
     )

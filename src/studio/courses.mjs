@@ -126,7 +126,7 @@ const data = [
     28,
     '01',
     '2.1-12',
-    'Design tables, filter and join sales, then check query plans.',
+    'Query daily rentals, audit joins, rank dates, compare forecasts and check query plans.',
     'ai14 ai15',
   ],
   [

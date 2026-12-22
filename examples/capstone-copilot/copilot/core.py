@@ -18,6 +18,8 @@ sys.path.insert(0, str(KIT))
 import kaveri_tools as kt  # noqa: E402
 from standin import StandInAnthropic  # noqa: E402
 
+from .handbook import HandbookPlanner  # noqa: E402
+
 MODEL = os.environ.get("COPILOT_MODEL", "claude-sonnet-5-5")
 MAX_STEPS = 6
 NEEDS_APPROVAL = {"apply_leave", "create_it_ticket"}             # actions a human must confirm
@@ -45,7 +47,9 @@ def get_client(emp_id: str):
     if os.environ.get("ANTHROPIC_API_KEY"):
         import anthropic
         return anthropic.Anthropic()
-    return StandInAnthropic(emp_id)
+    client = StandInAnthropic(emp_id)
+    client.planner = HandbookPlanner(emp_id)
+    return client
 
 
 def redact(text: str) -> str:

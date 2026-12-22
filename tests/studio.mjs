@@ -13,6 +13,7 @@ const exists = (path) => assert(existsSync('build' + path), path)
 const route = (path) => exists(path + '.html')
 for (const role of roles) {
   route('/paths/' + role.id)
+  route('/projects/' + role.id)
   role.steps.forEach((id, i) => {
     for (const req of byId(id).needs)
       assert(role.steps.slice(0, i).includes(req), role.id + ' needs ' + req)
@@ -140,3 +141,11 @@ for (const l of pythonLabs)
   )
 const packages = json('build/studio/runtime/pyodide-lock.json').packages
 for (const name of ['matplotlib', 'seaborn']) assert(packages[name].file_name && packages[name].sha256)
+
+route('/workshops/sql')
+exists('/studio/runtime/archive.js')
+exists('/studio/bike-days.csv')
+exists('/studio/notebooks/sql.ipynb')
+assert.equal(lessons.filter((l) => l.field).length, 14)
+assert.equal(lessons.filter((l) => l.sql).length, 12)
+for (const l of lessons.filter((l) => l.field)) assert.equal(l.discussion.length, 3)

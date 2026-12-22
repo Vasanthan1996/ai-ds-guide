@@ -3,7 +3,7 @@ import React, { useState, useRef, useEffect } from 'react'
 import { Icon, useStudy } from './Shell'
 
 const runtime = '/studio/runtime/'
-function help(msg) {
+export function help(msg) {
   for (const [pattern, tip] of [
     [/NameError/, 'Check spelling and capital letters. Define the name before using it.'],
     [/SyntaxError|IndentationError/, 'Check the marked line, indentation, brackets and matching quotes.'],
@@ -11,14 +11,14 @@ function help(msg) {
     [/ZeroDivisionError/, 'A denominator was zero. Check for it before dividing.'],
     [/ValueError/, 'Check the input format. Numeric conversions need digits.'],
     [/KeyError|Binder Error/, 'Compare the column name with the table, including spaces.'],
-    [/Catalog Error/, 'This SQL lab starts with the sales table on each run.'],
+    [/Catalog Error/, 'Check table names. Start with sales, rentals, reviews or targets.'],
     [/ModuleNotFoundError/, 'Try the notebook in Colab for packages outside this browser lab.'],
     [/fetch|network/i, 'Reconnect and try again. This lab downloads its runtime on the first run.'],
   ])
     if (pattern.test(msg)) return tip
   return 'Read the last line first. Compare your changes with the worked example.'
 }
-function runPython(code, stdin, signal, status) {
+export function runPython(code, stdin, signal, status) {
   return new Promise((resolve, reject) => {
     const w = new Worker(runtime + 'python.js')
     signal.addEventListener('abort', () => w.terminate(), { once: true })
@@ -38,11 +38,11 @@ export function download(name, text, mime = 'text/plain') {
   a.click()
   setTimeout(() => URL.revokeObjectURL(a.href), 2000)
 }
-export function Editor({ lab: l, onPass, cue, onRun, watch }) {
+export function Editor({ lab: l, onPass, cue, onRun, watch, initialCode, onEdit }) {
   const { t } = useStudy()
   const [revealed, reveal] = useState(false)
   const [figures, plot] = useState([])
-  const [code, setCode] = useState(l.source),
+  const [code, setCode] = useState(initialCode ?? l.source),
     [stdin, input] = useState('3')
   const [output, setOutput] = useState(null),
     [error, setError] = useState(''),
@@ -52,9 +52,10 @@ export function Editor({ lab: l, onPass, cue, onRun, watch }) {
   const parent = useRef(),
     editor = useRef(),
     abort = useRef(),
-    latest = useRef(l.source)
+    latest = useRef(initialCode ?? l.source)
   function update(value) {
     latest.current = value
+    onEdit?.(value)
     setCode(value)
     setError('')
     setOutput(null)

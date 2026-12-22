@@ -1,3 +1,4 @@
+import { ProjectLinks } from './field/Workshop'
 import React from 'react'
 import { Link, repo, useStudy, write } from './Shell'
 import { colab, notebooks, chapters } from './study.mjs'
@@ -53,6 +54,8 @@ export default function Projects() {
           'ஒரு வணிகக் கேள்வியைத் தேர்ந்தெடுங்கள். தரவு, நிரல், சோதனைகள், முடிவு ஆகியவற்றை ஒன்றாகப் பதிவு செய்யுங்கள்.',
         )}
       </p>
+      <ProjectLinks />
+      <h2>{t('Guided notebooks', 'வழிகாட்டும் பயிற்சி ஏடுகள்')}</h2>
       {briefs.map(([slug, level, title, ta, question, dataset, doi, method, check, release, lab]) => (
         <section className="av-card av-project" key={slug}>
           <small className="av-overline">{level}</small>

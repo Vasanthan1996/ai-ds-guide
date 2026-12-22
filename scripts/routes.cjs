@@ -19,6 +19,17 @@ module.exports = function studio() {
       ]
       for (const path of paths)
         actions.addRoute({ path, component: '@site/src/studio/Hub.jsx', exact: true })
+      for (const role of roles)
+        actions.addRoute({
+          path: '/projects/' + role.id,
+          component: '@site/src/studio/field/Workshop.jsx',
+          exact: true,
+        })
+      actions.addRoute({
+        path: '/workshops/sql',
+        component: '@site/src/studio/field/SQLClass.jsx',
+        exact: true,
+      })
       for (const l of lessons)
         actions.addRoute({
           path: '/lessons/' + l.slug,

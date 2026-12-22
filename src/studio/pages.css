@@ -247,6 +247,11 @@
   background: #111128;
   border-top: 1px solid #363653;
 }
+.av-output > button {
+  display: block;
+  margin-top: 6px;
+  text-align: start;
+}
 .av-editor small {
   font-size: 13px;
   font-weight: 550;

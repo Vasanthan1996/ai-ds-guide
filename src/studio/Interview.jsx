@@ -387,9 +387,9 @@ function Bank({ group }) {
     ...lessons.map((l) => ({
       slug: l.slug,
       course: l.course,
-      en: l.quiz,
-      example: l.choices[l.answer] + ' · ' + l.reason,
-      ta: l.tamil,
+      en: l.discussion?.[0] ?? l.quiz,
+      example: l.discussion?.[1] ?? l.choices[l.answer] + ' · ' + l.reason,
+      ta: l.discussion?.[2] ?? l.tamil,
       link: labPath(l),
     })),
   ].filter((q) => matchesCourse(q, group))

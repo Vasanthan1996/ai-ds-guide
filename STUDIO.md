@@ -4,15 +4,21 @@
 
 Open [the first Python class](https://ai-ds-guide.vercel.app/lessons/print?watch=1). Pick Tamil or English and play. The tea stall needs a greeting. Watch the function, brackets and quotes appear. Predict what the customer will see, run the code and personalise it for Meena. Compare the result with the next scene. Students can also read the transcript, select a chapter and save the video. The editable code remains independent of the video.
 
-The 71 practicals have 142 short original animated films. These focus on one worked example per lab. Excel and Power BI use a downloadable workbook, formula and measure instructions and Python checks. Agent release is a simulation. The films do not replace full-length classroom recordings, product walkthroughs or the whole textbook. Authored text is paired with synthetic speech. A fluent instructor should review pronunciation, especially mixed Tamil and technical terminology. See [the teaching plan](TEACHING.md) for longer classes.
+The 85 practicals have 170 short original animated films. These focus on one worked example per lab. Excel and Power BI use a downloadable workbook, formula and measure instructions and Python checks. Agent release is a simulation. The films do not replace full-length classroom recordings, product walkthroughs or the whole textbook. Authored text is paired with synthetic speech. A fluent instructor should review pronunciation, especially mixed Tamil and technical terminology. See [the teaching plan](TEACHING.md) for longer classes.
 
 The [Matplotlib example](https://ai-ds-guide.vercel.app/lessons/matplotlib-line?watch=1) starts with four days of cup counts. Change Wednesday from 20 to 60 and run the program again. Tuesday’s peak of 50 should move to Wednesday. A fresh Python worker loads plotting packages when imported, uses the non-interactive Agg backend and returns up to four open figures as downloadable PNGs. The chart challenge checks that a figure exists and the printed answer matches. Ask learners to explain what changed in the image, since the checker cannot assess their interpretation.
 
 The Notes tab pairs ruled, handwriting-style revision pages with a drawing pad and typed notes. Save a PNG of your drawing or print the lesson to PDF. Drawing data is stored per lesson in this browser.
 
+## Continuous SQL class and assignment checks
+
+The SQL workshop plays the existing chapter files in course order. The displayed duration adds the cue lengths for the selected language. The student can pause between chapters and run edited code beside the video. Classroom drafts and playback position stay on the device. A separate lesson page always opens a fresh example.
+
+The four role assignments have 57 practice cases covering daily totals, calendar gaps, time splits, asymmetric cost, invalid inputs, fallback choice, delayed rollback, retrieval, citation and release decisions. The fixtures and references are distributed with the client. A learner can inspect them. Use the assessment guide in TEACHING.md to review independent work. A ZIP includes the student's code, local test runner, case definitions, report server, decision notes and any reference-use indicators.
+
 ## Interview room
 
-[Interview practice](https://ai-ds-guide.vercel.app/interviews) offers four roles, five questions per round, a 97-entry answer bank and a 71-question quiz pool. The rule-based coach recognises skill names and lets you edit the detected project. It follows up on ownership, measurement or attribution, then selects three technical cases from the detected skills and role. It cannot judge answer correctness from keywords. Compare your reasoning with the sample, and use the report for personal practice only.
+[Interview practice](https://ai-ds-guide.vercel.app/interviews) offers four roles, five questions per round, a 111-entry answer bank and an 85-question quiz pool. The rule-based coach recognises skill names and lets you edit the detected project. It follows up on ownership, measurement or attribution, then selects three technical cases from the detected skills and role. It cannot judge answer correctness from keywords. Compare your reasoning with the sample, and use the report for personal practice only.
 
 - Text PDFs up to 12 pages, DOCX and TXT up to 6 MB are parsed on the device. Scans require pasted text. The general opening audio deliberately excludes résumé excerpts.
 - Voice input is optional. Browser speech recognition may send audio to its provider. Typed answers work without recognition. The site does not persist the résumé or interview answers. Reviews are only exported on request. Confidence and the last quiz result stay in the browser.

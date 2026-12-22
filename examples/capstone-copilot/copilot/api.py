@@ -13,7 +13,7 @@ from prometheus_client import CONTENT_TYPE_LATEST, Counter, Histogram, generate_
 from pydantic import BaseModel, Field
 
 from copilot import __version__
-from copilot.core import PENDING, Result, ask, confirm, redact
+from copilot.core import PENDING, Result, ask, confirm
 
 REQUESTS = Counter("copilot_requests_total", "Requests by outcome", ["status"])
 TOOL_CALLS = Counter("copilot_tool_calls_total", "Tool calls", ["tool", "ok"])
@@ -43,7 +43,7 @@ class Answer(BaseModel):
 app = FastAPI(title="Kaveri People-Ops Copilot", version=__version__)
 
 
-def _respond(result: Result, started: float, question: str = "") -> Answer:
+def _respond(result: Result, started: float) -> Answer:
     LATENCY.observe(time.perf_counter() - started)
     REQUESTS.labels(result.status).inc()
     for step in result.trace:
@@ -51,8 +51,12 @@ def _respond(result: Result, started: float, question: str = "") -> Answer:
             TOOL_CALLS.labels(step["tool"], str(step["ok"])).inc()
     TOKENS.labels("input").inc(result.usage["input_tokens"])
     TOKENS.labels("output").inc(result.usage["output_tokens"])
-    log.info(json.dumps({"trace_id": result.trace_id, "status": result.status, "question": redact(question)[:200],
-                         "trace": result.trace, "usage": result.usage}, default=str))
+    # Tool inputs can repeat a user question or contain personal details.
+    # Only keep timings, call outcomes and routing information in the logs.
+    fields = {"tool", "ok", "ms", "approved", "guardrail"}
+    trace = [{k: v for k, v in step.items() if k in fields} for step in result.trace]
+    log.info(json.dumps({"trace_id": result.trace_id, "status": result.status,
+                         "trace": trace, "usage": result.usage}))
     return Answer(status=result.status, answer=result.answer, pending=result.pending, trace_id=result.trace_id,
                   tools_used=[s["tool"] for s in result.trace if "tool" in s])
 
@@ -65,7 +69,7 @@ def health():
 @app.post("/ask", response_model=Answer)
 def ask_endpoint(req: AskRequest):
     started = time.perf_counter()
-    return _respond(ask(req.question, req.emp_id), started, req.question)
+    return _respond(ask(req.question, req.emp_id), started)
 
 
 @app.post("/confirm", response_model=Answer)
