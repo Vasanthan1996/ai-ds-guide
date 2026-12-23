@@ -1,3 +1,4 @@
+import { forecast } from './field/forecast.mjs'
 import { retail } from './retail/catalog.mjs'
 import query from './field/query.mjs'
 import relations from './field/relations.mjs'
@@ -682,6 +683,7 @@ print(sum("vada" in s for s in tea) / len(tea))`,
   'Confidence is conditional on the item on the left.',
 )
 lessons.push(...release.filter((l) => l.course === '11'))
+lessons.push(...forecast.filter((l) => l.course === '11'))
 lab(
   '12',
   'gradient',
@@ -706,6 +708,7 @@ print(w - 0.25 * gradient)`,
   'A zero derivative means a locally flat slope. Check the loss too.',
   'ai11',
 )
+lessons.push(...forecast.filter((l) => l.course === '12'))
 lab(
   '13',
   'tokens',
@@ -969,6 +972,7 @@ print(mean(recent)-mean(reference))`,
   'ai21',
 )
 lessons.push(...release.filter((l) => l.course === '22a'))
+lessons.push(...forecast.filter((l) => l.course === '22a'))
 lab(
   '22b',
   'grounding',

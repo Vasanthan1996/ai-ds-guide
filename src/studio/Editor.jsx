@@ -6,7 +6,10 @@ const runtime = '/studio/runtime/'
 export function help(msg) {
   for (const [pattern, tip] of [
     [/NameError/, 'Check spelling and capital letters. Define the name before using it.'],
-    [/SyntaxError|IndentationError/, 'Check the marked line, indentation, brackets and matching quotes.'],
+    [
+      /SyntaxError|IndentationError/,
+      'Check the marked line, indentation, brackets and matching quotes.',
+    ],
     [/TypeError/, 'Check which values are numbers and which are quoted text.'],
     [/ZeroDivisionError/, 'A denominator was zero. Check for it before dividing.'],
     [/ValueError/, 'Check the input format. Numeric conversions need digits.'],
@@ -119,7 +122,11 @@ export function Editor({ lab: l, onPass, cue, onRun, watch, initialCode, onEdit 
       })
       const execute = async () =>
         l.sql
-          ? (await import(/* webpackIgnore: true */ '/studio/runtime/sql.js')).query(code, signal, report)
+          ? (await import(/* webpackIgnore: true */ '/studio/runtime/sql.js')).query(
+              code,
+              signal,
+              report,
+            )
           : runPython(code, stdin, signal, report)
       const response = await Promise.race([stop, execute()])
       const result = l.sql ? response : response.text
@@ -258,7 +265,7 @@ export function Editor({ lab: l, onPass, cue, onRun, watch, initialCode, onEdit 
       </div>
       <div className="av-task">
         <h3>{t('Try it yourself', 'நீங்களே முயற்சி செய்யுங்கள்')}</h3>
-        <p>{l.task}</p>
+        <p>{t(l.task, l.film?.taskTa)}</p>
         <details>
           <summary>{t('Show hint', 'குறிப்பு')}</summary>Look for <code>{l.from}</code> in the example.
           Expected challenge output<pre>{l.target}</pre>

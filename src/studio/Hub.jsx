@@ -133,6 +133,18 @@ function Course({ c }) {
         </Link>
         <Progress paths={practice} />
       </div>
+      {['11', '12', '22a'].includes(c.id) && (
+        <div className="av-row av-material">
+          <Link to="/projects/forecast">
+            <Icon name="flask" />
+            {t(
+              'Project · Train, test and serve a bike forecast',
+              'பயிற்சி · மிதிவண்டித் தேவையைக் கணிப்போம்',
+            )}{' '}
+            →
+          </Link>
+        </div>
+      )}
       {c.id === '06' && (
         <section className="av-card rt-feature">
           <small className="av-overline">

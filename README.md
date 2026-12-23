@@ -2,7 +2,7 @@
 
 [Start with a first bill](https://ai-ds-guide.vercel.app/lessons/first-steps) · [Course library](https://ai-ds-guide.vercel.app/courses) · [Tamil classes](https://ai-ds-guide.vercel.app/videos) · [Teaching and release plan](TEACHING.md)
 
-Arivu connects a 125-chapter textbook with four career paths, 85 coding labs and 10 reporting practicals in two languages, 15 visual demonstrations, three UCI portfolio projects, and a personal study dashboard. Choose a path or open a lesson without signing in. Course times include estimated practice and reading. The existing textbook is mainly English.
+Arivu connects a 125-chapter textbook with four career paths, 90 coding labs and 10 reporting practicals in two languages, 15 visual demonstrations, four UCI portfolio projects, and a personal study dashboard. Choose a path or open a lesson without signing in. Course times include estimated practice and reading. The existing textbook is mainly English.
 
 [Watch and code in Tamil or English](https://ai-ds-guide.vercel.app/lessons/print?watch=1) · [Interview practice](https://ai-ds-guide.vercel.app/interviews) · [Media production and privacy](STUDIO.md)
 
@@ -19,6 +19,12 @@ Use the unit links or the lesson selector to jump between tools. Download the co
 [Review the dashboard](https://ai-ds-guide.vercel.app/lessons/retail-review) and submit a recommendation and a limitation. The portfolio ZIP includes a regional CSV, calculations from passed tasks, practice results, assistance flags and your written handover. Have a reviewer check the reasoning. The workbook contains simulated sales for practice.
 
 The classroom implements a limited set of formulas, transformations, relationships and filter contexts. Use the [original workbook](https://ai-ds-guide.vercel.app/downloads/data/retail_sales.xlsx) and each lesson’s desktop steps to build and refresh your own Excel and Power BI files. The site cannot open or export a PBIX file. Two Python exercises provide additional cross-checks.
+
+## Forecasting and deployment lab
+
+[Run the bike rental study](https://ai-ds-guide.vercel.app/projects/forecast). Five original classes link time-ordered features, Ridge regression, ReLU, backpropagation and rollback. Use the [standalone notebook](static/studio/notebooks/rides-release.ipynb) to reproduce a one-day forecast with 544 training targets, 90 validation dates and 90 later test dates. The first seven days provide initial history. The notebook embeds the attributed CSV. The service and the notebook use the same training code.
+
+Choose a model on validation, then inspect individual dates, replay a change in routing and export the project. The ZIP includes the training and inference source, data, model parameters, evaluation and tests. Export after selecting a model to include your replay CSV and private decision notes. Review them before sharing. Follow the [local service guide](static/studio/forecast/README.md) for setup and rollback. This is a historical experiment served on loopback. No model is published online.
 
 ## SQL and independent practice
 
@@ -61,6 +67,12 @@ python tests/sql.py
 node tests/field.mjs
 node tests/retail.mjs
 python tests/retail-browser.py
+python tests/forecast-browser.py
+python -B static/studio/forecast/verify.py
+# When the forecasting code changes, rebuild outputs in this order
+python -B static/studio/forecast/train.py
+python scripts/studio/forecast-book.py
+python -B static/studio/forecast/verify.py
 python tests/field-browser.py
 python tests/browser.py
 python tests/py-path.py
@@ -74,7 +86,7 @@ The browser test accepts `STUDIO_URL` and `CHROMIUM_PATH`. It uses a new tempora
 - Edit `src/studio/courses.mjs`, `lessons.mjs` and `ta.mjs` together. Run `node scripts/studio/notebooks.mjs` to refresh the 25 Python course notebooks. The SQL exercises export .sql files directly and have their own DuckDB notebook.
 - Edit `scripts/studio/projects.py` and run `python scripts/studio/projects.py` for the three project notebooks. Each downloads its credited public archive from UCI. Run all cells in a clean session to reproduce the reported checks.
 - The Docusaurus route plugin lives in `scripts/routes.cjs`. Rebuild after adding slugs. The studio UI lives in `src/studio`. Build-generated media manifests, captions, fonts and runtime assets are ignored by Git.
-- The Tamil video directory uses attributed YouTube chapter links in `talks.mjs`. It is separate from 100 local English-narrated explainers. The local recording picker uses a browser object URL and does not upload a file. Watch opens an original animated class with Tamil and English narration, captions, a chapter transcript and a practice area. Each of the 95 labs includes a handwriting-style revision sheet and freehand drawing pad.
+- The Tamil video directory uses attributed YouTube chapter links in `talks.mjs`. It is separate from 100 local English-narrated explainers. The local recording picker uses a browser object URL and does not upload a file. Watch opens an original animated class with Tamil and English narration, captions, a chapter transcript and a practice area. Each of the 100 labs includes a handwriting-style revision sheet and freehand drawing pad.
 - Progress and notes stay in this browser. Clearing site data removes them. Save text notes, notebooks or PDFs for offline reading. Challenges compare printed results. Certificates are personal records. Study questions use lesson lookup, with optional English AI hints only when the browser reports an on-device model already available. Verify generated hints against the lesson.
 
 ## 📚 Curriculum (15 parts · 125 modules)

@@ -281,7 +281,9 @@ function LessonBody({ l, c }) {
                     <button className="av-link" onClick={highlight}>
                       Highlight selection
                     </button>{' '}
-                    <small role="status">{message || (marks.length ? marks.length + ' saved' : '')}</small>
+                    <small role="status">
+                      {message || (marks.length ? marks.length + ' saved' : '')}
+                    </small>
                     {((l.sql && !l.field) || l.slug === 'files') && (
                       <p>
                         <a href="/studio/sales.csv" download>
@@ -324,17 +326,29 @@ function LessonBody({ l, c }) {
             {l.discussion && (
               <details>
                 <summary>
-                  {t('Interview question', 'நேர்முகக் கேள்வி')} · {l.discussion[0]}
+                  {t('Interview question', 'நேர்முகக் கேள்வி')} ·{' '}
+                  {t(l.discussion[0], l.assessmentTa?.interview)}
                 </summary>
                 <p>{l.discussion[1]}</p>
                 <p lang="ta">{l.discussion[2]}</p>
               </details>
             )}
-            {l.field && (
+            {l.slug.startsWith('rides-') && (
+              <Link to="/projects/forecast">
+                {t('Replay all 90 test days', '90 நாட்களின் கணிப்பைப் பாருங்கள்')} →
+              </Link>
+            )}
+            {l.field && !l.slug.startsWith('rides-') && (
               <Link
                 to={
                   '/projects/' +
-                  (l.sql ? 'analyst' : l.course === '11' ? 'scientist' : l.course === '22a' ? 'ml' : 'ai')
+                  (l.sql
+                    ? 'analyst'
+                    : l.course === '11'
+                      ? 'scientist'
+                      : l.course === '22a'
+                        ? 'ml'
+                        : 'ai')
                 }
               >
                 {t('Apply this in a team assignment', 'திட்டத்தில் பயிற்சி செய்யுங்கள்')} →
@@ -372,7 +386,7 @@ function LessonBody({ l, c }) {
             </details>
             <details>
               <summary>{t('Common mistake', 'பொதுவான தவறு')}</summary>
-              <p>{l.trap}</p>
+              <p>{t(l.trap, l.assessmentTa?.trap)}</p>
             </details>
           </div>
           {tab === 'Watch' && (
@@ -445,7 +459,7 @@ function LessonBody({ l, c }) {
           </div>
           {quiz && (
             <div className="av-card" ref={quizRef}>
-              <h3>{l.quiz}</h3>
+              <h3>{t(l.quiz, l.assessmentTa?.quiz)}</h3>
               {l.choices.map((choice, k) => (
                 <button
                   className={'av-option ' + (k !== pick ? '' : pick === l.answer ? 'correct' : 'retry')}
@@ -455,11 +469,15 @@ function LessonBody({ l, c }) {
                     if (k === l.answer) save('passed', true)
                   }}
                 >
-                  {String.fromCharCode(k + 65)}. {choice}
+                  {String.fromCharCode(k + 65)}. {t(choice, l.assessmentTa?.choices[k])}
                 </button>
               ))}
               <p role="status">
-                {pick !== null && (pick === l.answer ? 'Correct. ' + l.reason : 'Try again. ' + l.trap)}
+                {pick !== null &&
+                  (pick === l.answer
+                    ? t('Correct. ', 'சரி. ') + t(l.reason, l.assessmentTa?.reason)
+                    : t('Try again. ', 'மீண்டும் முயற்சி செய்யுங்கள். ') +
+                      t(l.trap, l.assessmentTa?.trap))}
               </p>
               {!solved && <p>Run the challenge and match the target to finish this lab.</p>}
             </div>
@@ -495,7 +513,10 @@ function LessonBody({ l, c }) {
                   if (quiz) quizRef.current?.scrollIntoView({ block: 'center' })
                 }}
               >
-                {quiz ? 'Review challenge & quiz' : t('Check your understanding', 'புரிதலைச் சோதிக்கவும்')} →
+                {quiz
+                  ? 'Review challenge & quiz'
+                  : t('Check your understanding', 'புரிதலைச் சோதிக்கவும்')}{' '}
+                →
               </button>
             )}
           </div>

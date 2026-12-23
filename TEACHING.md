@@ -50,9 +50,15 @@ Ask the learner to explain why 74 of the 2,400 recorded amounts differ by ₹0.5
 
 After the South demonstration, ask for West with all categories selected. Expect 315 orders and ₹78,93,351 in sales. Electronics leads in sales while Accessories leads in margin. Ask which decision depends on absolute profit, how the learner would test a change, and which costs might be missing. Ask them to repeat the analysis on a different region without the worked solution, show the native report and refresh it in front of the reviewer. The browser exercise assesses selected operations and cannot verify a desktop file or judge the recommendation.
 
+## Forecast review
+
+Ask why the last observed day may enter a one-day forecast while the same-day member total must stay out. Have the learner select a model using only the validation MAE. The reference study selects Ridge at 713.62. On the final 90 dates Ridge scores 926.41, the neural network 931.04 and the weekly comparison 1,450.46 rides per day. These are historical results from fixed models. The small difference between fitted models does not by itself establish a reliable advantage.
+
+Rehearse the October 4 alert. The second consecutive loss is known at the end of the day. The weekly fallback begins on October 5. It worsens MAE to 1,466.92 in this replay. Ask for a different safeguard, a fresh evaluation period, a check of the 22 rides recorded on October 29, and a comparison between the request file and the logged prediction. Ask the learner to demonstrate both normal and fallback API responses. Require evidence of a separate real release before accepting a claim of production deployment.
+
 ## Current video coverage
 
-Each of the 95 labs has its own short, synthetic-voice animation in Tamil and English. Learners can run the example alongside the film. Open [the production guide](STUDIO.md) for authoring, screen checks and known limits. The plan below expands these short practicals into longer, instructor-led classes.
+Each of the 100 labs has its own short, synthetic-voice animation in Tamil and English. Learners can run the example alongside the film. Open [the production guide](STUDIO.md) for authoring, screen checks and known limits. The plan below expands these short practicals into longer, instructor-led classes.
 
 ## Recording sequence for the next phase
 

@@ -69,6 +69,24 @@ export default function Projects() {
           <Link to="/lessons/retail-review">{t('Try the assignment', 'செயல்திட்டம்')} →</Link>
         </div>
       </section>
+      <section className="av-card av-project">
+        <small className="av-overline">ML · Deep learning · MLOps</small>
+        <h2>
+          {t(
+            'From seven days of data to a forecast service',
+            'ஏழு நாட்களின் தரவிலிருந்து ஒரு கணிப்புச் சேவை வரை',
+          )}
+        </h2>
+        <p>
+          {t(
+            'Compare three models on 731 rental days. Replay a bad rollout, export your decision and run a local prediction API.',
+            '731 நாட்களின் தரவில் மூன்று மாதிரிகளை ஒப்பிட்டு, தவறான முடிவைச் சோதித்து, கணிப்புச் சேவையை இயக்குங்கள்.',
+          )}
+        </p>
+        <Link to="/projects/forecast">
+          {t('Start the forecast project', 'திட்டத்தைத் தொடங்குங்கள்')} →
+        </Link>
+      </section>
       <h2>{t('Guided notebooks', 'வழிகாட்டும் பயிற்சி ஏடுகள்')}</h2>
       {briefs.map(([slug, level, title, ta, question, dataset, doi, method, check, release, lab]) => (
         <section className="av-card av-project" key={slug}>

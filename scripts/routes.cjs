@@ -26,6 +26,11 @@ module.exports = function studio() {
           exact: true,
         })
       actions.addRoute({
+        path: '/projects/forecast',
+        component: '@site/src/studio/field/Forecast.jsx',
+        exact: true,
+      })
+      actions.addRoute({
         path: '/workshops/sql',
         component: '@site/src/studio/field/SQLClass.jsx',
         exact: true,
