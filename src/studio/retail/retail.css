@@ -1,0 +1,478 @@
+.rt-shell {
+  padding: 30px 0 48px;
+}
+.rt-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  margin: 28px 0 16px;
+}
+.rt-header h1 {
+  font-size: clamp(28px, 3vw, 44px);
+  margin: 6px 0 0;
+}
+.rt-switch {
+  flex-shrink: 0;
+  min-width: 315px;
+}
+.rt-switch nav {
+  display: flex;
+  gap: 4px;
+  justify-content: space-between;
+  margin-top: 6px;
+}
+.rt-switch a {
+  border-radius: 7px;
+  min-width: 27px;
+  height: 30px;
+  font-size: 14px;
+  color: var(--muted);
+  background: var(--tint);
+}
+.rt-switch a[aria-current],
+.rt-switch a:hover {
+  background: var(--solid);
+  color: white;
+}
+.rt-menu {
+  margin: 12px 0 22px;
+}
+.rt-stage {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.06fr);
+  gap: 25px;
+  align-items: start;
+}
+.rt-shell .av-player {
+  margin: 0 0 16px;
+}
+.rt-resources,
+.rt-work,
+.rt-quiz {
+  padding: 22px 24px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  box-shadow: var(--shadow);
+  margin-bottom: 18px;
+}
+.rt-resources {
+  background: var(--tint);
+}
+.rt-resources p,
+.rt-portfolio p {
+  margin: 10px 0 15px;
+  font-size: 15px;
+}
+.rt-shell details {
+  margin: 15px 0;
+}
+.rt-shell summary {
+  cursor: pointer;
+  color: var(--brand);
+  font-weight: 660;
+}
+.rt-shell li {
+  margin-top: 9px;
+}
+.rt-shell code {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+.rt-shell h2 {
+  font-size: 24px;
+}
+.rt-shell h3 {
+  font-size: 19px;
+  margin: 10px 0 12px;
+}
+.rt-work h2 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.rt-work h2 svg {
+  color: var(--mint);
+}
+.rt-work > p {
+  margin-bottom: 14px;
+}
+.rt-work label,
+.rt-notes > label {
+  display: block;
+  font-weight: 650;
+  font-size: 14px;
+}
+.rt-work .rt-fx {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--tint);
+  margin-bottom: 10px;
+}
+.rt-fx span {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  color: var(--ink);
+}
+.rt-fx i {
+  font: italic 22px Georgia;
+  color: var(--mint);
+}
+.rt-work .rt-fx textarea {
+  display: block;
+  resize: vertical;
+  border: 0;
+  border-inline-start: 1px solid var(--line);
+  border-radius: 0 11px 11px 0;
+  color: var(--mint);
+  font:
+    600 15px/1.55 'DejaVu Sans Mono',
+    monospace;
+  overflow-wrap: anywhere;
+  word-break: break-all;
+}
+.rt-work small,
+.rt-work label {
+  line-height: 1.6;
+}
+.rt-work small {
+  display: block;
+}
+.rt-work :is(select, input, textarea),
+.rt-notes textarea {
+  display: block;
+  width: 100%;
+  font-weight: 500;
+  margin-top: 5px;
+}
+.rt-fx textarea {
+  margin: 0;
+}
+.rt-data-title,
+.rt-jump {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  font-size: 14px;
+  flex-wrap: wrap;
+}
+.rt-data-title {
+  margin: 17px 0 7px;
+}
+.rt-data-title span,
+.rt-jump {
+  color: var(--muted);
+}
+.rt-data-title span:first-of-type {
+  margin-right: auto;
+}
+.rt-data-title button,
+.rt-jump button,
+.rt-tabs button {
+  font-size: 14px;
+  background: var(--wash);
+  border-radius: 8px;
+  min-height: 30px;
+  padding: 2px 9px;
+}
+.rt-jump {
+  gap: 6px;
+  margin: 9px 0 16px;
+}
+.rt-table {
+  max-width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  margin: 10px 0 14px;
+}
+.rt-table table {
+  font:
+    14px/1.5 Inter,
+    Tamil,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+  display: table;
+  width: 100%;
+  margin: 0;
+  white-space: nowrap;
+  border-collapse: collapse;
+}
+.rt-table :is(td, th) {
+  font-weight: 500;
+  border: 0;
+  padding: 7px 10px;
+  color: var(--ink);
+  text-align: right;
+  white-space: pre;
+}
+.rt-table :is(th, td):first-child {
+  text-align: left;
+}
+.rt-table th {
+  font-weight: 660;
+  color: var(--muted);
+  background: var(--tint);
+  border-bottom: 1px solid var(--line);
+}
+.rt-table tr {
+  background: var(--paper);
+  border: 0;
+}
+.rt-table tr + tr {
+  border-top: 1px solid var(--line);
+}
+.rt-table td.rt-focus {
+  background: var(--wash);
+  color: var(--brand);
+  font-weight: 650;
+}
+.rt-work .rt-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 13px 0;
+}
+.rt-controls > * {
+  flex: 1 1 132px;
+}
+.rt-controls :is(input, select) {
+  width: 100%;
+}
+.rt-work .rt-trim {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  font-size: 16px;
+}
+.rt-work .rt-trim input {
+  margin: 0;
+  width: 20px;
+  accent-color: var(--mint);
+}
+.rt-join {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 12px 0;
+  padding: 13px;
+  background: var(--tint);
+  border-radius: 12px;
+}
+.rt-join strong {
+  color: var(--mint);
+}
+.rt-figures {
+  display: grid;
+  grid-template-columns: 1.2fr 1.2fr 1fr;
+  border-radius: 13px;
+  gap: 1px;
+  background: var(--line);
+  overflow: hidden;
+}
+.rt-figures div {
+  background: var(--tint);
+  padding: 13px 10px;
+}
+.rt-figures strong {
+  color: var(--ink);
+  font-size: clamp(15px, 1.3vw, 20px);
+  font-variant-numeric: tabular-nums;
+}
+.rt-figures div:last-of-type strong,
+.rt-shell .rt-ok {
+  color: var(--mint);
+}
+.rt-shell .rt-error {
+  color: var(--ink);
+  border-inline-start: 3px solid #db8926;
+  padding-inline-start: 10px;
+  margin: 12px 0;
+}
+.rt-bars {
+  margin: 10px 0 20px;
+}
+.rt-tabs {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 10px 0 18px;
+}
+.rt-tabs [aria-pressed='true'] {
+  background: var(--solid);
+  color: white;
+}
+.rt-bar {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 100px 1fr 108px;
+  gap: 10px;
+  font-size: 14px;
+  margin: 12px 0;
+}
+.rt-bar i {
+  display: block;
+  background: var(--brand);
+  height: 16px;
+  border-radius: 0 5px 5px 0;
+  transition: width 0.2s;
+}
+.rt-bar:nth-child(3) i {
+  background: var(--mint);
+}
+.rt-bar:nth-child(4) i {
+  background: #e8a225;
+}
+.rt-bar b {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.rt-shell .av-btn {
+  min-height: 44px;
+  font-size: 15px;
+  padding: 0 18px;
+}
+.rt-actions {
+  margin: 18px 0 12px;
+}
+.rt-shell .rt-tip {
+  border-top: 1px solid var(--line);
+  padding-top: 15px;
+  margin: 15px 0 0;
+}
+.rt-tip p {
+  margin: 10px 0;
+}
+.rt-tip pre {
+  white-space: pre-wrap;
+  word-break: break-all;
+  font-size: 14px;
+}
+.rt-portfolio {
+  padding-top: 15px;
+}
+.rt-portfolio label {
+  margin-top: 13px;
+}
+.rt-quiz .av-option {
+  padding: 10px 15px;
+  border-radius: 10px;
+  background: var(--tint);
+  border: 1px solid var(--line);
+}
+.rt-quiz .av-option[aria-pressed='true'] {
+  border-color: var(--brand);
+  background: var(--wash);
+}
+.rt-quiz .av-row {
+  margin-top: 12px;
+}
+.rt-notes {
+  max-width: 900px;
+  margin: 20px auto;
+}
+.rt-bottom {
+  padding-top: 22px;
+  border-top: 1px solid var(--line);
+}
+@media (max-width: 940px) {
+  .rt-shell {
+    width: 93%;
+  }
+  .rt-stage {
+    gap: 13px;
+  }
+  .rt-work,
+  .rt-resources,
+  .rt-quiz {
+    padding: 16px;
+  }
+  .rt-header {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .rt-switch {
+    min-width: 0;
+  }
+  .rt-switch a {
+    width: 10%;
+  }
+  .rt-figures {
+    grid-template-columns: 1fr 1fr;
+  }
+  .rt-figures div:last-child {
+    grid-column: 1/-1;
+  }
+}
+@media (max-width: 800px) {
+  .rt-stage {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+  }
+  .rt-stage > div {
+    width: 100%;
+  }
+  .rt-shell {
+    padding-top: 20px;
+  }
+  .rt-header {
+    margin-top: 19px;
+  }
+  .rt-shell .rt-menu {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .rt-menu button {
+    font-size: 14px;
+    padding: 7px;
+  }
+  .rt-shell .rt-fx {
+    grid-template-columns: 1fr;
+  }
+  .rt-work .rt-fx textarea {
+    border-inline-start: 0;
+    border-top: 1px solid var(--line);
+    border-radius: 0 0 10px 10px;
+  }
+  .rt-bar {
+    grid-template-columns: 86px 1fr 98px;
+    gap: 7px;
+    font-size: 13px;
+  }
+  .rt-switch a {
+    min-width: 0;
+  }
+  .rt-shell .rt-join {
+    font-size: 14px;
+    gap: 6px;
+    padding: 10px;
+  }
+  .rt-shell .rt-join select {
+    padding: 8px 5px;
+  }
+  .rt-table :is(td, th) {
+    font-size: 13px;
+    padding: 6px 7px;
+  }
+}
+@media print {
+  .rt-shell .rt-stage,
+  .rt-notes label {
+    display: none !important;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rt-bar i {
+    transition: none;
+  }
+}

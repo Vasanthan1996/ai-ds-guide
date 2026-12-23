@@ -6,7 +6,7 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 const dir = 'static/studio/notebooks/'
 mkdirSync(dir, { recursive: true })
 for (const c of courses) {
-  const labs = (c.id === '02' ? pythonLabs : forCourse(c)).filter((l) => !l.sql)
+  const labs = (c.id === '02' ? pythonLabs : forCourse(c)).filter((l) => !l.sql && !l.retail)
   if (!labs.length) continue
   const cells = []
   const add = (body, code = false) =>

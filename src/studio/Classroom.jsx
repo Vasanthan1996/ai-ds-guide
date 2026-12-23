@@ -90,7 +90,9 @@ function LocalVideo({ lab }) {
         <>
           <video src={url} controls playsInline ref={player} onError={() => set(true)} />
           {error ? (
-            <p role="status">This browser could not play the file. Try an MP4 supported by your device.</p>
+            <p role="status">
+              This browser could not play the file. Try an MP4 supported by your device.
+            </p>
           ) : (
             chapters[first] && (
               <>
@@ -133,7 +135,16 @@ const labels = {
   output: 'விடை',
   try: 'பயிற்சி',
 }
-export function Classroom({ lab: l, player, onCue, onFinish, autoPlay, onLanguage, startAt = 0, onTime }) {
+export function Classroom({
+  lab: l,
+  player,
+  onCue,
+  onFinish,
+  autoPlay,
+  onLanguage,
+  startAt = 0,
+  onTime,
+}) {
   const { t } = useStudy()
   const [lang, change] = useState(() => {
       try {
@@ -153,7 +164,10 @@ export function Classroom({ lab: l, player, onCue, onFinish, autoPlay, onLanguag
     times = timings[l.slug][lang],
     current = script[index]
   const title = (scene) =>
-    lang === 'en' ? scene[1] : labels[scene[0]] + (scene[0] === 'line' ? ' ' + (scene[5] + 1) : '')
+    lang === 'en'
+      ? scene[1]
+      : (l.retail && scene[0] === 'line' ? 'படி' : labels[scene[0]]) +
+        (scene[0] === 'line' ? ' ' + (scene[5] + 1) : '')
   const stem = l.slug + '-' + lang
   const url = '/studio/class/' + stem + '.mp4'
   useEffect(() => {
@@ -287,7 +301,10 @@ export function Classroom({ lab: l, player, onCue, onFinish, autoPlay, onLanguag
             document.querySelector('.av-work')?.scrollIntoView({ block: 'start' })
           }}
         >
-          {t('Try the code below', 'கீழே இயக்கிப் பாருங்கள்')} ↓
+          {l.retail
+            ? t('Try the task', 'பயிற்சியைச் செய்யுங்கள்')
+            : t('Try the code below', 'கீழே இயக்கிப் பாருங்கள்')}{' '}
+          ↓
         </button>
         <div className="av-spoken" lang={lang}>
           <b>
@@ -315,7 +332,9 @@ export function Classroom({ lab: l, player, onCue, onFinish, autoPlay, onLanguag
           ))}
         </details>
         <div className="av-row between">
-          <small>{t('Original animation · Synthetic voice', 'அரிவு உருவாக்கம் · செயற்கைக் குரல்')}</small>
+          <small>
+            {t('Original animation · Synthetic voice', 'அரிவு உருவாக்கம் · செயற்கைக் குரல்')}
+          </small>
           <a href={url} download>
             MP4 ↓
           </a>

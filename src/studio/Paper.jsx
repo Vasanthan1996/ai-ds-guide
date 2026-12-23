@@ -118,10 +118,15 @@ export default function Paper({ lab: l }) {
           <b>Arivu　/　Field notes</b>
           <button onClick={() => window.print()}>{t('Print notes / PDF', 'குறிப்புகள் / PDF')} ↓</button>
         </div>
-        <h2>{l.question}</h2>
+        <h2>{t(l.question, l.ta)}</h2>
         <p lang="ta">{l.tamil}</p>
         <p lang="en">{l.explain}</p>
-        <h3>Follow the code ↓</h3>
+        <h3>
+          {l.retail
+            ? t('Follow the steps', 'படிப்படியாக')
+            : t('Follow the code', 'நிரலைப் புரிந்துகொள்ளுங்கள்')}{' '}
+          ↓
+        </h3>
         {l.steps.map((text, i) => (
           <div className="av-margin" key={i}>
             <code>{l.source.split('\n')[i]}</code>
@@ -131,18 +136,19 @@ export default function Paper({ lab: l }) {
             </div>
           </div>
         ))}
-        <h3>What appears on screen?</h3>
+        <h3>{t('What appears on screen?', 'திரையில் என்ன தெரியும்?')}</h3>
         <pre>{l.expected}</pre>
-        <p lang="en">
-          <mark>Watch out</mark>　{l.trap}
+        <p>
+          <mark>{t('Watch out', 'கவனம்')}</mark>　{t(l.trap, l.assessmentTa?.trap)}
         </p>
-        <p lang="en">
-          <mark>Try it</mark>　{l.task}
+        <p>
+          <mark>{t('Try it', 'முயன்று பாருங்கள்')}</mark>　{t(l.task, l.taskTa)}
         </p>
-        <h3>Interview check</h3>
-        <p lang="en">{l.quiz}</p>
-        <p lang="en">
-          → {l.choices[l.answer]}　{l.reason}
+        <h3>{t('Interview check', 'நேர்முகத் தேர்வு')}</h3>
+        <p>{t(l.quiz, l.assessmentTa?.quiz)}</p>
+        <p>
+          → {t(l.choices[l.answer], l.assessmentTa?.choices[l.answer])}　
+          {t(l.reason, l.assessmentTa?.reason)}
         </p>
       </div>
       <Ink slug={l.slug} />

@@ -466,6 +466,7 @@ const results = {
 }
 
 export function scenes(l) {
+  if (l.retail) return l.sequence
   if (l.slug === 'print') return first
   const [scene, visual, values, task] = l.film
     ? [l.group, l.film.visual, l.boards.join('|'), l.film.taskTa]

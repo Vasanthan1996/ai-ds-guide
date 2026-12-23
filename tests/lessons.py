@@ -16,6 +16,8 @@ lessons = json.loads(
     )
 )
 for lab in lessons:
+    if lab.get("retail"):
+        continue  # tested by tests/retail.mjs and tests/retail-browser.py
     assert lab["solution"] != lab["source"]
     assert len(lab["steps"]) == len(lab["source"].splitlines()), lab["slug"]
     if lab["sql"]:
@@ -35,6 +37,6 @@ for lab in lessons:
         )
 print(
     "Verified examples and solutions for",
-    len(lessons),
+    sum(not l.get("retail") for l in lessons),
     "labs including layout checks for SQL.",
 )

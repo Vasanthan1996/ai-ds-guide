@@ -1,3 +1,4 @@
+import { retailData } from './retail-data.mjs'
 import { build } from 'esbuild'
 import { mkdirSync, readFileSync, writeFileSync, copyFileSync, readdirSync, existsSync } from 'node:fs'
 import { createHash } from 'node:crypto'
@@ -151,6 +152,7 @@ for (const course of ['python-course', 'stats-made-simple', '']) {
     media.push(asset)
   }
 }
+write(runtime + 'retail.json', retailData())
 write(output + 'media.json', media)
 console.log('Indexed', media.length, 'lessons')
 

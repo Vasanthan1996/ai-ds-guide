@@ -11,7 +11,7 @@ The four career paths in [courses.mjs](src/studio/courses.mjs) share a textbook,
 | 03 · Git | Review a diff, make a commit and explain a pull request |
 | 04a and 04b · Mathematics | Explain percentages, dot products, matrices and a loss gradient |
 | 05 · Statistics | Explain probability and sampling, report uncertainty, test a claim |
-| 06 · Excel and Power BI | Check an invoice, model relationships and build a measure |
+| 06 · Excel and Power BI | Reconcile receipts, model sales, calculate margin and defend a dashboard |
 | 07 · SQL | Filter and group rows, join tables, inspect a plan |
 | 08 · Python data tools | Load data, compute summaries and choose a labelled chart |
 | 09 · Analytics | Define a metric and defend its denominator |
@@ -44,9 +44,15 @@ Begin with a guided example. Close the solution, change a business rule and solv
 
 Review the exported report with the learner. Ask them to reproduce one result on a fresh machine, explain one failure, respond to a changed constraint and walk through the recovery procedure without reading the solution. The automated checks cover the supplied cases. A portfolio review should separately assess the new problem, communication, reproducibility and failure handling.
 
+## Excel and Power BI review
+
+Ask the learner to explain why 74 of the 2,400 recorded amounts differ by ₹0.50 from the unrounded calculation. There are differences in both directions. Request the rounding rule from the owner and preserve the recorded sales until it is confirmed. For an independent check, have the learner group the raw rows by product and reconcile the profit total of ₹1,20,08,638.
+
+After the South demonstration, ask for West with all categories selected. Expect 315 orders and ₹78,93,351 in sales. Electronics leads in sales while Accessories leads in margin. Ask which decision depends on absolute profit, how the learner would test a change, and which costs might be missing. Ask them to repeat the analysis on a different region without the worked solution, show the native report and refresh it in front of the reviewer. The browser exercise assesses selected operations and cannot verify a desktop file or judge the recommendation.
+
 ## Current video coverage
 
-Each of the 85 labs has its own short, synthetic-voice animation in Tamil and English. Learners can run the example alongside the film. Open [the production guide](STUDIO.md) for authoring, screen checks and known limits. The plan below expands these short practicals into longer, instructor-led classes.
+Each of the 95 labs has its own short, synthetic-voice animation in Tamil and English. Learners can run the example alongside the film. Open [the production guide](STUDIO.md) for authoring, screen checks and known limits. The plan below expands these short practicals into longer, instructor-led classes.
 
 ## Recording sequence for the next phase
 

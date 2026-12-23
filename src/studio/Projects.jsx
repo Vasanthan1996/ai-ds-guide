@@ -55,6 +55,20 @@ export default function Projects() {
         )}
       </p>
       <ProjectLinks />
+      <section className="av-card av-project">
+        <small className="av-overline">Excel · Power BI</small>
+        <h2>{t('Present the West region report', 'மேற்குப் பகுதியின் அறிக்கையை வழங்குங்கள்')}</h2>
+        <p>
+          {t(
+            'Which category brings in the most money? Which earns more profit per rupee? Build a recommendation from 2,400 training orders.',
+            'விற்பனையிலும் லாப விகிதத்திலும் முன்னிலையிலுள்ள பொருள் வகைகளைத் தேர்ந்தெடுத்து உங்கள் பரிந்துரையை எழுதுங்கள்.',
+          )}
+        </p>
+        <div className="av-row">
+          <Link to="/lessons/retail-bill">{t('Learn step by step', 'படிப்படியாகக் கற்க')}</Link>
+          <Link to="/lessons/retail-review">{t('Try the assignment', 'செயல்திட்டம்')} →</Link>
+        </div>
+      </section>
       <h2>{t('Guided notebooks', 'வழிகாட்டும் பயிற்சி ஏடுகள்')}</h2>
       {briefs.map(([slug, level, title, ta, question, dataset, doi, method, check, release, lab]) => (
         <section className="av-card av-project" key={slug}>
@@ -81,8 +95,8 @@ export default function Projects() {
             <summary>Prepare a GitHub portfolio</summary>
             <p>{release}</p>
             <p>
-              Include the data credit, setup commands, checks, example output and limitations. Rewrite the
-              portfolio line at the end of the notebook using your own findings.
+              Include the data credit, setup commands, checks, example output and limitations. Rewrite
+              the portfolio line at the end of the notebook using your own findings.
             </p>
           </details>
           <label>
@@ -97,8 +111,8 @@ export default function Projects() {
       ))}
       <h2>Engineering capstones</h2>
       <p>
-        Take the work further with an API or a handbook assistant. Study the requirements, run the included
-        checks and document at least one failure case.
+        Take the work further with an API or a handbook assistant. Study the requirements, run the
+        included checks and document at least one failure case.
       </p>
       <div className="av-list">
         {[

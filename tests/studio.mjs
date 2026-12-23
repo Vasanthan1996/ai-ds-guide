@@ -30,7 +30,8 @@ for (const c of courses) {
     const file = '/studio/notebooks/' + c.slug + '.ipynb'
     exists(file)
     const notebook = json('build' + file)
-    for (const l of forCourse(c)) assert(notebook.cells.some((cell) => cell.source.join('') === l.source))
+    for (const l of forCourse(c).filter((l) => !l.retail))
+      assert(notebook.cells.some((cell) => cell.source.join('') === l.source))
   }
 }
 for (const m of chapters) {

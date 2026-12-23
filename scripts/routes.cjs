@@ -33,7 +33,7 @@ module.exports = function studio() {
       for (const l of lessons)
         actions.addRoute({
           path: '/lessons/' + l.slug,
-          component: '@site/src/studio/Lesson.jsx',
+          component: l.retail ? '@site/src/studio/retail/Retail.jsx' : '@site/src/studio/Lesson.jsx',
           exact: true,
         })
     },

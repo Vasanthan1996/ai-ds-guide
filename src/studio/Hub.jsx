@@ -30,7 +30,11 @@ function List({ items }) {
     </div>
   )
 }
-const labItem = (l) => [labPath(l), l.title, l.mins + ' min · ' + (l.sql ? 'SQL' : 'Python')]
+const labItem = (l) => [
+  labPath(l),
+  l.title,
+  l.mins + ' min · ' + (l.retail ? l.group : l.sql ? 'SQL' : 'Python'),
+]
 const videoItem = (clip) => ['/videos?v=' + clip.slug, clip.title, 'Video']
 function Catalog({ items = courses }) {
   const { t } = useStudy()
@@ -129,6 +133,34 @@ function Course({ c }) {
         </Link>
         <Progress paths={practice} />
       </div>
+      {c.id === '06' && (
+        <section className="av-card rt-feature">
+          <small className="av-overline">
+            {t('Retail workshop · 10 chapters', 'விற்பனைப் பயிற்சி · 10 பாடங்கள்')}
+          </small>
+          <h2>
+            {t(
+              'From a single bill to a regional dashboard',
+              'ஒரு ரசீதிலிருந்து பகுதி வாரியான அறிக்கை வரை',
+            )}
+          </h2>
+          <p>
+            {t(
+              'Reconcile 2,400 training orders, investigate a rounding difference and build a margin report. Practise here or follow along in the desktop apps.',
+              '2,400 பயிற்சி ரசீதுகளை ஒப்பிட்டு அரை ரூபாய் வேறுபாட்டை ஆராய்ந்து லாப விகித அறிக்கை உருவாக்குங்கள்.',
+            )}
+          </p>
+          <div className="av-row">
+            <Link to="/lessons/retail-bill">
+              <Icon name="watch" /> {t('Start the workshop', 'தொடங்குங்கள்')}
+            </Link>
+            <a href="/downloads/data/retail_sales.xlsx" download>
+              {t('Excel workbook', 'எக்செல் கோப்பு')} ↓
+            </a>
+            <Link to="/lessons/retail-review">{t('Final dashboard task', 'இறுதிப் பயிற்சி')} →</Link>
+          </div>
+        </section>
+      )}
       {c.id === '07' && (
         <div className="av-row av-material">
           <Link to="/workshops/sql" className="av-btn">
@@ -142,7 +174,30 @@ function Course({ c }) {
           <Link to="/projects/analyst">{t('Analyst assignment', 'தரவுப் பகுப்பாய்வுப் பயிற்சி')} →</Link>
         </div>
       )}
-      {['02', '08'].includes(c.id) ? (
+      {c.id === '06' ? (
+        <>
+          {['Excel', 'Power BI', 'Python'].map((item, i) => (
+            <section key={item}>
+              <h2>
+                {pad(i + 1)}　
+                {item === 'Python' ? t('Cross-check with Python', 'பைத்தானில் ஒப்பிடுங்கள்') : item}
+              </h2>
+              <List
+                items={forCourse(c)
+                  .filter((l) => (l.retail ? l.group : 'Python') === item)
+                  .map((l) => [
+                    labPath(l),
+                    t(l.title, l.ta || l.title),
+                    clock(timings[l.slug].ta.at(-1)) +
+                      ' TA · ' +
+                      clock(timings[l.slug].en.at(-1)) +
+                      ' EN',
+                  ])}
+              />
+            </section>
+          ))}
+        </>
+      ) : ['02', '08'].includes(c.id) ? (
         <PythonPath toolsOnly={c.id === '08'} />
       ) : (
         <>
@@ -159,9 +214,6 @@ function Course({ c }) {
           </a>
           <a href="/downloads/notes/11-Power-BI-notes.pdf" download>
             Power BI notes ↓
-          </a>
-          <a href="/downloads/data/retail_sales.xlsx" download>
-            Workbook ↓
           </a>
         </div>
       )}
@@ -297,7 +349,8 @@ function Dashboard() {
       <div className="av-card">
         <div className="av-row between">
           <h3>
-            {count}/{s.goal || 1} activities today · {streak} day streak {count >= (s.goal || 1) ? '✓' : ''}
+            {count}/{s.goal || 1} activities today · {streak} day streak{' '}
+            {count >= (s.goal || 1) ? '✓' : ''}
           </h3>
           <label>
             Daily goal{' '}
@@ -311,7 +364,8 @@ function Dashboard() {
           </label>
         </div>
         <small>
-          Your progress, saved lessons and notes live in this browser. Clearing site data will erase them.
+          Your progress, saved lessons and notes live in this browser. Clearing site data will erase
+          them.
         </small>
       </div>
       <ProjectLinks role={role?.id} compact />
@@ -397,8 +451,8 @@ function Library({ v }) {
       {section === 0 ? (
         <>
           <p>
-            Original animated lessons · தமிழிலும் ஆங்கிலத்திலும். Pause at each step and try the code in the
-            same window.
+            Original animated lessons · தமிழிலும் ஆங்கிலத்திலும். Pause at each step and try the code in
+            the same window.
           </p>
           <select aria-label="Filter classes" value={group} onChange={(e) => set(e.target.value)}>
             <option value="">All courses</option>
@@ -408,6 +462,13 @@ function Library({ v }) {
               </option>
             ))}
           </select>
+          {(!group || group === '06') && (
+            <div className="av-row av-material">
+              <Link to="/courses/excel">
+                <Icon name="watch" /> Excel &amp; Power BI · 10 practical chapters
+              </Link>
+            </div>
+          )}
           {(!group || group === '07') && (
             <div className="av-row av-material">
               <Link to="/workshops/sql">
@@ -435,8 +496,8 @@ function Body({ page, c, role, search }) {
         <Link to="/paths">← Career paths</Link>
         <h1>{role.title}</h1>
         <p>
-          {t(role.summary, role.ta)} · {role.steps.reduce((sum, id) => sum + byId(id).hours, 0)} estimated
-          hours
+          {t(role.summary, role.ta)} · {role.steps.reduce((sum, id) => sum + byId(id).hours, 0)}{' '}
+          estimated hours
         </p>
         <div className="av-row">
           <button className="av-btn" onClick={() => write({ role: s.role === role.id ? '' : role.id })}>

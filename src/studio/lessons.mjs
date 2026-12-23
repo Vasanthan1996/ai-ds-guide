@@ -1,3 +1,4 @@
+import { retail } from './retail/catalog.mjs'
 import query from './field/query.mjs'
 import relations from './field/relations.mjs'
 import windows from './field/windows.mjs'
@@ -378,6 +379,7 @@ print(tea / (tea + coffee))`,
   'st06',
 )
 
+lessons.push(...retail)
 lab(
   '06',
   'excel-sales',

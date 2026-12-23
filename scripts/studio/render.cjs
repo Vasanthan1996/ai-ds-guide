@@ -107,7 +107,7 @@ function draw(i, k) {
   const title = {
     story: 'கடை உதாரணம்',
     concept: 'புரிந்து கொள்வோம்',
-    line: 'நிரல் வரி ' + (n + 1),
+    line: (story.retail ? 'படி ' : 'நிரல் வரி ') + (n + 1),
     output: 'விடையைப் பார்ப்போம்',
     predict: 'விடையைக் கணியுங்கள்',
     try: 'நீங்களே முயலுங்கள்',
@@ -125,7 +125,9 @@ function draw(i, k) {
     'Board',
     'right',
   )
-  if (type === 'line') {
+  if (story.retail && type === 'line') {
+    require('./retail-frame.cjs')({story, n, progress, k, box, line, text, mid, ink, mint, violet, gold, paper, ta})
+  } else if (type === 'line') {
     const all = story.source.split('\n'),
       start = Math.max(0, n - 3),
       ys = 201

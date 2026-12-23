@@ -4,11 +4,17 @@
 
 Open [the first Python class](https://ai-ds-guide.vercel.app/lessons/print?watch=1). Pick Tamil or English and play. The tea stall needs a greeting. Watch the function, brackets and quotes appear. Predict what the customer will see, run the code and personalise it for Meena. Compare the result with the next scene. Students can also read the transcript, select a chapter and save the video. The editable code remains independent of the video.
 
-The 85 practicals have 170 short original animated films. These focus on one worked example per lab. Excel and Power BI use a downloadable workbook, formula and measure instructions and Python checks. Agent release is a simulation. The films do not replace full-length classroom recordings, product walkthroughs or the whole textbook. Authored text is paired with synthetic speech. A fluent instructor should review pronunciation, especially mixed Tamil and technical terminology. See [the teaching plan](TEACHING.md) for longer classes.
+The 95 practicals have 190 short original animated films. These focus on one worked example per lab. Excel and Power BI have ten browser exercises and two Python cross-checks. Agent release is a simulation. The films do not replace full-length classroom recordings, product walkthroughs or the whole textbook. Authored text is paired with synthetic speech. A fluent instructor should review pronunciation, especially mixed Tamil and technical terminology. See [the teaching plan](TEACHING.md) for longer classes.
 
 The [Matplotlib example](https://ai-ds-guide.vercel.app/lessons/matplotlib-line?watch=1) starts with four days of cup counts. Change Wednesday from 20 to 60 and run the program again. Tuesday’s peak of 50 should move to Wednesday. A fresh Python worker loads plotting packages when imported, uses the non-interactive Agg backend and returns up to four open figures as downloadable PNGs. The chart challenge checks that a figure exists and the printed answer matches. Ask learners to explain what changed in the image, since the checker cannot assess their interpretation.
 
 The Notes tab pairs ruled, handwriting-style revision pages with a drawing pad and typed notes. Save a PNG of your drawing or print the lesson to PDF. Drawing data is stored per lesson in this browser.
+
+## Retail workshop
+
+The ten units in [the retail catalog](src/studio/retail/catalog.mjs) pair each worked step with English and Tamil narration. Add quiz translations to [tamil.mjs](src/studio/retail/tamil.mjs) in the same answer order. Each class has separate video positions per language. Practical changes invalidate the previous check. The final handover also requires both written answers. Quiz choices can be retried and are separate from the check results.
+
+Preparation reads the existing workbook with [retail-data.mjs](scripts/studio/retail-data.mjs), checks its schema and key relationships and writes a runtime extract. Calculations use the recorded sales. The cleaning exercise adds spaces to one key in memory. The expression parser interprets only the functions and references in the class. Run both retail tests in the README after changing any exercise. Recalculate the example totals and record the affected scenes again if the workbook changes.
 
 ## Continuous SQL class and assignment checks
 
@@ -18,7 +24,7 @@ The four role assignments have 57 practice cases covering daily totals, calendar
 
 ## Interview room
 
-[Interview practice](https://ai-ds-guide.vercel.app/interviews) offers four roles, five questions per round, a 111-entry answer bank and an 85-question quiz pool. The rule-based coach recognises skill names and lets you edit the detected project. It follows up on ownership, measurement or attribution, then selects three technical cases from the detected skills and role. It cannot judge answer correctness from keywords. Compare your reasoning with the sample, and use the report for personal practice only.
+[Interview practice](https://ai-ds-guide.vercel.app/interviews) offers four roles, five questions per round, a 121-entry answer bank and a 95-question quiz pool. The rule-based coach recognises skill names and lets you edit the detected project. It follows up on ownership, measurement or attribution, then selects three technical cases from the detected skills and role. It cannot judge answer correctness from keywords. Compare your reasoning with the sample, and use the report for personal practice only.
 
 - Text PDFs up to 12 pages, DOCX and TXT up to 6 MB are parsed on the device. Scans require pasted text. The general opening audio deliberately excludes résumé excerpts.
 - Voice input is optional. Browser speech recognition may send audio to its provider. Typed answers work without recognition. The site does not persist the résumé or interview answers. Reviews are only exported on request. Confidence and the last quiz result stay in the browser.

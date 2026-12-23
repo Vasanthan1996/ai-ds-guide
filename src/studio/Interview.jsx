@@ -130,8 +130,8 @@ function Mock() {
           Interview review
         </h2>
         <p>
-          {job} · {index} of 5 answered. Compare the reasoning in each answer. These suggestions use simple
-          text cues and cannot determine whether an answer is correct.
+          {job} · {index} of 5 answered. Compare the reasoning in each answer. These suggestions use
+          simple text cues and cannot determine whether an answer is correct.
         </p>
         <div className="av-row">
           {!!index && (
@@ -266,15 +266,15 @@ function Mock() {
           answers and video out of storage. Switching tabs here clears this session.
         </p>
         <small>
-          This is a rule-based practice coach. Spoken questions use prerecorded synthetic voices. Microphone
-          support depends on the browser. No hiring score.
+          This is a rule-based practice coach. Spoken questions use prerecorded synthetic voices.
+          Microphone support depends on the browser. No hiring score.
         </small>
       </div>
     </div>
   )
 }
 function Quiz({ group }) {
-  const { s } = useStudy()
+  const { s, t } = useStudy()
   const pool = lessons.filter((l) => matchesCourse(l, group))
   const [round, begin] = useState([]),
     [attempts, mark] = useState([]),
@@ -310,7 +310,9 @@ function Quiz({ group }) {
       {!round.length ? (
         <>
           <h2>Interview warm-up</h2>
-          <p>Answer up to ten questions. Explain your choice aloud, check why, then retry any mistakes.</p>
+          <p>
+            Answer up to ten questions. Explain your choice aloud, check why, then retry any mistakes.
+          </p>
           {s.interviewResult && (
             <p>
               Last round · {s.interviewResult.topic} · {s.interviewResult.correct} /{' '}
@@ -326,7 +328,7 @@ function Quiz({ group }) {
           <div className="av-overline">
             {attempts.length + 1} / {round.length}　·　{byId(l.course).title}
           </div>
-          <h3>{l.quiz}</h3>
+          <h3>{t(l.quiz, l.assessmentTa?.quiz)}</h3>
           {l.choices.map((c, i) => (
             <button
               key={i}
@@ -337,7 +339,7 @@ function Quiz({ group }) {
               }
               onClick={() => choose(i)}
             >
-              {c}
+              {t(c, l.assessmentTa?.choices[i])}
             </button>
           ))}
           {choice !== null && (
@@ -345,9 +347,9 @@ function Quiz({ group }) {
               <p>
                 <b>
                   {choice === l.answer ? 'Correct. ' : 'Review. '}
-                  {l.choices[l.answer]}
+                  {t(l.choices[l.answer], l.assessmentTa?.choices[l.answer])}
                 </b>{' '}
-                · {l.reason}
+                · {t(l.reason, l.assessmentTa?.reason)}
               </p>
               <p lang="ta">{l.tamil}</p>
               <button className="av-btn" onClick={next}>
@@ -371,7 +373,8 @@ function Quiz({ group }) {
           </div>
           {retry.map((q) => (
             <p key={q.slug}>
-              <Link to={labPath(q)}>{q.quiz}</Link>　{q.reason}
+              <Link to={labPath(q)}>{t(q.quiz, q.assessmentTa?.quiz)}</Link>　
+              {t(q.reason, q.assessmentTa?.reason)}
             </p>
           ))}
         </>
@@ -381,13 +384,13 @@ function Quiz({ group }) {
 }
 
 function Bank({ group }) {
-  const { s } = useStudy()
+  const { s, t } = useStudy()
   const list = [
     ...questions.map((q) => ({ ...q, slug: 'case-' + q.course, link: coursePath(byId(q.course)) })),
     ...lessons.map((l) => ({
       slug: l.slug,
       course: l.course,
-      en: l.discussion?.[0] ?? l.quiz,
+      en: t(l.discussion?.[0] ?? l.quiz, l.assessmentTa?.interview),
       example: l.discussion?.[1] ?? l.choices[l.answer] + ' · ' + l.reason,
       ta: l.discussion?.[2] ?? l.tamil,
       link: labPath(l),
